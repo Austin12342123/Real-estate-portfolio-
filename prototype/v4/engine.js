@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'666823cc'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'d1061802'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -837,6 +837,14 @@
     const cm = Math.max(0, h.capexMonths || 0);
     return +h.arv > 0 && k >= cm ? h.arv * Math.pow(1 + gr(S, h) / 100, (k - cm) / 12) : valK(S, h, k);
   };
+  /* value for the DEBT-VS-VALUE test only: a financed rehab (203(k)/FHA) puts the rehab in the loan from day one, so the value is the finished (appraised) value from purchase, not the as-is price until the work ends. An appraisal below the price is a bad input: it is not used here (the as-is value stays) and the test flags it instead. */
+  const arvBad = (h) => !!(h.finCapex && (+h.capex || 0) > 0 && (+h.arv || 0) > 0 && +h.arv < (+h.price || 0));
+  const valCltv = (S, h, k) => {
+    const cm = Math.max(0, h.capexMonths || 0);
+    if (!(h.finCapex && (+h.capex || 0) > 0) || k >= cm || arvBad(h)) return valAt(S, h, k);
+    const a = +h.arv > 0 ? +h.arv : autoArv(h);
+    return a > 0 ? a : valAt(S, h, k);
+  };
   /* cash a planned asset needs the day it is bought: down payment + closing costs + improvements paid in cash (a financed rehab is part of the loan) */
   const needFor = (S, h) =>
     downAmt(h) + (h.price * clPct(S, h)) / 100 + (h.finCapex ? 0 : Math.max(0, h.capex || 0));
@@ -1462,6 +1470,7 @@
         live,
         B,
         val,
+        valC: valCltv(S, h, age) * fv,
         heloc,
         depAge: age0(h) + age,
         gfi: (h.price > 0 ? valK(S, h, age) / valK(S, h, 0) : 1) * fi,
@@ -1981,6 +1990,7 @@
       'cfx',
       'debt',
       'value',
+      'valueC',
       'rent',
       'dsti',
       'dti',
@@ -2024,6 +2034,7 @@
         else s.txRE[t] += tx;
         s.count[t]++;
         s.value[t] += a.val;
+        s.valueC[t] += a.valC;
         s.debt[t] += a.B + (h.liens || 0) + a.heloc;
         s.nw[t] += a.val - a.B - (h.liens || 0) - a.heloc;
         s.noi[t] += v.noi * a.gfi;
@@ -2055,7 +2066,7 @@
       t = Math.max(0, Math.min(T, Math.round(t)));
       const o = { month: t };
       keys.forEach((k) => (o[k] = s[k][t]));
-      o.cltv = o.value ? (o.debt / o.value) * 100 : 0;
+      o.cltv = o.valueC ? (o.debt / o.valueC) * 100 : 0;
       o.dscr = o.ds ? o.noi / o.ds : 0;
       return o;
     };
@@ -2309,6 +2320,7 @@
     'cfx',
     'debt',
     'value',
+    'valueC',
     'rent',
     'dsti',
     'outside',
@@ -3700,26 +3712,37 @@
         },
       ),
     );
-    const cl = pl.at(Math.min(T, pl.lastBuy)).cltv;
+    const clM = Math.min(T, pl.lastBuy),
+      cl = pl.at(clM).cltv,
+      badArv = planned.filter(arvBad);
     if (nPl)
       add(
-        mkC(
-          'p-cltv',
-          'Debt vs value',
-          cl > g.cap + 0.5 ? 'fail' : 'ok',
-          cl.toFixed(0) + '%',
-          'max ' + g.cap + '%',
-          'all debt / all value when the last asset is bought = ' +
-            cl.toFixed(0) +
-            '% vs the ' +
-            g.cap +
-            '% cap',
-          {
-            hard: cl > g.cap + 0.5,
-            kind: 'nolender',
-            text: 'Total debt is ' + cl.toFixed(0) + '% of value, over the ' + g.cap + '% cap',
-            short: 'Debt over the cap',
-          },
+        Object.assign(
+          mkC(
+            'p-cltv',
+            'Debt vs value',
+            badArv.length ? 'caution' : cl > g.cap + 0.5 ? 'fail' : 'ok',
+            cl.toFixed(0) + '%',
+            'max ' + g.cap + '%',
+            'all debt / all value when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap',
+            badArv.length
+              ? {
+                  hard: false,
+                  kind: 'nolender',
+                  text:
+                    'Check the new appraised value of ' +
+                    (badArv[0].addr || 'an asset') +
+                    ': it is below the price, so debt vs value is not reliable',
+                  short: 'Check the appraised value',
+                }
+              : {
+                  hard: cl > g.cap + 0.5,
+                  kind: 'nolender',
+                  text: 'Total debt is ' + cl.toFixed(0) + '% of value, over the ' + g.cap + '% cap',
+                  short: 'Debt over the cap',
+                },
+          ),
+          { cltvMonth: clM, badInput: badArv.length > 0 },
         ),
       );
     if (fin) {
@@ -3956,45 +3979,14 @@
 
   /* ---------- THE CHECKS CARD: every check the app runs, in one list. The card on the main page is generated from this list, so it cannot drift: the portfolio tests of E.feasible, plus the two roll-ups (assets you can buy, cash beyond savings).
      Each item: { id (the row's test id), key, label, status: 'ok' | 'caution' | 'fail', value, limit, how, info (glossary key) }. fin = the finance result the page already has (or null without a personal profile). ---------- */
-  const CHK_ORDER = [
-    'p-funding',
-    'p-cash',
-    'p-runway',
-    'p-hours',
-    'p-dti',
-    'p-cltv',
-    'p-earners',
-    'p-concentration',
-  ];
-  const CHK_ID = {
-    'p-funding': 'check-pace',
-    'p-cash': 'check-cushion',
-    'p-runway': 'check-runway',
-    'p-hours': 'check-hours',
-    'p-dti': 'check-dti',
-    'p-cltv': 'check-cltv',
-    'p-earners': 'check-lasts',
-    'p-concentration': 'check-concentration',
-  };
-  const CHK_INFO = {
-    'p-funding': 'planpace',
-    'p-cash': 'cushion',
-    'p-runway': 'runway',
-    'p-hours': 'hours',
-    'p-dti': 'dti',
-    'p-cltv': 'cltv',
-    'p-earners': 'lasts',
-    'p-concentration': 'concentration',
-  };
+  const CHK_ORDER = ['p-cash', 'p-runway', 'p-dti', 'p-cltv'];
+  const CHK_ID = { 'p-cash': 'check-cushion', 'p-runway': 'check-runway', 'p-dti': 'check-dti', 'p-cltv': 'check-cltv' };
+  const CHK_INFO = { 'p-cash': 'cushion', 'p-runway': 'runway', 'p-dti': 'dti', 'p-cltv': 'cltv' };
   const CHK_LABEL = {
-    'p-funding': 'Plan timing',
     'p-cash': 'Cash cushion',
     'p-runway': 'If the paycheck stops',
-    'p-hours': 'Hours in a week',
     'p-dti': 'Debt-to-income peak',
     'p-cltv': 'Debt vs value',
-    'p-earners': 'If big earners stop',
-    'p-concentration': 'Concentration',
   }; /* short labels: a row label never wraps at 320px */
   function checkList(S, pl, fin) {
     const real = !!(pl && pl.raw),
@@ -4014,26 +4006,17 @@
     CHK_ORDER.forEach((k) => {
       const c = fe.criteria.find((x) => x.id === k);
       if (!c) return;
-      if (!nPl && /^p-(funding|cltv|concentration|earners)$/.test(k))
-        return; /* plan-only tests: nothing is planned */
+      if (!nPl && k === 'p-cltv') return; /* plan-only test: nothing is planned */
       if (k === 'p-dti' && noStart && !anyOwned)
         return; /* nothing can be funded: there is no debt peak to measure */
       let value = c.measured,
         how = c.how,
         limit = c.limit;
-      if (k === 'p-funding' && !noStart && c.status !== 'fail' && isFinite(pl.lastBuy) && !pl.unfunded.length)
-        value =
-          'last ' +
-          pl.lastBuy +
-          ' mo'; /* short value (the date is in the line under it): the value never overflows a row at 320px */
-      if (k === 'p-funding' && noStart) {
-        value = 'cannot start';
-        how =
-          'None of the ' +
-          nPl +
-          ' planned asset' +
-          (nPl === 1 ? '' : 's') +
-          ' can be funded under the current numbers, so the plan cannot start. The first purchase needs your savings above the cushion plus your job money, and they do not reach it.';
+      if (k === 'p-cltv') {
+        const q = plIn.at(c.cltvMonth),
+          when = root.RepDate && root.RepDate.dtm ? root.RepDate.dtm(c.cltvMonth) : inM(c.cltvMonth); /* the dollars in the money view the page shows (today's or future) */
+        how = c.badInput ? 'An asset with a financed rehab has a new appraised value below its price: check that number. ' : '';
+        how += fm(q.debt) + ' debt / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%.';
       }
       if (k === 'p-cash' && kp) {
         const cash0 = +S.p.cash || 0,
@@ -4090,50 +4073,6 @@
         info: CHK_INFO[k],
       });
     });
-    const notYes = planned.filter((x) => x.verdict !== 'yes'),
-      top = notYes.slice().sort((a, b) => (b.verdict === 'no') - (a.verdict === 'no'))[0];
-    if (nPl)
-      out.push({
-        id: 'check-buy',
-        key: 'buy',
-        label: 'Assets you can buy',
-        status: notYes.some((x) => x.verdict === 'no') ? 'fail' : notYes.length ? 'caution' : 'ok',
-        value: nPl ? nPl - notYes.length + ' of ' + nPl : 'none planned',
-        limit: nPl ? 'all ' + nPl : 'none planned',
-        how: top
-          ? top.addr +
-            ': ' +
-            (top.top ? top.top.text : '') +
-            (notYes.length > 1 ? ' (+' + (notYes.length - 1) + ' more)' : '')
-          : 'every planned asset passes its own tests',
-        info: 'buyscore',
-      });
-    const cash0 = S.p ? +S.p.cash || 0 : 0,
-      hasCap = !!(S.p && S.p.capital.some((c) => c.amount > 0)),
-      outT = plIn.outsideTotal;
-    if (nPl && outT > 0)
-      out.push({
-        id: 'outside-cash',
-        key: 'outside',
-        label: hasCap ? 'Cash beyond the trust' : 'Paid from your own pocket',
-        status:
-          kp && kp.shortAmount > 0.5
-            ? 'fail'
-            : kp && (outT > cash0 || kp.reserveGap > 0.5)
-              ? 'caution'
-              : 'ok',
-        value: fm(outT),
-        limit: S.p ? 'your savings ' + fm(cash0) : 'none set',
-        how: hasCap
-          ? 'Needs this much cash beyond what the trust funds (partners, investors, savings).'
-          : 'Your own cash for the down payments the trust cannot fund (the first purchase and anything beyond it)' +
-            (S.p
-              ? outT <= cash0
-                ? '. Your ' + fm(cash0) + ' of savings covers it.'
-                : '. That is more than your ' + fm(cash0) + ' of savings.'
-              : '.'),
-        info: 'outsidecash',
-      });
     return out;
   }
 

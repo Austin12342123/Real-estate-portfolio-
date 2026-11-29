@@ -13,6 +13,7 @@
     'cfx',
     'debt',
     'value',
+    'valueC',
     'rent',
     'dsti',
     'outside',

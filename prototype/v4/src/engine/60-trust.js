@@ -745,26 +745,37 @@
         },
       ),
     );
-    const cl = pl.at(Math.min(T, pl.lastBuy)).cltv;
+    const clM = Math.min(T, pl.lastBuy),
+      cl = pl.at(clM).cltv,
+      badArv = planned.filter(arvBad);
     if (nPl)
       add(
-        mkC(
-          'p-cltv',
-          'Debt vs value',
-          cl > g.cap + 0.5 ? 'fail' : 'ok',
-          cl.toFixed(0) + '%',
-          'max ' + g.cap + '%',
-          'all debt / all value when the last asset is bought = ' +
-            cl.toFixed(0) +
-            '% vs the ' +
-            g.cap +
-            '% cap',
-          {
-            hard: cl > g.cap + 0.5,
-            kind: 'nolender',
-            text: 'Total debt is ' + cl.toFixed(0) + '% of value, over the ' + g.cap + '% cap',
-            short: 'Debt over the cap',
-          },
+        Object.assign(
+          mkC(
+            'p-cltv',
+            'Debt vs value',
+            badArv.length ? 'caution' : cl > g.cap + 0.5 ? 'fail' : 'ok',
+            cl.toFixed(0) + '%',
+            'max ' + g.cap + '%',
+            'all debt / all value when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap',
+            badArv.length
+              ? {
+                  hard: false,
+                  kind: 'nolender',
+                  text:
+                    'Check the new appraised value of ' +
+                    (badArv[0].addr || 'an asset') +
+                    ': it is below the price, so debt vs value is not reliable',
+                  short: 'Check the appraised value',
+                }
+              : {
+                  hard: cl > g.cap + 0.5,
+                  kind: 'nolender',
+                  text: 'Total debt is ' + cl.toFixed(0) + '% of value, over the ' + g.cap + '% cap',
+                  short: 'Debt over the cap',
+                },
+          ),
+          { cltvMonth: clM, badInput: badArv.length > 0 },
         ),
       );
     if (fin) {

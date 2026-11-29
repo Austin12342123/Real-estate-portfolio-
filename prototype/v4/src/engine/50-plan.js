@@ -80,6 +80,7 @@
         live,
         B,
         val,
+        valC: valCltv(S, h, age) * fv,
         heloc,
         depAge: age0(h) + age,
         gfi: (h.price > 0 ? valK(S, h, age) / valK(S, h, 0) : 1) * fi,
@@ -599,6 +600,7 @@
       'cfx',
       'debt',
       'value',
+      'valueC',
       'rent',
       'dsti',
       'dti',
@@ -642,6 +644,7 @@
         else s.txRE[t] += tx;
         s.count[t]++;
         s.value[t] += a.val;
+        s.valueC[t] += a.valC;
         s.debt[t] += a.B + (h.liens || 0) + a.heloc;
         s.nw[t] += a.val - a.B - (h.liens || 0) - a.heloc;
         s.noi[t] += v.noi * a.gfi;
@@ -673,7 +676,7 @@
       t = Math.max(0, Math.min(T, Math.round(t)));
       const o = { month: t };
       keys.forEach((k) => (o[k] = s[k][t]));
-      o.cltv = o.value ? (o.debt / o.value) * 100 : 0;
+      o.cltv = o.valueC ? (o.debt / o.valueC) * 100 : 0;
       o.dscr = o.ds ? o.noi / o.ds : 0;
       return o;
     };
