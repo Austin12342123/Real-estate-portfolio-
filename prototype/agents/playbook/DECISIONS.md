@@ -21,3 +21,10 @@ Briefing final mockups (12 screens desktop+phone, generator gen2-v9.py.txt, rend
 
 ## Nov 29 - second grader slot (Austin: "Yes, add it")
 The grader lock, ledger and reports are per worktree (tools/lib.sh derives ROOT from the worktree that holds the tools), and the grader's test server listens on an ephemeral port (listen 0), so two graders in two worktrees already do not collide. Slot A = the main checkout, slot B = a second worktree of the same tree (tools/worktree.sh). Rules: one run per slot at a time; cite the run id AND the slot's worktree path; a result is valid only for that worktree's exact tree hash; copy the worktree's ledger line into the evidence in the hand-back. Machine has 4 CPUs/15 GB: if a timing-sensitive check fails while both slots run, rerun it alone (rule: never "flaky") and record the load.
+
+## Nov 29 - Austin's answers (relayed with his words)
+- HP1: "yes cut it to 4": Health shows exactly cushion, runway, debt-to-income, combined loan-to-value; no other home for outside cash (drop unless already shown elsewhere).
+- K53 (accent colour): loosen to "accent is not red/orange and not the bad color"; palette colors only need to be commonly known to go well together; matters less than functionality, must not hold up a card.
+- MF1 manager fee: keep the four defaults (GitHub Action fetches state averages; labelled national fallback; midpoint for multi/commercial; no autofill for business).
+- Gain/loss sign + arrow: already approved with Themes v2 (Nov 25).
+- Accounts: ACC0 is live; the Send Email hook was set up Nov 26 and tested; check the function secrets are in place before asking him.
