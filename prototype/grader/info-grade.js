@@ -470,7 +470,7 @@ exports.run = async function run(X) {
 
   /* ================================================================ H9 collapsed defaults + renamed labels */
   const coll = (pg, id) => pg.evaluate((id) => { const b = document.querySelector(`#app [data-coll="${id}"]`); return b ? { exp: b.getAttribute('aria-expanded'), role: b.getAttribute('role') || b.tagName, tab: b.getAttribute('tabindex'), txt: b.textContent.replace(/\s+/g, ' ').trim() } : null; }, id);
-  await hcheck('H9', 'Disclosure defaults and new wording: collapsed sections open on tap (and stay open), renamed labels, Hold/Sell/Merge + Status, loan grouping, import preview title', 8,
+  await hcheck('H9', 'Disclosure defaults and new wording: collapsed sections open on tap (and close again on reload), renamed labels, Hold/Sell/Merge + Status, loan grouping, import preview title', 8,
     'Fresh state: check aria-expanded, hidden fields, labels', async () => {
       const P = new Parts(); await load(page, sampleS(), '#house-maple');
       const secs = ['loan', 'rent', 'exit', 'impact']; const st = {}; for (const s of secs) st[s] = await coll(page, s);
@@ -481,8 +481,8 @@ exports.run = async function run(X) {
       await page.focus('[data-coll="rent"]'); await page.keyboard.press('Enter'); await page.waitForTimeout(40); const o2 = await coll(page, 'rent'); await page.focus('[data-coll="exit"]'); await page.keyboard.press('Space'); await page.waitForTimeout(40); const o3 = await coll(page, 'exit');
       P.t(o2.exp === 'true' && o3.exp === 'true', 'sections also open from the keyboard (Enter and Space)', 0.5, [o2.exp, o3.exp]);
       await page.reload(); await page.waitForSelector('#app > *'); const o4 = await coll(page, 'loan'), o5 = await coll(page, 'impact');
-      P.t(o4.exp === 'true' && o5.exp === 'false', 'an opened section stays open after reload; the others stay closed', 0.5, [o4.exp, o5.exp]);
-      await page.click('[data-coll="loan"]'); await page.waitForTimeout(40); P.t((await coll(page, 'loan')).exp === 'false' && !(await page.evaluate(() => !!document.querySelector('[data-p="h.maple.rate"]'))), 'tapping again closes it', 0.3);
+      P.t(o4.exp === 'false' && o5.exp === 'false', 'an opened section is closed again after reload (every section starts collapsed; DC1)', 0.5, [o4.exp, o5.exp]);
+      await page.click('[data-coll="loan"]'); await page.waitForTimeout(40); await page.click('[data-coll="loan"]'); await page.waitForTimeout(40); P.t((await coll(page, 'loan')).exp === 'false' && !(await page.evaluate(() => !!document.querySelector('[data-p="h.maple.rate"]'))), 'tapping again closes it', 0.3);
       await load(page, sampleS(), '#assumptions'); const b = await coll(page, 'backup'), sm = await coll(page, 'samples'), ex = await page.evaluate(() => !!document.querySelector('[data-testid=export]'));
       P.t(b && sm && b.exp === 'false' && sm.exp === 'false' && !ex && (await page.locator('[data-p="g.cap"]').count()) === 1, 'Assumptions: backup and samples are collapsed (export hidden), the settings fields are visible', 0.8, JSON.stringify([b, sm, ex]));
       await load(page, sampleS(), '#finances', null, true); const fi = await coll(page, 'fin-inc'), fc = await coll(page, 'fin-cash'), cashHidden = (await page.locator('[data-p="p.cash"]').count()) === 0; await page.click('[data-coll=fin-cash]'); await page.click('[data-coll=fin-inc]'); await page.waitForTimeout(40); const ft = await coll(page, 'fin-tax'), fm = await coll(page, 'fin-time'), jid = (await stateOf(page)).p.jobs[0].id, jm = await coll(page, 'jmo:' + jid);

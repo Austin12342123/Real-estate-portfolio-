@@ -27,6 +27,9 @@ const nOpen = (page) => page.evaluate(() => document.querySelectorAll('[aria-exp
     const ui = await page.evaluate(() => JSON.parse(localStorage.getItem('rep-v4-ui') || '{}'));
     const bad = ['coll', 'open', 'addLoanOpen', 'addMore'].filter((k) => k in ui);
     ok(bad.length === 0, w + ': saved UI state has no open/closed keys' + (bad.length ? ' (' + bad + ')' : ''));
+    /* asset page: every section collapsed too (Loan option, Rent & expenses, Funded by the trust ...) */
+    await page.evaluate(() => { location.hash = '#house-maple'; }); await page.waitForTimeout(600);
+    ok((await page.locator('[data-coll]').count()) > 3 && (await nOpen(page)) === 0, w + ': asset page: sections present, all collapsed');
     /* typed value survives a reload while sections reset */
     await page.evaluate(() => { location.hash = '#assumptions'; }); await page.waitForTimeout(500);
     for (const b of await page.$$('[data-coll][aria-expanded="false"]')) { try { await b.click({ timeout: 800 }); } catch (e) {} }
