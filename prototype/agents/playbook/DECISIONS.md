@@ -15,3 +15,6 @@
 3. Skip the uncommitted-changes check while a card is being worked on.
 4. Cards go into the repo; one short pointer message instead of multi-part sends.
 5. Trim queue.md to a short "order now" list, archive the rest (queue.md is not in this repo/session: owner of that file does it).
+
+## Nov 29 - redesign design reference
+Briefing final mockups (12 screens desktop+phone, generator gen2-v9.py.txt, render2.js.txt, grader-1/2.md round 9: 92 and 94): https://claude.ai/artifact/Sg4fkTFBijdzxJh6dt3hBy . Read with the Artifact tool (action read, path per file). Use instead of docs/redesign/briefing-v9/ paths in RD-BRIEFING.md, PE1.md, SC1.md. Colors, fonts, corners come from theme tokens; every figure from the engine.
