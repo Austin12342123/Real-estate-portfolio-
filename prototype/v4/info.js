@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'d1061802'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'67b34b8e'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -76,7 +76,6 @@
     cashflow: { t: 'Cash flow', b: 'The money left each month after the loan payment and costs. Positive means the asset pays for itself. For a whole portfolio it is the net profit per month: the cash gained by all the assets in the trust.' },
     impact: { t: 'Impact on your plan', b: 'Each line starts with the portfolio without this asset, adds this asset on its own, then the knock-on changes to the other assets (they can be bought earlier or later), and ends with the portfolio with it. Cash flow and payments are per month in today\'s terms, like the main page.', e: '$1,000 + $300 + $20 = $1,320 a month.' },
     boughton: { t: 'Bought on', b: "The day you bought this asset. A record only. No number in the app depends on this date." },
-    outsidecash: { t: 'Paid from your own pocket', b: "Money for purchases that comes from your own pocket, not from the portfolio. Not a warning. Amber when it exceeds all your savings, red if your cash would run short.", e: 'The first purchase needs $38,800 of your own cash and you hold $45,000 in savings: plain.' },
     cashfromselling: { t: 'Trust cash', b: "Cash the trust holds after a sale and from pooled cash flow not yet spent. Trust cash pays for later purchases first, before your savings or outside money." },
     projection: { t: 'Years until your target', b: 'How many years ahead the plan looks. Portfolio totals show where you stand at the end. A longer period means more inflation, so the same dollars buy less: figures are shown in today\'s dollars by default (see Show figures in), with the future-dollar amount beside them.' },
     emergency: { t: 'Emergency reserve', b: 'Cash you want to keep in case your income stops or a repair hits, counted as months of living costs plus debts. Many people aim for 3 to 6 months.' },
@@ -103,9 +102,7 @@
     runway: { t: 'If the paycheck stops', b: "How long your cash lasts if the paycheck stops. Months your cash lasts with no job pay, counting portfolio income. Amber under 3, red under 1.", e: '$60,000 of cash and $10,000 a month of costs lasts 6 months.' },
     hours: { t: 'Hours in a week', b: "Your weekly hours across your job and any business you run. Your job plus businesses you run, at the plan's busiest month. Amber above 70 hours.", e: 'A 50-hour job plus two businesses at 10 hours each is 70 hours.' },
     cltv: { t: 'Debt vs value', b: "Combined loan to value is all your debt as a share of what your assets are worth. Measured at the month the last asset is bought, against the debt cap in Assumptions.", e: '$63 of debt on every $100 of value is 63%, under an 85% cap.' },
-    concentration: { t: 'Concentration', b: "How much of your portfolio sits in one asset. Price share of the biggest asset. Amber above 35%, red above 60%, once there are at least 3 assets.", e: 'A $2M business in a $5M portfolio is 40%.' },
     cushion: { t: 'Cash cushion', b: "The cash you want to keep as a safety reserve. Shows the lowest your cash gets over the plan against the cushion at that month." },
-    lasts: { t: 'If big earners stop', b: "A stress test of what happens if your biggest earners stop paying. Assumes the biggest earners, about 45% of a group's assets, stop paying. Months your cash and trust cash cover bills.", e: 'Cash of $300,000 and a $50,000 monthly shortfall lasts 6 months.' },
     buyscore: { t: 'Can I buy this?', b: "The answer to whether you can afford this purchase. If a cash or lender test fails, the answer is Not possible. Near a limit, it is Tight.", e: 'A $10M business needs $2.5M down. If the plan can pull out only $1M, the cash test fails and you are $1.5M short.' },
     buypos: { t: 'Buy position', b: 'Where this asset sits in the buy order, counted across homes, commercial properties and businesses together: 1 is bought first. Type a number and the asset moves there, even past other types; the others shift and every number is worked out again. An asset is never bought before the ones above it.', e: 'With 5 planned, type 1 on the third asset and it is bought first; the old first and second become second and third.' },
     planpace: { t: 'Last purchase', b: "How late your last purchase happens in the plan. A Plan timing check appears only when the last purchase is late or an asset is never funded." },

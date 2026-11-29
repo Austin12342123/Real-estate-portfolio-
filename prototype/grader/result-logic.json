@@ -1,67 +1,67 @@
 {
- "run": "2026-11-26T19:54:03.772Z",
+ "run": "2026-11-29T23:28:18.748Z",
  "total": 100,
  "max": 100,
  "categories": {
   "L1": {
    "name": "Loan / amortization / payoff math",
-   "earned": 8.2,
-   "max": 8.2
+   "earned": 8.16,
+   "max": 8.16
   },
   "L2": {
    "name": "Income, expense and NOI model",
-   "earned": 5.13,
-   "max": 5.13
+   "earned": 5.1,
+   "max": 5.1
   },
   "L3": {
    "name": "Leverage, LTV/CLTV and credit-line rules",
-   "earned": 10,
-   "max": 10
+   "earned": 9.95,
+   "max": 9.95
   },
   "L4": {
    "name": "Lender qualification (DTI / DSCR / rental haircut)",
-   "earned": 5.64,
-   "max": 5.64
+   "earned": 5.61,
+   "max": 5.61
   },
   "L5": {
    "name": "Loan-product terms vs sources (every LOANS preset)",
-   "earned": 4.39,
-   "max": 4.39
+   "earned": 4.37,
+   "max": 4.37
   },
   "L6": {
    "name": "Appreciation, rent growth, inflation and time basis",
-   "earned": 7.69,
-   "max": 7.69
+   "earned": 7.65,
+   "max": 7.65
   },
   "L7": {
    "name": "Taxes, selling costs and depreciation",
-   "earned": 7.43,
-   "max": 7.43
+   "earned": 7.4,
+   "max": 7.4
   },
   "L8": {
    "name": "Business valuation, growth and operating model",
-   "earned": 8.2,
-   "max": 8.2
+   "earned": 8.16,
+   "max": 8.16
   },
   "L9": {
    "name": "Plan integrity (ordering, trust funding, cash recycling, stress test)",
-   "earned": 12.56,
-   "max": 12.56
+   "earned": 12.5,
+   "max": 12.5
   },
   "L10": {
    "name": "Disclosure, labels, units and glossary accuracy",
-   "earned": 3.08,
-   "max": 3.08
+   "earned": 3.06,
+   "max": 3.06
   },
   "L12": {
    "name": "Can-I-buy-this feasibility, shortfall and buy order (engine)",
-   "earned": 18.97,
-   "max": 18.97
+   "earned": 19.38,
+   "max": 19.38
   },
   "L11": {
    "name": "Purchase examples (16 typical purchases)",
-   "earned": 8.71,
-   "max": 8.71
+   "earned": 8.67,
+   "max": 8.67
   }
  },
  "checks": [
@@ -1322,7 +1322,18 @@
   {
    "cat": "L12",
    "id": "L12.11",
-   "name": "Nothing planned: one bought asset at 98% debt and no planned asset gives no plan-only rows (no 'last 0 mo', no check-buy, no outside-cash), verdict is never 'no', feasible.none is set; the default plan and an owned + planned plan keep their rows and verdicts",
+   "name": "Nothing planned: one bought asset at 98% debt and no planned asset gives no plan-only rows (no 'last 0 mo', no check-buy, no outside-cash); the default plan and an owned + planned plan keep their Health rows and verdicts, verdict is never 'no', feasible.none is set; the default plan and an owned + planned plan keep their rows and verdicts",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L12",
+   "id": "L12.13",
+   "name": "HP1: Health lists exactly 4 rows (cash, paycheck stops, debt-to-income, debt vs value) on the default plan; with a financed rehab (203(k)) the debt-vs-value test counts the finished appraised value from the purchase day (not the as-is price), shows its dollars, and an appraisal below the price is flagged 'Check the appraised value' instead of a verdict",
    "pts": 1,
    "earned": 1,
    "pass": true,

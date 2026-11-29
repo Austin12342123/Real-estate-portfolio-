@@ -237,7 +237,7 @@ exports.run = async function run(X) {
     T('extra now + later = extras that are actually paid (never more than the row inputs; the difference is extras typed on assets with no loan to pay down)', mx && Math.abs(money(mx[1]) + (ml ? money(ml[1]) : 0) - Xall) <= g.rows.length * 0.5 + 2 && money(mx[1]) + (ml ? money(ml[1]) : 0) <= rowSum + g.rows.length * 0.5 + 2, 1, te + ' vs engine ' + $f(Xall) + ', row inputs ' + rowSum);
     /* outside cash */
     const oc = g.warns.find((w) => w.id === 'outside-cash');
-    T('outside-cash warning amount = engine outside total (shown iff > 0)', pl.outsideTotal > 0 ? !!oc && eq((/(\$[\d,.]+[MB]?)/.exec(oc.t) || [])[1], pl.outsideTotal) : !oc, 1, (oc ? oc.t : 'absent') + ' vs ' + $f(pl.outsideTotal));
+    T('HP1: the engine still computes the outside total (finite, >= 0) and the Health list has no outside-cash row (it has no other home)', !oc && Number.isFinite(pl.outsideTotal) && pl.outsideTotal >= 0, 1, (oc ? oc.t : 'absent') + ' vs ' + $f(pl.outsideTotal));
     /* ordering */
     const rank = (h) => (h.status === 'owned' ? -(+h.paid || 0) : isFinite(pl.purchase[h.id]) ? pl.purchase[h.id] : 1e9), /* bought rows are shown oldest first (= their Real number); planned rows in list order */ want = [...S.houses].sort((a, b) => rank(a) - rank(b) || S.houses.indexOf(a) - S.houses.indexOf(b)).map((h) => h.id);
     { /* the app sorts the saved list into buy order once; the page then shows list order inside Homes / Commercial / Businesses, with sold assets in their own Sold section */
@@ -315,10 +315,10 @@ exports.run = async function run(X) {
       if (line) {
         const parts = line.t.split('→'), withV = line.to, withoutV = (parts[0] || '').trim();
         T('impact "without" value = engine without this asset', eq(withoutV, a), 1, lb + ': ' + withoutV + ' vs ' + $f(a));
-        const ref = kid ? kpiOf(main, kid).v : ((main.warns.find((w) => w.id === 'outside-cash') || { t: '$0' }).t.match(/\$[\d,.]+[MB]?/) || ['$0'])[0];
+        const ref = kid ? kpiOf(main, kid).v : $f(pl.outsideTotal);
         /* the impact is on the whole plan: it equals the Planned page figure plus the Real page figure (the bought assets' share) */
         const rr = kid && main.real && main.real.kpis ? (main.real.kpis.find((k) => k.id === kid) || { v: '$0' }).v : null, okW = kid && rr != null ? Math.abs(money(withV) - money(ref) - money(rr)) <= dispTol(ref) + dispTol(rr) + dispTol(withV) + 1 : eqT(withV, ref);
-        T('impact "with" value = Planned page KPI + Real page KPI (the whole plan)' + (kid ? '' : ' / outside-cash warning'), okW, 1.5, lb + ': with ' + withV + ' vs Planned ' + ref + (rr != null ? ' + Real ' + rr : ''));
+        T('impact "with" value = Planned page KPI + Real page KPI (the whole plan)' + (kid ? '' : ' / engine outside total'), okW, 1.5, lb + ': with ' + withV + ' vs Planned ' + ref + (rr != null ? ' + Real ' + rr : ''));
       }
     });
   }
@@ -375,7 +375,7 @@ exports.run = async function run(X) {
     T('Finances after-tax (plan end) = engine cfAfter = cash flow - tax', !!aft && eq(aft[1], pe.cfAfter) && Math.abs(pe.cfAfter - (pe.cfBefore - pe.tax)) < 1, 1, (aft && aft[1]) + ' vs ' + $f(pe.cfAfter));
     T('Finances left over (plan end) = engine net at plan end', !!left && eq(left[1], pe.net), 1, (left && left[1]) + ' vs ' + $f(pe.net));
     const oc = mg.warns.find((w) => w.id === 'outside-cash'), ocAmt = oc ? (/\$[\d,.]+[MB]?/.exec(oc.t) || [''])[0] : '$0', fl = fg.t['funding-line'] || '', fm = /total (\$[\d,.]+[MB]?) over the plan/.exec(fl);
-    T('funding-line amount = outside-cash warning on Portfolio', !!fm && eqT(fm[1], ocAmt), 2, (fm && fm[1]) + ' vs ' + ocAmt);
+    T('HP1: Portfolio has no outside-cash warning row (Health is 4 rows only); the funding line still shows the engine total', !oc && !!fm, 2, (fm && fm[1]) + ' vs ' + ocAmt);
     T('funding-line amount = engine outside total', !!fm && eq(fm[1], pl.outsideTotal), 0.5, (fm && fm[1]) + ' vs ' + $f(pl.outsideTotal));
     const cov = /cover (\$[\d,.]+[MB]?);/.exec(fl); T('funding-line "partners cover" = min(outside, capital lined up) when capital is listed; otherwise it says all of it comes from your savings and income', k.capitalTotal > 0 ? !!cov && eq(cov[1], Math.min(k.totalOutside, k.capitalTotal)) : /All of it comes out of your savings/.test(fl), 0.5, fl);
     /* extra now scope */

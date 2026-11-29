@@ -821,7 +821,7 @@ async function reqChecks(page) {
     const S1 = E.seedPlan(); S1.p.cash = 0; S1.p = E.normalizePersonal(S1.p); const f1 = E.finance(S1, E.planR(S1)); const txt = f1.reasons.map((r) => r.text).concat(f1.fixes, [f1.headline]).join(' | ');
     const S2 = E.seedPlan(); S2.p.living = 4600; S2.p = E.normalizePersonal(S2.p); const f2 = E.finance(S2, E.planR(S2)), txt2 = f2.reasons.map((r) => r.text).concat(f2.fixes, [f2.headline]).join(' | '); /* the healthy default plan has no late purchase to name, so a tighter budget supplies the month wording */
     P.t(!/\bmonth \d+/.test(txt + ' | ' + txt2) && /\d+ months? from today/.test(txt + ' ' + txt2 + ' ' + f.reasons.map((r) => r.text).join(' ')), 'Finances reasons, fixes and headline say "N months from today" (default plan, no cash, and a tighter-budget plan whose late purchases name the month)', 0.5, (txt + ' || ' + txt2).slice(0, 200));
-    P.t(['runway', 'hours', 'cltv', 'concentration'].every((k) => require(path.join(V4, 'info.js')).INFO[k] && require(path.join(V4, 'info.js')).INFO[k].b), 'the glossary has an entry for each new Checks row (runway, hours, debt vs value, concentration)', 0.5);
+    P.t(['runway', 'hours', 'cltv', 'cushion', 'dti'].every((k) => require(path.join(V4, 'info.js')).INFO[k] && require(path.join(V4, 'info.js')).INFO[k].b), 'the glossary has an entry for each new Checks row (runway, hours, debt vs value, cushion, debt-to-income)', 0.5);
     return P; });
   /* ================= A64-A73: the asset-page batch (property manager, cap rate, appraisal follows budget, rent increase, Sale first, Impact reconciliation, bought-on date, cleared storage, page order) ================= */
   const A_S = () => { const S = E.seedPlan(); S.v = DATA_V; return S; };
