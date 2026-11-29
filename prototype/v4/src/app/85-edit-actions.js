@@ -78,8 +78,16 @@
       const hm = H(x);
       if (!hm || (hm.type || 'house') === 'business') return false;
       hm.mgmtPct = null;
+      hm.mgmtSrc = null;
       return true;
-    } /* blank = back to the Assumptions rate */
+    }
+    if (t === 'h' && k === 'managerPct' && String(s).trim() === '') {
+      const hb = H(x);
+      if (!hb || (hb.type || 'house') !== 'business') return false;
+      hb.managerPct = null;
+      hb.mgmtSrc = null;
+      return true;
+    } /* MF1: blank = back to the flat Finances manager pay */ /* blank = back to the Assumptions rate */
     if (t === 'h' && k === 'closingPct' && String(s).trim() === '') {
       const hc = H(x),
         lc = hc && E.loanById(hc.loanId);
@@ -145,6 +153,8 @@
     if (k === 'mgmtAmt') return false;
     if (k === 'mgmtPct') {
       if ((h.type || 'house') === 'business') return false;
+    } else if (k === 'managerPct') {
+      if ((h.type || 'house') !== 'business') return false;
     } else if (k === 'units' || k === 'rentUnit' || k === 'maintPct') {
       if (!E.isMulti(h)) return false;
     }
@@ -171,6 +181,10 @@
       h.rent = Math.max(0, n) * E.unitsOf(h);
     } else if (k === 'mgmtPct') {
       h.mgmtPct = Math.min(30, Math.max(0, n));
+      h.mgmtSrc = 'typed';
+    } else if (k === 'managerPct') {
+      h.managerPct = Math.min(100, Math.max(0, n));
+      h.mgmtSrc = 'typed';
     } else if (k === 'maintPct') {
       h.maintPct = Math.min(10, Math.max(0, n));
     } else if (k === 'extra') {

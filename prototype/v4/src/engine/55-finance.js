@@ -178,17 +178,21 @@
     p.capital.forEach((x) => {
       if (x.month <= T) R.capitalIn[x.month] += x.amount;
     });
+    const bizLive = [];
     S.houses
       .filter((h) => h.type === 'business')
       .forEach((h) => {
         const a = pl.purchase[h.id],
           b = Math.min(T + 1, pl.sellAt[h.id], pl.mergeAt[h.id]);
-        if (isFinite(a)) for (let t = a; t < b && t <= T; t++) R.nBiz[t]++;
+        if (isFinite(a))
+          for (let t = a; t < b && t <= T; t++) {
+            R.nBiz[t]++;
+            (bizLive[t] = bizLive[t] || []).push(h);
+          }
       }); /* a business merged into another is one business afterwards: no second manager and no second set of hours */
     let liq = p.cash || 0;
     for (let t = 0; t <= T; t++) {
-      const mgr = Math.max(0, R.nBiz[t] - (p.operating || 0));
-      R.gm[t] = mgr * (p.gmMonthly || 0) * Math.pow(1 + infl, t / 12);
+      R.gm[t] = bizManagerPay(p, bizLive[t] || [], Math.pow(1 + infl, t / 12));
       R.hours[t] =
         p.jobs.reduce((a, j) => a + (jobMonthly(j, t) > 0 ? j.hours || 0 : 0), 0) +
         Math.min(p.operating || 0, R.nBiz[t]) * (p.bizHours || 0);

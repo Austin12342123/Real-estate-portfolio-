@@ -360,6 +360,32 @@
       }
       return;
     }
+    const mfa = t.closest('[data-mf-accept],[data-mf-dismiss],[data-mf-reset],[data-mf-acceptall]');
+    if (mfa) {
+      const d = mfa.dataset,
+        use = (h) => {
+          const sg = E.managerFeeSuggest(h);
+          if (sg.pct != null && (h.type || 'house') !== 'business') {
+            h.mgmtPct = sg.pct;
+            h.mgmtSrc = 'area';
+          }
+        };
+      if (d.mfAcceptall) E.managerFeePrompts(S).forEach((x) => use(H(x.id)));
+      else {
+        const hm = H(d.mfAccept || d.mfDismiss || d.mfReset);
+        if (hm && d.mfAccept) use(hm);
+        else if (hm && d.mfDismiss) hm.mgmtDismissed = true;
+        else if (hm && d.mfReset) {
+          hm.mgmtPct = null;
+          hm.managerPct = null;
+          hm.mgmtSrc = null;
+          hm.mgmtDismissed = false;
+        }
+      }
+      save();
+      render();
+      return;
+    }
     const jsa = t.closest('[data-jobsaved-auto]');
     if (jsa) {
       const hj = H(jsa.dataset.jobsavedAuto);
