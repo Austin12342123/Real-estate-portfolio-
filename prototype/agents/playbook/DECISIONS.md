@@ -8,3 +8,10 @@
 
 - 2026-11-25 (user): MERGE the module-split lineage to main ("Merge the new version"). Done: main = ac12b16 (full run 20261123T055744-18571 clean), Artifact v54.
 - 2026-11-25 (user): STANDING RULE: publish every resolved card to the live app right away, one by one (see AUTOPUSH.md). Server sync, hosting changes and paid services still need his yes.
+
+## Nov 29 - five workflow fixes (Austin, via his Allow card)
+1. Rerun only failing checks while fixing; one full run at the end before push; ux tests open collapsed sections first.
+2. Keep Austin's score targets; two rounds in a row < 2 points flags a stalled design to him, does not stop work; fixed rubric between rounds; two graders only on the final round.
+3. Skip the uncommitted-changes check while a card is being worked on.
+4. Cards go into the repo; one short pointer message instead of multi-part sends.
+5. Trim queue.md to a short "order now" list, archive the rest (queue.md is not in this repo/session: owner of that file does it).
