@@ -18,3 +18,6 @@
 
 ## Nov 29 - redesign design reference
 Briefing final mockups (12 screens desktop+phone, generator gen2-v9.py.txt, render2.js.txt, grader-1/2.md round 9: 92 and 94): https://claude.ai/artifact/Sg4fkTFBijdzxJh6dt3hBy . Read with the Artifact tool (action read, path per file). Use instead of docs/redesign/briefing-v9/ paths in RD-BRIEFING.md, PE1.md, SC1.md. Colors, fonts, corners come from theme tokens; every figure from the engine.
+
+## Nov 29 - second grader slot (Austin: "Yes, add it")
+The grader lock, ledger and reports are per worktree (tools/lib.sh derives ROOT from the worktree that holds the tools), and the grader's test server listens on an ephemeral port (listen 0), so two graders in two worktrees already do not collide. Slot A = the main checkout, slot B = a second worktree of the same tree (tools/worktree.sh). Rules: one run per slot at a time; cite the run id AND the slot's worktree path; a result is valid only for that worktree's exact tree hash; copy the worktree's ledger line into the evidence in the hand-back. Machine has 4 CPUs/15 GB: if a timing-sensitive check fails while both slots run, rerun it alone (rule: never "flaky") and record the load.
