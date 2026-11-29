@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"666823cc"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"c1c49f34"}/*ENDSTAMP*/
 /* Manrope (SIL OFL 1.1, fonts/OFL.txt), latin subset, bundled offline */
 @font-face{font-family:Manrope;font-style:normal;font-weight:400;font-display:swap;src:local("Manrope Regular"),url(fonts/manrope-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Manrope;font-style:normal;font-weight:500;font-display:swap;src:local("Manrope Medium"),url(fonts/manrope-latin-500-normal.woff2) format("woff2")}
@@ -443,7 +443,9 @@ details[data-testid=model-notes][open]{padding-bottom:10px!important}
 .sfp .sfh{font-size:13px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.03em;margin:12px 0 2px}
 .sfp .sfl{align-items:flex-start;gap:10px;padding:8px 0;min-height:44px}.sfp .sfl b{flex:none;text-align:right;font-size:var(--fm)}.sfp .sfl .lb{flex:1 1 auto;min-width:0}.sfp .sfl b.bad{color:var(--bad)}.sfp .sfl b.ok{color:var(--ok)}
 .card.sfp,.card.sfp.warn,.card.sfp.bad,.card.sfp.ok{color:var(--ink)}.sfp .sfl b{color:var(--ink)}.sfp .sfl b.bad{color:var(--bad)}.sfp .sfl b.ok{color:var(--ok)}
-.sfp .sfwhy{font-weight:600;color:var(--ink);margin:4px 0 0;font-size:var(--fs)}.sfp.bad .sfwhy{color:var(--bad)}.sfp.warn .sfwhy{color:var(--warn)}
+.sfp .sfwhy{font-weight:600;color:var(--ink);margin:4px 0 0;font-size:var(--fs)}.sfp[data-vd=bad] .sfwhy,.sfp .vchip.bad{color:var(--bad)}.sfp[data-vd=warn] .sfwhy,.sfp .vchip.warn{color:var(--warn)}.sfp[data-vd=ok] .sfwhy,.sfp .vchip.ok{color:var(--ok)}
+/* BC1: the section carries no ok/warn/bad class (the global .warn colour tinted every label); only the verdict tag, the why line and the result figures are coloured */
+.sfp .sfl .lb{color:var(--ink)}.sfp .sfl .dh{color:var(--mut)}.sfp .sfl b{color:var(--ink)}.sfp .sfl b.bad{color:var(--bad)}.sfp .sfl b.ok{color:var(--ok)}
 .sfch{margin:4px 0 6px;padding-left:20px;font-size:var(--fs)}.sfch li{margin:5px 0}
 .ordlist{padding:0 14px 4px}.row.ord{padding-top:8px}
 .draghandle{flex:none;min-width:44px;min-height:44px;margin:-8px 0 -8px -8px;border:0;background:none;color:var(--mut);font-size:var(--fl);line-height:1;touch-action:pan-y;cursor:grab}
