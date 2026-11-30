@@ -41,6 +41,7 @@ if [ "${1:-}" = "__selftest" ]; then
   export GRADER_CMD='sleep 5'; bash "$TOOLS_DIR/claim.sh" release v4 --owner OTHER >/dev/null
   t 1 bash "$S" --owner T4 --slice logic --task d --timeout-sec 1
   grep -q '"verdict":"timeout"' "$T/agents/ledger/grader-runs.jsonl" && echo "ok   timeout verdict" || { echo "FAIL timeout"; fail=1; }
+  NODE_PATH="$(npm root -g 2>/dev/null)" node "$(cd "$(dirname "$S")" && pwd)/../../grader/grade-sharded.js" --self-test >"$T/o.txt" 2>&1 && echo "ok   sharded-full merge self-test (grade-sharded.js --self-test)" || { echo "FAIL sharded-full merge self-test"; cat "$T/o.txt"; fail=1; }
   rm -rf "$T"; [ $fail = 0 ] && echo "run-grader.sh self-test PASS (fake grader only; no node, no browser)" || { echo "run-grader.sh self-test FAIL"; exit 1; }; exit 0
 fi
 owner="" slice="" task="${TASK_ID:-default}" note="" waitsec=0 tmo="" maxs="${MAX_SLICES:-10}" maxf="${MAX_FULL:-2}"
@@ -91,6 +92,7 @@ SNAP="$LEDGER_DIR/tmp/$rid"; mkdir -p "$SNAP"; for f in report.md result.json; d
 [ -f "$GRADER_DIR/logic/report.md" ] && mkdir -p "$SNAP/logic" && cp "$GRADER_DIR/logic/report.md" "$SNAP/logic/report.md"
 touch "$SNAP/.marker"
 GCMD="${GRADER_CMD:-NODE_PATH=\$(npm root -g) node grade.js}"
+[ "$kind" = full ] && [ -z "${GRADER_CMD:-}" ] && GCMD="NODE_PATH=\$(npm root -g) node grade-sharded.js"   # full = independent sections on GRADER_WORKERS (default 2) parallel workers, merged identically (GRADER_WORKERS=1: sequential grade.js)
 echo ">> running $slice (timeout ${tmo}s); log: $RUND/output.log"
 ( cd "$GRADER_DIR" && env $envs timeout "$tmo" bash -c "$GCMD" ) > "$RUND/output.log" 2>&1; ec=$?
 t1=$(now); h1="$(v4_hash)"
