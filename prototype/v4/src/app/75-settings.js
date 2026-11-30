@@ -193,6 +193,10 @@
       .join(
         '',
       )}</div><p class="note" data-testid="unit-help">${isToday() ? 'Every figure at the end of the plan is divided by the cost increase of those years, so it reads in what money buys today; the future-dollar amount is shown smaller.' : "Every figure at the end of the plan is shown in the dollars of that year (rents, values and costs have grown). Today's-dollar amounts are shown smaller."} Prices of planned assets are today's prices; nothing is inflated.</p></section>
+    <div class="sec">Display</div><section class="card" data-testid="theme-card"><div class="swgrid" role="radiogroup" aria-label="Theme">${THEMES.map(
+      ([k, l, m]) =>
+        `<button type="button" role="radio" class="sw thp-${k}${themeNow() === k ? ' on' : ''}" data-theme-pick="${k}" aria-checked="${themeNow() === k}" data-testid="theme-${k}"><b>${l}</b><span class="n">$12,345</span><span class="dots"><i></i><i></i><i></i><i></i></span><small>${m === 'dark' ? 'Dark' : 'Light'}</small></button>`,
+    ).join('')}</div><p class="note">Looks only; no figure changes. Oxford is the default in light mode, Tech Noir in dark mode.</p></section>
     <div class="sec">Open the app on${infoBtn('openon')}</div><section class="card" data-testid="openon-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Open the app on">${[
       ['planned', 'Planned'],
       ['real', 'Real'],

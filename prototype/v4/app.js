@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'666823cc'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'1e7c1055'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -854,6 +854,31 @@
     UI.unit = 'today'; /* Show figures in: today's dollars (default) or future dollars */
   if (UI.finView !== 'real') UI.finView = 'plan'; /* Finances: Planned (default) or Real (owned assets only) */
   const isToday = () => UI.unit !== 'future';
+  const THEMES = [
+    ['oxford', 'Oxford', 'light'],
+    ['clay', 'Clay', 'light'],
+    ['cottagecore', 'Cottagecore', 'light'],
+    ['technoir', 'Tech Noir', 'dark'],
+    ['darkacademia', 'Dark Academia', 'dark'],
+    ['ember', 'Ember', 'dark'],
+  ]; /* TH1: six themes; UI.theme '' = follow the system (Oxford light, Tech Noir dark) */
+  if (!UI.theme)
+    try {
+      UI.theme = localStorage.getItem('rep-theme') || '';
+    } catch (e) {}
+  if (!THEMES.some((t) => t[0] === UI.theme)) UI.theme = '';
+  const applyTheme = () => {
+    const el = document.documentElement;
+    if (UI.theme) el.setAttribute('data-theme', UI.theme);
+    else el.removeAttribute('data-theme');
+    try {
+      if (UI.theme) localStorage.setItem('rep-theme', UI.theme);
+      else localStorage.removeItem('rep-theme');
+    } catch (e) {} /* the inline script in the page head reads this key for the first paint, so there is no flash */
+  };
+  const themeNow = () =>
+    UI.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'technoir' : 'oxford');
+  applyTheme();
   const PLAN = (s) =>
     E.planIn(
       s,
@@ -925,6 +950,7 @@
       walPut = 0;
     try {
       IDBMETA.moneyView = UI.unit === 'future' ? 'future' : 'today';
+      IDBMETA.theme = themeNow();
       IDBMETA.walT = WALT;
       p = RepData.toV22(S, { meta: IDBMETA, id: 'current' });
       walPut = WALT;
@@ -3713,6 +3739,10 @@
       .join(
         '',
       )}</div><p class="note" data-testid="unit-help">${isToday() ? 'Every figure at the end of the plan is divided by the cost increase of those years, so it reads in what money buys today; the future-dollar amount is shown smaller.' : "Every figure at the end of the plan is shown in the dollars of that year (rents, values and costs have grown). Today's-dollar amounts are shown smaller."} Prices of planned assets are today's prices; nothing is inflated.</p></section>
+    <div class="sec">Display</div><section class="card" data-testid="theme-card"><div class="swgrid" role="radiogroup" aria-label="Theme">${THEMES.map(
+      ([k, l, m]) =>
+        `<button type="button" role="radio" class="sw thp-${k}${themeNow() === k ? ' on' : ''}" data-theme-pick="${k}" aria-checked="${themeNow() === k}" data-testid="theme-${k}"><b>${l}</b><span class="n">$12,345</span><span class="dots"><i></i><i></i><i></i><i></i></span><small>${m === 'dark' ? 'Dark' : 'Light'}</small></button>`,
+    ).join('')}</div><p class="note">Looks only; no figure changes. Oxford is the default in light mode, Tech Noir in dark mode.</p></section>
     <div class="sec">Open the app on${infoBtn('openon')}</div><section class="card" data-testid="openon-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Open the app on">${[
       ['planned', 'Planned'],
       ['real', 'Real'],
@@ -5415,6 +5445,14 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     const pg = t.closest('[data-page]');
     if (pg) {
       showPage(pg.dataset.page);
+      return;
+    }
+    const thp = t.closest('[data-theme-pick]');
+    if (thp) {
+      UI.theme = thp.dataset.themePick;
+      applyTheme();
+      save();
+      render();
       return;
     }
     const un = t.closest('[data-unit]');

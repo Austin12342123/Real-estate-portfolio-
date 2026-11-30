@@ -39,6 +39,14 @@
       showPage(pg.dataset.page);
       return;
     }
+    const thp = t.closest('[data-theme-pick]');
+    if (thp) {
+      UI.theme = thp.dataset.themePick;
+      applyTheme();
+      save();
+      render();
+      return;
+    }
     const un = t.closest('[data-unit]');
     if (un) {
       UI.unit = un.dataset.unit === 'future' ? 'future' : 'today';

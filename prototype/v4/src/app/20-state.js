@@ -227,6 +227,31 @@
     UI.unit = 'today'; /* Show figures in: today's dollars (default) or future dollars */
   if (UI.finView !== 'real') UI.finView = 'plan'; /* Finances: Planned (default) or Real (owned assets only) */
   const isToday = () => UI.unit !== 'future';
+  const THEMES = [
+    ['oxford', 'Oxford', 'light'],
+    ['clay', 'Clay', 'light'],
+    ['cottagecore', 'Cottagecore', 'light'],
+    ['technoir', 'Tech Noir', 'dark'],
+    ['darkacademia', 'Dark Academia', 'dark'],
+    ['ember', 'Ember', 'dark'],
+  ]; /* TH1: six themes; UI.theme '' = follow the system (Oxford light, Tech Noir dark) */
+  if (!UI.theme)
+    try {
+      UI.theme = localStorage.getItem('rep-theme') || '';
+    } catch (e) {}
+  if (!THEMES.some((t) => t[0] === UI.theme)) UI.theme = '';
+  const applyTheme = () => {
+    const el = document.documentElement;
+    if (UI.theme) el.setAttribute('data-theme', UI.theme);
+    else el.removeAttribute('data-theme');
+    try {
+      if (UI.theme) localStorage.setItem('rep-theme', UI.theme);
+      else localStorage.removeItem('rep-theme');
+    } catch (e) {} /* the inline script in the page head reads this key for the first paint, so there is no flash */
+  };
+  const themeNow = () =>
+    UI.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'technoir' : 'oxford');
+  applyTheme();
   const PLAN = (s) =>
     E.planIn(
       s,
@@ -298,6 +323,7 @@
       walPut = 0;
     try {
       IDBMETA.moneyView = UI.unit === 'future' ? 'future' : 'today';
+      IDBMETA.theme = themeNow();
       IDBMETA.walT = WALT;
       p = RepData.toV22(S, { meta: IDBMETA, id: 'current' });
       walPut = WALT;
