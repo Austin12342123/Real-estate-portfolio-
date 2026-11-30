@@ -472,7 +472,9 @@
           ? '#house-' + p.slice(2)
           : p.startsWith('import/')
             ? '#import-' + p.slice(7)
-            : p === 'add'
+            : ACCT.on && (p === 'account' || p === 'notices' || p === 'owner')
+              ? '#' + p
+              : p === 'add'
               ? '#add'
               : p === 'finances'
                 ? '#finances'
@@ -487,8 +489,10 @@
         ? 'h/' + h.slice(6)
         : h.startsWith('import-')
           ? 'import/' + h.slice(7)
-          : h === 'add'
-            ? 'add'
+          : ACCT.on && (h === 'account' || h === 'notices' || h === 'owner')
+            ? h
+            : h === 'add'
+              ? 'add'
             : h === 'finances'
               ? 'finances'
               : h === 'order'

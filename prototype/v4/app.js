@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'666823cc'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'6cff6d75'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -187,7 +187,12 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RepData = Object.assign(root.RepData || {}, api);
 })(typeof self !== 'undefined' ? self : this, function (SCH) {
-  const DB_NAME = 'rep-v4-store', DB_VER = 1, SAFE_KEEP = 3, LOCK_NAME = 'rep-v4-writer', CHAN_NAME = 'rep-v4-store';
+  const DB_NAME = 'rep-v4-store', DB_VER = 1, SAFE_KEEP = 3, LOCK_BASE = 'rep-v4-writer', CHAN_BASE = 'rep-v4-store';
+  /* ACC1a: with a signed-in account every store, lock and channel name gets the account id, so each account has its own IndexedDB database. With no account
+     (guest, gate off) ACCT is '' and every name is exactly what it was. */
+  let ACCT = '';
+  const setAccount = (uid) => { ACCT = uid ? String(uid) : ''; };
+  const suffix = () => (ACCT ? '-' + ACCT : '');
   /* the only reasons a safety copy may be taken (a reason must start with one of these) */
   const MAJOR = ['data migration', 'backup import', 'restore', 'csv import', 'delete asset', 'delete entity'];
   const isMajor = (r) => typeof r === 'string' && MAJOR.some((m) => r.indexOf(m) === 0);
@@ -200,7 +205,7 @@
     const locks = o.locks !== undefined ? o.locks : typeof navigator !== 'undefined' && navigator.locks ? navigator.locks : null;
     const BC = o.BroadcastChannel !== undefined ? o.BroadcastChannel : typeof BroadcastChannel !== 'undefined' ? BroadcastChannel : null;
     const now = o.now || (() => Date.now());
-    const name = o.name || DB_NAME;
+    const name = o.name || DB_NAME + suffix(), LOCK_NAME = LOCK_BASE + suffix(), CHAN_NAME = CHAN_BASE + suffix();
     let db = null, rev = null, isWriter = !locks, needsReload = false, chan = null, releaseLock = null, listeners = [];
     const st = {
       get rev() { return rev; },
@@ -353,7 +358,31 @@
     }
     return st;
   }
-  return { createStore, MAJOR, isMajor, SAFE_KEEP, DB_NAME };
+  /* CLAIM (ACC1a): copy the device's existing (legacy, unprefixed) IndexedDB portfolio into the account's own database. The legacy database is only READ
+     (plus one 'claimedBy' marker in its kv); it is never changed or emptied. Verifies the asset count and hash. Never overwrites a portfolio the account already holds. */
+  async function claimStore(o) {
+    const uid = String(o.uid || ''), idb = o.indexedDB || (typeof indexedDB !== 'undefined' ? indexedDB : null);
+    if (!uid || !idb) return { ok: false, error: 'no account or no IndexedDB' };
+    const src = createStore({ indexedDB: idb, name: DB_NAME, locks: null, BroadcastChannel: null }), dst = createStore({ indexedDB: idb, name: DB_NAME + '-' + uid, locks: null, BroadcastChannel: null });
+    try {
+      await src.open(); await dst.open();
+      const cur = await src.load(), have = await dst.load();
+      if (have) return { ok: true, already: true, assets: SCH.countAssets(have.portfolio) };
+      if (!cur) return { ok: true, empty: true, assets: 0 };
+      const saved = await src.getSaved(), snaps = await src.snapshots();
+      const tx = dst._db().transaction(['portfolio', 'saved', 'snapshots', 'kv'], 'readwrite');
+      tx.objectStore('portfolio').put({ id: 'current', rev: 1, hash: cur.hash, savedAt: Date.now(), data: cur.portfolio });
+      saved.forEach((x) => tx.objectStore('saved').put(x));
+      snaps.slice().reverse().forEach((x) => { const y = Object.assign({}, x); delete y.seq; tx.objectStore('snapshots').add(y); });
+      tx.objectStore('kv').put({ key: 'claimedFrom', value: { legacy: DB_NAME, at: Date.now() } });
+      await done(tx);
+      const back = await dst.load(), n = SCH.countAssets(cur.portfolio);
+      if (!back || SCH.countAssets(back.portfolio) !== n || SCH.hashOf(back.portfolio) !== SCH.hashOf(cur.portfolio)) return { ok: false, error: 'claimed copy does not match' };
+      await src.kvSet('claimedBy', uid);
+      return { ok: true, assets: n };
+    } finally { src.close(); dst.close(); }
+  }
+  return { createStore, MAJOR, isMajor, SAFE_KEEP, DB_NAME, setAccount, claimStore };
 });
 /* localStorage -> IndexedDB migration (card B1). copy, verify (asset count + hash), then flag; roll back on any mismatch.
    The old localStorage keys are NEVER written or removed here (they stay as the user's untouched fallback).
@@ -452,6 +481,320 @@
   }
   return { migrateFromLocalStorage, KEYS, FLAG };
 });
+/* Accounts client (card ACC1a). Browser global RepData.accounts, or require() in node.
+   EVERY network call goes through createClient({ url, anonKey, fetch }), so the app and the tests can point it at the real Supabase project or at the local
+   stand-in (prototype/accounts-standin/server.js). Nothing here knows a real address or key: they come from the config switch (window.REP_ACCOUNTS).
+   Pure helpers (password rules, sign-in freshness, storage prefix) have no I/O and are unit tested.
+   Plan: docs/accounts-plan.md sections 3 to 7 (branch claude/plan-docs). */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RepData = Object.assign(root.RepData || {}, { accounts: api });
+})(typeof self !== 'undefined' ? self : this, function () {
+  const FRESH_MS = 15 * 60 * 1000, /* Owner changes need a full sign-in in the last 15 minutes (owner_fresh) */
+    LOCK_MS = 15 * 60 * 1000, /* sign-in page again after 15 minutes in the background */
+    FULL_MS = 30 * 24 * 3600 * 1000, /* a full sign-in is needed again 30 days after the last one */
+    TRIES = 5, WAIT_MS = 60 * 1000, /* 5 wrong passwords, then 60 seconds */
+    PERMS = ['assets', 'settings', 'importExport', 'saved', 'learn'];
+  const COMMON = ['password1234', 'passwordpassword', '123456789012', 'qwertyuiopas', 'letmein12345', 'iloveyou1234', 'welcome12345', 'administrator', 'changeme1234'];
+
+  /* ---------- pure helpers ---------- */
+  const isGmail = (e) => /@(gmail|googlemail)\.com$/i.test(String(e || '').trim());
+  const emailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || '').trim());
+  /* '' when fine, else the sentence to show */
+  function passwordProblem(pw) {
+    pw = String(pw || '');
+    if (pw.length < 12) return 'Use 12 characters or more.';
+    if (COMMON.indexOf(pw.toLowerCase()) >= 0 || /^(.)\1+$/.test(pw)) return 'That password is too common. Pick another.';
+    return '';
+  }
+  /* a full sign-in is password or Google; an emailed temporary-password session ('otp', 'recovery', 'magiclink') is not */
+  const fullSignin = (s) => !!(s && (s.method === 'password' || s.method === 'oauth'));
+  const ownerFresh = (s, now) => fullSignin(s) && now - (s.signedInAt || 0) <= FRESH_MS;
+  const needsFullSignin = (lastFull, now) => !lastFull || now - lastFull > FULL_MS;
+  const shouldLock = (hiddenSince, now) => hiddenSince != null && now - hiddenSince >= LOCK_MS;
+  /* wrong-password limiter: { n, until } in, { n, until } out */
+  const triesAfterFail = (t, now) => { const n = ((t && t.n) || 0) + 1; return n >= TRIES ? { n: 0, until: now + WAIT_MS } : { n, until: (t && t.until) || 0 }; };
+  const cleanName = (n, role) => { n = String(n || '').trim().slice(0, 60); return role !== 'owner' && /\bowner\b/i.test(n) ? '' : n; };
+  const cleanPerms = (p) => { const o = {}; PERMS.forEach((k) => { o[k] = !p || p[k] !== false; }); return o; };
+  /* per-account storage: every key the app keeps (they all start with rep-v4) is kept under rep-<uid>: for that account only */
+  const prefixOf = (uid) => 'rep-' + uid + ':';
+  const isAppKey = (k) => typeof k === 'string' && k.indexOf('rep-v4') === 0;
+  /* a localStorage look-alike: app keys are read and written under the account's prefix; other keys pass through. The legacy (unprefixed) rep-v4* keys are never visible through it. */
+  function storageShim(ls, uid) {
+    const pre = prefixOf(uid), map = (k) => (isAppKey(k) ? pre + k : k);
+    const mine = () => { const o = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.indexOf(pre) === 0) o.push(k.slice(pre.length)); else if (k && !isAppKey(k) && k.indexOf('rep-') !== 0) o.push(k); } return o; };
+    return {
+      getItem: (k) => ls.getItem(map(k)), setItem: (k, v) => ls.setItem(map(k), v), removeItem: (k) => ls.removeItem(map(k)),
+      key: (i) => mine()[i] === undefined ? null : mine()[i], get length() { return mine().length; }, clear() { mine().forEach((k) => ls.removeItem(map(k))); },
+    };
+  }
+  /* the legacy keys on this device (what a first Owner sign-in offers to claim) */
+  const legacyKeys = (ls) => { const o = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (isAppKey(k)) o.push(k); } return o; };
+  const legacyAssets = (ls) => { try { const o = JSON.parse(ls.getItem('rep-v4')); return o && Array.isArray(o.houses) ? o.houses.length : 0; } catch (e) { return 0; } };
+  /* copy every legacy localStorage key into the account's namespace. Never touches the old keys. Returns { ok, copied } and verifies each value after writing. */
+  function claimLocalStorage(ls, uid) {
+    const pre = prefixOf(uid), keys = legacyKeys(ls);
+    if (ls.getItem(pre + '__claimed')) return { ok: true, copied: 0, already: true };
+    let n = 0;
+    for (const k of keys) {
+      if (ls.getItem(pre + k) !== null) continue; /* never overwrite what the account already holds */
+      const v = ls.getItem(k); ls.setItem(pre + k, v);
+      if (ls.getItem(pre + k) !== v) return { ok: false, error: 'verify failed for ' + k };
+      n++;
+    }
+    ls.setItem(pre + '__claimed', String(Date.now()));
+    return { ok: true, copied: n };
+  }
+
+  /* ---------- passkeys (WebAuthn) behind feature detection. The browser prompts are NOT testable without a device. ---------- */
+  const b64 = (u8) => btoa(String.fromCharCode.apply(null, Array.from(u8)));
+  const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const passkey = {
+    async supported(w) {
+      w = w || (typeof window !== 'undefined' ? window : null);
+      try {
+        if (!w || !w.PublicKeyCredential || !w.crypto || !w.crypto.subtle) return false;
+        return !!(await w.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+      } catch (e) { return false; }
+    },
+    /* make a platform passkey and a vault key from its PRF output; seal the refresh token with it. Returns { ok, vault } or { ok:false, reason } */
+    async enrol(uid, name, refreshToken, w) {
+      w = w || window;
+      try {
+        const salt = w.crypto.getRandomValues(new Uint8Array(32));
+        const cred = await w.navigator.credentials.create({ publicKey: {
+          challenge: w.crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'Portfolio' }, user: { id: new TextEncoder().encode(uid), name: name || 'account', displayName: name || 'account' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+          extensions: { prf: { eval: { first: salt } } } } });
+        const ext = cred && cred.getClientExtensionResults && cred.getClientExtensionResults();
+        if (!ext || !ext.prf || !ext.prf.enabled) return { ok: false, reason: 'prf-unavailable' }; /* browser cannot give the key: password stays the default */
+        const key = await passkey._key(await passkey._prf(cred.rawId, salt, w), w), iv = w.crypto.getRandomValues(new Uint8Array(12));
+        const ct = await w.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(refreshToken));
+        return { ok: true, vault: { uid, credId: b64(new Uint8Array(cred.rawId)), salt: b64(salt), iv: b64(iv), ct: b64(new Uint8Array(ct)) } };
+      } catch (e) { return { ok: false, reason: (e && e.name) || 'error' }; }
+    },
+    async _prf(rawId, salt, w) {
+      const a = await w.navigator.credentials.get({ publicKey: { challenge: w.crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: rawId }], userVerification: 'required', extensions: { prf: { eval: { first: salt } } } } });
+      const r = a && a.getClientExtensionResults().prf; if (!r || !r.results || !r.results.first) throw new Error('no prf');
+      return r.results.first;
+    },
+    async _key(raw, w) { return w.crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']); },
+    /* ask for the passkey and decrypt the saved refresh token. { ok, refreshToken } | { ok:false } */
+    async unlock(vault, w) {
+      w = w || window;
+      try {
+        const key = await passkey._key(await passkey._prf(unb64(vault.credId), unb64(vault.salt), w), w);
+        const pt = await w.crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(vault.iv) }, key, unb64(vault.ct));
+        return { ok: true, refreshToken: new TextDecoder().decode(pt) };
+      } catch (e) { return { ok: false }; }
+    },
+  };
+
+  /* ---------- the client: the only place that touches the network ---------- */
+  function createClient(o) {
+    o = o || {};
+    const base = String(o.url || '').replace(/\/+$/, ''), key = o.anonKey || '', f = o.fetch || (typeof fetch !== 'undefined' ? fetch.bind(globalThis) : null), now = o.now || (() => Date.now());
+    let sess = null;
+    const call = async (path, opt) => {
+      opt = opt || {};
+      if (!f || !base) return { ok: false, status: 0, error: 'offline' };
+      const h = Object.assign({ apikey: key, 'Content-Type': 'application/json' }, opt.headers || {});
+      if (opt.auth !== false) h.Authorization = 'Bearer ' + ((sess && sess.access) || key);
+      try {
+        const r = await f(base + path, { method: opt.method || 'GET', headers: h, body: opt.body === undefined ? undefined : JSON.stringify(opt.body) });
+        let j = null; try { j = await r.json(); } catch (e) {}
+        return { ok: r.ok, status: r.status, data: j, error: r.ok ? null : (j && (j.msg || j.message || j.error_description || j.error)) || 'error ' + r.status };
+      } catch (e) { return { ok: false, status: 0, error: 'offline' }; }
+    };
+    const take = (d, method) => { if (!d || !d.access_token) return null; sess = { access: d.access_token, refresh: d.refresh_token, uid: d.user && d.user.id, email: d.user && d.user.email, method: method === 'refresh' && sess ? sess.method : method === 'refresh' ? 'password' : method, signedInAt: method === 'refresh' && sess ? sess.signedInAt : now() }; return sess; };
+    const c = {
+      get session() { return sess; },
+      get signedIn() { return !!sess; },
+      async reachable() { const r = await call('/auth/v1/health', { auth: false }); return r.status > 0; },
+      async signUp(name, email, pw) {
+        if (isGmail(email)) return { ok: false, message: 'For a Gmail address, tap Continue with Google.' };
+        if (!emailOk(email)) return { ok: false, message: 'Enter a valid email address.' };
+        const p = passwordProblem(pw); if (p) return { ok: false, message: p };
+        const r = await call('/auth/v1/signup', { method: 'POST', auth: false, body: { email: email.trim(), password: pw, data: { display_name: cleanName(name, 'member') } } });
+        if (!r.ok) return { ok: false, offline: r.status === 0, message: r.status === 0 ? 'No connection.' : "Couldn't create that account. If it's yours, sign in." };
+        if (!take(r.data, 'password')) return c.signIn(email, pw);
+        return { ok: true };
+      },
+      async signIn(email, pw) {
+        const r = await call('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email: String(email || '').trim(), password: pw } });
+        if (r.status === 0) return { ok: false, offline: true, message: 'No connection. Sign-in needs the internet (or a passkey saved on this device).' };
+        if (r.ok && take(r.data, 'password')) return { ok: true };
+        if (/^\d{8}$/.test(String(pw))) return c.verifyTemp(email, pw); /* an 8-digit entry may be the emailed temporary password */
+        return { ok: false, message: "That email and password don't match." };
+      },
+      async requestTemp(email) { if (isGmail(email)) return { ok: true, google: true }; await call('/auth/v1/recover', { method: 'POST', auth: false, body: { email: String(email || '').trim() } }); return { ok: true }; /* the same answer for unknown emails, 429 and failures */ },
+      async verifyTemp(email, code) {
+        const r = await call('/auth/v1/verify', { method: 'POST', auth: false, body: { type: 'recovery', email: String(email || '').trim(), token: code } });
+        if (r.ok && take(r.data, 'otp')) return { ok: true, mustSetPassword: true };
+        return { ok: false, message: "That email and password don't match." };
+      },
+      async setPassword(pw, email) {
+        const p = passwordProblem(pw); if (p) return { ok: false, message: p };
+        const r = await call('/auth/v1/user', { method: 'PUT', body: { password: pw } });
+        if (!r.ok) return { ok: false, message: 'Could not set the password. Try again.' };
+        sess = null; return c.signIn(email || (r.data && r.data.email), pw); /* sign in again with the new password; the code session is gone */
+      },
+      googleUrl(redirect) { return base + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(redirect || ''); },
+      /* a refresh token that came back from the passkey vault (resume) or from Google's redirect (adopt) */
+      async resume(rt) { sess = { access: null, refresh: rt, uid: null, method: 'refresh', signedInAt: 0 }; const r = await c.refresh(); if (!r.ok) sess = null; return r; },
+      async adopt(access, refresh) { sess = { access, refresh, uid: null, method: 'oauth', signedInAt: now() }; const r = await call('/auth/v1/user'); if (!r.ok || !r.data || !r.data.id) { sess = null; return { ok: false }; } sess.uid = r.data.id; sess.email = r.data.email; return { ok: true }; },
+      async refresh() { if (!sess) return { ok: false }; const r = await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: sess.refresh } }); if (r.ok && take(r.data, 'refresh')) return { ok: true }; sess = null; return { ok: false, suspended: r.status === 400 || r.status === 403 }; },
+      async signOut() { if (sess) await call('/auth/v1/logout', { method: 'POST' }); sess = null; },
+      /* the account row (never portfolio data) */
+      async me() { if (!sess) return null; const r = await call('/rest/v1/app_accounts?uid=eq.' + sess.uid + '&select=*'); return r.ok && r.data && r.data[0] ? r.data[0] : null; },
+      async renameMe(name) { if (String(name).trim() && !cleanName(name, 'member')) return { ok: false, message: "A name can't include the word Owner." }; const r = await call('/rest/v1/app_accounts?uid=eq.' + sess.uid, { method: 'PATCH', body: { display_name: cleanName(name, 'member') } }); return { ok: r.ok, message: r.error, confirm: r.status === 403 }; },
+      async deleteMe() { const r = await call('/functions/v1/delete-me', { method: 'POST', body: {} }); if (r.ok) sess = null; return { ok: r.ok, message: r.error, confirm: r.status === 403 }; },
+      /* Owner: every change needs a fresh full sign-in (the database checks too) */
+      fresh() { return ownerFresh(sess, now()); },
+      async listAccounts() { const r = await call('/rest/v1/app_accounts?select=*&order=created_at.desc'); return r.ok ? r.data : []; },
+      async accountEvents(uid) { const r = await call('/rest/v1/account_events?target_uid=eq.' + uid + '&order=at.desc'); return r.ok ? r.data : []; },
+      async setPerms(uid, perms) { if (!c.fresh()) return { ok: false, confirm: true }; const r = await call('/rest/v1/app_accounts?uid=eq.' + uid, { method: 'PATCH', body: { perms: cleanPerms(perms) } }); return { ok: r.ok, message: r.error, confirm: r.status === 403 }; },
+      async setRequireSetup(uid, v) { if (!c.fresh()) return { ok: false, confirm: true }; const r = await call('/rest/v1/app_accounts?uid=eq.' + uid, { method: 'PATCH', body: { require_setup: !!v } }); return { ok: r.ok, message: r.error, confirm: r.status === 403 }; },
+      async admin(action, uid) { if (!c.fresh()) return { ok: false, confirm: true }; const r = await call('/functions/v1/owner-admin', { method: 'POST', body: { action, uid } }); return { ok: r.ok, message: r.error, confirm: r.status === 403 }; }, /* suspend | restore | temp-password | remove */
+      async getSettings() { const r = await call('/rest/v1/app_settings?id=eq.1'); return r.ok && r.data && r.data[0] ? r.data[0] : null; },
+      async setSettings(p) { if (!c.fresh()) return { ok: false, confirm: true }; const r = await call('/rest/v1/app_settings?id=eq.1', { method: 'PATCH', body: p }); return { ok: r.ok, message: r.error, confirm: r.status === 403 }; },
+      /* notices (inside the app only; never emailed) */
+      async notices() { const r = await call('/rest/v1/notices?select=*&order=created_at.desc'); const rd = await call('/rest/v1/notice_reads?select=*'); const seen = {}; (rd.ok ? rd.data : []).forEach((x) => { seen[x.notice_id] = 1; }); return r.ok ? r.data.map((n) => Object.assign({}, n, { read: !!seen[n.id] })) : []; },
+      async markRead(id) { const r = await call('/rest/v1/notice_reads', { method: 'POST', body: { notice_id: id } }); return { ok: r.ok || r.status === 409 }; },
+      async sendNotice(n) {
+        if (!c.fresh()) return { ok: false, confirm: true };
+        const title = String(n.title || '').trim(), body = String(n.body || '').trim();
+        if (!title || title.length > 80) return { ok: false, message: 'Give it a title of up to 80 characters.' };
+        if (!body || body.length > 2000) return { ok: false, message: 'Write a message of up to 2,000 characters.' };
+        const some = Array.isArray(n.to) && n.to.length > 0, r = await call('/rest/v1/notices', { method: 'POST', headers: { Prefer: 'return=representation' }, body: { title, body, audience: some ? 'some' : 'all' } });
+        if (!r.ok) return { ok: false, message: r.error, confirm: r.status === 403 };
+        const id = (Array.isArray(r.data) ? r.data[0] : r.data).id;
+        if (some) { const q = await call('/rest/v1/notice_recipients', { method: 'POST', body: n.to.map((uid) => ({ notice_id: id, uid })) }); if (!q.ok) return { ok: false, message: q.error, confirm: q.status === 403 }; }
+        return { ok: true, id };
+      },
+      async takeBack(id) { if (!c.fresh()) return { ok: false, confirm: true }; const r = await call('/rest/v1/notices?id=eq.' + id, { method: 'DELETE' }); return { ok: r.ok, confirm: r.status === 403 }; },
+      async readCounts() { const r = await call('/rest/v1/notice_reads?select=notice_id'); const o = {}; (r.ok ? r.data : []).forEach((x) => { o[x.notice_id] = (o[x.notice_id] || 0) + 1; }); return o; },
+    };
+    return c;
+  }
+  return { createClient, passkey, isGmail, emailOk, passwordProblem, fullSignin, ownerFresh, needsFullSignin, shouldLock, triesAfterFail, cleanName, cleanPerms, prefixOf, isAppKey, storageShim, legacyKeys, legacyAssets, claimLocalStorage, FRESH_MS, LOCK_MS, FULL_MS, PERMS };
+});
+  /* ---------- ACC1a: the sign-in gate (runs BEFORE any portfolio is read, so before the diagnostics, the state and the hash routing below).
+     OFF by default: window.REP_ACCOUNTS.enabled must be true (a config switch; nothing sets it in a normal build), so with no account the app starts
+     exactly as before, with no extra await. With it on, the gate shows inline screens (no modals) in #app and the rest of the app starts only after a
+     full sign-in; then localStorage and IndexedDB are namespaced to that account (data/accounts.js, data/store.js) and the Owner may claim the
+     device's existing portfolio (copied, verified, the old keys untouched). All network calls go through RepData.accounts.createClient. ---------- */
+  const ACFG = (typeof window !== 'undefined' && window.REP_ACCOUNTS) || {};
+  const ACCT = { on: ACFG.enabled === true, cfg: ACFG, client: null, acc: null, lastFull: 0, notices: [], note: '', ui: {} };
+  const AC = RepData.accounts;
+  const aEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const VAULT = 'rep-acct-vault'; /* not a rep-v4 key, so the account namespace never hides it */
+  const rawLS = typeof localStorage !== 'undefined' ? localStorage : null; /* the real localStorage (the app sees a namespaced one after sign-in) */
+  const vaultGet = () => { try { return JSON.parse(rawLS.getItem(VAULT)); } catch (e) { return null; } };
+  const gateScreen = (st) => {
+    const E1 = st.err ? `<div class="warnbox" role="alert" data-testid="gate-err">${aEsc(st.err)}</div>` : '';
+    const priv = '<p class="note" data-testid="gate-privacy">Your portfolio stays on this device. Never sold. No emails or texts, except a temporary password you ask for.</p>';
+    const head = '<h1 class="gtitle">Portfolio</h1>';
+    const inp = (id, t, l, ac) => `<label class="gl" for="${id}">${l}</label><input id="${id}" type="${t}" autocomplete="${ac || 'off'}" data-testid="${id}">`;
+    const g = ACFG.google ? '<button class="btn plain" data-ag="google" data-testid="gate-google">Continue with Google</button>' : '';
+    if (st.s === 'create') return `<div class="gate card" data-testid="gate">${head}<h2>Create an account</h2>${E1}${inp('g-name', 'text', 'Name', 'name')}${inp('g-email', 'email', 'Email', 'email')}${inp('g-pw', 'password', 'Password (12 or more characters)', 'new-password')}<button class="btn" data-ag="create" data-testid="gate-create">Create account</button>${g}<button class="btn plain" data-ag="to-signin">I have an account</button>${priv}</div>`;
+    if (st.s === 'forgot') return `<div class="gate card" data-testid="gate">${head}<h2>Forgot password?</h2>${E1}${inp('g-email', 'email', 'Email', 'email')}<button class="btn" data-ag="forgot-send" data-testid="gate-forgot-send">Email me a temporary password</button><button class="btn plain" data-ag="to-signin">Back</button></div>`;
+    if (st.s === 'temp') return `<div class="gate card" data-testid="gate">${head}<h2>Temporary password</h2><p class="note" data-testid="gate-forgot-note">${st.google ? 'Use Continue with Google for a Gmail address.' : "If there's an account with a password for that email, a temporary password is on its way. It works once, for 15 minutes."}</p>${E1}${inp('g-email', 'email', 'Email', 'email')}${inp('g-code', 'text', 'Temporary password (8 digits)', 'one-time-code')}<button class="btn" data-ag="temp-go" data-testid="gate-temp-go">Continue</button><button class="btn plain" data-ag="to-signin">Back</button></div>`;
+    if (st.s === 'newpw') return `<div class="gate card" data-testid="gate">${head}<h2>Set a new password</h2>${E1}${inp('g-pw', 'password', 'New password (12 or more characters)', 'new-password')}${inp('g-pw2', 'password', 'Type it again', 'new-password')}<button class="btn" data-ag="newpw-go" data-testid="gate-newpw-go">Save and sign in</button></div>`;
+    if (st.s === 'blocked') return `<div class="gate card" data-testid="gate">${head}<h2>This account is suspended</h2><p class="note">Ask the app's owner. Nothing on this device was changed.</p><button class="btn plain" data-ag="to-signin">Back</button></div>`;
+    if (st.s === 'claim') return `<div class="gate card" data-testid="gate-claim">${head}<h2>Make this portfolio yours?</h2><p>This device has a portfolio (${st.n} asset${st.n === 1 ? '' : 's'}). It is copied into your account, checked, and the original stays untouched here.</p>${E1}<a class="btn plain" download="portfolio-before-claim.json" href="data:application/json;charset=utf-8,${encodeURIComponent(st.backup || '')}" data-testid="gate-claim-backup">Save a backup file first</a><button class="btn" data-ag="claim-yes" data-testid="gate-claim-yes">Make it mine</button><button class="btn plain" data-ag="claim-no" data-testid="gate-claim-no">Not now</button></div>`;
+    if (st.s === 'passkey') return `<div class="gate card" data-testid="gate-passkey-offer">${head}<h2>Sign in with a passkey next time?</h2><p class="note">A passkey uses this device's own lock (Face ID, Touch ID, Windows Hello or the device PIN).</p>${E1}<button class="btn" data-ag="pk-yes" data-testid="gate-pk-yes">Use a passkey</button><button class="btn plain" data-ag="pk-no" data-testid="gate-pk-no">Not now</button></div>`;
+    const pk = st.vault ? `<button class="btn" data-ag="pk-go" data-testid="gate-pk-go">Continue with passkey</button><p class="note">Or use your password below.</p>` : '';
+    const off = st.offline ? '<div class="warnbox" data-testid="gate-offline">Offline: sign-in needs the internet, or a passkey saved on this device.</div>' : '';
+    return `<div class="gate card" data-testid="gate">${head}<h2>${st.vault ? 'Welcome back' : 'Sign in'}</h2>${E1}${off}${pk}${inp('g-email', 'email', 'Email', 'email')}${inp('g-pw', 'password', 'Password', 'current-password')}<button class="btn" data-ag="signin" data-testid="gate-signin">Sign in</button>${g}<button class="btn plain" data-ag="to-forgot" data-testid="gate-forgot">Forgot password?</button><button class="btn plain" data-ag="to-create" data-testid="gate-to-create">Create an account</button>${priv}</div>`;
+  };
+  async function acctGate() {
+    const root = document.getElementById('app');
+    const client = (ACCT.client = AC.createClient({ url: ACFG.url, anonKey: ACFG.anonKey, fetch: ACFG.fetch }));
+    const st = { s: 'signin', err: '', vault: null, offline: false };
+    if (ACFG.passkey !== false && vaultGet() && (await AC.passkey.supported())) st.vault = vaultGet();
+    let tries = { n: 0, until: 0 }, pending = null;
+    const draw = () => { root.innerHTML = gateScreen(st); const f = root.querySelector('input'); if (f && !st.keep) f.focus(); };
+    const val = (id) => { const e = root.querySelector('#' + id); return e ? e.value : ''; };
+    /* after a full sign-in: read the account row, refuse suspended accounts, namespace the storage, offer the claim, then let the app start */
+    const entered = async () => {
+      const me = await client.me();
+      if (!me) { st.s = 'signin'; st.err = 'Could not read your account. Try again.'; await client.signOut(); return draw(); }
+      if (me.status !== 'active') { await client.signOut(); st.s = 'blocked'; return draw(); }
+      ACCT.acc = me; ACCT.lastFull = Date.now();
+      const sh = AC.storageShim(rawLS, me.uid);
+      Object.defineProperty(window, 'localStorage', { configurable: true, get: () => sh });
+      RepData.setAccount(me.uid);
+      const legacy = AC.legacyAssets(rawLS);
+      let idbN = 0;
+      try { idbN = await legacyIdbAssets(); } catch (e) {}
+      if (me.role === 'owner' && (legacy || idbN) && !rawLS.getItem(AC.prefixOf(me.uid) + '__claimed') && !rawLS.getItem(AC.prefixOf(me.uid) + '__declined')) {
+        const bk = {}; AC.legacyKeys(rawLS).forEach((k) => { bk[k] = rawLS.getItem(k); });
+        st.s = 'claim'; st.n = Math.max(legacy, idbN); st.backup = JSON.stringify(bk); st.err = ''; return draw();
+      }
+      return finishAfterClaim();
+    };
+    const legacyIdbAssets = async () => { /* read-only look at the legacy IndexedDB portfolio */
+      if (typeof indexedDB === 'undefined') return 0;
+      const s = RepData.createStore({ name: RepData.DB_NAME, locks: null, BroadcastChannel: null });
+      try { await s.open(); const r = await s.load(); return r ? RepData.countAssets(r.portfolio) : 0; } finally { s.close(); }
+    };
+    let done;
+    const finish = () => { ACCT.session = client.session; root.innerHTML = ''; root.removeEventListener('click', onClick); acctWatch(client); done(); };
+    const fail = (m) => { st.err = m; draw(); };
+    const onClick = async (e) => {
+      const b = e.target.closest('[data-ag]'); if (!b) return;
+      const a = b.dataset.ag; st.err = ''; st.keep = false;
+      if (a === 'to-signin') { st.s = 'signin'; return draw(); }
+      if (a === 'to-create') { st.s = 'create'; return draw(); }
+      if (a === 'to-forgot') { st.s = 'forgot'; return draw(); }
+      if (a === 'signin') {
+        if (Date.now() < tries.until) return fail('Too many tries. Wait a minute, then try again.');
+        const r = await client.signIn(val('g-email'), val('g-pw'));
+        if (r.offline) { st.offline = true; return fail(r.message); }
+        if (!r.ok) { tries = AC.triesAfterFail(tries, Date.now()); return fail(r.message); }
+        tries = { n: 0, until: 0 }; pending = val('g-email');
+        if (r.mustSetPassword) { st.s = 'newpw'; return draw(); }
+        return afterFull();
+      }
+      if (a === 'create') { const r = await client.signUp(val('g-name'), val('g-email'), val('g-pw')); if (!r.ok) return fail(r.message); return afterFull(); }
+      if (a === 'forgot-send') { const em = val('g-email'); const r = await client.requestTemp(em); pending = em; st.s = 'temp'; st.google = !!r.google; return draw(); }
+      if (a === 'temp-go') { pending = val('g-email'); const r = await client.verifyTemp(pending, val('g-code')); if (!r.ok) return fail(r.message); st.s = 'newpw'; return draw(); }
+      if (a === 'newpw-go') {
+        if (val('g-pw') !== val('g-pw2')) return fail('The two passwords are different.');
+        const r = await client.setPassword(val('g-pw'), pending); if (!r.ok) return fail(r.message); return afterFull();
+      }
+      if (a === 'claim-yes') {
+        const uid = ACCT.acc.uid, ls = AC.claimLocalStorage(rawLS, uid);
+        let ids = { ok: true }; try { ids = await RepData.claimStore({ uid }); } catch (x) { ids = { ok: false, error: String(x && x.message || x) }; }
+        if (!ls.ok || !ids.ok) return fail('Could not copy the portfolio (' + (ls.error || ids.error) + '). Nothing was changed; the original is still here.');
+        return finishAfterClaim();
+      }
+      if (a === 'claim-no') { try { rawLS.setItem(AC.prefixOf(ACCT.acc.uid) + '__declined', '1'); } catch (x) {} return finishAfterClaim(); }
+      if (a === 'pk-yes') { const r = await AC.passkey.enrol(ACCT.acc.uid, ACCT.acc.display_name, client.session.refresh); if (r.ok) { try { rawLS.setItem(VAULT, JSON.stringify(r.vault)); } catch (x) {} return finish(); } return fail("This browser can't keep a passkey here. Password stays your sign-in."); }
+      if (a === 'pk-no') return finish();
+      if (a === 'pk-go') { const r = await AC.passkey.unlock(st.vault); if (!r.ok) return fail('The passkey did not open. Use your password.'); const x = await client.resume(r.refreshToken); if (!x.ok) return fail('Sign in again with your password.'); return entered(); }
+      if (a === 'google') { window.location.href = client.googleUrl(location.origin + location.pathname); }
+    };
+    const finishAfterClaim = async () => { if (ACFG.passkey !== false && !st.vault && (await AC.passkey.supported())) { st.s = 'passkey'; st.err = ''; return draw(); } return finish(); };
+    const afterFull = () => entered();
+    root.addEventListener('click', onClick);
+    /* the Google redirect returns tokens in the address hash */
+    const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+    if (h.get('access_token') && h.get('refresh_token')) { const r = await client.adopt(h.get('access_token'), h.get('refresh_token')); history.replaceState(null, '', location.pathname + location.search); if (r.ok) { await new Promise((ok) => { done = ok; entered(); }); return; } }
+    draw();
+    await new Promise((ok) => { done = ok; });
+  }
+  /* sign back in after 15 minutes in the background: the in-memory sign-in is dropped and the page reloads onto the gate */
+  function acctWatch(client) {
+    let hid = null;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) hid = Date.now();
+      else { if (AC.shouldLock(hid, Date.now())) { client.signOut().catch(() => {}); location.reload(); } hid = null; }
+    });
+  }
+  if (ACCT.on) await acctGate();
   const E = window.Engine,
     KEY = 'rep-v4',
     UIKEY = 'rep-v4-ui',
@@ -1099,7 +1442,9 @@
           ? '#house-' + p.slice(2)
           : p.startsWith('import/')
             ? '#import-' + p.slice(7)
-            : p === 'add'
+            : ACCT.on && (p === 'account' || p === 'notices' || p === 'owner')
+              ? '#' + p
+              : p === 'add'
               ? '#add'
               : p === 'finances'
                 ? '#finances'
@@ -1114,8 +1459,10 @@
         ? 'h/' + h.slice(6)
         : h.startsWith('import-')
           ? 'import/' + h.slice(7)
-          : h === 'add'
-            ? 'add'
+          : ACCT.on && (h === 'account' || h === 'notices' || h === 'owner')
+            ? h
+            : h === 'add'
+              ? 'add'
             : h === 'finances'
               ? 'finances'
               : h === 'order'
@@ -3767,6 +4114,7 @@
       <p class="note">Loading one files your current plan in Saved first (as “Portfolio N (before …)”) and shows an Undo, so nothing is lost. The samples keep a few assets already bought, to show the Real page; your default plan starts with nothing bought. Every scenario is funded by the trust: an asset is bought when the pooled cash flow and borrowing room of the assets before it can pay for it. None of them needs outside money for the purchases.</p></section>`,
       true,
     )}
+    ${ACCT.on ? acctSettingsHtml() : ''}
     ${D ? lazySec('safety', 'Safety copies', safeList().length + (safeList().length === 1 ? ' copy' : ' copies'), safetyCard, true) : ''}
     ${D ? lazySec('report', 'Report a problem', 'copy a bug report', reportCard, true) : ''}`;
   }
@@ -3960,6 +4308,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
             ? addPage()
             : route.startsWith('import/')
               ? importPage(route.slice(7))
+              : ACCT.on && (route === 'account' || route === 'notices' || route === 'owner')
+                ? acctPage(route)
               : route === 'settings'
                 ? settings()
                 : route.startsWith('h/') && H(route.slice(2))
@@ -3997,6 +4347,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         .forEach((el) => el.classList.add('cur'));
     placeHint();
     placeInfo();
+    if (ACCT.on) acctDecorate();
     const cur = {};
     app.querySelectorAll('[data-k]').forEach((el) => {
       const k = el.dataset.k,
@@ -6481,6 +6832,127 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (e.target.closest && e.target.closest('.row[data-row]')) e.preventDefault();
   });
 
+  /* ---------- ACC1a: Account page (Sign-in, Backups, Accounts), Notices page and bell, Owner screen. All of it exists only while the gate is on (ACCT.on),
+     so a normal build shows none of it. Data comes from RepData.accounts (one client, one place for network calls). Notice and account text is escaped
+     and shown as plain text. ---------- */
+  const ACC_ROUTES = ['account', 'notices', 'owner'];
+  const isOwnerNow = () => !!(ACCT.acc && ACCT.acc.role === 'owner');
+  const acctTop = (t) => `<div class="top"><button class="ic" data-go="${t === 'Owner' ? 'account' : ''}" aria-label="Back">‹</button><h2>${t}</h2></div>`;
+  const unreadN = () => ACCT.notices.filter((n) => !n.read).length;
+  const acctBusy = {};
+  function acctRefresh(kind) {
+    if (!ACCT.on || !ACCT.client || acctBusy[kind]) return;
+    if (kind === 'notices' && !ACCT.force && Date.now() - (ACCT.nt || 0) < 30000) return; /* at most every 30 s unless the app just came back to the screen */
+    ACCT.force = false; if (kind === 'notices') ACCT.nt = Date.now();
+    acctBusy[kind] = true;
+    const c = ACCT.client;
+    const job = kind === 'notices' ? c.notices().then((l) => { ACCT.notices = l; })
+      : c.listAccounts().then(async (l) => { ACCT.ui.accts = l; ACCT.ui.settings = await c.getSettings(); ACCT.ui.sent = await c.notices(); ACCT.ui.counts = await c.readCounts(); ACCT.ui.events = ACCT.ui.sel ? await c.accountEvents(ACCT.ui.sel) : []; });
+    job.catch(() => {}).then(() => { acctBusy[kind] = false; ACCT.ui.loaded = ACCT.ui.loaded || {}; ACCT.ui.loaded[kind] = true; render(); });
+  }
+  /* the account page's Settings entries */
+  const acctSettingsHtml = () => !ACCT.on || !ACCT.acc ? '' : `<div class="sec">Account</div><section class="card" data-testid="acct-settings">
+    <button class="btn plain" data-go="account" data-testid="set-signin">Sign-in</button>
+    <button class="btn plain" data-go="account" data-testid="set-backups">Backups</button>
+    ${isOwnerNow() ? '<button class="btn plain" data-go="owner" data-testid="set-accounts">Accounts</button>' : ''}</section>`;
+  const confirmIt = (key, msg, yes) => (ACCT.ui.confirm === key ? `<div class="confirm" data-testid="acct-confirm"><p>${aEsc(msg)}</p><button class="btn danger" data-ac="${yes}" data-testid="acct-confirm-yes">Yes</button><button class="btn plain" data-ac="cancel">Cancel</button></div>` : '');
+  const freshBox = () => `<div class="warnbox" data-testid="acct-reauth">Confirm it's you: type your password to continue.<input id="a-reauth" type="password" autocomplete="current-password" data-testid="a-reauth"><button class="btn" data-ac="reauth" data-testid="acct-reauth-go">Confirm</button></div>`;
+  function acctPage(route) {
+    if (!ACCT.on || !ACCT.acc) return '';
+    const u = ACCT.ui, me = ACCT.acc;
+    if (route === 'notices') {
+      acctRefresh('notices');
+      const rows = ACCT.notices.map((n) => `<article class="card nrow ${n.read ? '' : 'unread'}" data-testid="notice" data-nid="${n.id}"><button class="btn plain" data-ac="read" data-id="${n.id}">${n.read ? '' : '<b>● </b>'}${aEsc(n.title)}</button>${u.open === n.id ? `<p data-testid="notice-body">${aEsc(n.body).replace(/\n/g, '<br>')}</p><p class="note">${aEsc(new Date(n.created_at).toLocaleDateString())}</p>` : ''}</article>`).join('');
+      return `${acctTop('Notices')}${rows || '<p class="note" data-testid="notices-empty">No notices.</p>'}`;
+    }
+    if (route === 'owner') {
+      if (!isOwnerNow()) return `${acctTop('Owner')}<p class="note">Only the app's owner can open this.</p>`;
+      if (!(u.loaded && u.loaded.owner)) acctRefresh('owner');
+      const q = (u.q || '').toLowerCase(), list = (u.accts || []).filter((a) => !q || (a.display_name + ' ' + a.email).toLowerCase().indexOf(q) >= 0);
+      const cards = list.map((a) => `<article class="card" data-testid="acct-card" data-uid="${a.uid}"><button class="btn plain" data-ac="sel" data-id="${a.uid}"><b>${aEsc(a.display_name || '(no name)')}</b> ${aEsc(a.email)} · ${a.provider === 'google' ? 'Google' : 'password'} · ${a.role === 'owner' ? 'Owner' : a.status}${Date.now() - new Date(a.created_at) < 6048e5 ? ' <span class="chip">New</span>' : ''}</button>
+        ${u.sel === a.uid ? acctDetail(a) : ''}</article>`).join('');
+      const people = (u.accts || []).filter((a) => a.uid !== me.uid);
+      const set = u.settings || {};
+      return `${acctTop('Owner')}<p class="note" data-testid="owner-privacy">Nobody, you included, can see another person's portfolio from here.</p>
+      ${u.fresh === false ? freshBox() : ''}${u.msg ? `<div class="warnbox" data-testid="owner-msg">${aEsc(u.msg)}</div>` : ''}
+      <input id="a-q" placeholder="Search accounts" value="${aEsc(u.q || '')}" data-testid="owner-search" autocomplete="off">${cards || '<p class="note">No accounts.</p>'}
+      <div class="sec">New accounts</div><section class="card"><button class="btn plain" data-ac="allow" data-testid="owner-allow">Allow new accounts: ${set.allow_new_accounts === false ? 'off' : 'on'}</button></section>
+      <div class="sec">Send a notice</div><section class="card" data-testid="notice-form">
+        <label class="gl" for="n-title">Title (up to 80 characters)</label><input id="n-title" maxlength="80" value="${aEsc(u.dt || '')}" data-testid="n-title" autocomplete="off">
+        <label class="gl" for="n-body">Message (up to 2,000 characters, plain text)</label><textarea id="n-body" rows="3" maxlength="2000" data-testid="n-body">${aEsc(u.db || '')}</textarea>
+        <div class="seg" role="radiogroup"><button type="button" role="radio" data-ac="aud-all" class="${u.aud === 'some' ? '' : 'on'}" aria-checked="${u.aud !== 'some'}" data-testid="n-all">Everyone</button><button type="button" role="radio" data-ac="aud-some" class="${u.aud === 'some' ? 'on' : ''}" aria-checked="${u.aud === 'some'}" data-testid="n-some">Choose people</button></div>
+        ${u.aud === 'some' ? people.map((a) => `<label class="chk"><input type="checkbox" data-pick="${a.uid}" ${(u.pick || []).indexOf(a.uid) >= 0 ? 'checked' : ''}> ${aEsc(a.display_name || '(no name)')} · ${aEsc(a.email)}</label>`).join('') : ''}
+        <button class="btn" data-ac="n-preview" data-testid="n-preview">Preview</button>
+        ${u.preview ? `<div class="card" data-testid="n-preview-card"><b>${aEsc(u.preview.title)}</b><p>${aEsc(u.preview.body)}</p><button class="btn" data-ac="n-send" data-testid="n-send">Send to ${u.preview.n} ${u.preview.n === 1 ? 'person' : 'people'}</button></div>` : ''}</section>
+      <div class="sec">Sent notices</div>${(u.sent || []).map((n) => `<article class="card" data-testid="sent-notice">${aEsc(n.title)} · read by ${(u.counts || {})[n.id] || 0}<button class="btn ghost" data-ac="takeback" data-id="${n.id}" data-testid="n-takeback">Take back</button></article>`).join('') || '<p class="note">None sent.</p>'}`;
+    }
+    /* account page: Sign-in, Backups, Accounts */
+    const claimable = !rawLS.getItem(AC.prefixOf(me.uid) + '__claimed') && AC.legacyAssets(rawLS);
+    return `${acctTop('Account')}<div class="sec">Sign-in</div><section class="card" data-testid="acct-signin"><p>Signed in as <b>${aEsc(me.display_name || me.email)}</b> (${aEsc(me.email)}) · ${isOwnerNow() ? 'Owner' : 'Member'}.</p>
+      ${u.msg ? `<div class="warnbox">${aEsc(u.msg)}</div>` : ''}
+      <label class="gl" for="a-name">Your name</label><input id="a-name" value="${aEsc(me.display_name)}" data-testid="a-name" maxlength="60" autocomplete="off"><button class="btn plain" data-ac="rename" data-testid="a-rename">Save name</button>
+      ${ACCT.ui.pk === undefined ? '' : `<p class="note" data-testid="pk-state">${ACCT.ui.pk ? 'A passkey can be used on this device.' : 'Passkeys are not available in this browser.'}</p>`}
+      <button class="btn plain" data-ac="signout" data-testid="a-signout">Sign out</button>
+      <button class="btn ghost" data-ac="wipe-ask" data-testid="a-wipe">Sign out and remove my data from this device</button>${confirmIt('wipe', 'This removes this account\'s portfolio from this device (a backup file is offered first). It stays in any backup you saved.', 'wipe')}</section>
+      <div class="sec">Backups</div><section class="card" data-testid="acct-backups"><p class="note">Backup and restore are under Assumptions > Backup and restore. Your data is kept for this account only.</p>${claimable ? '<button class="btn plain" data-ac="claim-later" data-testid="a-claim">Make this device\'s old portfolio mine</button>' : ''}<button class="btn plain" data-go="settings">Open backup and restore</button></section>
+      ${isOwnerNow() ? '<div class="sec">Accounts</div><section class="card"><button class="btn plain" data-go="owner" data-testid="a-owner">Owner screen: accounts and notices</button></section>' : `<section class="card"><button class="btn ghost" data-ac="del-ask" data-testid="a-delete">Delete my account</button>${confirmIt('del', 'This deletes your sign-in and account online. Your data on this device is offered as a backup first.', 'del')}</section>`}`;
+  }
+  function acctDetail(a) {
+    const u = ACCT.ui, own = a.role === 'owner';
+    return `<div data-testid="acct-detail">${a.created_at ? `<p class="note">Joined ${aEsc(new Date(a.created_at).toLocaleDateString())}</p>` : ''}
+      ${own ? '' : AC.PERMS.map((k) => `<label class="chk"><input type="checkbox" data-perm="${k}" ${a.perms && a.perms[k] === false ? '' : 'checked'}> ${({ assets: 'Add and edit assets', settings: 'Edit Settings and Finances', importExport: 'Import and export', saved: 'Saved portfolios', learn: 'Learn' })[k]}</label>`).join('')}
+      ${own ? '' : `<button class="btn plain" data-ac="${a.status === 'active' ? 'suspend' : 'restore'}" data-id="${a.uid}" data-testid="acct-suspend">${a.status === 'active' ? 'Suspend' : 'Restore'}</button>
+      <button class="btn plain" data-ac="redo" data-id="${a.uid}">Ask to redo setup: ${a.require_setup ? 'on' : 'off'}</button>
+      ${a.provider === 'google' ? '' : `<button class="btn plain" data-ac="temp" data-id="${a.uid}" data-testid="acct-temp">Email a temporary password</button>`}
+      <button class="btn ghost" data-ac="remove-ask" data-id="${a.uid}" data-testid="acct-remove">Remove account</button>${confirmIt('rm', 'Remove ' + a.email + '? Their device data is theirs.', 'remove')}`}
+      <p class="note">History</p>${(u.events || []).slice(0, 8).map((e) => `<p class="note">${aEsc(new Date(e.at).toLocaleString())} · ${aEsc(e.action)}</p>`).join('') || '<p class="note">None.</p>'}</div>`;
+  }
+  /* the bell on the top bar (added after each draw; one per page) */
+  function acctDecorate() {
+    if (!ACCT.on || !ACCT.acc) return;
+    const mast = document.querySelector('#app .mast .hb');
+    if (mast && !mast.querySelector('[data-testid="bell"]')) { acctRefresh('notices'); mast.insertAdjacentHTML('afterbegin', `<button class="ic bell" data-go="notices" aria-label="Notices, ${unreadN()} unread" data-testid="bell">🔔<span class="badge" data-testid="bell-n">${unreadN() || ''}</span></button><button class="ic" data-go="account" aria-label="Account" data-testid="acct-btn">☺</button>`); }
+  }
+  const ownerDo = async (fn, okMsg) => { const r = await fn(); const u = ACCT.ui; if (r && r.confirm) { u.fresh = false; u.msg = ''; } else { u.fresh = true; u.msg = r && r.ok === false ? r.message || 'That did not work.' : okMsg || ''; } acctBusy.owner = false; await acctReload(); };
+  const acctReload = () => { acctBusy.owner = false; (ACCT.ui.loaded = ACCT.ui.loaded || {}).owner = false; acctRefresh('owner'); };
+  async function acctClick(e) {
+    const b = e.target.closest('[data-ac],[data-perm],[data-pick]'); if (!b || !ACCT.on) return;
+    const u = ACCT.ui, c = ACCT.client, id = b.dataset.id, a = b.dataset.ac;
+    if (b.dataset.perm) { const t = (u.accts || []).find((x) => x.uid === u.sel); if (t) { const p = Object.assign({}, t.perms); p[b.dataset.perm] = b.checked; return ownerDo(() => c.setPerms(t.uid, p)); } return; }
+    if (b.dataset.pick) { u.pick = (u.pick || []).filter((x) => x !== b.dataset.pick); if (b.checked) u.pick.push(b.dataset.pick); return; }
+    if (a === 'cancel') { u.confirm = null; return render(); }
+    if (a === 'read') { u.open = u.open === +id ? null : +id; const n = ACCT.notices.find((x) => x.id === +id); if (n && !n.read) { n.read = true; await c.markRead(n.id); } return render(); }
+    if (a === 'sel') { u.sel = u.sel === id ? null : id; u.confirm = null; return acctReload(); }
+    if (a === 'reauth') { const r = await c.signIn(ACCT.acc.email, (document.getElementById('a-reauth') || {}).value); u.fresh = r.ok ? true : false; u.msg = r.ok ? '' : "That password doesn't match."; return render(); }
+    if (a === 'suspend' || a === 'restore') return ownerDo(() => c.admin(a, id));
+    if (a === 'temp') return ownerDo(() => c.admin('temp-password', id));
+    if (a === 'redo') { const t = u.accts.find((x) => x.uid === id); return ownerDo(() => c.setRequireSetup(id, !t.require_setup)); }
+    if (a === 'remove-ask') { u.confirm = 'rm'; u.rmId = id; return render(); }
+    if (a === 'remove') { u.confirm = null; return ownerDo(() => c.admin('remove', u.rmId)); }
+    if (a === 'allow') return ownerDo(() => c.setSettings({ allow_new_accounts: !(u.settings && u.settings.allow_new_accounts !== false) }));
+    if (a === 'aud-all' || a === 'aud-some') { u.aud = a === 'aud-some' ? 'some' : 'all'; return render(); }
+    if (a === 'n-preview') {
+      const title = document.getElementById('n-title').value, body = document.getElementById('n-body').value; u.draft = { title, body };
+      const n = u.aud === 'some' ? (u.pick || []).length : (u.accts || []).length;
+      if (!title.trim() || !body.trim()) { u.msg = 'Write a title and a message first.'; u.preview = null; } else if (u.aud === 'some' && !n) { u.msg = 'Pick at least one person.'; u.preview = null; } else { u.msg = ''; u.preview = { title, body, n }; }
+      return render();
+    }
+    if (a === 'n-send') { const d = u.draft; return ownerDo(async () => { const r = await c.sendNotice({ title: d.title, body: d.body, to: u.aud === 'some' ? u.pick : null }); if (r.ok) { u.preview = null; u.dt = ''; u.db = ''; } return r; }, 'Sent.'); }
+    if (a === 'takeback') return ownerDo(() => c.takeBack(+id));
+    if (a === 'rename') { const r = await c.renameMe(document.getElementById('a-name').value); u.msg = r.ok ? 'Saved.' : 'Could not save the name.'; ACCT.acc = (await c.me()) || ACCT.acc; return render(); }
+    if (a === 'signout') { await c.signOut(); location.hash = ''; return location.reload(); }
+    if (a === 'wipe-ask') { u.confirm = 'wipe'; return render(); }
+    if (a === 'wipe') { try { const pre = AC.prefixOf(ACCT.acc.uid); const dead = []; for (let i = 0; i < rawLS.length; i++) { const k = rawLS.key(i); if (k && k.indexOf(pre) === 0) dead.push(k); } dead.forEach((k) => rawLS.removeItem(k)); try { indexedDB.deleteDatabase(RepData.DB_NAME + '-' + ACCT.acc.uid); } catch (x) {} } catch (x) {} await c.signOut(); location.hash = ''; return location.reload(); }
+    if (a === 'del-ask') { u.confirm = 'del'; return render(); }
+    if (a === 'del') { const r = await c.deleteMe(); if (!r.ok) { u.msg = 'Could not delete the account.'; u.confirm = null; return render(); } location.hash = ''; return location.reload(); }
+    if (a === 'claim-later') { const ls = AC.claimLocalStorage(rawLS, ACCT.acc.uid); u.msg = ls.ok ? 'Copied. Reload the app to use it.' : 'Could not copy: ' + ls.error; return render(); }
+  }
+  if (ACCT.on) {
+    document.getElementById('app').addEventListener('click', acctClick);
+    document.getElementById('app').addEventListener('input', (e) => { if (e.target.id === 'n-title') ACCT.ui.dt = e.target.value; if (e.target.id === 'n-body') ACCT.ui.db = e.target.value; if (e.target.id === 'a-q') { ACCT.ui.q = e.target.value; clearTimeout(ACCT.qt); ACCT.qt = setTimeout(() => { render(); const i = document.getElementById('a-q'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 150); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { ACCT.force = true; acctRefresh('notices'); } });
+    AC.passkey.supported().then((v) => { ACCT.ui.pk = v; });
+  }
   /* ---------- touch gestures: swipe right from the left edge = back; swipe down = close the keyboard ---------- */
   function swipeBack() {
     if (infoKey) {

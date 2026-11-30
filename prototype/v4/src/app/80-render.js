@@ -106,6 +106,8 @@
             ? addPage()
             : route.startsWith('import/')
               ? importPage(route.slice(7))
+              : ACCT.on && (route === 'account' || route === 'notices' || route === 'owner')
+                ? acctPage(route)
               : route === 'settings'
                 ? settings()
                 : route.startsWith('h/') && H(route.slice(2))
@@ -143,6 +145,7 @@
         .forEach((el) => el.classList.add('cur'));
     placeHint();
     placeInfo();
+    if (ACCT.on) acctDecorate();
     const cur = {};
     app.querySelectorAll('[data-k]').forEach((el) => {
       const k = el.dataset.k,

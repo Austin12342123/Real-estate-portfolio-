@@ -247,6 +247,7 @@
       <p class="note">Loading one files your current plan in Saved first (as “Portfolio N (before …)”) and shows an Undo, so nothing is lost. The samples keep a few assets already bought, to show the Real page; your default plan starts with nothing bought. Every scenario is funded by the trust: an asset is bought when the pooled cash flow and borrowing room of the assets before it can pay for it. None of them needs outside money for the purchases.</p></section>`,
       true,
     )}
+    ${ACCT.on ? acctSettingsHtml() : ''}
     ${D ? lazySec('safety', 'Safety copies', safeList().length + (safeList().length === 1 ? ' copy' : ' copies'), safetyCard, true) : ''}
     ${D ? lazySec('report', 'Report a problem', 'copy a bug report', reportCard, true) : ''}`;
   }

@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"666823cc"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"6cff6d75"}/*ENDSTAMP*/
 /* Manrope (SIL OFL 1.1, fonts/OFL.txt), latin subset, bundled offline */
 @font-face{font-family:Manrope;font-style:normal;font-weight:400;font-display:swap;src:local("Manrope Regular"),url(fonts/manrope-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Manrope;font-style:normal;font-weight:500;font-display:swap;src:local("Manrope Medium"),url(fonts/manrope-latin-500-normal.woff2) format("woff2")}
@@ -793,3 +793,11 @@ button,.row,.seg button,.chip,.info{touch-action:manipulation}
 .iw:focus-within,.card.lg .iw:focus-within{box-shadow:0 0 0 2px var(--acc);border-radius:var(--rm)}
 .tag{background:var(--field);border-color:transparent}
 /* end design system v9 */
+
+/* ACC1a sign-in gate, notices bell and account pages (theme tokens only) */
+.gate{max-width:420px;margin:var(--gxl) auto;padding:var(--gl);border:1px solid var(--line);border-radius:var(--rm);background:var(--card);color:var(--ink)}
+.gate .gtitle{font-size:var(--fl);margin:0 0 var(--gs)}.gate input,#app .nrow+input{width:100%}
+.gl{display:block;font-size:var(--fs);color:var(--mut);margin:var(--gm) 0 var(--gxs)}
+.chk{display:block;font-size:var(--fs);margin:var(--gs) 0}
+.bell{position:relative}.bell .badge{position:absolute;top:4px;right:2px;min-width:16px;border-radius:var(--rp);background:var(--bad);color:var(--card);font-size:var(--fxs);line-height:16px}.bell .badge:empty{display:none}
+.nrow.unread{border-left:3px solid var(--acc)}

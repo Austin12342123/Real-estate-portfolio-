@@ -13,7 +13,12 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RepData = Object.assign(root.RepData || {}, api);
 })(typeof self !== 'undefined' ? self : this, function (SCH) {
-  const DB_NAME = 'rep-v4-store', DB_VER = 1, SAFE_KEEP = 3, LOCK_NAME = 'rep-v4-writer', CHAN_NAME = 'rep-v4-store';
+  const DB_NAME = 'rep-v4-store', DB_VER = 1, SAFE_KEEP = 3, LOCK_BASE = 'rep-v4-writer', CHAN_BASE = 'rep-v4-store';
+  /* ACC1a: with a signed-in account every store, lock and channel name gets the account id, so each account has its own IndexedDB database. With no account
+     (guest, gate off) ACCT is '' and every name is exactly what it was. */
+  let ACCT = '';
+  const setAccount = (uid) => { ACCT = uid ? String(uid) : ''; };
+  const suffix = () => (ACCT ? '-' + ACCT : '');
   /* the only reasons a safety copy may be taken (a reason must start with one of these) */
   const MAJOR = ['data migration', 'backup import', 'restore', 'csv import', 'delete asset', 'delete entity'];
   const isMajor = (r) => typeof r === 'string' && MAJOR.some((m) => r.indexOf(m) === 0);
@@ -26,7 +31,7 @@
     const locks = o.locks !== undefined ? o.locks : typeof navigator !== 'undefined' && navigator.locks ? navigator.locks : null;
     const BC = o.BroadcastChannel !== undefined ? o.BroadcastChannel : typeof BroadcastChannel !== 'undefined' ? BroadcastChannel : null;
     const now = o.now || (() => Date.now());
-    const name = o.name || DB_NAME;
+    const name = o.name || DB_NAME + suffix(), LOCK_NAME = LOCK_BASE + suffix(), CHAN_NAME = CHAN_BASE + suffix();
     let db = null, rev = null, isWriter = !locks, needsReload = false, chan = null, releaseLock = null, listeners = [];
     const st = {
       get rev() { return rev; },
@@ -179,5 +184,29 @@
     }
     return st;
   }
-  return { createStore, MAJOR, isMajor, SAFE_KEEP, DB_NAME };
+  /* CLAIM (ACC1a): copy the device's existing (legacy, unprefixed) IndexedDB portfolio into the account's own database. The legacy database is only READ
+     (plus one 'claimedBy' marker in its kv); it is never changed or emptied. Verifies the asset count and hash. Never overwrites a portfolio the account already holds. */
+  async function claimStore(o) {
+    const uid = String(o.uid || ''), idb = o.indexedDB || (typeof indexedDB !== 'undefined' ? indexedDB : null);
+    if (!uid || !idb) return { ok: false, error: 'no account or no IndexedDB' };
+    const src = createStore({ indexedDB: idb, name: DB_NAME, locks: null, BroadcastChannel: null }), dst = createStore({ indexedDB: idb, name: DB_NAME + '-' + uid, locks: null, BroadcastChannel: null });
+    try {
+      await src.open(); await dst.open();
+      const cur = await src.load(), have = await dst.load();
+      if (have) return { ok: true, already: true, assets: SCH.countAssets(have.portfolio) };
+      if (!cur) return { ok: true, empty: true, assets: 0 };
+      const saved = await src.getSaved(), snaps = await src.snapshots();
+      const tx = dst._db().transaction(['portfolio', 'saved', 'snapshots', 'kv'], 'readwrite');
+      tx.objectStore('portfolio').put({ id: 'current', rev: 1, hash: cur.hash, savedAt: Date.now(), data: cur.portfolio });
+      saved.forEach((x) => tx.objectStore('saved').put(x));
+      snaps.slice().reverse().forEach((x) => { const y = Object.assign({}, x); delete y.seq; tx.objectStore('snapshots').add(y); });
+      tx.objectStore('kv').put({ key: 'claimedFrom', value: { legacy: DB_NAME, at: Date.now() } });
+      await done(tx);
+      const back = await dst.load(), n = SCH.countAssets(cur.portfolio);
+      if (!back || SCH.countAssets(back.portfolio) !== n || SCH.hashOf(back.portfolio) !== SCH.hashOf(cur.portfolio)) return { ok: false, error: 'claimed copy does not match' };
+      await src.kvSet('claimedBy', uid);
+      return { ok: true, assets: n };
+    } finally { src.close(); dst.close(); }
+  }
+  return { createStore, MAJOR, isMajor, SAFE_KEEP, DB_NAME, setAccount, claimStore };
 });
