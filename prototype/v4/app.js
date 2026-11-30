@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'d1061802'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'ca416416'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -625,6 +625,7 @@
     MIXED = true;
     logEv('heal', 'still mixed after one reload (' + why + '): not reloading again');
   }
+  const OPENKEYS = ['coll', 'open', 'addLoanOpen', 'addMore']; /* DC1: open/closed state: never saved, never restored */
   let S,
     UI = {
       unit: 'today',
@@ -849,6 +850,8 @@
   fixOrder(S);
   try {
     UI = Object.assign(UI, JSON.parse(localStorage.getItem(UIKEY)) || {});
+    OPENKEYS.forEach((k) => delete UI[k]);
+    UI.coll = { drivers: true }; /* DC1: open/closed state is never restored */
   } catch (e) {}
   if (UI.unit !== 'future')
     UI.unit = 'today'; /* Show figures in: today's dollars (default) or future dollars */
@@ -977,7 +980,10 @@
       }
     } catch (e) {}
     try {
-      localStorage.setItem(UIKEY, JSON.stringify(UI));
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
     } catch (e) {}
     if (IDBS.isWriter && !IDBS.needsReload) {
       try {
@@ -1028,7 +1034,10 @@
       }
       localStorage.setItem(KEY, js);
       LASTJS = js;
-      localStorage.setItem(UIKEY, JSON.stringify(UI));
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
       storageOK = true;
       RW.ok = localStorage.getItem(KEY) === js;
       RW.chars = js.length;
@@ -1556,7 +1565,7 @@
 
   const CDEF = {};
   const colSec = (id, title, sum, inner, defCollapsed) => {
-    CDEF[id] = !!defCollapsed;
+    CDEF[id] = true; /* DC1: every section starts collapsed (defCollapsed ignored) */
     const open = !(UI.coll[id] === undefined ? !!defCollapsed : UI.coll[id]);
     return `<div class="sec cs" data-coll="${id}" role="button" tabindex="0" aria-expanded="${open}"><span>${title}</span><span class="cx">${open ? 'Hide ▾' : esc(sum) + ' ▸'}</span></div>${open ? inner : ''}`;
   };
@@ -1749,9 +1758,9 @@
     }
     const cs = A.criteria,
       worst = cs.reduce((a2, x) => Math.max(a2, x.status === 'fail' ? 2 : x.status === 'caution' ? 1 : 0), 0),
-      open = !(UI.coll.score === undefined ? worst === 0 : UI.coll.score),
+      open = !(UI.coll.score === undefined ? true : UI.coll.score),
       nBad = cs.filter((x) => x.status !== 'ok').length;
-    const card = `<section class="card checks ${worst === 0 ? 'safe' : worst === 2 ? 'over' : 'caution'}" data-testid="scorecard" data-verdict="${A.verdict}"><div class="chkh"><h2 class="chkt">Can I buy this?${infoBtn('buyscore')}</h2><button type="button" class="chip link chkbtn" data-coll="score" aria-expanded="${open}" data-testid="scorecard-details">Details ${open ? '▾' : '▸'}</button></div>${A.verdict === 'yes' ? '<p class="chkok" data-testid="scorecard-ok">✓ Possible. Every test passes</p>' : `<p class="chkflag ${A.verdict === 'no' ? 'bad' : 'warn'}" data-testid="scorecard-flag">${A.verdict === 'no' ? 'Not possible' : 'Possible, tight'}: ${esc(vd.why || (A.top ? A.top.text : ''))}${nBad > 1 ? ' (' + nBad + ' to look at)' : ''}</p>`}${open ? `<div class="chklist" data-testid="scorecard-list">${cs.map((x) => `<div class="chk lv-${LVC[x.status]}" data-testid="sc-${x.id}" data-lvl="${LVC[x.status]}" data-status="${x.status}"><div class="ct"><b>${esc(x.label)}</b><span class="cv lv-${LVC[x.status]}">${esc(x.measured)}</span></div><small>${esc(x.how)}${x.limit ? ' · limit: ' + esc(x.limit) : ''}</small></div>`).join('')}</div>` : ''}</section>`;
+    const card = `<section class="card checks ${worst === 0 ? 'safe' : worst === 2 ? 'over' : 'caution'}" data-testid="scorecard" data-verdict="${A.verdict}"><div class="chkh"><h2 class="chkt">Can I buy this?${infoBtn('buyscore')}</h2><button type="button" class="chip link chkbtn" data-coll="score" aria-expanded="${open}" data-testid="scorecard-details">Details ${open ? '▾' : '▸'}</button></div>${A.verdict === 'yes' ? '<p class="chkok" data-testid="scorecard-ok">✓ You can afford this asset. Every test passes</p>' : `<p class="chkflag ${A.verdict === 'no' ? 'bad' : 'warn'}" data-testid="scorecard-flag">${A.verdict === 'no' ? 'Not affordable' : 'Tight'}: ${esc(vd.why || (A.top ? A.top.text : ''))}${nBad > 1 ? ' (' + nBad + ' to look at)' : ''}</p>`}${open ? `<div class="chklist" data-testid="scorecard-list">${cs.map((x) => `<div class="chk lv-${LVC[x.status]}" data-testid="sc-${x.id}" data-lvl="${LVC[x.status]}" data-status="${x.status}"><div class="ct"><b>${esc(x.label)}</b><span class="cv lv-${LVC[x.status]}">${esc(x.measured)}</span></div><small>${esc(x.how)}${x.limit ? ' · limit: ' + esc(x.limit) : ''}</small></div>`).join('')}</div>` : ''}</section>`;
     return panel + card;
   }
   /* the one-line math under a planned row: what it needs, what the pool has, and the month (full numbers are in the row's panel and on the asset page) */
@@ -2120,7 +2129,7 @@
       return `<div class="bk" data-testid="cat-breakdown"><h4>Monthly income and expenses <small>today</small></h4>${rows}</div>`;
     };
     const secOf = (id, title, list, tp, pre) => {
-      CDEF[id] = id === 'cat-house' || id === 'cat-owned-house' || empty ? false : true;
+      CDEF[id] = true; /* DC1 */
       const open = !(UI.coll[id] === undefined ? CDEF[id] : UI.coll[id]),
         tid = (pre || '') + (tp || 'sold'),
         lt = E.latestOf(list);
@@ -2314,10 +2323,11 @@
     );
     const chkWorst = Math.max(0, ...chkRows.map((x) => LV[x.lvl])),
       chkAll = chkWorst === 0,
-      chkCollapsed = UI.coll.checks === undefined ? chkAll : UI.coll.checks,
+      chkTop = chkRows.find((x) => LV[x.lvl] === chkWorst) || chkRows[0], /* DC1: the worst row's own engine label and value, no money computed here */
+      chkCollapsed = UI.coll.checks === undefined ? true : UI.coll.checks,
       chkOpen = !chkCollapsed;
     CDEF.checks =
-      chkAll; /* all safe: the rows stay folded behind Details; something to look at: they start open. The Details button is there in both states and never moves. */
+      true; /* all safe: the rows stay folded behind Details; something to look at: they start open. The Details button is there in both states and never moves. */
     const nFlag = chkRows.filter((x) => x.lvl !== 'ok').length;
     const chkList = chkRows
       .map(
@@ -2325,7 +2335,7 @@
           `<div class="chk lv-${x.lvl}" data-testid="${x.id}" data-lvl="${x.lvl}"><div class="ct"><b>${x.label}</b>${infoBtn(x.info)}<span class="cv lv-${x.lvl}">${x.val}</span></div><small>${x.sub}</small></div>`,
       )
       .join('');
-    const checks = `<section class="card checks ${chkAll ? 'safe' : chkWorst === 2 ? 'over' : 'caution'}" data-testid="checks" data-n="${chkRows.length}"><div class="chkh"><h2 class="chkt">Health${infoBtn('checks')}</h2><button type="button" class="chip link chkbtn" data-coll="checks" aria-expanded="${chkOpen}" data-testid="checks-details">Details ${chkOpen ? '▾' : '▸'}</button></div>${chkAll ? `<p class="chkok" data-testid="checks-ok">✓ All ${chkRows.length} checks are in the safe range</p>` : `<p class="chkflag ${chkWorst === 2 ? 'bad' : 'warn'}" data-testid="checks-flag">${nFlag} of ${chkRows.length} to look at</p>`}${chkOpen ? `<div class="chklist" data-testid="checks-list">${chkList}</div>` : ''}${fin ? '<button type="button" class="linkbtn leftbtn" data-go="finances" data-testid="checks-finances">Open Finances ›</button>' : ''}</section>`;
+    const checks = `<section class="card checks ${chkAll ? 'safe' : chkWorst === 2 ? 'over' : 'caution'}" data-testid="checks" data-n="${chkRows.length}"><div class="chkh"><h2 class="chkt">Health${infoBtn('checks')}</h2><button type="button" class="chip link chkbtn" data-coll="checks" aria-expanded="${chkOpen}" data-testid="checks-details">Details ${chkOpen ? '▾' : '▸'}</button></div>${chkAll ? `<p class="chkok" data-testid="checks-ok">✓ You can afford this portfolio. All ${chkRows.length} checks are in the safe range</p>` : `<p class="chkflag ${chkWorst === 2 ? 'bad' : 'warn'}" data-testid="checks-flag">${chkWorst === 2 ? 'Not affordable' : 'Tight'}: ${chkTop.label}, ${chkTop.val} (${nFlag} of ${chkRows.length} to look at)</p>`}${chkOpen ? `<div class="chklist" data-testid="checks-list">${chkList}</div>` : ''}${fin ? '<button type="button" class="linkbtn leftbtn" data-go="finances" data-testid="checks-finances">Open Finances ›</button>' : ''}</section>`;
     const badHomes = S.houses.filter((h) => (h.type || 'house') === 'house' && pl.V[h.id].cf < 0);
     const homeWarn = badHomes.length
       ? `<div class="warnbox" data-testid="home-warning">⚠ Homes must cash flow positive. Losing money each month at today's terms: ${badHomes.map((h) => esc(h.addr)).join(', ')}.</div>`
@@ -3918,7 +3928,15 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       flushText(
         false,
       ); /* a pending name always lands before anything is redrawn (route change, Back, another control) */
-    const route = routeOf(),
+    const route = routeOf();
+    if (window.__dc1Route !== undefined && window.__dc1Route !== route + '|' + UI.view) {
+      UI.coll = { drivers: true };
+      UI.open = false;
+      UI.addLoanOpen = false;
+      UI.addMore = false;
+    } /* DC1: leaving a page folds everything */
+    window.__dc1Route = route + '|' + UI.view;
+    const
       a = document.activeElement,
       app = document.getElementById('app');
     if (selId && !H(selId)) selId = null;

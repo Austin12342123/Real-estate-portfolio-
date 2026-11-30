@@ -25,6 +25,8 @@ exports.run = async function run(X) {
   async function load(S, hash, ui) {
     await BOOT.boot(page, { base: base(), tag: 'i', S, DATA_V, hash, write: [([k, s, uk, u]) => { try { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); if (u) localStorage.setItem(uk, JSON.stringify(u)); } catch (e) {} }, [KEY, S || null, UIKEY, ui || null]] });
   }
+  /* DC1: every section starts collapsed, so the category that holds the Add button is opened first */
+  const clickAdd = async (sel) => { if (!(await page.$(sel))) { for (let i = 0; i < 6; i++) { const b = await page.$('#app [data-testid^=cat-header][aria-expanded=false]'); if (!b) break; await b.click(); await page.waitForTimeout(40); if (await page.$(sel)) break; } } await page.click(sel); };
   const store = () => BOOT.stored(page); /* B1: the portfolio is read from IndexedDB (was localStorage rep-v4) */
   const hash = () => page.evaluate(() => location.hash);
   /* the main screen has three pages: Planned | Real | Saved. Planned rows and categories live on Planned, bought ones (owned-*) on Real. */
@@ -168,7 +170,7 @@ exports.run = async function run(X) {
     await page.click('[data-testid=cat-header-house]'); await page.waitForTimeout(60); P.t((await page.locator('[data-catbody=house]').count()) === 0, 'tapping a header collapses it', 0.6);
     await page.reload(); await page.waitForSelector('[data-testid=cat-header-house]'); P.t((await page.locator('[data-catbody=house]').count()) === 0, 'the collapsed state is remembered after reload (UI.coll)', 0.8);
     await openCat('house'); await openCat('commercial'); await page.waitForTimeout(40);
-    await page.click('[data-testid=add-commercial]'); await page.waitForTimeout(80); P.t((await hash()) === '#add' && (await page.locator('[data-addtype=commercial].on').count()) === 1, 'the Add button in Commercial opens Add with Commercial preselected', 0.7);
+    await clickAdd('[data-testid=add-commercial]'); await page.waitForTimeout(80); P.t((await hash()) === '#add' && (await page.locator('[data-addtype=commercial].on').count()) === 1, 'the Add button in Commercial opens Add with Commercial preselected', 0.7);
     await page.click('[data-testid=confirm-add]'); await page.waitForTimeout(100); const nid = (await hash()).replace('#house-', ''); await page.evaluate(() => { location.hash = '#'; }); await page.waitForTimeout(100);
     const ct = (await page.locator('[data-testid=cat-count-commercial]').textContent()).trim(); P.t(ct === String(vis('commercial').length + 1), 'a newly added asset is counted in its category strip', 1.5, ct);
     /* empty portfolio */
