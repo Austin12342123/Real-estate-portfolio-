@@ -93,7 +93,7 @@ exports.run = async function run(X) {
         /* a quick swipe is a scroll, not a drag */
     await openCat('house'); const b0 = (await ids('house')).join(); await page.evaluate(() => { const e = document.querySelector('[data-catbody=house] [data-rw]'); if (e) e.scrollIntoView({ block: 'center' }); }); await page.waitForTimeout(60); const hb = await box('[data-catbody=house] [data-rw]'); await touch(line(hb.x + 60, hb.y + 20, hb.x + 60, hb.y + 80, 4)); await page.waitForTimeout(100); P.t((await ids('house')).join() === b0 && (await page.locator('.rw.lift').count()) === 0, 'a quick touch-and-move (scroll) does not start a drag', 0.8);
     /* auto-scroll near the screen edge while dragging */
-    await load(sample(), null, { coll: { drivers: true } }); await page.evaluate(() => window.scrollTo(0, 0));
+    await load(sample(), null, { coll: { drivers: true } }); await openCat('house'); /* DC1: the list starts collapsed */ await page.evaluate(() => window.scrollTo(0, 0));
     const w = await box('[data-rw=linden]'); await page.evaluate((y) => window.scrollTo(0, y - 500), w.y + 0);
     const lb = await box('[data-rw=linden]'); const y0 = lb.y + 20, sc0 = await page.evaluate(() => window.scrollY);
     await touch([{ x: lb.x + 60, y: y0, wait: 650 }, { x: lb.x + 60, y: y0 - 40 }, { x: lb.x + 60, y: 40, wait: 700 }, { x: lb.x + 60, y: 40, wait: 300 }]); await page.waitForTimeout(100);
