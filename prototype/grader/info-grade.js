@@ -161,7 +161,8 @@ exports.run = async function run(X) {
       for (const id of ['fh', 'k2', 'br', 'cs', 'sb']) await visit(page, mixedS(), '#house-' + id);
       { const S1 = E.normalize(JSON.parse(JSON.stringify(E.seedPlan()))); S1.v = DATA_V; await visit(page, S1, '#house-' + S1.houses.find((h) => h.status !== 'owned').id); } /* the first planned asset: its job-money-saved-up box and the comp value box */
       await visit(page, mixedS(), '#'); await visit(page, sampleS(), '#import-new');
-      const never = Object.keys(INFO).filter((k) => !seenKeys.has(k));
+      const HP1_KEPT = ['outsidecash', 'concentration', 'lasts']; /* HP1: their rows left Health, but docs/cut-list-v2.tsv pins their popup text (H4), so they stay in the glossary */
+      const never = Object.keys(INFO).filter((k) => !seenKeys.has(k) && !HP1_KEPT.includes(k));
       P.t(never.length === 0, 'no orphan glossary entries: every definition can be opened from some page (' + Object.keys(INFO).length + ' entries)', 3, never.length + ' never shown: ' + never.join(', '));
       return P; });
 
