@@ -92,6 +92,9 @@ SNAP="$LEDGER_DIR/tmp/$rid"; mkdir -p "$SNAP"; for f in report.md result.json; d
 [ -f "$GRADER_DIR/logic/report.md" ] && mkdir -p "$SNAP/logic" && cp "$GRADER_DIR/logic/report.md" "$SNAP/logic/report.md"
 touch "$SNAP/.marker"
 GCMD="${GRADER_CMD:-NODE_PATH=\$(npm root -g) node grade.js}"
+# workers: 2 per run only while the OTHER slot is idle (4 CPUs: two slots x two workers = four browsers made timing checks time out); else 1. GRADER_WORKERS overrides.
+other="$LOCKS/grader.lock.B"; [ "$got" = B ] && other="$LOCKS/grader.lock"
+if [ -z "${GRADER_WORKERS:-}" ]; then if ( flock -n 8 ) 8>"$other" 2>/dev/null; then export GRADER_WORKERS=2; else export GRADER_WORKERS=1; fi; fi
 [ "$kind" = full ] && [ -z "${GRADER_CMD:-}" ] && GCMD="NODE_PATH=\$(npm root -g) node grade-sharded.js"   # full = independent sections on GRADER_WORKERS (default 2) parallel workers, merged identically (GRADER_WORKERS=1: sequential grade.js)
 echo ">> running $slice (timeout ${tmo}s); log: $RUND/output.log"
 ( cd "$GRADER_DIR" && env $envs timeout "$tmo" bash -c "$GCMD" ) > "$RUND/output.log" 2>&1; ec=$?
