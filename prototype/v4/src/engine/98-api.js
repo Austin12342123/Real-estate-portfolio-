@@ -13,8 +13,9 @@
       });
       q = plan(S2);
     }
-    const f = q.jobFrom(id);
-    return { amount: f >= 0 ? q.jobAt(id, f) / dfac(S, f) : 0, from: f };
+    /* AL1: the default (Auto) is the amount that takes this home to +$50/mo cash flow, from the first month it needs any */
+    const f = q.jobWantFrom(id);
+    return { amount: f >= 0 ? q.jobWantAt(id, f) / dfac(S, f) : 0, from: f };
   }; /* today's dollars (2026*), the unit the box takes */
   /* PR1: a copy of the portfolio with only the Owned assets, as if nothing else is bought (the Finances "Real" view). The original is not changed. */
   const realOnly = (S) => Object.assign({}, S, { houses: (S.houses || []).filter((h) => h.status === 'owned') });

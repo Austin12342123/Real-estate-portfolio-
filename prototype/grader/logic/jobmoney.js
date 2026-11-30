@@ -9,8 +9,9 @@ exports.checks = (E) => ({
     if (!E.jobDefault || !E.jobMoney) return { pass: false, detail: 'E.jobDefault / E.jobMoney missing' };
     const S = E.normalize(E.seed()), pl = E.plan(S), S2 = clone(S); S2.houses.find((h) => h.id === 'maple').jobPay = 500; const p2 = E.plan(S2), d = E.jobDefault(S, 'maple', pl);
     const want5 = 500 * Math.pow(1 + S.p.inflation / 100, 5 / 12); /* the amount is in today's dollars (2026*); the plan works in future dollars, so month 5 carries the cost increase */
-    const ok = Math.abs(p2.jobAt('maple', 5) - want5) < 0.01 && p2.loanEnd.maple < pl.loanEnd.maple && d.amount > 0 && d.from >= 0;
-    return { pass: ok, detail: 'at5 ' + p2.jobAt('maple', 5) + ' want ' + want5 + ' end ' + pl.loanEnd.maple + '->' + p2.loanEnd.maple + ' default ' + JSON.stringify(d) }; } },
+    const S9 = clone(S); S9.houses.find((h) => h.id === 'maple').rent = 1; const d9 = E.jobDefault(S9, 'maple', E.plan(S9)); /* AL1: the default (Auto) is the amount that takes the home to +$50/mo, so a home that already earns that has 0; a home that loses money has a positive default */
+    const ok = Math.abs(p2.jobAt('maple', 5) - want5) < 0.01 && p2.loanEnd.maple < pl.loanEnd.maple && d.amount >= 0 && isFinite(d.from) && d9.amount > 0 && d9.from >= 0;
+    return { pass: ok, detail: 'at5 ' + p2.jobAt('maple', 5) + ' want ' + want5 + ' end ' + pl.loanEnd.maple + '->' + p2.loanEnd.maple + ' default ' + JSON.stringify(d) + ' low-rent default ' + JSON.stringify(d9) }; } },
   'L9.J3': { name: 'Job money per home: amounts above the job pay left after living costs are reported (E.jobMoney.over, shortMonths) and never create money (the job money that reaches the loans never exceeds the plan\'s job surplus, month by month)', fn: () => {
     if (!E.jobMoney) return { pass: false, detail: 'E.jobMoney missing' };
     const S = E.normalize(E.seed()), S3 = clone(S); S3.houses.forEach((h) => { if (h.status === 'owned') h.jobPay = 5000; }); const p3 = E.plan(S3), jm = E.jobMoney(S3, p3);

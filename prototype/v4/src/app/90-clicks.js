@@ -26,6 +26,15 @@
       applyListing(t.dataset.applyListing);
       return;
     }
+    if (t.closest('[data-jaauto]')) {
+      S.houses.forEach((h) => {
+        h.jobPay = null;
+      });
+      setUndo(null);
+      save();
+      render();
+      return true;
+    }
     const ap = t.closest('[data-autopay]');
     if (ap) {
       S.g.autoPay = ap.dataset.autopay === 'on';

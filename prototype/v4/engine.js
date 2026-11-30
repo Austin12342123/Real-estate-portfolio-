@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'666823cc'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'7976a862'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -1427,6 +1427,10 @@
       JC,
       JLO,
       JSH,
+      JAV,
+      JNA,
+      JAL,
+      JCF,
       JCR,
       LQ,
       SALET,
@@ -1618,6 +1622,10 @@
       JC = new Array(TS + 1).fill(0);
       JLO = new Array(TS + 1).fill(0);
       JSH = new Array(TS + 1).fill(0);
+      JAV = new Array(TS + 1).fill(0);
+      JNA = {};
+      JAL = {};
+      JCF = {};
       JCR = new Array(TS + 1).fill(0);
       LQ = new Array(TS + 1).fill(0);
       SALET = new Array(TS + 1).fill(0);
@@ -1871,8 +1879,8 @@
           });
         }
         if (cf > 0) reinv[t] = cf - (x - pSpent);
-        if (jCand * scale > 0.005) {
-          const J0 = jCand * scale;
+        if (pp && autoPay) {
+          const J0 = Math.max(0, jCand * scale);
           let J = J0,
             want = 0;
           /* your own amount for a home (jobPay, set on its page) is paid to that loan first, never more than the loan, never more than the job money there is; what it could not get is recorded (JSH) so the page can warn */
@@ -1880,21 +1888,35 @@
             1 + infl,
             t / 12,
           ); /* the amount is in today's dollars (2026*), like everything the page shows; the plan works in future dollars, so it grows with the cost increase */
+          /* AL1: each owned asset gets its own amount: what you typed (jobPay), or with nothing typed (Auto) just enough to cash-flow +$50/mo today (recomputed every month as costs rise). Filled in buy order from the job money there is. The part that covers the asset's own negative cash flow is already paid by the pool, so it is counted but stays in the leftover; the rest pays this loan down. */
+          JAV[t] = J0;
+          let R = J0,
+            need = 0,
+            took = 0;
           snap.forEach((x2) => {
-            const jp0 = x2.h.jobPay,
-              jp = jp0 === null || jp0 === undefined ? jp0 : jp0 * jfac;
-            if (jp === null || jp === undefined || !(cap[x2.h.id] > 0.005)) return;
-            want += jp;
-            const give = Math.min(jp, cap[x2.h.id], J);
-            if (give > 0) {
+            const cfa = x2.inc - x2.sched - x2.hi,
+              jp0 = x2.h.jobPay,
+              jp = jp0 === null || jp0 === undefined ? Math.max(0, 50 * jfac - cfa) : jp0 * jfac,
+              take = Math.min(jp, R),
+              cov = Math.min(take, Math.max(0, -cfa)),
+              give = Math.min(take - cov, cap[x2.h.id] || 0);
+            JNA[x2.h.id] = JNA[x2.h.id] || new Array(TS + 1).fill(0);
+            JAL[x2.h.id] = JAL[x2.h.id] || new Array(TS + 1).fill(0);
+            JCF[x2.h.id] = JCF[x2.h.id] || new Array(TS + 1).fill(0);
+            JCF[x2.h.id][t] = cfa;
+            JNA[x2.h.id][t] = jp;
+            JAL[x2.h.id][t] = take;
+            need += jp;
+            R -= take;
+            took += take;
+            if (give > 0.005) {
               JOBX[x2.h.id][t] += give;
               cap[x2.h.id] -= give;
               JLO[t] += give;
               J -= give;
             }
           });
-          const fixedPaid = J0 - J;
-          JSH[t] = Math.max(0, want - fixedPaid);
+          JSH[t] = Math.max(0, need - took);
           let y = payLine(J);
           JLN[t] = J - y;
           if (pending) {
@@ -1906,7 +1928,7 @@
               y,
               snap.map((x2) => ({
                 id: x2.h.id,
-                w: x2.h.jobPay === null || x2.h.jobPay === undefined ? 1 : 0,
+                w: x2.h.jobPay === null || x2.h.jobPay === undefined ? 1 : 0 /* a home with its own typed amount (even 0) is out of the equal split */,
                 cap: cap[x2.h.id] || 0,
               })),
             );
@@ -2213,6 +2235,7 @@
     const jobs = {
       short: JSH.slice(0, T + 1),
       surplus: JS.slice(0, T + 1),
+      avail: JAV.slice(0, T + 1),
       used: JU.slice(0, T + 1),
       line: JLN.slice(0, T + 1),
       cash: JC.slice(0, T + 1),
@@ -2271,8 +2294,12 @@
       balAt,
       autoAt: shareAt(AUTO),
       jobAt: shareAt(JOBX),
+      jobWantAt: (id, t) => (JNA[id] ? JNA[id][t] || 0 : 0),
+      jobCfAt: (id, t) => (JCF[id] ? JCF[id][t] || 0 : 0),
+      jobGivenAt: (id, t) => (JAL[id] ? JAL[id][t] || 0 : 0),
       autoFrom: firstPos(AUTO),
       jobFrom: firstPos(JOBX),
+      jobWantFrom: firstPos(JNA),
       funds,
       fundedByLOC: funds,
       trust,
@@ -8034,8 +8061,9 @@
       });
       q = plan(S2);
     }
-    const f = q.jobFrom(id);
-    return { amount: f >= 0 ? q.jobAt(id, f) / dfac(S, f) : 0, from: f };
+    /* AL1: the default (Auto) is the amount that takes this home to +$50/mo cash flow, from the first month it needs any */
+    const f = q.jobWantFrom(id);
+    return { amount: f >= 0 ? q.jobWantAt(id, f) / dfac(S, f) : 0, from: f };
   }; /* today's dollars (2026*), the unit the box takes */
   /* PR1: a copy of the portfolio with only the Owned assets, as if nothing else is bought (the Finances "Real" view). The original is not changed. */
   const realOnly = (S) => Object.assign({}, S, { houses: (S.houses || []).filter((h) => h.status === 'owned') });
