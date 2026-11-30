@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'f58d6bb3'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'3af88dc5'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -2126,6 +2126,7 @@
           hi = (a.heloc * hel) / 1200,
           sched = a.live ? PAY[h.id][t] + mipNow(h, a) : 0;
         sn.push({
+          h,
           inc: v.noi * a.gfi,
           sched,
           hi,
@@ -4206,7 +4207,13 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       return {
         pct: m,
         kind: 'estimate',
-        label: 'estimate: midpoint of the published ' + T.national.range[0] + '-' + T.national.range[1] + '% range',
+        label:
+          'estimate: midpoint of the published ' +
+          T.national.range[0] +
+          '-' +
+          T.national.range[1] +
+          '% range' +
+          (cat === 'multi' ? ' (the source covers 2-4 units)' : ''),
         source: T.national.source || '',
         state: st,
       };

@@ -21,7 +21,7 @@
       UI.addF.addr = String(s).slice(0, 80);
       return true;
     } /* the Add screen's name / address draft */
-    if (t === 'a' && (k === 'price' || k === 'rent' || k === 'job')) {
+    if (t === 'a' && (k === 'price' || k === 'rent' || k === 'job' || k === 'mgr')) {
       UI.addF = UI.addF || {};
       if (String(s).trim() === '') {
         delete UI.addF[k];

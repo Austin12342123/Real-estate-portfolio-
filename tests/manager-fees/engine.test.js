@@ -14,6 +14,7 @@ describe('MF1 engine: manager fee suggestion', () => {
     const mf = E.managerFeeSuggest(house('1 A St, Austin, TX', { kind: 'multi', units: 8 }));
     expect(mf).toMatchObject({ pct: 12.5, kind: 'estimate' });
     expect(mf.label).toMatch(/estimate: midpoint of the published 10-15%/);
+    expect(mf.label).toMatch(/covers 2-4 units/);
     const co = E.managerFeeSuggest(E.newAsset('commercial', 'bankcom', { id: 'c1', addr: '5 B St, Tampa, FL' }));
     expect(co).toMatchObject({ pct: 8, kind: 'estimate' });
     const bz = E.managerFeeSuggest(E.newAsset('business', 'cashb', { id: 'b1', addr: 'Shop' }));

@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'f58d6bb3'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'3af88dc5'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -1806,14 +1806,26 @@
       return `<p class="note" data-testid="mf-src" data-src="${h.mgmtSrc || 'typed'}">Manager pay: ${r(chosen, 2)}% of ${biz ? 'revenue' : 'rent'} (${h.mgmtSrc === 'area' ? 'area average, accepted by you' : 'set by you'}). <button type="button" class="btn plain" data-mf-reset="${id}" data-testid="mf-reset">Reset to auto</button></p>`;
     }
     if (h.mgmtDismissed) return '';
+    if (biz && (S.p || {}).gmMonthly > 0 && E.revOf(h) > 0) {
+      const eq = Math.round(((S.p || {}).gmMonthly / E.revOf(h)) * 10000) / 100;
+      return `<div class="note" data-testid="mf-card" data-mfkind="legacy"><p>${$f((S.p || {}).gmMonthly)} a month is about <b>${r(eq, 2)}%</b> of this business's revenue. Your money stays exactly as it is until you use it.</p><button type="button" class="btn" data-mf-usebiz="${id}" data-pct="${eq}" data-testid="mf-use-legacy">Use ${r(eq, 2)}%</button> <button type="button" class="btn plain" data-mf-dismiss="${id}" data-testid="mf-dismiss">Keep as is</button></div>`;
+    }
     const sg = E.managerFeeSuggest(h);
     const ask = biz
       ? 'Type what you pay your manager as a percent of this business\'s revenue. There is no published average.'
       : sg.pct == null
         ? 'No published manager fee for this kind of asset yet. Type the percent you pay.'
         : `Suggested manager fee: <b>${r(sg.pct, 2)}%</b> of rent (${esc(sg.label)}). Until you accept it the plan uses the Assumptions rate (${r(S.g.mgmt, 1)}%).`;
-    return `<div class="note" data-testid="mf-card" data-kind="${sg.kind}"><p>${ask}</p>${!biz && sg.pct != null ? `<button type="button" class="btn" data-mf-accept="${id}" data-testid="mf-accept">Use ${r(sg.pct, 2)}%</button> ` : ''}<button type="button" class="btn plain" data-mf-dismiss="${id}" data-testid="mf-dismiss">Not now</button></div>`;
+    return `<div class="note" data-testid="mf-card" data-mfkind="${sg.kind}"><p>${ask}</p>${!biz && sg.pct != null ? `<button type="button" class="btn" data-mf-accept="${id}" data-testid="mf-accept">Use ${r(sg.pct, 2)}%</button> ` : ''}<button type="button" class="btn plain" data-mf-dismiss="${id}" data-testid="mf-dismiss">Not now</button></div>`;
   };
+  /* the dismissed cards come back only at named moments: once per device after this update, and whenever an asset is added */
+  const mfRearm = () => S.houses.forEach((h) => (h.mgmtDismissed = false));
+  try {
+    if (localStorage.getItem('mf1.prompted') !== '1') {
+      mfRearm();
+      localStorage.setItem('mf1.prompted', '1');
+    }
+  } catch (e) {}
   /* Finances: one inline card counting assets still without a chosen percent, with the legacy flat pay called out */
   const mfFinCard = () => {
     const ps = E.managerFeePrompts(S);
@@ -3536,7 +3548,7 @@
       .replace('data-num="1" ', '')
       .replace('inputmode="text"', 'type="text" inputmode="text" autocapitalize="words"')
       .replace(/value="[^"]*"/, 'value="' + esc(AF.addr || '') + '"')}
-      ${ef(type_price(tp), 'a.add.price', AF.price, grp(phP), '$', null, 'add-price')}${ef(tp === 'business' ? 'Owner profit / month' : 'Rent / month', 'a.add.rent', AF.rent, grp(phR), '$', null, 'add-rent')}
+      ${ef(type_price(tp), 'a.add.price', AF.price, grp(phP), '$', null, 'add-price')}${ef(tp === 'business' ? 'Owner profit / month' : 'Rent / month', 'a.add.rent', AF.rent, grp(phR), '$', null, 'add-rent')}${ef(tp === 'business' ? 'Manager pay (% of revenue)' : 'Manager fee (% of rent)', 'a.add.mgr', AF.mgr, tp === 'business' ? 'Type a percent' : 'Area average', '', null, 'add-mgr')}
       <button type="button" class="rowbtn lrowb" data-loanopen aria-expanded="${loanOpen}" data-testid="loan-row"><span class="k">Loan</span><span class="v">${esc(selLoan.name.replace(/\s*\(you live there\)/i, ''))}</span><span class="chev" aria-hidden="true">›</span></button></section>
     ${loanOpen ? `<div class="sec">Pick a loan option</div><section class="card" data-testid="loan-options">${loanHtml}</section>` : ''}
     ${job}${exHtml}
@@ -4643,7 +4655,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       UI.addF.addr = String(s).slice(0, 80);
       return true;
     } /* the Add screen's name / address draft */
-    if (t === 'a' && (k === 'price' || k === 'rent' || k === 'job')) {
+    if (t === 'a' && (k === 'price' || k === 'rent' || k === 'job' || k === 'mgr')) {
       UI.addF = UI.addF || {};
       if (String(s).trim() === '') {
         delete UI.addF[k];
@@ -5049,7 +5061,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     /^j\.[^.]+\.(end|tax)$/.test(p) ||
     /^p\.(portfolioTaxPct|salesTaxPct)$/.test(p) ||
     /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
-    /^a\.add\.(price|rent|job)$/.test(p);
+    /^a\.add\.(price|rent|job|mgr)$/.test(p);
   /* whole-month boxes (dates counted in months from today, months already paid, ...): rounded to a whole number and capped at 600 months (or the plan length + 10 years when that is longer), with a 'Rounded / Capped' note */
   const MONTHSBOX = (p) =>
     /^h\.[^.]+\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth)$/.test(p) ||
@@ -5777,7 +5789,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       }
       return;
     }
-    const mfa = t.closest('[data-mf-accept],[data-mf-dismiss],[data-mf-reset],[data-mf-acceptall]');
+    const mfa = t.closest('[data-mf-accept],[data-mf-usebiz],[data-mf-dismiss],[data-mf-reset],[data-mf-acceptall]');
     if (mfa) {
       const d = mfa.dataset,
         use = (h) => {
@@ -5787,7 +5799,13 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
             h.mgmtSrc = 'area';
           }
         };
-      if (d.mfAcceptall) E.managerFeePrompts(S).forEach((x) => use(H(x.id)));
+      if (d.mfUsebiz) {
+        const hb = H(d.mfUsebiz);
+        if (hb && isFinite(+d.pct)) {
+          hb.managerPct = Math.min(100, Math.max(0, +d.pct));
+          hb.mgmtSrc = 'typed';
+        }
+      } else if (d.mfAcceptall) E.managerFeePrompts(S).forEach((x) => use(H(x.id)));
       else {
         const hm = H(d.mfAccept || d.mfDismiss || d.mfReset);
         if (hm && d.mfAccept) use(hm);
@@ -5797,6 +5815,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
           hm.managerPct = null;
           hm.mgmtSrc = null;
           hm.mgmtDismissed = false;
+          use(hm); /* auto = the area average when one exists (else the Assumptions rate / flat pay) */
         }
       }
       save();
@@ -5974,6 +5993,17 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
             String(tp === 'business' ? Math.round((AF.rent * 100) / Math.max(1, E.marginOf(h))) : AF.rent),
           );
         if (AF.job !== undefined && !own) h.jobPay = Math.max(0, +AF.job || 0);
+        if (AF.mgr !== undefined) {
+          h[tp === 'business' ? 'managerPct' : 'mgmtPct'] = Math.min(tp === 'business' ? 100 : 30, AF.mgr);
+          h.mgmtSrc = 'typed';
+        } else {
+          const sg = E.managerFeeSuggest(h);
+          if (tp !== 'business' && sg.pct != null) {
+            h.mgmtPct = sg.pct;
+            h.mgmtSrc = 'area';
+          }
+        } /* MF1: skipped = the area average with its source label; a business has none, so its card asks */
+        mfRearm();
         UI.addF = {};
         UI.addMore = false;
         UI.addLoanOpen = false;

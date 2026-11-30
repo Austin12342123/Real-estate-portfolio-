@@ -744,6 +744,7 @@
           hi = (a.heloc * hel) / 1200,
           sched = a.live ? PAY[h.id][t] + mipNow(h, a) : 0;
         sn.push({
+          h,
           inc: v.noi * a.gfi,
           sched,
           hi,

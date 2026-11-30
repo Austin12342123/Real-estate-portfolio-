@@ -30,7 +30,13 @@
       return {
         pct: m,
         kind: 'estimate',
-        label: 'estimate: midpoint of the published ' + T.national.range[0] + '-' + T.national.range[1] + '% range',
+        label:
+          'estimate: midpoint of the published ' +
+          T.national.range[0] +
+          '-' +
+          T.national.range[1] +
+          '% range' +
+          (cat === 'multi' ? ' (the source covers 2-4 units)' : ''),
         source: T.national.source || '',
         state: st,
       };
