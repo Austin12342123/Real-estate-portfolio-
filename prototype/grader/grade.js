@@ -9,7 +9,10 @@ const http = require('http'), fs = require('fs'), path = require('path'), os = r
 const { spawnSync } = require('child_process');
 const { chromium } = require('playwright');
 const BOOT = require('./boot.js');
-if (process.env.LOGIC_ONLY) { require('./logic-grade.js'); return; } /* L1-L10 logic and math grader (node only): LOGIC_ONLY=1 node grade.js */
+/* Sharded full run (grade-sharded.js): SHARD_OUT=<dir> makes a *_ONLY worker dump its raw section result to <dir>/shard-<name>.json instead of writing reports; GRADE_MERGE=<dir> (no browser, no checks) loads those dumps and writes report.md/result.json/summary exactly as the sequential full run does. */
+const SHARD_OUT = process.env.SHARD_OUT || '', MERGE_DIR = process.env.GRADE_MERGE || '';
+const shardWrite = (name, obj) => require('fs').writeFileSync(require('path').join(SHARD_OUT, 'shard-' + name + '.json'), JSON.stringify(obj));
+if (process.env.LOGIC_ONLY) { const L = require('./logic-grade.js'); if (SHARD_OUT) shardWrite('logic', { total: L.total, max: L.max }); return; } /* L1-L10 logic and math grader (node only): LOGIC_ONLY=1 node grade.js */
 
 const V4 = path.resolve(__dirname, '../v4');
 globalThis.RepDate = { dtm: (m) => require('./dates.js').fmtM(m) }; /* the engine writes 'month N (Mon YYYY)' when a calendar is present, as in the app (today is pinned to 2026-11-12) */
@@ -1263,11 +1266,22 @@ async function robustChecks(page) {
 
 /* ================================================================ main */
 (async () => {
-  const t0 = Date.now(); const { srv, port } = await startServer(); BASE = 'http://127.0.0.1:' + port;
-  console.log('Serving', V4, 'on', BASE);
-  browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  const t0 = MERGE_DIR && process.env.GRADE_T0 ? +process.env.GRADE_T0 : Date.now(); let srv = null;
+  if (!MERGE_DIR) { const st = await startServer(); srv = st.srv; BASE = 'http://127.0.0.1:' + st.port;
+    console.log('Serving', V4, 'on', BASE);
+    browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] }); }
   let finance = null, sync = null, info = null, gest = null, ux = null, design = null, numb = null;
   try {
+    if (MERGE_DIR) {
+      /* the section logs in the sequential full run's order (their 'Serving' line is kept once); then the shard results */
+      const ORDER = [['main', null], ['finance', 'finance'], ['sync', 'sync'], ['info', 'info'], ['gest', 'gest'], ['ux', 'ux'], ['design', 'design'], ['numbering', 'numb']];
+      const rd = (n) => { try { return fs.readFileSync(path.join(MERGE_DIR, n), 'utf8'); } catch (e) { return null; } };
+      for (const [sec, key] of ORDER) {
+        const log = rd(sec + '.log'), sh = rd('shard-' + sec + '.json'); if (log != null) process.stdout.write(sec === 'main' ? log : log.split('\n').filter((l) => !/^Serving /.test(l)).join('\n'));
+        if (sh == null) { console.log('GRADER CRASH: section ' + sec + ' produced no result (see its log above)'); process.exitCode = 2; continue; }
+        const o = JSON.parse(sh); if (sec === 'main') { results.length = 0; o.results.forEach((r) => results.push(r)); } else if (key === 'finance') finance = o.finance; else if (key === 'sync') sync = o.sync; else if (key === 'info') info = o.info; else if (key === 'gest') gest = o.gest; else if (key === 'ux') ux = o.ux; else if (key === 'design') design = o.design; else if (key === 'numb') numb = o.numb;
+      }
+    } else {
     if (!FIN_ONLY && !SYNC_ONLY && !INFO_ONLY && !GEST_ONLY && !UX_ONLY && !DES_ONLY && !NUM_ONLY) {
     await engineChecks();
     const ctx = await mkCtx(); const page = await mkPage(ctx, 'main');
@@ -1322,7 +1336,15 @@ async function robustChecks(page) {
     try { numb = await require('./numbering-grade.js').run({ E, Parts, mkS, DATA_V, KEY, money, near, nearRel, BAD, mkCtx, mkPage, reset, loadState, goHash, goMain, setVal, store, collect, expandAll, EXPAND_JS, base: () => BASE }); }
     catch (e) { numb = { earned: 0, max: 100, checks: [{ id: 'N00', category: 'N', name: 'Numbering module failed to run', points: 100, earned: 0, ratio: 0, detail: 'ERROR: ' + (e && e.stack || e), repro: 'node -e "require(\'./numbering-grade.js\')"' }] }; console.log('  N module failed: ' + (e && e.message)); }
     }
-  } finally { await browser.close(); srv.close(); }
+    }
+  } finally { if (browser) await browser.close(); if (srv) srv.close(); }
+
+  if (SHARD_OUT) { /* worker of a sharded full run: dump the raw section result, no report files */
+    const nm = MAIN_ONLY ? 'main' : FIN_ONLY ? 'finance' : SYNC_ONLY ? 'sync' : INFO_ONLY ? 'info' : GEST_ONLY ? 'gest' : UX_ONLY ? 'ux' : DES_ONLY ? 'design' : NUM_ONLY ? 'numbering' : 'x';
+    shardWrite(nm, { results: MAIN_ONLY ? results : undefined, finance, sync, info, gest, ux, design, numb });
+    { const st1 = require('./stamp-check.js').check(V4); if (!st1.ok || st1.want !== STAMP0.want) { console.error('\n*** GRADER ERROR: v4/ changed while the grader was running (stamp ' + STAMP0.want + ' at start, ' + st1.want + ' now). Run again with nothing editing v4/.\n'); process.exitCode = 4; } }
+    return;
+  }
 
   const fmt2 = (n) => (Math.round(n * 100) / 100).toFixed(2);
   const finMd = () => { if (!finance) return ''; let m = `\n## F. Personal finances: **${fmt2(finance.earned)} / ${finance.max}** (separate scale; a design review adds 10 later; not included in the A-E + R total)\n\n| ID | Check | Pts | Earned | Detail |\n|---|---|---|---|---|\n`;
@@ -1385,8 +1407,8 @@ async function robustChecks(page) {
   const fails = results.filter((r) => r.earned < r.points - 0.001).sort((a, b) => (b.points - b.earned) - (a.points - a.earned));
   md += `\n## Top failures\n\n`; if (!fails.length) md += 'None.\n'; fails.slice(0, 15).forEach((r, i) => (md += `${i + 1}. **${r.id} ${r.name}** (-${f2(r.points - r.earned)})\n   - Detail: ${String(r.detail).slice(0, 500)}\n   - Reproduce: ${r.repro}\n`));
   md += finMd() + syncMd() + infoMd() + gestMd() + uxMd() + desMd() + numMd();
-  fs.writeFileSync(path.join(__dirname, 'report.md'), md);
-  fs.writeFileSync(path.join(__dirname, 'result.json'), JSON.stringify({ total: +f2(total), max, categories: per, results, finance, sync, info, gest, ux, design, numb }, null, 2));
+  fs.writeFileSync(path.join(process.env.GRADE_OUT_DIR || __dirname, 'report.md'), md);
+  fs.writeFileSync(path.join(process.env.GRADE_OUT_DIR || __dirname, 'result.json'), JSON.stringify({ total: +f2(total), max, categories: per, results, finance, sync, info, gest, ux, design, numb }, null, 2));
   console.log('\nCategory scores:'); Object.keys(cats).forEach((c) => console.log(`  ${c}  ${f2(per[c].earned)} / ${f2(per[c].max)}  ${cats[c]}`));
   { const st1 = require('./stamp-check.js').check(V4); if (!st1.ok || st1.want !== STAMP0.want) { console.error('\n*** GRADER ERROR: v4/ changed while the grader was running (stamp ' + STAMP0.want + ' at start, ' + st1.want + (st1.ok ? '' : ', stale: ' + st1.stale.join(', ')) + ' now). Page-vs-engine checks (category G) are NOT reliable. Run again with nothing editing v4/.\n'); process.exitCode = 4; } }
   console.log(`\nTOTAL ${f2(total)} / ${max}`);
@@ -1397,5 +1419,8 @@ async function robustChecks(page) {
   if (numb) console.log(`\nN Asset numbering: ${fmt2(numb.earned)}/${numb.max}`);
   if (design) console.log(`\nK Design consistency and flow: ${fmt2(design.earned)}/${design.max}`);
   if (ux) console.log(`\nJ Dates, math boxes, Checks, sold profit: ${fmt2(ux.earned)}/${ux.max}`);
+  if (MERGE_DIR) { /* the logic worker already ran logic-grade.js: print its block, then the same summary line */
+    try { const lg = fs.readFileSync(path.join(MERGE_DIR, 'logic.log'), 'utf8'), L = JSON.parse(fs.readFileSync(path.join(MERGE_DIR, 'shard-logic.json'), 'utf8')); process.stdout.write(lg); console.log(`\nL Logic and math: ${fmt2(L.total)}/${L.max} (details: grader/logic/report.md)`); } catch (e) { console.log('\nL Logic grader failed: ' + e.message); process.exitCode = 2; }
+  } else
   try { delete require.cache[require.resolve('./logic-grade.js')]; const L = require('./logic-grade.js'); console.log(`\nL Logic and math: ${fmt2(L.total)}/${L.max} (details: grader/logic/report.md)`); } catch (e) { console.log('\nL Logic grader failed: ' + e.message); }
 })().catch((e) => { console.error('GRADER CRASH', e); process.exit(2); });
