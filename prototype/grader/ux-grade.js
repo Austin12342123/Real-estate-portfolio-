@@ -125,7 +125,8 @@ exports.run = async function run(X) {
     await load(mk((T) => { T.p.living = 5050; }), ''); await openHealth(); const hIds = await page.locator('[data-testid^=check-]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')).filter((x) => /^check-(cushion|runway|dti|cltv|pace|hours|lasts|concentration|buy)$/.test(x)).sort().join(','));
     P.t(hIds === 'check-cltv,check-cushion,check-dti,check-runway', 'HP1: a tight profile (about $580/mo of job money) still shows exactly the 4 Health rows (cushion, runway, debt-to-income, debt vs value); no plan-timing, hours, earners, concentration or buy row (got ' + hIds + ')', 1.5, '');
     await load(mk((T) => { T.p.living = 5050; }), ''); const chip = await page.locator('[data-testid=afford-chip]').getAttribute('data-lvl'), chk = await page.locator('[data-testid=checks-flag]').count();
-    P.t(chip === 'bad', 'HP1: the Can I afford this chip is red for a tight profile (the Health card no longer has a plan-timing row, so it does not turn red with it: OPEN DECISION, flag ' + chk + ')', 1, chip + ' flag ' + chk);
+    P.t(chip === 'bad' && chk === 1, 'the Can I afford this chip and the Checks header turn red together when a number is past its limit (was amber: a purchase after the plan ends is now Not yet)', 1, chip + ' flag ' + chk);
+    const fl = chk ? await page.locator('[data-testid=checks-flag]').textContent() : ''; P.t(/^Not affordable: \S/.test(fl), 'HP1: the Health line carries the plan verdict with the engine\'s own why text when the chip is red ("Not affordable: <why>"), even if the 4 rows are safe', 1, fl.slice(0, 120));
     await load(S, ''); P.t((await page.locator('[data-testid=afford-chip]').getAttribute('data-lvl')) === 'ok', 'afford chip is neutral (level ok) when the verdict is Yes', 0.5, '');
     return P;
   });
