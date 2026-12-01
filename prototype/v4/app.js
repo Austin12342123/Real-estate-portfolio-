@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c1c49f34'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'252fd88f'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -19,7 +19,7 @@
   const JOB_MONEY = ['gross', 'wage', 'tips'];
   const CAP_MONEY = ['amount'];
   const G_MONEY = ['p1', 'p2', 'otherDebt'];
-  const LEGACY_TOP = ['g', 'p', 'houses']; /* these map to schema fields; EVERY other top-level key of the working portfolio (v, added, orderV, seq, ...) is kept in meta.legacyTop so a round trip loses nothing */
+  const LEGACY_TOP = ['g', 'p', 'houses', 'notes']; /* these map to schema fields; EVERY other top-level key of the working portfolio (v, added, orderV, seq, ...) is kept in meta.legacyTop so a round trip loses nothing */
   const uuid = () => {
     const c = typeof crypto !== 'undefined' && crypto;
     if (c && c.randomUUID) return c.randomUUID();
@@ -83,6 +83,11 @@
   function defaultMeta() {
     return { goal: null, deviceId: uuid(), csvProfiles: [], lastBackupAt: null, theme: 'oxford', moneyView: 'today', futureYear: null, inflationMode: 'auto', learn: { done: [] }, legacyTop: {} };
   }
+  function cleanNotes(arr, entityId, now) {
+    return (Array.isArray(arr) ? arr : [])
+      .filter((n) => n && typeof n.id === 'string' && typeof n.text === 'string')
+      .map((n) => ({ id: n.id, text: n.text, pinned: !!n.pinned, assetId: typeof n.assetId === 'string' && n.assetId ? n.assetId : null, entityId: entityId, createdAt: isNum(n.createdAt) ? n.createdAt : now, updatedAt: isNum(n.updatedAt) ? n.updatedAt : now }));
+  }
   /* legacy = the working portfolio. opts = { ui: legacy UI object (unit), now, deviceId, entityId, id } */
   function toV22(legacy, opts) {
     opts = opts || {};
@@ -126,7 +131,7 @@
       loans: [],
       ledger: [],
       rules: [],
-      notes: [],
+      notes: cleanNotes(L.notes, entityId, now) /* N1: user notes { id, text, pinned, assetId, entityId, createdAt, updatedAt }; additive, no version change */,
       meta,
     };
   }
@@ -145,6 +150,12 @@
       out.p.jobs = mapNum(out.p.jobs, JOB_MONEY, moneyIn);
       out.p.capital = mapNum(out.p.capital, CAP_MONEY, moneyIn);
     }
+    if (Array.isArray(p.notes) && p.notes.length)
+      out.notes = p.notes.map((n) => {
+        const m = clone(n);
+        delete m.entityId;
+        return m;
+      });
     out.houses = p.assets.map((a) => {
       const h = clone(a);
       delete h.entityId;
@@ -850,6 +861,8 @@
   try {
     UI = Object.assign(UI, JSON.parse(localStorage.getItem(UIKEY)) || {});
   } catch (e) {}
+  UI.notesOpen = false; /* N1: the Notes sheet is closed every time the page opens (UI is saved as a whole, so reset it here) */
+  UI.noteEdit = UI.noteDel = null;
   if (UI.unit !== 'future')
     UI.unit = 'today'; /* Show figures in: today's dollars (default) or future dollars */
   if (UI.finView !== 'real') UI.finView = 'plan'; /* Finances: Planned (default) or Real (owned assets only) */
@@ -2162,7 +2175,7 @@
       0,
       ...ownedAll.filter((h) => pl.V[h.id].B0 > 0.5).map((h) => pl.loanEnd[h.id]),
     );
-    const head = `<div class="mast"><span class="kick"><span class="kl">The </span>Portfolio<span class="kl"> Review</span></span><span class="hb">${page === 'planned' && S.houses.filter((x) => x.status !== 'owned').length > 1 ? '<button type="button" class="btn reorderbtn" data-go="order" data-testid="reorder-main-btn" aria-label="Reorder the buy order"><span class="ri" aria-hidden="true">⇅</span><span class="rl">Reorder</span></button>' : ''}<button class="txtbtn" data-go="finances" data-testid="finances-link">Finances</button><button class="ic" data-go="settings" aria-label="Settings" data-testid="settings-link">⚙</button></span></div><h1 class="disp sr">Portfolio</h1>
+    const head = `<div class="mast"><span class="kick"><span class="kl">The </span>Portfolio<span class="kl"> Review</span></span><span class="hb">${page === 'planned' && S.houses.filter((x) => x.status !== 'owned').length > 1 ? '<button type="button" class="btn reorderbtn" data-go="order" data-testid="reorder-main-btn" aria-label="Reorder the buy order"><span class="ri" aria-hidden="true">⇅</span><span class="rl">Reorder</span></button>' : ''}<button class="txtbtn" data-go="finances" data-testid="finances-link">Finances</button>${userNotesBtn()}<button class="ic" data-go="settings" aria-label="Settings" data-testid="settings-link">⚙</button></span></div><h1 class="disp sr">Portfolio</h1>
         ${storageOK ? '' : '<div class="warnbox">⚠ Storage is unavailable, so changes will not be saved. Export a backup from Assumptions.</div>'}
     <div class="seg pagetabs pill" role="tablist" aria-label="Portfolio pages" data-testid="page-tabs">${[
       ['planned', 'Planned'],
@@ -2175,7 +2188,7 @@
       )
       .join(
         '',
-      )}</div>${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
+      )}</div>${userNotesSheet()}${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
     /* the quiet group at the bottom of Planned: the actions that are not the plan itself */
     const manage =
       page === 'planned'
@@ -2457,6 +2470,109 @@
     ${n ? `<section class="card ordlist" data-testid="order-list">${rows}</section>` : '<section class="card"><p class="note" style="margin:0" data-testid="order-empty">Nothing is planned yet.</p></section>'}`;
   }
 
+  /* ---------- N1: your notes. Stored in S.notes (saved as the portfolio's top-level notes[] by data/schema.js, so a backup carries them). The sheet is never saved open. ---------- */
+  const NOTE_MAX = 2000;
+  const userNotes = () =>
+    Array.isArray(S.notes) ? S.notes.filter((n) => n && typeof n.id === 'string' && typeof n.text === 'string') : [];
+  const sortedNotes = (list) =>
+    list
+      .map((n, i) => [n, i])
+      .sort((a, b) => (b[0].pinned ? 1 : 0) - (a[0].pinned ? 1 : 0) || b[1] - a[1])
+      .map((x) => x[0]); /* pinned first, then newest first */
+  const noteAssetName = (id) => {
+    if (!id) return '';
+    const h = S.houses.find((x) => x.id === id);
+    return h ? h.addr || 'Untitled asset' : 'an asset that was removed';
+  };
+  function noteForm(n) {
+    const id = n ? n.id : '';
+    const opts = S.houses
+      .map((h) => `<option value="${esc(h.id)}"${n && n.assetId === h.id ? ' selected' : ''}>${esc(h.addr || 'Untitled asset')}</option>`)
+      .join('');
+    return `<div class="nform" data-testid="note-form"><textarea rows="3" maxlength="${NOTE_MAX}" data-note-text aria-label="Note text" placeholder="Write a note">${n ? esc(n.text) : ''}</textarea>
+      <label class="nlink">Link to an asset (optional)<select data-note-asset aria-label="Link this note to an asset" data-testid="note-asset"><option value="">None</option>${opts}</select></label>
+      <div class="nrow"><button type="button" class="btn" data-note-save="${esc(id)}" data-testid="note-save">${n ? 'Save note' : 'Add note'}</button>${n ? '<button type="button" class="btn plain" data-note-cancel data-testid="note-cancel">Cancel</button>' : ''}</div></div>`;
+  }
+  function userNotesSheet() {
+    if (!UI.notesOpen) return '';
+    const list = sortedNotes(userNotes());
+    const rows = list
+      .map((n) => {
+        if (UI.noteEdit === n.id) return `<li class="nitem" data-testid="note-item" data-note-id="${esc(n.id)}">${noteForm(n)}</li>`;
+        const nm = noteAssetName(n.assetId);
+        return `<li class="nitem${n.pinned ? ' pin' : ''}" data-testid="note-item" data-note-id="${esc(n.id)}"><p class="ntext" data-testid="note-text">${esc(n.text)}</p>${nm ? `<p class="note">About: ${esc(nm)}</p>` : ''}
+        <div class="nrow"><button type="button" class="btn plain" data-note-pin="${esc(n.id)}" aria-pressed="${n.pinned ? 'true' : 'false'}" data-testid="note-pin">${n.pinned ? 'Unpin' : 'Pin'}</button><button type="button" class="btn plain" data-note-edit="${esc(n.id)}" data-testid="note-edit">Edit</button><button type="button" class="btn plain dng" data-note-del="${esc(n.id)}" data-testid="${UI.noteDel === n.id ? 'note-del-yes' : 'note-del'}">${UI.noteDel === n.id ? 'Tap again to delete' : 'Delete'}</button></div></li>`;
+      })
+      .join('');
+    return `<section class="card notesheet" data-testid="notes-sheet" aria-label="Notes"><div class="nhead"><b>Notes</b><button type="button" class="txtbtn" data-notes-close data-testid="notes-close" aria-label="Close notes">Close</button></div>
+      ${UI.noteEdit ? '' : noteForm(null)}
+      ${list.length ? `<ul class="nlist" data-testid="notes-list">${rows}</ul>` : '<p class="note" data-testid="notes-empty">No notes yet.</p>'}</section>`;
+  }
+  const userNotesBtn = () =>
+    `<button type="button" class="txtbtn" data-notes-open data-testid="notes-link" aria-expanded="${UI.notesOpen ? 'true' : 'false'}">Notes</button>`;
+  function assetNotesHtml(h) {
+    const list = sortedNotes(userNotes().filter((n) => n.assetId === h.id));
+    if (!list.length) return '';
+    return `<section class="card" data-testid="asset-notes"><b>Notes</b><ul class="nlist">${list.map((n) => `<li class="nitem${n.pinned ? ' pin' : ''}"><p class="ntext">${esc(n.text)}</p></li>`).join('')}</ul><p class="note">Edit notes from the Notes button on the main page.</p></section>`;
+  }
+  /* returns true when the click was a notes action */
+  function notesClick(t) {
+    const d = t.dataset;
+    const find = (id) => (Array.isArray(S.notes) ? S.notes.find((n) => n && n.id === id) : null);
+    const now = Date.now();
+    if (d.notesOpen !== undefined || d.notesClose !== undefined) {
+      UI.notesOpen = d.notesOpen !== undefined ? !UI.notesOpen : false;
+      UI.noteEdit = null;
+      UI.noteDel = null;
+      render();
+      return true;
+    }
+    if (d.noteSave !== undefined) {
+      const box = t.closest('.nform');
+      const text = String((box.querySelector('[data-note-text]') || {}).value || '').trim().slice(0, NOTE_MAX);
+      const sel = box.querySelector('[data-note-asset]');
+      const assetId = sel && sel.value && S.houses.some((h) => h.id === sel.value) ? sel.value : null;
+      if (!text) return true;
+      if (d.noteSave) {
+        const n = find(d.noteSave);
+        if (n) Object.assign(n, { text, assetId, updatedAt: now });
+      } else {
+        if (!Array.isArray(S.notes)) S.notes = [];
+        S.notes.push({ id: RepData.uuid(), text, pinned: false, assetId, createdAt: now, updatedAt: now });
+      }
+      UI.noteEdit = null;
+      save();
+      render();
+      return true;
+    }
+    if (d.noteCancel !== undefined || d.noteEdit !== undefined) {
+      UI.noteEdit = d.noteEdit !== undefined ? d.noteEdit : null;
+      UI.noteDel = null;
+      render();
+      return true;
+    }
+    if (d.notePin !== undefined) {
+      const n = find(d.notePin);
+      if (n) {
+        n.pinned = !n.pinned;
+        n.updatedAt = now;
+        save();
+      }
+      render();
+      return true;
+    }
+    if (d.noteDel !== undefined) {
+      if (UI.noteDel !== d.noteDel) UI.noteDel = d.noteDel;
+      else {
+        S.notes = (S.notes || []).filter((n) => n && n.id !== d.noteDel);
+        UI.noteDel = null;
+        save();
+      }
+      render();
+      return true;
+    }
+    return false;
+  }
   /* ---------- Saved page: portfolios kept on this device ---------- */
   const savedMemo = new Map();
   const statsOf = (rec) => {
@@ -2908,6 +3024,7 @@
     return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2><input class="t" data-p="${P}addr" type="text" autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" value="${esc(h.addr)}" aria-label="Name or address"></h2><span class="tag" style="margin:0" data-testid="asset-buy-no" data-no="${NUMB.num[h.id]}" data-nview="${NUMB.view[h.id]}" aria-label="${NUMB.view[h.id] === 'owned' ? 'Bought' : 'Planned'} asset number ${NUMB.num[h.id]}">#${NUMB.num[h.id]} ${NUMB.view[h.id] === 'owned' ? 'bought' : 'planned'} · ${TL[type]}${multi ? ' · ' + (h.pack ? 'pack of ' + mf.units : mf.units + ' units') : ''}</span></div>${String(h.addr).length > 19 ? `<p class="fulladdr" data-testid="full-addr">${esc(h.addr)}</p>` : ''}
     ${saleCard}
     ${homeLoses}
+    ${assetNotesHtml(h)}
     ${h.fresh && type === 'house' && !multi ? `<section class="card"><b>Have a Zillow listing?</b><p class="note">Fill in price, rent, taxes and insurance from a file.</p><button class="btn plain" data-go="import/${h.id}" data-testid="import-listing">Import from listing file</button></section>` : ''}
     <section class="card"><div class="kg">${kpi(
       'h-payment',
@@ -5381,6 +5498,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   app.addEventListener('click', (e) => {
     const t = e.target;
     if (t.closest('input,select,textarea,label.filebtn')) return;
+    if (notesClick(t)) return;
     if (t.dataset.copyprompt !== undefined) {
       const m = document.getElementById('cpm');
       try {
