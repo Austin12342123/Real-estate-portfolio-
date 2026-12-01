@@ -1,3 +1,4 @@
+  const OPENKEYS = ['coll', 'open', 'addLoanOpen', 'addMore']; /* DC1: open/closed state: never saved, never restored */
   let S,
     UI = {
       unit: 'today',
@@ -222,6 +223,8 @@
   fixOrder(S);
   try {
     UI = Object.assign(UI, JSON.parse(localStorage.getItem(UIKEY)) || {});
+    OPENKEYS.forEach((k) => delete UI[k]);
+    UI.coll = { drivers: true }; /* DC1: open/closed state is never restored */
   } catch (e) {}
   if (UI.unit !== 'future')
     UI.unit = 'today'; /* Show figures in: today's dollars (default) or future dollars */
@@ -350,7 +353,10 @@
       }
     } catch (e) {}
     try {
-      localStorage.setItem(UIKEY, JSON.stringify(UI));
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
     } catch (e) {}
     if (IDBS.isWriter && !IDBS.needsReload) {
       try {
@@ -401,7 +407,10 @@
       }
       localStorage.setItem(KEY, js);
       LASTJS = js;
-      localStorage.setItem(UIKEY, JSON.stringify(UI));
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
       storageOK = true;
       RW.ok = localStorage.getItem(KEY) === js;
       RW.chars = js.length;
