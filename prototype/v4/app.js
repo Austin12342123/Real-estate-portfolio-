@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'b1914397'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'db22ca25'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2184,7 +2184,7 @@
       0,
       ...ownedAll.filter((h) => pl.V[h.id].B0 > 0.5).map((h) => pl.loanEnd[h.id]),
     );
-    const head = `<div class="mast"><span class="kick"><span class="kl">The </span>Portfolio<span class="kl"> Review</span></span><span class="hb">${page === 'planned' && S.houses.filter((x) => x.status !== 'owned').length > 1 ? '<button type="button" class="btn reorderbtn" data-go="order" data-testid="reorder-main-btn" aria-label="Reorder the buy order"><span class="ri" aria-hidden="true">⇅</span><span class="rl">Reorder</span></button>' : ''}<button class="txtbtn" data-go="finances" data-testid="finances-link">Finances</button>${userNotesBtn()}<button class="ic" data-go="settings" aria-label="Settings" data-testid="settings-link">⚙</button></span></div><h1 class="disp sr">Portfolio</h1>
+    const head = `<div class="mast"><span class="kick"><span class="kl">The </span>Portfolio<span class="kl"> Review</span></span><span class="hb">${page === 'planned' && S.houses.filter((x) => x.status !== 'owned').length > 1 ? '<button type="button" class="btn reorderbtn" data-go="order" data-testid="reorder-main-btn" aria-label="Reorder the buy order"><span class="ri" aria-hidden="true">⇅</span><span class="rl">Reorder</span></button>' : ''}<button class="txtbtn" data-go="finances" data-testid="finances-link">Finances</button><button class="ic" data-go="settings" aria-label="Settings" data-testid="settings-link">⚙</button></span></div><h1 class="disp sr">Portfolio</h1>
         ${storageOK ? '' : '<div class="warnbox">⚠ Storage is unavailable, so changes will not be saved. Export a backup from Assumptions.</div>'}
     <div class="seg pagetabs pill" role="tablist" aria-label="Portfolio pages" data-testid="page-tabs">${[
       ['planned', 'Planned'],
@@ -2197,7 +2197,7 @@
       )
       .join(
         '',
-      )}</div>${userNotesSheet()}${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
+      )}</div>${userNotesBtn()}${userNotesSheet()}${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
     /* the quiet group at the bottom of Planned: the actions that are not the plan itself */
     const manage =
       page === 'planned'
@@ -2500,30 +2500,30 @@
       .map((h) => `<option value="${esc(h.id)}"${n && n.assetId === h.id ? ' selected' : ''}>${esc(h.addr || 'Untitled asset')}</option>`)
       .join('');
     return `<div class="nform" data-testid="note-form"><textarea rows="3" maxlength="${NOTE_MAX}" data-note-text aria-label="Note text" placeholder="Write a note">${n ? esc(n.text) : ''}</textarea>
-      <label class="nlink">Link to an asset (optional)<select data-note-asset aria-label="Link this note to an asset" data-testid="note-asset"><option value="">None</option>${opts}</select></label>
-      <div class="nrow"><button type="button" class="btn" data-note-save="${esc(id)}" data-testid="note-save">${n ? 'Save note' : 'Add note'}</button>${n ? '<button type="button" class="btn plain" data-note-cancel data-testid="note-cancel">Cancel</button>' : ''}</div></div>`;
+      <label class="note">Link to an asset (optional)<select data-note-asset aria-label="Link this note to an asset" data-testid="note-asset"><option value="">None</option>${opts}</select></label>
+      <div><button type="button" class="btn" data-note-save="${esc(id)}" data-testid="note-save">${n ? 'Save note' : 'Add note'}</button>${n ? '<button type="button" class="chip" data-note-cancel data-testid="note-cancel">Cancel</button>' : ''}</div></div>`;
   }
   function userNotesSheet() {
     if (!UI.notesOpen) return '';
     const list = sortedNotes(userNotes());
     const rows = list
       .map((n) => {
-        if (UI.noteEdit === n.id) return `<li class="nitem" data-testid="note-item" data-note-id="${esc(n.id)}">${noteForm(n)}</li>`;
+        if (UI.noteEdit === n.id) return `<div class="card nitem" data-testid="note-item" data-note-id="${esc(n.id)}">${noteForm(n)}</div>`;
         const nm = noteAssetName(n.assetId);
-        return `<li class="nitem${n.pinned ? ' pin' : ''}" data-testid="note-item" data-note-id="${esc(n.id)}"><p class="ntext" data-testid="note-text">${esc(n.text)}</p>${nm ? `<p class="note">About: ${esc(nm)}</p>` : ''}
-        <div class="nrow"><button type="button" class="btn plain" data-note-pin="${esc(n.id)}" aria-pressed="${n.pinned ? 'true' : 'false'}" data-testid="note-pin">${n.pinned ? 'Unpin' : 'Pin'}</button><button type="button" class="btn plain" data-note-edit="${esc(n.id)}" data-testid="note-edit">Edit</button><button type="button" class="btn plain dng" data-note-del="${esc(n.id)}" data-testid="${UI.noteDel === n.id ? 'note-del-yes' : 'note-del'}">${UI.noteDel === n.id ? 'Tap again to delete' : 'Delete'}</button></div></li>`;
+        return `<div class="card nitem" data-testid="note-item" data-note-id="${esc(n.id)}">${n.pinned ? '<span class="tag" style="margin:0">Pinned</span>' : ''}<p class="ntext" data-testid="note-text">${esc(n.text)}</p>${nm ? `<p class="note">About: ${esc(nm)}</p>` : ''}
+        <div><button type="button" class="chip" data-note-pin="${esc(n.id)}" aria-pressed="${n.pinned ? 'true' : 'false'}" data-testid="note-pin">${n.pinned ? 'Unpin' : 'Pin'}</button><button type="button" class="chip" data-note-edit="${esc(n.id)}" data-testid="note-edit">Edit</button><button type="button" class="chip dng" data-note-del="${esc(n.id)}" data-testid="${UI.noteDel === n.id ? 'note-del-yes' : 'note-del'}">${UI.noteDel === n.id ? 'Tap again to delete' : 'Delete'}</button></div></div>`;
       })
       .join('');
-    return `<section class="card notesheet" data-testid="notes-sheet" aria-label="Notes"><div class="nhead"><b>Notes</b><button type="button" class="txtbtn" data-notes-close data-testid="notes-close" aria-label="Close notes">Close</button></div>
+    return `<section class="card notesheet" data-testid="notes-sheet" aria-label="Notes"><div class="nhead"><b>Notes</b><button type="button" class="chip" data-notes-close data-testid="notes-close" aria-label="Close notes">Close</button></div>
       ${UI.noteEdit ? '' : noteForm(null)}
-      ${list.length ? `<ul class="nlist" data-testid="notes-list">${rows}</ul>` : '<p class="note" data-testid="notes-empty">No notes yet.</p>'}</section>`;
+      ${list.length ? `<div class="nlist" data-testid="notes-list">${rows}</div>` : '<p class="note" data-testid="notes-empty">No notes yet.</p>'}</section>`;
   }
   const userNotesBtn = () =>
-    `<button type="button" class="txtbtn" data-notes-open data-testid="notes-link" aria-expanded="${UI.notesOpen ? 'true' : 'false'}">Notes</button>`;
+    `<button type="button" class="chip" data-notes-open data-testid="notes-link" aria-expanded="${UI.notesOpen ? 'true' : 'false'}">Notes${userNotes().length ? ' (' + userNotes().length + ')' : ''}</button>`;
   function assetNotesHtml(h) {
     const list = sortedNotes(userNotes().filter((n) => n.assetId === h.id));
     if (!list.length) return '';
-    return `<section class="card" data-testid="asset-notes"><b>Notes</b><ul class="nlist">${list.map((n) => `<li class="nitem${n.pinned ? ' pin' : ''}"><p class="ntext">${esc(n.text)}</p></li>`).join('')}</ul><p class="note">Edit notes from the Notes button on the main page.</p></section>`;
+    return `<section class="card" data-testid="asset-notes"><b>Notes</b><div class="nlist">${list.map((n) => `<div class="card nitem"><p class="ntext">${esc(n.text)}</p></div>`).join('')}</div><p class="note">Edit notes from the Notes button on the main page.</p></section>`;
   }
   /* returns true when the click was a notes action */
   function notesClick(t) {

@@ -32,7 +32,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     const noOverflow = async (m) => ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), tag + 'no sideways scroll ' + m);
     ok((await page.locator('[data-testid=notes-sheet]').count()) === 0, tag + 'sheet closed on open');
     const nb = await page.locator('[data-testid=notes-link]').boundingBox(), sb = await page.locator('[data-testid=settings-link]').boundingBox();
-    ok(nb.height >= 44 && Math.abs(nb.y - sb.y) < 30 && nb.x < sb.x && sb.x + sb.width <= w + 1, tag + 'Notes button beside Settings, >= 44px');
+    ok(nb.height >= 44 && nb.x >= 16 && nb.x + nb.width <= w - 16 && sb.x + sb.width <= w + 1, tag + 'Notes button on Home under the tabs, >= 44px, inside the gutters');
     await noOverflow('header');
     await page.click('[data-testid=notes-link]');
     await page.waitForSelector('[data-testid=notes-sheet]');

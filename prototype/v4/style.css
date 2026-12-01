@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"b1914397"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"db22ca25"}/*ENDSTAMP*/
 /* Manrope (SIL OFL 1.1, fonts/OFL.txt), latin subset, bundled offline */
 @font-face{font-family:Manrope;font-style:normal;font-weight:400;font-display:swap;src:local("Manrope Regular"),url(fonts/manrope-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Manrope;font-style:normal;font-weight:500;font-display:swap;src:local("Manrope Medium"),url(fonts/manrope-latin-500-normal.woff2) format("woff2")}
@@ -796,9 +796,4 @@ button,.row,.seg button,.chip,.info{touch-action:manipulation}
 .tag{background:var(--field);border-color:transparent}
 /* end design system v9 */
 /* N1 notes */
-.notesheet .nhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.nform textarea{min-height:88px}.nform .nlink{display:block;margin-top:6px;font-size:13px;color:var(--mut)}.nform select{width:100%;min-height:44px;background:var(--field);color:var(--ink);border:0;border-radius:var(--rs);padding:0 8px;margin-top:4px}
-.nrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.nrow .btn{min-height:44px;min-width:44px}
-.nlist{list-style:none;margin:8px 0 0;padding:0}.nitem{border-top:1px solid var(--line);padding:8px 0}.nitem.pin{border-left:3px solid var(--acc);padding-left:8px}
-.ntext{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
-@media(max-width:430px){.mast .hb{gap:0}.mast .txtbtn{padding:0 4px;letter-spacing:.03em}.mast .ic{padding:0 4px}}
+.ntext{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
