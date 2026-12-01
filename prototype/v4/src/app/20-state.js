@@ -478,7 +478,9 @@
                 ? '#finances'
                 : p === 'order'
                   ? '#order'
-                  : '#';
+                  : p === 'learn'
+                    ? '#learn'
+                    : '#';
   const routeOf = () => {
     const h = location.hash.slice(1);
     return h === 'assumptions'
@@ -493,7 +495,9 @@
               ? 'finances'
               : h === 'order'
                 ? 'order'
-                : '';
+                : h === 'learn'
+                  ? 'learn'
+                  : '';
   };
   const goto = (p) => {
     location.hash = hashOf(p);

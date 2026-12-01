@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c1c49f34'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'aeae3aa4'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -452,6 +452,126 @@
   }
   return { migrateFromLocalStorage, KEYS, FLAG };
 });
+/* Learn content: load + validate data/learn.json. Pure, no DOM, never throws on bad data.
+   validate(data) -> { ok, errors:[string], data }.  Browser global RepLearn.content; node require. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else { root.RepLearn = root.RepLearn || {}; root.RepLearn.content = api; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  const isStr = (s) => typeof s === 'string' && s.trim().length > 0;
+  const isHttps = (u) => typeof u === 'string' && /^https:\/\/[^\s/]+/i.test(u);
+  function checkLink(l, where, err) {
+    if (!l || typeof l !== 'object') { err.push(where + ': link is not an object'); return; }
+    if (!isHttps(l.url)) err.push(where + ': link url must be https (' + String(l.url) + ')');
+  }
+  function validate(data) {
+    const err = [];
+    if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { return { ok: false, errors: ['learn: not valid JSON'], data: null }; } }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, errors: ['learn: root must be an object'], data: null };
+    const mods = data.course && data.course.modules;
+    const vocab = Array.isArray(data.vocab) ? data.vocab : null;
+    if (!Array.isArray(mods)) err.push('course.modules must be an array');
+    if (!vocab) err.push('vocab must be an array');
+    if (!Array.isArray(data.board)) err.push('board must be an array');
+    const vocabIds = {};
+    (vocab || []).forEach((t, i) => {
+      const w = 'vocab[' + i + ']' + (t && t.id ? ' (' + t.id + ')' : '');
+      if (!t || typeof t !== 'object') { err.push(w + ': not an object'); return; }
+      if (!isStr(t.id)) err.push(w + ': missing id'); else if (vocabIds[t.id]) err.push(w + ': duplicate id'); else vocabIds[t.id] = 1;
+      if (!isStr(t.term)) err.push(w + ': missing term');
+      if (!isStr(t.definition)) err.push(w + ': missing definition');
+    });
+    const modIds = {};
+    (Array.isArray(mods) ? mods : []).forEach((m, i) => {
+      const w = 'module[' + i + ']' + (m && m.id ? ' (' + m.id + ')' : '');
+      if (!m || typeof m !== 'object') { err.push(w + ': not an object'); return; }
+      if (!isStr(m.id)) err.push(w + ': missing id'); else if (modIds[m.id]) err.push(w + ': duplicate id'); else modIds[m.id] = 1;
+      if (!isStr(m.title)) err.push(w + ': missing title');
+      if (!Array.isArray(m.keyPoints) || !m.keyPoints.length || !m.keyPoints.every(isStr)) err.push(w + ': needs at least one key point');
+      const c = m.check;
+      if (!c || typeof c !== 'object' || !isStr(c.question)) err.push(w + ': needs one check question');
+      else if (Array.isArray(c.choices) && (!Number.isInteger(c.answer) || c.answer < 0 || c.answer >= c.choices.length)) err.push(w + ': check answer index out of range');
+      (Array.isArray(m.vocab) ? m.vocab : []).forEach((id) => { if (vocab && !vocabIds[id]) err.push(w + ': unknown vocab id ' + id); });
+      (Array.isArray(m.links) ? m.links : []).forEach((l, j) => checkLink(l, w + ' link[' + j + ']', err));
+    });
+    (Array.isArray(data.board) ? data.board : []).forEach((l, i) => {
+      checkLink(l, 'board[' + i + ']', err);
+      if (l && typeof l === 'object' && !Array.isArray(l.tags)) err.push('board[' + i + ']: tags must be an array');
+    });
+    return { ok: err.length === 0, errors: err, data: data };
+  }
+  /* parse + validate a JSON string or object; modules/vocab/board are always arrays in the result */
+  function load(src) {
+    const r = validate(src);
+    const d = r.data || {};
+    return { ok: r.ok, errors: r.errors, modules: (d.course && Array.isArray(d.course.modules)) ? d.course.modules : [],
+      vocab: Array.isArray(d.vocab) ? d.vocab : [], board: Array.isArray(d.board) ? d.board : [] };
+  }
+  return { validate, load };
+});
+/* Learn progress: meta.learn.done (array of module ids, schema v22). Pure; every writer returns a NEW meta; no storage. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else { root.RepLearn = root.RepLearn || {}; root.RepLearn.progress = api; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  function doneList(meta) {
+    const d = meta && meta.learn && meta.learn.done;
+    return Array.isArray(d) ? d.filter((x) => typeof x === 'string') : [];
+  }
+  function isDone(meta, id) { return doneList(meta).indexOf(id) >= 0; }
+  function withDone(meta, list) {
+    const m = Object.assign({}, meta || {});
+    m.learn = Object.assign({}, m.learn, { done: list });
+    return m;
+  }
+  /* knownIds (optional array): when given, ids not in it are ignored */
+  function known(id, knownIds) { return typeof id === 'string' && id && (!Array.isArray(knownIds) || knownIds.indexOf(id) >= 0); }
+  function markDone(meta, id, knownIds) {
+    const l = doneList(meta);
+    if (!known(id, knownIds) || l.indexOf(id) >= 0) return withDone(meta, l);
+    return withDone(meta, l.concat([id]));
+  }
+  function markUndone(meta, id) { return withDone(meta, doneList(meta).filter((x) => x !== id)); }
+  /* { done, total, pct } over the given module ids (stale ids in meta are not counted) */
+  function summary(meta, moduleIds) {
+    const ids = Array.isArray(moduleIds) ? moduleIds : [];
+    const done = ids.filter((id) => isDone(meta, id)).length;
+    return { done, total: ids.length, pct: ids.length ? Math.round(100 * done / ids.length) : 0 };
+  }
+  return { doneList, isDone, markDone, markUndone, summary };
+});
+/* Learn board: filter resources by tag, search vocab. Pure, no DOM. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else { root.RepLearn = root.RepLearn || {}; root.RepLearn.board = api; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  const lc = (s) => String(s == null ? '' : s).toLowerCase();
+  /* tag empty/null/'all' -> every resource; else those whose tags include it (case-insensitive) */
+  function filterByTag(board, tag) {
+    const b = Array.isArray(board) ? board : [];
+    const t = lc(tag).trim();
+    if (!t || t === 'all') return b.slice();
+    return b.filter((r) => r && Array.isArray(r.tags) && r.tags.some((x) => lc(x) === t));
+  }
+  function tags(board) {
+    const s = {};
+    (Array.isArray(board) ? board : []).forEach((r) => (r && Array.isArray(r.tags) ? r.tags : []).forEach((x) => { s[x] = 1; }));
+    return Object.keys(s).sort();
+  }
+  /* term or definition contains the query, case-insensitive; empty query -> all, sorted by term */
+  function searchVocab(vocab, query) {
+    const v = (Array.isArray(vocab) ? vocab : []).filter((x) => x && typeof x === 'object');
+    const q = lc(query).trim();
+    const out = q ? v.filter((x) => lc(x.term).indexOf(q) >= 0 || lc(x.definition).indexOf(q) >= 0) : v.slice();
+    return out.sort((a, b) => lc(a.term).localeCompare(lc(b.term)));
+  }
+  return { filterByTag, tags, searchVocab };
+});
+/* generated from data/learn.json by build.py: edit the json, not this line */
+(self.RepLearn = self.RepLearn || {}).raw = {"version":1,"checkedOn":"2026-11-20","course":{"modules":[{"id":"m1-basics","title":"Money basics: how a rental makes you rich","minutes":7,"summary":"A rental pays you four ways: cash flow each month, tenants paying down your loan, appreciation over time, and tax breaks. Learn the core words first so every later lesson clicks. Think of the property as a small business with rent coming in and bills going out.","keyPoints":["Four profit engines: cash flow, loan paydown, appreciation, tax savings.","Equity = value minus loan. It grows from paydown and appreciation.","Gross rent is the top line; expenses and vacancy come out next.","Leverage magnifies gains and losses alike."],"vocab":["gross-rent","equity","appreciation","amortization","down-payment","ltv"],"links":[{"type":"official","title":"Mortgages key terms","author":"CFPB","url":"https://www.consumerfinance.gov/consumer-tools/mortgages/answers/key-terms/","why":"Neutral glossary for escrow, amortization, balloon and interest-only loans.","checked":"ok"},{"type":"book","title":"The Millionaire Real Estate Investor","author":"Gary Keller, Dave Jenks, Jay Papasan","url":"https://www.mheducation.com/highered/mhp/product/millionaire-real-estate-investor.html","why":"Big-picture mindset and long-term wealth models from a classic.","checked":"ok"},{"type":"video","title":"How To Buy Your First Rental Property (With Graham Stephan)","author":"Nate O'Brien","url":"https://www.youtube.com/watch?v=LxAniFgeCOg","why":"Beginner walkthrough of buying a first rental, start to finish.","checked":"ok"}],"check":{"question":"You owe $180,000 on a house worth $240,000. What is your equity?","choices":["$240,000","$60,000","$180,000","$420,000"],"answer":1}},{"id":"m2-analyze","title":"Analyze a deal in 10 minutes","minutes":10,"summary":"Run every property through the same funnel: quick screens first, then real math. Estimate rent, subtract vacancy and operating expenses to get NOI, then subtract the mortgage for cash flow. Cap rate compares properties; cash-on-cash shows your return; DSCR shows if a lender will like it.","keyPoints":["Screen fast: 1% rule and 50% rule weed out bad deals.","NOI = rent - vacancy - operating expenses (no mortgage).","Cap rate = NOI / price. Cash-on-cash = yearly cash flow / cash invested.","DSCR = NOI / yearly loan payments; aim for 1.2+.","Budget for CapEx even when nothing is broken."],"vocab":["noi","cap-rate","cash-flow","cash-on-cash","dscr","one-percent-rule","fifty-percent-rule","operating-expenses","vacancy-rate","capex"],"links":[{"type":"book","title":"What Every Real Estate Investor Needs to Know About Cash Flow","author":"Frank Gallinelli","url":"https://www.goodreads.com/book/show/996","why":"The reference for deal math: NOI, cap rate, DSCR and more.","checked":"ok"},{"type":"book","title":"The Book on Rental Property Investing","author":"Brandon Turner","url":"https://www.barnesandnoble.com/w/the-book-on-rental-property-investing-brandon-turner/1137246601","why":"The standard beginner playbook for buy-and-hold rentals.","checked":"ok"},{"type":"forum","title":"BiggerPockets Forums","author":"BiggerPockets community","url":"https://www.biggerpockets.com/forums","why":"Ask deal questions and read how others solved the same problem.","checked":"ok"}],"check":{"question":"NOI is $12,000 and the price is $200,000. What is the cap rate?","choices":["6%","12%","1.67%","16.7%"],"answer":0}},{"id":"m3-financing","title":"Financing and scaling: loans, refis, BRRRR","minutes":10,"summary":"Your loan shapes the deal more than almost anything. FHA allows 3.5% down if you live there; conventional needs PMI under 20% down. Avoid loan features that hide risk, like interest-only periods and balloons. Later, refinancing and BRRRR turn built-up equity into the down payment for the next property.","keyPoints":["FHA: 3.5% down, must live there, 1-4 units.","Conventional under 20% down adds PMI until equity builds.","Interest-only and balloon loans lower payments now, raise risk later.","Cash-out refi turns equity into cash for the next deal.","BRRRR: buy below value, rehab, rent, refi, repeat. LLCs come later."],"vocab":["fha-loan","conventional-loan","pmi","piti","escrow","interest-only-loan","balloon-payment","refinance","cash-out-refi","arv","brrrr","llc","appraisal"],"links":[{"type":"official","title":"Understand the different kinds of loans available","author":"CFPB","url":"https://www.consumerfinance.gov/owning-a-home/explore/understand-the-different-kinds-of-loans-available/","why":"Conventional vs FHA vs VA, fixed vs adjustable, side by side.","checked":"ok"},{"type":"official","title":"FHA loans","author":"CFPB","url":"https://www.consumerfinance.gov/owning-a-home/fha-loans/","why":"Low-down-payment loan most house hackers start with.","checked":"ok"},{"type":"book","title":"Buy, Rehab, Rent, Refinance, Repeat","author":"David Greene","url":"https://biggerpockets.com/brrrr-book","why":"Step-by-step guide to recycling cash into the next property.","checked":"ok"}],"check":{"question":"Which loan lets you buy with 3.5% down, as long as you live in the home?","choices":["Interest-only loan","FHA loan","Balloon loan","Cash-out refinance"],"answer":1}},{"id":"m4-house-hack","title":"Your first property: the house hack","minutes":8,"summary":"House hacking means you live in the home and rent the other rooms or units. Owner-occupied loans keep the down payment small, and roommates cover most of the mortgage. Get pre-approved, know your DTI, run the numbers with your own room left empty, and plan closing costs and reserves before you offer.","keyPoints":["Rent the other rooms; your housing cost drops toward zero.","Lenders check DTI; pay down debts before applying.","Run numbers as if you move out later: is it still a good rental?","Budget closing costs (a few % of price) on top of the down payment.","Get inspection and title checked before closing."],"vocab":["house-hacking","dti","closing-costs","title","lien","reserves"],"links":[{"type":"book","title":"The House Hacking Strategy","author":"Craig Curelop","url":"https://www.biggerpockets.com/house-hacking-book","why":"Whole book on your exact first move: live in it, rent rooms.","checked":"ok"},{"type":"podcast","title":"Real Estate Rookie","author":"BiggerPockets (Ashley Kehr, Tony J. Robinson)","url":"https://podcasts.apple.com/us/podcast/real-estate-rookie/id1499646507","why":"Built for people buying their first one or two properties.","checked":"ok"},{"type":"official","title":"What is a debt-to-income ratio?","author":"CFPB","url":"https://www.consumerfinance.gov/ask-cfpb/what-is-a-debt-to-income-ratio-why-is-the-43-debt-to-income-ratio-important-en-1791/","why":"The number lenders check first to see how much you can borrow.","checked":"ok"}],"check":{"question":"Your payment is $2,200 and you rent 3 rooms at $650. What do you pay to live there?","choices":["$2,200","$1,550","$250","$0"],"answer":2}},{"id":"m5-operations","title":"Tenants, operations and risk","minutes":9,"summary":"Good operations protect cash flow. Screen every applicant with the same written criteria and follow fair housing law. Use a written lease, collect a deposit, and track everyone on a rent roll. Fix small problems fast. Keep reserves and proper insurance, and do not borrow so much that one vacancy breaks you.","keyPoints":["Same written screening rules for everyone: income, history, references.","Fair Housing Act bans discrimination on 7 protected classes.","Lease + deposit + rent roll = clean records.","Reserves cover vacancy and repairs; aim for months, not weeks.","Over-leverage is the classic way investors lose properties."],"vocab":["rent-roll","security-deposit","property-manager","reserves","vacancy-rate","nnn"],"links":[{"type":"official","title":"Housing Discrimination Under the Fair Housing Act","author":"HUD","url":"https://hud.gov/helping-americans/fair-housing-act-overview","why":"The federal rules every landlord must follow when screening.","checked":"ok"},{"type":"podcast","title":"BiggerPockets Real Estate Podcast","author":"BiggerPockets","url":"https://podcasts.apple.com/us/podcast/biggerpockets-real-estate-podcast/id594419649","why":"Long-running show of real investors walking through real deals.","checked":"ok"},{"type":"channel","title":"Coach Carson","author":"Chad Carson","url":"https://www.youtube.com/channel/UCMB4AigBkfj-TFKLDsXcOTg","why":"Calm, numbers-first advice on small, low-stress rental portfolios.","checked":"search-only"}],"check":{"question":"Which is the best defense against a surprise $6,000 repair plus a vacant room?","choices":["A higher-LTV loan","Cash reserves","Raising rent mid-lease","Skipping insurance"],"answer":1}},{"id":"m6-taxes","title":"Taxes and records","minutes":8,"summary":"Rental income and expenses go on Schedule E. The building, not the land, is depreciated over 27.5 years, which can shelter cash flow on paper. When you rent rooms in your own home, split shared costs between personal and rental use. Keep receipts and mileage. A 1031 exchange can defer gains on investment property.","keyPoints":["Report rental income and expenses on Schedule E.","Depreciate the building over 27.5 years; land never depreciates.","Renting rooms in your home: split costs by the rented share.","Save every receipt, lease and mileage log.","1031 exchange: 45 days to identify, 180 to close."],"vocab":["schedule-e","depreciation","cost-basis","1031-exchange"],"links":[{"type":"official","title":"Publication 527: Residential Rental Property","author":"IRS","url":"https://www.irs.gov/publications/p527","why":"Primary source on rental income, expenses and renting part of your home.","checked":"ok"},{"type":"official","title":"Publication 946: How To Depreciate Property","author":"IRS","url":"https://www.irs.gov/publications/p946","why":"Official depreciation rules, including the 27.5-year schedule.","checked":"ok"},{"type":"official","title":"Instructions for Schedule E (Form 1040)","author":"IRS","url":"https://www.irs.gov/node/40046","why":"How rental income and expenses land on your tax return.","checked":"ok"}],"check":{"question":"Building value is $220,000 (land excluded). About how much depreciation per year?","choices":["$22,000","$8,000","$5,500","$27,500"],"answer":1}}]},"board":[{"type":"podcast","title":"BiggerPockets Real Estate Podcast","author":"BiggerPockets","url":"https://podcasts.apple.com/us/podcast/biggerpockets-real-estate-podcast/id594419649","why":"Long-running show of real investors walking through real deals.","checked":"ok","tags":["podcast","deals"]},{"type":"podcast","title":"Real Estate Rookie","author":"BiggerPockets (Ashley Kehr, Tony J. Robinson)","url":"https://podcasts.apple.com/us/podcast/real-estate-rookie/id1499646507","why":"Built for people buying their first one or two properties.","checked":"ok","tags":["podcast","beginner"]},{"type":"forum","title":"BiggerPockets Forums","author":"BiggerPockets community","url":"https://www.biggerpockets.com/forums","why":"Ask deal questions and read how others solved the same problem.","checked":"ok","tags":["community"]},{"type":"book","title":"The Book on Rental Property Investing","author":"Brandon Turner","url":"https://www.barnesandnoble.com/w/the-book-on-rental-property-investing-brandon-turner/1137246601","why":"The standard beginner playbook for buy-and-hold rentals.","checked":"ok","tags":["book","beginner"]},{"type":"book","title":"The House Hacking Strategy","author":"Craig Curelop","url":"https://www.biggerpockets.com/house-hacking-book","why":"Whole book on your exact first move: live in it, rent rooms.","checked":"ok","tags":["book","house-hacking"]},{"type":"book","title":"Buy, Rehab, Rent, Refinance, Repeat","author":"David Greene","url":"https://biggerpockets.com/brrrr-book","why":"Step-by-step guide to recycling cash into the next property.","checked":"ok","tags":["book","scaling"]},{"type":"book","title":"The Millionaire Real Estate Investor","author":"Gary Keller, Dave Jenks, Jay Papasan","url":"https://www.mheducation.com/highered/mhp/product/millionaire-real-estate-investor.html","why":"Big-picture mindset and long-term wealth models from a classic.","checked":"ok","tags":["book","mindset"]},{"type":"book","title":"What Every Real Estate Investor Needs to Know About Cash Flow","author":"Frank Gallinelli","url":"https://www.goodreads.com/book/show/996","why":"The reference for deal math: NOI, cap rate, DSCR and more.","checked":"ok","tags":["book","deal-math"]},{"type":"official","title":"Publication 527: Residential Rental Property","author":"IRS","url":"https://www.irs.gov/publications/p527","why":"Primary source on rental income, expenses and renting part of your home.","checked":"ok","tags":["official","taxes"]},{"type":"official","title":"Like-Kind Exchanges: Real Estate Tax Tips","author":"IRS","url":"https://www.irs.gov/businesses/small-businesses-self-employed/like-kind-exchanges-real-estate-tax-tips","why":"Plain IRS overview of the 1031 exchange.","checked":"ok","tags":["official","taxes"]},{"type":"official","title":"FHA loans","author":"CFPB","url":"https://www.consumerfinance.gov/owning-a-home/fha-loans/","why":"Low-down-payment loan most house hackers start with.","checked":"ok","tags":["official","financing"]},{"type":"official","title":"Housing Discrimination Under the Fair Housing Act","author":"HUD","url":"https://hud.gov/helping-americans/fair-housing-act-overview","why":"The federal rules every landlord must follow when screening.","checked":"ok","tags":["official","tenants"]},{"type":"channel","title":"BiggerPockets on YouTube","author":"BiggerPockets","url":"https://www.youtube.com/c/biggerpockets","why":"Free deal breakdowns, rookie episodes and strategy explainers.","checked":"search-only","tags":["video","beginner"]},{"type":"channel","title":"Graham Stephan","author":"Graham Stephan","url":"https://www.youtube.com/@GrahamStephan","why":"Agent-turned-investor; clear takes on rentals and personal finance.","checked":"search-only","tags":["video","personal-finance"]},{"type":"channel","title":"Coach Carson","author":"Chad Carson","url":"https://www.youtube.com/channel/UCMB4AigBkfj-TFKLDsXcOTg","why":"Calm, numbers-first advice on small, low-stress rental portfolios.","checked":"search-only","tags":["video","strategy"]}],"vocab":[{"id":"gross-rent","term":"Gross rent","definition":"All rent the property could collect in a period before any expenses or vacancy.","example":"3 rooms x $700 x 12 = $25,200 a year."},{"id":"vacancy-rate","term":"Vacancy rate","definition":"Share of time or rent lost because a unit or room sits empty.","example":"Empty 1 month out of 12 = 8.3% vacancy."},{"id":"operating-expenses","term":"Operating expenses","definition":"Costs to run the property: taxes, insurance, repairs, utilities, management. Mortgage payments are not included.","example":"$300 taxes + $150 insurance + $200 repairs = $650/mo."},{"id":"noi","term":"NOI (net operating income)","definition":"Income left after vacancy and operating expenses, before any loan payments.","example":"$24,000 rent - $9,600 expenses = $14,400 NOI."},{"id":"cash-flow","term":"Cash flow","definition":"Money left each month after every expense and the mortgage payment.","example":"$2,000 rent - $800 expenses - $1,000 mortgage = $200/mo."},{"id":"cap-rate","term":"Cap rate","definition":"NOI divided by price. Compares properties as if bought with all cash.","example":"$14,400 NOI / $240,000 price = 6%."},{"id":"cash-on-cash","term":"Cash-on-cash return","definition":"Yearly cash flow divided by the cash you actually put in.","example":"$2,400 a year / $30,000 invested = 8%."},{"id":"dscr","term":"DSCR (debt service coverage ratio)","definition":"NOI divided by yearly loan payments. Most lenders want at least 1.2 to 1.25.","example":"$14,400 NOI / $12,000 payments = 1.2."},{"id":"one-percent-rule","term":"1% rule","definition":"Quick screen: monthly rent should be at least 1% of the purchase price. A filter, not a verdict.","example":"$250,000 house should rent for $2,500+/mo."},{"id":"fifty-percent-rule","term":"50% rule","definition":"Rough guess that operating expenses eat about half of gross rent over time, excluding the mortgage.","example":"$2,400 rent -> plan on about $1,200 in expenses."},{"id":"capex","term":"CapEx (capital expenditures)","definition":"Big, infrequent replacements like a roof, HVAC or water heater. Save for them monthly.","example":"$12,000 roof / 20 years = $50/mo set aside."},{"id":"reserves","term":"Reserves","definition":"Cash kept aside for vacancies, repairs and surprises so one bad month does not sink you.","example":"6 months x $2,300 costs = $13,800 reserve."},{"id":"equity","term":"Equity","definition":"The part of the property you own: value minus what you owe.","example":"$260,000 value - $200,000 loan = $60,000 equity."},{"id":"appreciation","term":"Appreciation","definition":"Increase in a property's value over time. Nice when it happens, risky to count on.","example":"$250,000 -> $260,000 is 4% appreciation."},{"id":"ltv","term":"LTV (loan-to-value)","definition":"Loan balance divided by property value. Lower LTV means more equity and less risk for the lender.","example":"$200,000 loan / $250,000 value = 80% LTV."},{"id":"dti","term":"Debt-to-income ratio (DTI)","definition":"Monthly debt payments divided by gross monthly income. Lenders use it to cap how much you can borrow.","example":"$1,800 debts / $5,000 income = 36%."},{"id":"down-payment","term":"Down payment","definition":"Cash you pay upfront toward the price. The loan covers the rest.","example":"20% of $250,000 = $50,000."},{"id":"conventional-loan","term":"Conventional loan","definition":"Mortgage not backed by a government agency. Usually needs stronger credit; PMI applies under 20% down."},{"id":"fha-loan","term":"FHA loan","definition":"Government-insured mortgage with as little as 3.5% down. You must live in the home; 1-4 units allowed.","example":"3.5% of $300,000 = $10,500 down."},{"id":"pmi","term":"PMI (private mortgage insurance)","definition":"Insurance protecting the lender on conventional loans with under 20% down. You pay it until enough equity builds."},{"id":"amortization","term":"Amortization","definition":"Paying a loan down on a schedule. Early payments are mostly interest; later ones mostly principal.","example":"$200k at 6.5%: payment $1,264, first month $1,083 is interest."},{"id":"piti","term":"PITI","definition":"Principal, interest, taxes and insurance: the full monthly housing payment lenders look at.","example":"$1,264 + $300 tax + $150 insurance = $1,714."},{"id":"escrow","term":"Escrow","definition":"Account your lender uses to collect and pay your property taxes and insurance for you.","example":"$3,600 taxes + $1,800 insurance = $450/mo into escrow."},{"id":"interest-only-loan","term":"Interest-only loan","definition":"Loan where early payments cover only interest, so the balance does not shrink.","example":"$200,000 at 7% = $1,167/mo; still owe $200,000."},{"id":"balloon-payment","term":"Balloon payment","definition":"A large lump sum due at the end of a loan whose regular payments did not pay it off.","example":"5-year loan ends with $180,000 due at once."},{"id":"refinance","term":"Refinance","definition":"Replacing your loan with a new one, usually for a lower rate or different term.","example":"Drop 7% to 6% on $200k: saves about $130/mo."},{"id":"cash-out-refi","term":"Cash-out refinance","definition":"New, larger loan that pays off the old one and hands you the difference in cash.","example":"75% of $300k = $225k loan - $150k owed = $75k cash before costs."},{"id":"appraisal","term":"Appraisal","definition":"A licensed professional's estimate of a property's value, ordered for the lender."},{"id":"arv","term":"ARV (after-repair value)","definition":"What a property should be worth once renovations are done. The key number in BRRRR.","example":"Buy $150k + $40k rehab, ARV $250k."},{"id":"brrrr","term":"BRRRR","definition":"Buy, Rehab, Rent, Refinance, Repeat: add value, refinance to pull cash out, reuse it on the next deal.","example":"75% of $250k ARV = $187,500 back out."},{"id":"house-hacking","term":"House hacking","definition":"Living in a property you own while renting the other rooms or units to cover the mortgage.","example":"Rent 3 rooms at $700 vs $2,300 payment: you pay $200."},{"id":"rent-roll","term":"Rent roll","definition":"List of every tenant with rent, deposit, lease dates and balance owed."},{"id":"security-deposit","term":"Security deposit","definition":"Money a tenant pays upfront to cover damage or unpaid rent. State law sets limits and return deadlines.","example":"One month's rent: $700."},{"id":"property-manager","term":"Property manager","definition":"Person or company you pay to handle tenants, rent and repairs. Often 8-10% of rent.","example":"10% of $2,100 = $210/mo."},{"id":"lien","term":"Lien","definition":"A legal claim on property for a debt, such as a mortgage or unpaid taxes. It must be cleared to sell cleanly."},{"id":"title","term":"Title","definition":"Legal ownership of a property. A title search checks for liens or ownership problems before you buy."},{"id":"closing-costs","term":"Closing costs","definition":"Fees paid to finish a purchase or refinance: lender, title, appraisal, recording and prepaid items.","example":"3% of $300,000 = $9,000."},{"id":"cost-basis","term":"Cost basis","definition":"What you paid for a property plus certain purchase costs and improvements. Used for depreciation and gains."},{"id":"depreciation","term":"Depreciation","definition":"Yearly tax deduction for wear on the building, not the land: 27.5 years for rentals. Taxed back partly when you sell.","example":"$240,000 building / 27.5 = $8,727 a year."},{"id":"schedule-e","term":"Schedule E","definition":"The IRS form where you report rental income and expenses each year."},{"id":"1031-exchange","term":"1031 exchange","definition":"Swap one investment property for another and defer the tax on the gain, if strict deadlines are met.","example":"Name new property in 45 days, close within 180."},{"id":"llc","term":"LLC","definition":"A legal entity that can own property and may limit personal liability. Costs fees and can complicate loans."},{"id":"nnn","term":"Triple net (NNN)","definition":"Lease where the tenant pays rent plus taxes, insurance and maintenance. Common in commercial real estate."}]};
   const E = window.Engine,
     KEY = 'rep-v4',
     UIKEY = 'rep-v4-ui',
@@ -1105,7 +1225,9 @@
                 ? '#finances'
                 : p === 'order'
                   ? '#order'
-                  : '#';
+                  : p === 'learn'
+                    ? '#learn'
+                    : '#';
   const routeOf = () => {
     const h = location.hash.slice(1);
     return h === 'assumptions'
@@ -1120,7 +1242,9 @@
               ? 'finances'
               : h === 'order'
                 ? 'order'
-                : '';
+                : h === 'learn'
+                  ? 'learn'
+                  : '';
   };
   const goto = (p) => {
     location.hash = hashOf(p);
@@ -3770,6 +3894,7 @@
       true,
     )}
     ${D ? lazySec('safety', 'Safety copies', safeList().length + (safeList().length === 1 ? ' copy' : ' copies'), safetyCard, true) : ''}
+    <button type="button" class="scn" data-go="learn" data-testid="learn-row"><b>Learn</b><span>Short lessons, key words and resources</span></button>
     ${D ? lazySec('report', 'Report a problem', 'copy a bug report', reportCard, true) : ''}`;
   }
 
@@ -3964,7 +4089,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
               ? importPage(route.slice(7))
               : route === 'settings'
                 ? settings()
-                : route.startsWith('h/') && H(route.slice(2))
+                : route === 'learn'
+                  ? learnPage()
+                  : route.startsWith('h/') && H(route.slice(2))
                   ? wide
                     ? `<div class="mdw"><div class="mdl">${main()}</div><div class="mdd" data-testid="md-detail">${house(H(route.slice(2)))}</div></div>`
                     : house(H(route.slice(2)))
@@ -6483,6 +6610,132 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (e.target.closest && e.target.closest('.row[data-row]')) e.preventDefault();
   });
 
+  /* ---------- Learn (L1): lessons, resources and a word list; reached from Settings, no tab, no Home card ---------- */
+  /* Content is data/learn.json bundled by build.py as RepLearn.raw (works offline). Progress is meta.learn.done (schema v22); without IndexedDB it is kept in UI.learnDone. Open/closed state is NOT stored: every visit starts collapsed. */
+  const LRN = { live: false, open: {}, ans: {}, tag: 'all', q: '', term: null };
+  let LRN_C = null;
+  const learnData = () => LRN_C || (LRN_C = RepLearn.content.load(RepLearn.raw));
+  const learnMeta = () => (IDBMODE && IDBMETA ? IDBMETA : { learn: { done: Array.isArray(UI.learnDone) ? UI.learnDone : [] } });
+  const learnSet = (m) => {
+    if (IDBMODE && IDBMETA) IDBMETA = m;
+    else UI.learnDone = RepLearn.progress.doneList(m);
+    save();
+  };
+  const learnLink = (l) => {
+    const u = String((l && l.url) || '');
+    if (!/^https:\/\//i.test(u)) return '';
+    return `<li class="lrn-link"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer" data-testid="learn-link">${esc(l.title || u)}</a>${l.type ? ` <span class="lrn-kind">${esc(l.type)}</span>` : ''}${l.author ? `<span class="lrn-by">${esc(l.author)}</span>` : ''}${l.why ? `<span class="lrn-why">${esc(l.why)}</span>` : ''}</li>`;
+  };
+  const learnTerm = (v) =>
+    `<div class="lrn-term" data-testid="learn-term"><b>${esc(v.term)}</b><span>${esc(v.definition)}</span>${v.example ? `<span class="lrn-ex">Example: ${esc(v.example)}</span>` : ''}</div>`;
+  const learnWords = () => {
+    const list = RepLearn.board.searchVocab(learnData().vocab, LRN.q);
+    return list.length ? list.map(learnTerm).join('') : '<p class="note" data-testid="learn-noterm">No word matches. Try fewer letters.</p>';
+  };
+  const learnBoard = () => {
+    const list = RepLearn.board.filterByTag(learnData().board, LRN.tag);
+    return list.length ? `<ul class="lrn-list">${list.map(learnLink).join('')}</ul>` : '<p class="note">Nothing under that tag.</p>';
+  };
+  const learnHead = (key, title, sum, open, extra) =>
+    `<button type="button" class="lrn-h" data-lrn-sec="${esc(key)}" aria-expanded="${open}" data-testid="learn-h-${esc(key)}"><span>${esc(title)}${extra || ''}</span><span class="cx">${open ? 'Hide ▾' : esc(sum) + ' ▸'}</span></button>`;
+  const learnModule = (m, done) => {
+    const key = 'm:' + m.id,
+      open = !!LRN.open[key],
+      a = LRN.ans[m.id],
+      vocab = learnData().vocab,
+      chips = (m.vocab || []).map((id) => vocab.find((v) => v.id === id)).filter(Boolean),
+      sel = chips.find((v) => v.id === LRN.term),
+      c = m.check || {};
+    const inner = open
+      ? `<div class="lrn-body">${m.summary ? `<p>${esc(m.summary)}</p>` : ''}<h4>Key points</h4><ul>${(m.keyPoints || []).map((k) => `<li>${esc(k)}</li>`).join('')}</ul>${
+          chips.length
+            ? `<h4>Words</h4><div class="lrn-chips">${chips.map((v) => `<button type="button" class="lrn-chip${sel === v ? ' on' : ''}" data-lrn-term="${esc(v.id)}" aria-pressed="${sel === v}">${esc(v.term)}</button>`).join('')}</div>${sel ? learnTerm(sel) : ''}`
+            : ''
+        }${(m.links || []).length ? `<h4>Links</h4><ul class="lrn-list">${m.links.map(learnLink).join('')}</ul>` : ''}<h4>Check yourself</h4><p class="lrn-q" data-testid="learn-q">${esc(c.question || '')}</p>${
+          Array.isArray(c.choices)
+            ? `<div class="lrn-choices" role="group" aria-label="Answers">${c.choices.map((t, i) => `<button type="button" class="lrn-choice${a && a.pick === i ? (a.ok ? ' right' : ' wrong') : ''}" data-lrn-ans="${esc(m.id)}:${i}" data-testid="learn-choice">${esc(t)}</button>`).join('')}</div>`
+            : `<button type="button" class="btn plain" data-lrn-ans="${esc(m.id)}:-1">I know this</button>`
+        }<p class="note" role="status" data-testid="learn-result">${a ? (a.ok ? 'Correct. This lesson is done.' : 'Not quite. Read the key points and try again.') : done ? 'Done. You can try the question again any time.' : ''}</p>${done ? `<button type="button" class="btn plain" data-lrn-undo="${esc(m.id)}" data-testid="learn-undone">Mark as not done</button>` : ''}</div>`
+      : '';
+    return `<section class="card lrn-mod" data-testid="learn-module" data-mod="${esc(m.id)}" data-done="${done}">${learnHead(key, m.title, (m.minutes ? m.minutes + ' min' : 'open') + (done ? ' · done' : ''), open, done ? ' <span class="lrn-tick" aria-label="done">✓</span>' : '')}${inner}</section>`;
+  };
+  function learnPage() {
+    if (!LRN.live) {
+      LRN.live = true;
+      LRN.open = {};
+      LRN.ans = {};
+      LRN.tag = 'all';
+      LRN.q = '';
+      LRN.term = null;
+    }
+    const d = learnData(),
+      meta = learnMeta(),
+      ids = d.modules.map((m) => m.id),
+      sm = RepLearn.progress.summary(meta, ids),
+      tags = RepLearn.board.tags(d.board),
+      rOpen = !!LRN.open.res,
+      wOpen = !!LRN.open.words;
+    return `<div class="top"><button class="ic" data-go="settings" aria-label="Back">‹</button><h2>Learn</h2></div>
+    <p class="note" style="margin:0 4px 6px" data-testid="learn-progress">${sm.done} of ${sm.total} lessons done. Short lessons on how rentals make money, with the key words and a few good places to learn more. Nothing here changes your plan.</p>
+    <div class="sec">Lessons</div>${d.modules.map((m) => learnModule(m, RepLearn.progress.isDone(meta, m.id))).join('') || '<p class="note">No lessons are available.</p>'}
+    <div class="sec">More to explore</div>
+    <section class="card lrn-mod">${learnHead('res', 'Resources', d.board.length + ' links', rOpen)}${
+      rOpen
+        ? `<div class="lrn-body"><div class="lrn-chips" role="group" aria-label="Filter resources by tag">${['all'].concat(tags).map((t) => `<button type="button" class="lrn-chip${LRN.tag === t ? ' on' : ''}" data-lrn-tag="${esc(t)}" aria-pressed="${LRN.tag === t}">${esc(t)}</button>`).join('')}</div><div id="lrn-board">${learnBoard()}</div></div>`
+        : ''
+    }</section>
+    <section class="card lrn-mod">${learnHead('words', 'Word list', d.vocab.length + ' words', wOpen)}${
+      wOpen
+        ? `<div class="lrn-body"><input type="search" id="lrn-q" class="lrn-search" data-lrn-q aria-label="Search words" placeholder="Search words" autocomplete="off" value="${esc(LRN.q)}"><div id="lrn-words">${learnWords()}</div></div>`
+        : ''
+    }</section>
+    <p class="note" style="margin:8px 4px">Links open in a new tab and need a connection. Everything else works offline.</p>`;
+  }
+  const learnRedraw = (focusSel) => {
+    const y = window.scrollY;
+    render();
+    window.scrollTo(0, y);
+    const f = focusSel && document.querySelector(focusSel);
+    if (f) f.focus({ preventScroll: true });
+  };
+  document.getElementById('app').addEventListener('click', (e) => {
+    const t = e.target.closest && e.target.closest('[data-lrn-sec],[data-lrn-term],[data-lrn-tag],[data-lrn-ans],[data-lrn-undo]');
+    if (!t || routeOf() !== 'learn') return;
+    const d = t.dataset,
+      ids = learnData().modules.map((m) => m.id);
+    if (d.lrnSec !== undefined) {
+      LRN.open[d.lrnSec] = !LRN.open[d.lrnSec];
+      return learnRedraw('[data-lrn-sec="' + d.lrnSec + '"]');
+    }
+    if (d.lrnTerm !== undefined) {
+      LRN.term = LRN.term === d.lrnTerm ? null : d.lrnTerm;
+      return learnRedraw('[data-lrn-term="' + d.lrnTerm + '"]');
+    }
+    if (d.lrnTag !== undefined) {
+      LRN.tag = d.lrnTag;
+      return learnRedraw('[data-lrn-tag="' + d.lrnTag + '"]');
+    }
+    if (d.lrnUndo !== undefined) {
+      learnSet(RepLearn.progress.markUndone(learnMeta(), d.lrnUndo));
+      delete LRN.ans[d.lrnUndo];
+      return learnRedraw('[data-lrn-sec="m:' + d.lrnUndo + '"]');
+    }
+    const [mid, pick] = d.lrnAns.split(':'),
+      m = learnData().modules.find((x) => x.id === mid),
+      ok = !!m && (+pick < 0 || +pick === m.check.answer);
+    LRN.ans[mid] = { pick: +pick, ok };
+    if (ok) learnSet(RepLearn.progress.markDone(learnMeta(), mid, ids));
+    learnRedraw('[data-lrn-ans="' + d.lrnAns + '"]');
+  });
+  document.getElementById('app').addEventListener('input', (e) => {
+    if (e.target.dataset.lrnQ === undefined) return;
+    LRN.q = e.target.value;
+    const w = document.getElementById('lrn-words');
+    if (w) w.innerHTML = learnWords();
+  });
+  window.addEventListener('hashchange', () => {
+    if (routeOf() !== 'learn') LRN.live = false;
+  });
   /* ---------- touch gestures: swipe right from the left edge = back; swipe down = close the keyboard ---------- */
   function swipeBack() {
     if (infoKey) {
