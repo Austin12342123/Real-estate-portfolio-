@@ -1,6 +1,6 @@
 {
   "gest": {
-    "earned": 130,
+    "earned": 144,
     "max": 144,
     "checks": [
       {
@@ -12,18 +12,18 @@
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "CDP touch swipes on asset page, deep link, portfolio, inputs",
-        "seconds": 5.9
+        "seconds": 5.4
       },
       {
         "id": "I2",
         "category": "I",
         "name": "Press-and-hold then drag reorders a row inside its category (mouse and touch); list order is saved; a plain tap still opens the panel",
         "points": 14,
-        "earned": 0,
-        "ratio": 0,
-        "detail": "CRASH in check: locator.boundingBox: Timeout 4000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-rw=linden]').first()\u001b[22m\n\n    at box (/home/user/.wt/dc1e/prototype/grader/gesture-grade.js:41:61)\n    at /home/user/.wt/dc1e/prototype/grader/gesture-grade.js:97:21\n    at async icheck (/home/user/.wt/dc1e/prototype/grader/gesture-grade.js:15:15)\n    at async Object.run (/home/user/.wt/dc1e/prototype/grader/gesture-grade.js:70:3)\n    at async /home/user/.wt/dc1e/prototype/grader/grade.js:1304:18",
+        "earned": 14,
+        "ratio": 1,
+        "detail": "14/14 sub-checks pass",
         "repro": "Hold 600 ms, drag, release; check saved order",
-        "seconds": 9.3
+        "seconds": 6.9
       },
       {
         "id": "I3",
@@ -34,7 +34,7 @@
         "ratio": 1,
         "detail": "8/8 sub-checks pass",
         "repro": "Select row, press Move",
-        "seconds": 3.3
+        "seconds": 2.8
       },
       {
         "id": "I4",
@@ -45,7 +45,7 @@
         "ratio": 1,
         "detail": "10/10 sub-checks pass",
         "repro": "Reorder with Move buttons; read wait lines + saved state + plan",
-        "seconds": 3.8
+        "seconds": 2.9
       },
       {
         "id": "I5",
@@ -56,7 +56,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "Panel > Duplicate; asset page > Duplicate",
-        "seconds": 2.6
+        "seconds": 2.2
       },
       {
         "id": "I6",
@@ -65,9 +65,9 @@
         "points": 12,
         "earned": 12,
         "ratio": 1,
-        "detail": "13/13 sub-checks pass",
+        "detail": "12/12 sub-checks pass",
         "repro": "Headers, subtitles, collapse state, empty portfolio",
-        "seconds": 2.2
+        "seconds": 1.6
       },
       {
         "id": "I7",
@@ -78,7 +78,7 @@
         "ratio": 1,
         "detail": "25/25 sub-checks pass",
         "repro": "Panel on maple, type extra, compare with engine + asset page",
-        "seconds": 3.4
+        "seconds": 2
       },
       {
         "id": "I8",
@@ -89,7 +89,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "Asset page > Rent & expenses",
-        "seconds": 1.4
+        "seconds": 1.1
       },
       {
         "id": "I9",
@@ -100,7 +100,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "Focus the extra field, swipe",
-        "seconds": 3.3
+        "seconds": 2.9
       },
       {
         "id": "I10",
@@ -111,7 +111,7 @@
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "Resize, measure, collected errors",
-        "seconds": 2.5
+        "seconds": 2.2
       },
       {
         "id": "I11",
@@ -122,18 +122,18 @@
         "ratio": 1,
         "detail": "13/13 sub-checks pass",
         "repro": "Playwright: #order, buttons, boxes, mouse long-press drag, Undo, screenshots",
-        "seconds": 10.6
+        "seconds": 9.5
       },
       {
         "id": "I12",
         "category": "I",
-        "name": "Shortfall panel: for a $10M business with $2.5M down and $1M to pull out the asset page shows the cash lines, down short -$1,500,000, uncovered -$1,500,000, the monthly lines and ranked changes; the row says Not possible - short $1.5M; the Finances chip and headline say Not yet with that reason; it all updates without a reload; scorecard lists every test",
+        "name": "Shortfall panel: for a $10M business with $2.5M down and $1M to pull out the asset page shows the cash lines, down short -$1,500,000, uncovered -$9,000,000, the monthly lines and ranked changes; the row says Not possible - short $1.5M; the Finances chip and headline say Not yet with that reason; it all updates without a reload; scorecard lists every test",
         "points": 14,
         "earned": 14,
         "ratio": 1,
         "detail": "11/11 sub-checks pass",
         "repro": "Playwright",
-        "seconds": 5.1
+        "seconds": 4.3
       },
       {
         "id": "I13",
@@ -144,7 +144,7 @@
         "ratio": 1,
         "detail": "14/14 sub-checks pass",
         "repro": "Playwright + CDP Input.dispatchTouchEvent on #order",
-        "seconds": 9.2
+        "seconds": 8.8
       }
     ]
   }
