@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'eda540b0'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'8af25638'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -3720,7 +3720,7 @@
           set = h.jobPay !== null && h.jobPay !== undefined,
           after = cf + got;
         used += got;
-        return `<div data-testid="ja-row" data-id="${esc(h.id)}" style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0">${field('Job money to ' + (h.name || h.id) + ' / month', 'h.' + h.id + '.jobPay', set ? grp(h.jobPay) : '', { pre: '$', ph: grp(Math.round(pl.jobWantAt(h.id, 0))) })}</div><b class="${after >= 0 ? 'ok' : 'bad'}" data-testid="ja-after" style="white-space:nowrap;color:var(--${after >= 0 ? 'ok' : 'bad'},${after >= 0 ? '#1b7f3b' : '#c0392b'})">${after >= 0 ? '+' : '-'}${$f(Math.abs(after))}/mo</b></div>`;
+        return `<div data-testid="ja-row" data-id="${esc(h.id)}" style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0">${field(h.name || h.id, 'h.' + h.id + '.jobPay', set ? grp(h.jobPay) : '', { pre: '$', ph: grp(Math.round(pl.jobWantAt(h.id, 0))) })}</div><b class="${after >= 0 ? 'ok' : 'bad'}" data-testid="ja-after" style="white-space:nowrap;color:var(--${after >= 0 ? 'ok' : 'bad'},${after >= 0 ? '#1b7f3b' : '#c0392b'})">${after >= 0 ? '+' : '-'}${$f(Math.abs(after))}/mo</b></div>`;
       })
       .join('');
     const short = (pl.jobs.short && pl.jobs.short[0]) || 0,
