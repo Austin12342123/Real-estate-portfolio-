@@ -57,7 +57,8 @@ case "$slice" in
  *) die "unknown slice '$slice'";; esac
 tmo="${tmo:-$dflt}"
 # (2) foreign claims
-if ! out="$(bash "$TOOLS_DIR/claim.sh" foreign-edit --owner "$owner")"; then echo "REFUSED (76): $out"; echo "Wait for release or ask the orchestrator; do not run the grader over someone else's edits."; exit 76; fi
+# claims guard the shared MAIN checkout only: a run inside a separate git worktree edits nothing of anyone else
+if [ "$ROOT" = "${MAIN:-$ROOT}" ] && ! out="$(bash "$TOOLS_DIR/claim.sh" foreign-edit --owner "$owner")"; then echo "REFUSED (76): $out"; echo "Wait for release or ask the orchestrator; do not run the grader over someone else's edits."; exit 76; fi
 # (4) budget
 if [ -f "$LEDGER" ]; then
   used_s=$(jq -s --arg o "$owner" --arg t "$task" '[.[]|select(.event=="start" and .owner==$o and .task==$t and .kind=="slice")]|length' "$LEDGER")
