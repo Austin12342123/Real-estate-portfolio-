@@ -64,7 +64,15 @@
       flushText(
         false,
       ); /* a pending name always lands before anything is redrawn (route change, Back, another control) */
-    const route = routeOf(),
+    const route = routeOf();
+    if (window.__dc1Route !== undefined && window.__dc1Route !== route + '|' + UI.view) {
+      UI.coll = { drivers: true };
+      UI.open = false;
+      UI.addLoanOpen = false;
+      UI.addMore = false;
+    } /* DC1: leaving a page folds everything */
+    window.__dc1Route = route + '|' + UI.view;
+    const
       a = document.activeElement,
       app = document.getElementById('app');
     if (selId && !H(selId)) selId = null;

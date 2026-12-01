@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"aeae3aa4"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"2157fa51"}/*ENDSTAMP*/
 /* Manrope (SIL OFL 1.1, fonts/OFL.txt), latin subset, bundled offline */
 @font-face{font-family:Manrope;font-style:normal;font-weight:400;font-display:swap;src:local("Manrope Regular"),url(fonts/manrope-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Manrope;font-style:normal;font-weight:500;font-display:swap;src:local("Manrope Medium"),url(fonts/manrope-latin-500-normal.woff2) format("woff2")}
@@ -817,3 +817,5 @@ button,.row,.seg button,.chip,.info{touch-action:manipulation}
 .lrn-term{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}
 .lrn-term span{color:var(--mut);font-size:var(--fm)}.lrn-ex{font-size:var(--fs)!important}
 .lrn-search{width:100%;min-height:44px;font-size:16px;padding:8px 12px;margin:0 0 8px;border:1px solid var(--line);border-radius:var(--rs);background:var(--field);color:var(--ink);box-sizing:border-box}
+/* N1 notes */
+.ntext{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}

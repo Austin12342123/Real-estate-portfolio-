@@ -321,7 +321,7 @@
       return `<div class="bk" data-testid="cat-breakdown"><h4>Monthly income and expenses <small>today</small></h4>${rows}</div>`;
     };
     const secOf = (id, title, list, tp, pre) => {
-      CDEF[id] = id === 'cat-house' || id === 'cat-owned-house' || empty ? false : true;
+      CDEF[id] = true; /* DC1 */
       const open = !(UI.coll[id] === undefined ? CDEF[id] : UI.coll[id]),
         tid = (pre || '') + (tp || 'sold'),
         lt = E.latestOf(list);
@@ -374,7 +374,7 @@
       )
       .join(
         '',
-      )}</div>${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
+      )}</div>${userNotesBtn()}${userNotesSheet()}${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
     /* the quiet group at the bottom of Planned: the actions that are not the plan itself */
     const manage =
       page === 'planned'
@@ -515,10 +515,11 @@
     );
     const chkWorst = Math.max(0, ...chkRows.map((x) => LV[x.lvl])),
       chkAll = chkWorst === 0,
-      chkCollapsed = UI.coll.checks === undefined ? chkAll : UI.coll.checks,
+      chkTop = chkRows.find((x) => LV[x.lvl] === chkWorst) || chkRows[0], /* DC1: the worst row's own engine label and value, no money computed here */
+      chkCollapsed = UI.coll.checks === undefined ? true : UI.coll.checks,
       chkOpen = !chkCollapsed;
     CDEF.checks =
-      chkAll; /* all safe: the rows stay folded behind Details; something to look at: they start open. The Details button is there in both states and never moves. */
+      true; /* all safe: the rows stay folded behind Details; something to look at: they start open. The Details button is there in both states and never moves. */
     const nFlag = chkRows.filter((x) => x.lvl !== 'ok').length;
     const chkList = chkRows
       .map(
@@ -526,7 +527,7 @@
           `<div class="chk lv-${x.lvl}" data-testid="${x.id}" data-lvl="${x.lvl}"><div class="ct"><b>${x.label}</b>${infoBtn(x.info)}<span class="cv lv-${x.lvl}">${x.val}</span></div><small>${x.sub}</small></div>`,
       )
       .join('');
-    const checks = `<section class="card checks ${chkAll ? 'safe' : chkWorst === 2 ? 'over' : 'caution'}" data-testid="checks" data-n="${chkRows.length}"><div class="chkh"><h2 class="chkt">Health${infoBtn('checks')}</h2><button type="button" class="chip link chkbtn" data-coll="checks" aria-expanded="${chkOpen}" data-testid="checks-details">Details ${chkOpen ? '▾' : '▸'}</button></div>${chkAll ? `<p class="chkok" data-testid="checks-ok">✓ All ${chkRows.length} checks are in the safe range</p>` : `<p class="chkflag ${chkWorst === 2 ? 'bad' : 'warn'}" data-testid="checks-flag">${nFlag} of ${chkRows.length} to look at</p>`}${chkOpen ? `<div class="chklist" data-testid="checks-list">${chkList}</div>` : ''}${fin ? '<button type="button" class="linkbtn leftbtn" data-go="finances" data-testid="checks-finances">Open Finances ›</button>' : ''}</section>`;
+    const checks = `<section class="card checks ${chkAll ? 'safe' : chkWorst === 2 ? 'over' : 'caution'}" data-testid="checks" data-n="${chkRows.length}"><div class="chkh"><h2 class="chkt">Health${infoBtn('checks')}</h2><button type="button" class="chip link chkbtn" data-coll="checks" aria-expanded="${chkOpen}" data-testid="checks-details">Details ${chkOpen ? '▾' : '▸'}</button></div>${chkAll ? `<p class="chkok" data-testid="checks-ok">✓ You can afford this portfolio. All ${chkRows.length} checks are in the safe range</p>` : `<p class="chkflag ${chkWorst === 2 ? 'bad' : 'warn'}" data-testid="checks-flag">${chkWorst === 2 ? 'Not affordable' : 'Tight'}: ${chkTop.label}, ${chkTop.val} (${nFlag} of ${chkRows.length} to look at)</p>`}${chkOpen ? `<div class="chklist" data-testid="checks-list">${chkList}</div>` : ''}${fin ? '<button type="button" class="linkbtn leftbtn" data-go="finances" data-testid="checks-finances">Open Finances ›</button>' : ''}</section>`;
     const badHomes = S.houses.filter((h) => (h.type || 'house') === 'house' && pl.V[h.id].cf < 0);
     const homeWarn = badHomes.length
       ? `<div class="warnbox" data-testid="home-warning">⚠ Homes must cash flow positive. Losing money each month at today's terms: ${badHomes.map((h) => esc(h.addr)).join(', ')}.</div>`

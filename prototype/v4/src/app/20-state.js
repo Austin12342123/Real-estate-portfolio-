@@ -1,3 +1,4 @@
+  const OPENKEYS = ['coll', 'open', 'addLoanOpen', 'addMore']; /* DC1: open/closed state: never saved, never restored */
   let S,
     UI = {
       unit: 'today',
@@ -222,7 +223,11 @@
   fixOrder(S);
   try {
     UI = Object.assign(UI, JSON.parse(localStorage.getItem(UIKEY)) || {});
+    OPENKEYS.forEach((k) => delete UI[k]);
+    UI.coll = { drivers: true }; /* DC1: open/closed state is never restored */
   } catch (e) {}
+  UI.notesOpen = false; /* N1: the Notes sheet is closed every time the page opens (UI is saved as a whole, so reset it here) */
+  UI.noteEdit = UI.noteDel = null;
   if (UI.unit !== 'future')
     UI.unit = 'today'; /* Show figures in: today's dollars (default) or future dollars */
   if (UI.finView !== 'real') UI.finView = 'plan'; /* Finances: Planned (default) or Real (owned assets only) */
@@ -350,7 +355,10 @@
       }
     } catch (e) {}
     try {
-      localStorage.setItem(UIKEY, JSON.stringify(UI));
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
     } catch (e) {}
     if (IDBS.isWriter && !IDBS.needsReload) {
       try {
@@ -401,7 +409,10 @@
       }
       localStorage.setItem(KEY, js);
       LASTJS = js;
-      localStorage.setItem(UIKEY, JSON.stringify(UI));
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
       storageOK = true;
       RW.ok = localStorage.getItem(KEY) === js;
       RW.chars = js.length;

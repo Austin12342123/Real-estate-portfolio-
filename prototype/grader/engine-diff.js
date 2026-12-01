@@ -6,7 +6,14 @@
 const fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
 const REPO = path.resolve(__dirname, '../..');
 const NEW = path.join(REPO, 'prototype/v4/engine.js');
-const rev = process.argv[2] || '09eaacf';
+/* NEW (card BA0): --portfolio <file> [--expected <file>] [--all] switch to "list every changed figure" mode (see listMode below). Without those flags the
+   original behaviour below is untouched (the first argument is still the rev). */
+const argv = process.argv.slice(2);
+const flag = (n) => { const i = argv.indexOf(n); return i < 0 ? null : (argv.splice(i, 1), true); };
+const opt = (n) => { const i = argv.indexOf(n); if (i < 0) return null; const v = argv[i + 1]; argv.splice(i, 2); return v; };
+const portfolioArg = opt('--portfolio'), expectedArg = opt('--expected'), allFlag = flag('--all');
+const listMode = !!(portfolioArg || expectedArg || allFlag);
+const rev = argv[0] || '09eaacf';
 let oldPath = rev;
 if (!fs.existsSync(rev)) {
   oldPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'engdiff-')), 'engine.old.js');
@@ -52,6 +59,61 @@ function run(E) {
     res.push(rec);
   }
   return res;
+}
+
+/* ---- list mode: every changed figure as "path: old -> new", checked against an expected-changes file ----
+   Expected file = JSON { "fields": ["plan.houses[*].rent", "finance.**", ...], "note": "why" }, written from the card's spec BEFORE the run.
+   Pattern: a path is "<portfolio>/<call>.<key>...[i]"; "*" = any text without . or /, "**" = anything. A pattern matches the full path or the part after "<portfolio>/". */
+const flatten = (v, pre, out) => {
+  if (Array.isArray(v)) { if (!v.length) out[pre] = '[]'; v.forEach((x, i) => flatten(x, pre + '[' + i + ']', out)); }
+  else if (v && typeof v === 'object') { const ks = Object.keys(v); if (!ks.length) out[pre] = '{}'; ks.forEach((k) => flatten(v[k], pre ? pre + '.' + k : k, out)); }
+  else out[pre] = typeof v === 'number' && !isFinite(v) ? 'N:' + v : v === undefined ? 'undefined' : JSON.stringify(v);
+  return out;
+};
+const globRe = (g) => new RegExp('^' + g.replace(/\[\*\]/g, '\u0001').replace(/\*\*/g, '\u0000').replace(/\*/g, '\u0002').replace(/[.+?^${}()|\\[\]]/g, '\\$&').replace(/\u0001/g, '\\[\\d+\\]').replace(/\u0000/g, '.*').replace(/\u0002/g, '[^./]*') + '$');
+const allowed = (path, res) => res.some((r) => r.test(path) || r.test(path.slice(path.indexOf('/') + 1)));
+const loadExport = (file, E) => {
+  let x = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (x && !x.houses && !x.assets) x = x.portfolio || x.data || x.state || x;
+  if (x && x.assets && !x.houses) x = require(path.join(REPO, 'data/schema.js')).fromV22(x);
+  if (!x || !Array.isArray(x.houses)) throw new Error(file + ': not a portfolio export (no houses/assets)');
+  if (!x.p && E.samplePersonal) x.p = E.samplePersonal();
+  try { E.normalize && E.normalize(x); } catch (e) { /* same on both sides */ }
+  return x;
+};
+const rawRun = (E, name, S0) => {
+  const S = clone(S0), rec = {};
+  const t = (k, f) => { try { rec[k] = f(); } catch (e) { rec[k] = 'THROW ' + e.message; } };
+  let pl, fin;
+  t('plan', () => (pl = E.plan(S)));
+  t('finance', () => (fin = E.finance(S, pl)));
+  t('feasible', () => E.feasible(S, pl, fin));
+  t('checkList', () => E.checkList(S, pl, fin));
+  t('todayTotals', () => E.todayTotals(S, pl, S.houses.map((h) => h.id)));
+  t('shortfall', () => S.houses.filter((h) => h.status === 'planned').slice(0, 4).map((h) => E.shortfall(S, pl, fin, h.id, { sim: true })));
+  const out = {}; for (const k of Object.keys(rec)) flatten(JSON.parse(J(rec[k]) || 'null'), name + '/' + k, out);
+  return out;
+};
+if (require.main !== module) { module.exports = { flatten, globRe, allowed }; return; }
+if (listMode) {
+  let sets;
+  if (portfolioArg) sets = [[path.basename(portfolioArg), loadExport(portfolioArg, En), loadExport(portfolioArg, Eo)]];
+  else sets = portfolios(En).map(([n, S]) => [n, S, S]);
+  let exp = null;
+  if (expectedArg) { exp = JSON.parse(fs.readFileSync(expectedArg, 'utf8')); if (!Array.isArray(exp.fields)) { console.error('expected file needs {"fields":[...]}'); process.exit(2); } }
+  const res = exp ? exp.fields.map(globRe) : [];
+  let changed = 0, outside = 0, figs = 0;
+  for (const [name, Sn, So] of sets) {
+    const o = rawRun(Eo, name, So), n = rawRun(En, name, Sn);
+    for (const k of new Set([...Object.keys(o), ...Object.keys(n)])) {
+      figs++;
+      if (o[k] === n[k]) continue;
+      changed++; const ok = exp && allowed(k, res); if (!ok) outside++;
+      console.log((ok ? 'expected ' : 'CHANGED  ') + k + ': ' + (o[k] === undefined ? '(absent)' : o[k]) + ' -> ' + (n[k] === undefined ? '(absent)' : n[k]));
+    }
+  }
+  console.log(`engine-diff list: ${sets.length} portfolio(s), ${figs} figures, ${changed} changed (${changed - outside} expected, ${outside} outside expected list) vs ${rev}${exp ? '; expected-file note: ' + (exp.note || '') : ''}`);
+  process.exit(outside ? 1 : 0);
 }
 
 const a = run(Eo), b = run(En);

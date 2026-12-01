@@ -41,8 +41,8 @@
 
   const CDEF = {};
   const colSec = (id, title, sum, inner, defCollapsed) => {
-    CDEF[id] = !!defCollapsed;
-    const open = !(UI.coll[id] === undefined ? !!defCollapsed : UI.coll[id]);
+    CDEF[id] = true; /* DC1: every section starts collapsed (defCollapsed ignored) */
+    const open = !(UI.coll[id] === undefined ? true : UI.coll[id]);
     return `<div class="sec cs" data-coll="${id}" role="button" tabindex="0" aria-expanded="${open}"><span>${title}</span><span class="cx">${open ? 'Hide ▾' : esc(sum) + ' ▸'}</span></div>${open ? inner : ''}`;
   };
   const confirmBox = (msg, yesAttr, yesLabel) =>

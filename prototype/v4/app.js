@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'aeae3aa4'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'2157fa51'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -19,7 +19,7 @@
   const JOB_MONEY = ['gross', 'wage', 'tips'];
   const CAP_MONEY = ['amount'];
   const G_MONEY = ['p1', 'p2', 'otherDebt'];
-  const LEGACY_TOP = ['g', 'p', 'houses']; /* these map to schema fields; EVERY other top-level key of the working portfolio (v, added, orderV, seq, ...) is kept in meta.legacyTop so a round trip loses nothing */
+  const LEGACY_TOP = ['g', 'p', 'houses', 'notes']; /* these map to schema fields; EVERY other top-level key of the working portfolio (v, added, orderV, seq, ...) is kept in meta.legacyTop so a round trip loses nothing */
   const uuid = () => {
     const c = typeof crypto !== 'undefined' && crypto;
     if (c && c.randomUUID) return c.randomUUID();
@@ -83,6 +83,11 @@
   function defaultMeta() {
     return { goal: null, deviceId: uuid(), csvProfiles: [], lastBackupAt: null, theme: 'oxford', moneyView: 'today', futureYear: null, inflationMode: 'auto', learn: { done: [] }, legacyTop: {} };
   }
+  function cleanNotes(arr, entityId, now) {
+    return (Array.isArray(arr) ? arr : [])
+      .filter((n) => n && typeof n.id === 'string' && typeof n.text === 'string')
+      .map((n) => ({ id: n.id, text: n.text, pinned: !!n.pinned, assetId: typeof n.assetId === 'string' && n.assetId ? n.assetId : null, entityId: entityId, createdAt: isNum(n.createdAt) ? n.createdAt : now, updatedAt: isNum(n.updatedAt) ? n.updatedAt : now }));
+  }
   /* legacy = the working portfolio. opts = { ui: legacy UI object (unit), now, deviceId, entityId, id } */
   function toV22(legacy, opts) {
     opts = opts || {};
@@ -126,7 +131,7 @@
       loans: [],
       ledger: [],
       rules: [],
-      notes: [],
+      notes: cleanNotes(L.notes, entityId, now) /* N1: user notes { id, text, pinned, assetId, entityId, createdAt, updatedAt }; additive, no version change */,
       meta,
     };
   }
@@ -145,6 +150,12 @@
       out.p.jobs = mapNum(out.p.jobs, JOB_MONEY, moneyIn);
       out.p.capital = mapNum(out.p.capital, CAP_MONEY, moneyIn);
     }
+    if (Array.isArray(p.notes) && p.notes.length)
+      out.notes = p.notes.map((n) => {
+        const m = clone(n);
+        delete m.entityId;
+        return m;
+      });
     out.houses = p.assets.map((a) => {
       const h = clone(a);
       delete h.entityId;
@@ -745,6 +756,7 @@
     MIXED = true;
     logEv('heal', 'still mixed after one reload (' + why + '): not reloading again');
   }
+  const OPENKEYS = ['coll', 'open', 'addLoanOpen', 'addMore']; /* DC1: open/closed state: never saved, never restored */
   let S,
     UI = {
       unit: 'today',
@@ -969,7 +981,11 @@
   fixOrder(S);
   try {
     UI = Object.assign(UI, JSON.parse(localStorage.getItem(UIKEY)) || {});
+    OPENKEYS.forEach((k) => delete UI[k]);
+    UI.coll = { drivers: true }; /* DC1: open/closed state is never restored */
   } catch (e) {}
+  UI.notesOpen = false; /* N1: the Notes sheet is closed every time the page opens (UI is saved as a whole, so reset it here) */
+  UI.noteEdit = UI.noteDel = null;
   if (UI.unit !== 'future')
     UI.unit = 'today'; /* Show figures in: today's dollars (default) or future dollars */
   if (UI.finView !== 'real') UI.finView = 'plan'; /* Finances: Planned (default) or Real (owned assets only) */
@@ -1097,7 +1113,10 @@
       }
     } catch (e) {}
     try {
-      localStorage.setItem(UIKEY, JSON.stringify(UI));
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
     } catch (e) {}
     if (IDBS.isWriter && !IDBS.needsReload) {
       try {
@@ -1148,7 +1167,10 @@
       }
       localStorage.setItem(KEY, js);
       LASTJS = js;
-      localStorage.setItem(UIKEY, JSON.stringify(UI));
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
       storageOK = true;
       RW.ok = localStorage.getItem(KEY) === js;
       RW.chars = js.length;
@@ -1680,8 +1702,8 @@
 
   const CDEF = {};
   const colSec = (id, title, sum, inner, defCollapsed) => {
-    CDEF[id] = !!defCollapsed;
-    const open = !(UI.coll[id] === undefined ? !!defCollapsed : UI.coll[id]);
+    CDEF[id] = true; /* DC1: every section starts collapsed (defCollapsed ignored) */
+    const open = !(UI.coll[id] === undefined ? true : UI.coll[id]);
     return `<div class="sec cs" data-coll="${id}" role="button" tabindex="0" aria-expanded="${open}"><span>${title}</span><span class="cx">${open ? 'Hide ▾' : esc(sum) + ' ▸'}</span></div>${open ? inner : ''}`;
   };
   const confirmBox = (msg, yesAttr, yesLabel) =>
@@ -1875,9 +1897,9 @@
     }
     const cs = A.criteria.filter((x) => !HIDE_CHK[x.id]),
       worst = cs.reduce((a2, x) => Math.max(a2, x.status === 'fail' ? 2 : x.status === 'caution' ? 1 : 0), 0),
-      open = !(UI.coll.score === undefined ? worst === 0 : UI.coll.score),
+      open = !(UI.coll.score === undefined ? (CDEF.score = true) : UI.coll.score),
       nBad = cs.filter((x) => x.status !== 'ok').length;
-    const card = `<section class="card checks ${worst === 0 ? 'safe' : worst === 2 ? 'over' : 'caution'}" data-testid="scorecard" data-verdict="${A.verdict}"><div class="chkh"><h2 class="chkt">Can I buy this?${infoBtn('buyscore')}</h2><button type="button" class="chip link chkbtn" data-coll="score" aria-expanded="${open}" data-testid="scorecard-details">Details ${open ? '▾' : '▸'}</button></div>${A.verdict === 'yes' ? '<p class="chkok" data-testid="scorecard-ok">✓ Possible. Every test passes</p>' : `<p class="chkflag ${A.verdict === 'no' ? 'bad' : 'warn'}" data-testid="scorecard-flag">${A.verdict === 'no' ? 'Not possible' : 'Possible, tight'}: ${esc(vd.why || (A.top ? A.top.text : ''))}${nBad > 1 ? ' (' + nBad + ' to look at)' : ''}</p>`}${open ? `<div class="chklist" data-testid="scorecard-list">${cs.map((x) => `<div class="chk lv-${LVC[x.status]}" data-testid="sc-${x.id}" data-lvl="${LVC[x.status]}" data-status="${x.status}"><div class="ct"><b>${esc(x.label)}</b><span class="cv lv-${LVC[x.status]}">${esc(x.measured)}</span></div><small>${esc(x.how)}${x.limit ? ' · limit: ' + esc(x.limit) : ''}</small></div>`).join('')}</div>` : ''}</section>`;
+    const card = `<section class="card checks ${worst === 0 ? 'safe' : worst === 2 ? 'over' : 'caution'}" data-testid="scorecard" data-verdict="${A.verdict}"><div class="chkh"><h2 class="chkt">Can I buy this?${infoBtn('buyscore')}</h2><button type="button" class="chip link chkbtn" data-coll="score" aria-expanded="${open}" data-testid="scorecard-details">Details ${open ? '▾' : '▸'}</button></div>${A.verdict === 'yes' ? '<p class="chkok" data-testid="scorecard-ok">✓ You can afford this asset. Every test passes</p>' : `<p class="chkflag ${A.verdict === 'no' ? 'bad' : 'warn'}" data-testid="scorecard-flag">${A.verdict === 'no' ? 'Not affordable' : 'Tight'}: ${esc(vd.why || (A.top ? A.top.text : ''))}${nBad > 1 ? ' (' + nBad + ' to look at)' : ''}</p>`}${open ? `<div class="chklist" data-testid="scorecard-list">${cs.map((x) => `<div class="chk lv-${LVC[x.status]}" data-testid="sc-${x.id}" data-lvl="${LVC[x.status]}" data-status="${x.status}"><div class="ct"><b>${esc(x.label)}</b><span class="cv lv-${LVC[x.status]}">${esc(x.measured)}</span></div><small>${esc(x.how)}${x.limit ? ' · limit: ' + esc(x.limit) : ''}</small></div>`).join('')}</div>` : ''}</section>`;
     return panel + card;
   }
   /* the one-line math under a planned row: what it needs, what the pool has, and the month (full numbers are in the row's panel and on the asset page) */
@@ -2246,7 +2268,7 @@
       return `<div class="bk" data-testid="cat-breakdown"><h4>Monthly income and expenses <small>today</small></h4>${rows}</div>`;
     };
     const secOf = (id, title, list, tp, pre) => {
-      CDEF[id] = id === 'cat-house' || id === 'cat-owned-house' || empty ? false : true;
+      CDEF[id] = true; /* DC1 */
       const open = !(UI.coll[id] === undefined ? CDEF[id] : UI.coll[id]),
         tid = (pre || '') + (tp || 'sold'),
         lt = E.latestOf(list);
@@ -2299,7 +2321,7 @@
       )
       .join(
         '',
-      )}</div>${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
+      )}</div>${userNotesBtn()}${userNotesSheet()}${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
     /* the quiet group at the bottom of Planned: the actions that are not the plan itself */
     const manage =
       page === 'planned'
@@ -2440,10 +2462,11 @@
     );
     const chkWorst = Math.max(0, ...chkRows.map((x) => LV[x.lvl])),
       chkAll = chkWorst === 0,
-      chkCollapsed = UI.coll.checks === undefined ? chkAll : UI.coll.checks,
+      chkTop = chkRows.find((x) => LV[x.lvl] === chkWorst) || chkRows[0], /* DC1: the worst row's own engine label and value, no money computed here */
+      chkCollapsed = UI.coll.checks === undefined ? true : UI.coll.checks,
       chkOpen = !chkCollapsed;
     CDEF.checks =
-      chkAll; /* all safe: the rows stay folded behind Details; something to look at: they start open. The Details button is there in both states and never moves. */
+      true; /* all safe: the rows stay folded behind Details; something to look at: they start open. The Details button is there in both states and never moves. */
     const nFlag = chkRows.filter((x) => x.lvl !== 'ok').length;
     const chkList = chkRows
       .map(
@@ -2451,7 +2474,7 @@
           `<div class="chk lv-${x.lvl}" data-testid="${x.id}" data-lvl="${x.lvl}"><div class="ct"><b>${x.label}</b>${infoBtn(x.info)}<span class="cv lv-${x.lvl}">${x.val}</span></div><small>${x.sub}</small></div>`,
       )
       .join('');
-    const checks = `<section class="card checks ${chkAll ? 'safe' : chkWorst === 2 ? 'over' : 'caution'}" data-testid="checks" data-n="${chkRows.length}"><div class="chkh"><h2 class="chkt">Health${infoBtn('checks')}</h2><button type="button" class="chip link chkbtn" data-coll="checks" aria-expanded="${chkOpen}" data-testid="checks-details">Details ${chkOpen ? '▾' : '▸'}</button></div>${chkAll ? `<p class="chkok" data-testid="checks-ok">✓ All ${chkRows.length} checks are in the safe range</p>` : `<p class="chkflag ${chkWorst === 2 ? 'bad' : 'warn'}" data-testid="checks-flag">${nFlag} of ${chkRows.length} to look at</p>`}${chkOpen ? `<div class="chklist" data-testid="checks-list">${chkList}</div>` : ''}${fin ? '<button type="button" class="linkbtn leftbtn" data-go="finances" data-testid="checks-finances">Open Finances ›</button>' : ''}</section>`;
+    const checks = `<section class="card checks ${chkAll ? 'safe' : chkWorst === 2 ? 'over' : 'caution'}" data-testid="checks" data-n="${chkRows.length}"><div class="chkh"><h2 class="chkt">Health${infoBtn('checks')}</h2><button type="button" class="chip link chkbtn" data-coll="checks" aria-expanded="${chkOpen}" data-testid="checks-details">Details ${chkOpen ? '▾' : '▸'}</button></div>${chkAll ? `<p class="chkok" data-testid="checks-ok">✓ You can afford this portfolio. All ${chkRows.length} checks are in the safe range</p>` : `<p class="chkflag ${chkWorst === 2 ? 'bad' : 'warn'}" data-testid="checks-flag">${chkWorst === 2 ? 'Not affordable' : 'Tight'}: ${chkTop.label}, ${chkTop.val} (${nFlag} of ${chkRows.length} to look at)</p>`}${chkOpen ? `<div class="chklist" data-testid="checks-list">${chkList}</div>` : ''}${fin ? '<button type="button" class="linkbtn leftbtn" data-go="finances" data-testid="checks-finances">Open Finances ›</button>' : ''}</section>`;
     const badHomes = S.houses.filter((h) => (h.type || 'house') === 'house' && pl.V[h.id].cf < 0);
     const homeWarn = badHomes.length
       ? `<div class="warnbox" data-testid="home-warning">⚠ Homes must cash flow positive. Losing money each month at today's terms: ${badHomes.map((h) => esc(h.addr)).join(', ')}.</div>`
@@ -2581,6 +2604,109 @@
     ${n ? `<section class="card ordlist" data-testid="order-list">${rows}</section>` : '<section class="card"><p class="note" style="margin:0" data-testid="order-empty">Nothing is planned yet.</p></section>'}`;
   }
 
+  /* ---------- N1: your notes. Stored in S.notes (saved as the portfolio's top-level notes[] by data/schema.js, so a backup carries them). The sheet is never saved open. ---------- */
+  const NOTE_MAX = 2000;
+  const userNotes = () =>
+    Array.isArray(S.notes) ? S.notes.filter((n) => n && typeof n.id === 'string' && typeof n.text === 'string') : [];
+  const sortedNotes = (list) =>
+    list
+      .map((n, i) => [n, i])
+      .sort((a, b) => (b[0].pinned ? 1 : 0) - (a[0].pinned ? 1 : 0) || b[1] - a[1])
+      .map((x) => x[0]); /* pinned first, then newest first */
+  const noteAssetName = (id) => {
+    if (!id) return '';
+    const h = S.houses.find((x) => x.id === id);
+    return h ? h.addr || 'Untitled asset' : 'an asset that was removed';
+  };
+  function noteForm(n) {
+    const id = n ? n.id : '';
+    const opts = S.houses
+      .map((h) => `<option value="${esc(h.id)}"${n && n.assetId === h.id ? ' selected' : ''}>${esc(h.addr || 'Untitled asset')}</option>`)
+      .join('');
+    return `<div class="nform" data-testid="note-form"><textarea rows="3" maxlength="${NOTE_MAX}" data-note-text aria-label="Note text" placeholder="Write a note">${n ? esc(n.text) : ''}</textarea>
+      <label class="note">Link to an asset (optional)<select data-note-asset aria-label="Link this note to an asset" data-testid="note-asset"><option value="">None</option>${opts}</select></label>
+      <div><button type="button" class="btn" data-note-save="${esc(id)}" data-testid="note-save">${n ? 'Save note' : 'Add note'}</button>${n ? '<button type="button" class="chip" data-note-cancel data-testid="note-cancel">Cancel</button>' : ''}</div></div>`;
+  }
+  function userNotesSheet() {
+    if (!UI.notesOpen) return '';
+    const list = sortedNotes(userNotes());
+    const rows = list
+      .map((n) => {
+        if (UI.noteEdit === n.id) return `<div class="card nitem" data-testid="note-item" data-note-id="${esc(n.id)}">${noteForm(n)}</div>`;
+        const nm = noteAssetName(n.assetId);
+        return `<div class="card nitem" data-testid="note-item" data-note-id="${esc(n.id)}">${n.pinned ? '<span class="tag" style="margin:0">Pinned</span>' : ''}<p class="ntext" data-testid="note-text">${esc(n.text)}</p>${nm ? `<p class="note">About: ${esc(nm)}</p>` : ''}
+        <div><button type="button" class="chip" data-note-pin="${esc(n.id)}" aria-pressed="${n.pinned ? 'true' : 'false'}" data-testid="note-pin">${n.pinned ? 'Unpin' : 'Pin'}</button><button type="button" class="chip" data-note-edit="${esc(n.id)}" data-testid="note-edit">Edit</button><button type="button" class="chip dng" data-note-del="${esc(n.id)}" data-testid="${UI.noteDel === n.id ? 'note-del-yes' : 'note-del'}">${UI.noteDel === n.id ? 'Tap again to delete' : 'Delete'}</button></div></div>`;
+      })
+      .join('');
+    return `<section class="card notesheet" data-testid="notes-sheet" aria-label="Notes"><div class="nhead"><b>Notes</b><button type="button" class="chip" data-notes-close data-testid="notes-close" aria-label="Close notes">Close</button></div>
+      ${UI.noteEdit ? '' : noteForm(null)}
+      ${list.length ? `<div class="nlist" data-testid="notes-list">${rows}</div>` : '<p class="note" data-testid="notes-empty">No notes yet.</p>'}</section>`;
+  }
+  const userNotesBtn = () =>
+    `<button type="button" class="chip" data-notes-open data-testid="notes-link" aria-expanded="${UI.notesOpen ? 'true' : 'false'}">Notes${userNotes().length ? ' (' + userNotes().length + ')' : ''}</button>`;
+  function assetNotesHtml(h) {
+    const list = sortedNotes(userNotes().filter((n) => n.assetId === h.id));
+    if (!list.length) return '';
+    return `<section class="card" data-testid="asset-notes"><b>Notes</b><div class="nlist">${list.map((n) => `<div class="card nitem"><p class="ntext">${esc(n.text)}</p></div>`).join('')}</div><p class="note">Edit notes from the Notes button on the main page.</p></section>`;
+  }
+  /* returns true when the click was a notes action */
+  function notesClick(t) {
+    const d = t.dataset;
+    const find = (id) => (Array.isArray(S.notes) ? S.notes.find((n) => n && n.id === id) : null);
+    const now = Date.now();
+    if (d.notesOpen !== undefined || d.notesClose !== undefined) {
+      UI.notesOpen = d.notesOpen !== undefined ? !UI.notesOpen : false;
+      UI.noteEdit = null;
+      UI.noteDel = null;
+      render();
+      return true;
+    }
+    if (d.noteSave !== undefined) {
+      const box = t.closest('.nform');
+      const text = String((box.querySelector('[data-note-text]') || {}).value || '').trim().slice(0, NOTE_MAX);
+      const sel = box.querySelector('[data-note-asset]');
+      const assetId = sel && sel.value && S.houses.some((h) => h.id === sel.value) ? sel.value : null;
+      if (!text) return true;
+      if (d.noteSave) {
+        const n = find(d.noteSave);
+        if (n) Object.assign(n, { text, assetId, updatedAt: now });
+      } else {
+        if (!Array.isArray(S.notes)) S.notes = [];
+        S.notes.push({ id: RepData.uuid(), text, pinned: false, assetId, createdAt: now, updatedAt: now });
+      }
+      UI.noteEdit = null;
+      save();
+      render();
+      return true;
+    }
+    if (d.noteCancel !== undefined || d.noteEdit !== undefined) {
+      UI.noteEdit = d.noteEdit !== undefined ? d.noteEdit : null;
+      UI.noteDel = null;
+      render();
+      return true;
+    }
+    if (d.notePin !== undefined) {
+      const n = find(d.notePin);
+      if (n) {
+        n.pinned = !n.pinned;
+        n.updatedAt = now;
+        save();
+      }
+      render();
+      return true;
+    }
+    if (d.noteDel !== undefined) {
+      if (UI.noteDel !== d.noteDel) UI.noteDel = d.noteDel;
+      else {
+        S.notes = (S.notes || []).filter((n) => n && n.id !== d.noteDel);
+        UI.noteDel = null;
+        save();
+      }
+      render();
+      return true;
+    }
+    return false;
+  }
   /* ---------- Saved page: portfolios kept on this device ---------- */
   const savedMemo = new Map();
   const statsOf = (rec) => {
@@ -3032,6 +3158,7 @@
     return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2><input class="t" data-p="${P}addr" type="text" autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" value="${esc(h.addr)}" aria-label="Name or address"></h2><span class="tag" style="margin:0" data-testid="asset-buy-no" data-no="${NUMB.num[h.id]}" data-nview="${NUMB.view[h.id]}" aria-label="${NUMB.view[h.id] === 'owned' ? 'Bought' : 'Planned'} asset number ${NUMB.num[h.id]}">#${NUMB.num[h.id]} ${NUMB.view[h.id] === 'owned' ? 'bought' : 'planned'} · ${TL[type]}${multi ? ' · ' + (h.pack ? 'pack of ' + mf.units : mf.units + ' units') : ''}</span></div>${String(h.addr).length > 19 ? `<p class="fulladdr" data-testid="full-addr">${esc(h.addr)}</p>` : ''}
     ${saleCard}
     ${homeLoses}
+    ${assetNotesHtml(h)}
     ${h.fresh && type === 'house' && !multi ? `<section class="card"><b>Have a Zillow listing?</b><p class="note">Fill in price, rent, taxes and insurance from a file.</p><button class="btn plain" data-go="import/${h.id}" data-testid="import-listing">Import from listing file</button></section>` : ''}
     <section class="card"><div class="kg">${kpi(
       'h-payment',
@@ -4045,7 +4172,15 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       flushText(
         false,
       ); /* a pending name always lands before anything is redrawn (route change, Back, another control) */
-    const route = routeOf(),
+    const route = routeOf();
+    if (window.__dc1Route !== undefined && window.__dc1Route !== route + '|' + UI.view) {
+      UI.coll = { drivers: true };
+      UI.open = false;
+      UI.addLoanOpen = false;
+      UI.addMore = false;
+    } /* DC1: leaving a page folds everything */
+    window.__dc1Route = route + '|' + UI.view;
+    const
       a = document.activeElement,
       app = document.getElementById('app');
     if (selId && !H(selId)) selId = null;
@@ -4617,7 +4752,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (document.hidden) dgSave();
   });
   /* Assumptions: Safety copies and Report a problem */
-  const isOpenSec = (id, def) => !(UI.coll[id] === undefined ? !!def : UI.coll[id]);
+  const isOpenSec = (id, def) => !(UI.coll[id] === undefined ? true : UI.coll[id]);
   const lazySec = (id, title, sum, fn, def) => colSec(id, title, sum, isOpenSec(id, def) ? fn() : '', def);
   const safeStats = (it) => (it.state ? statsOf({ id: 'sc' + it.ts, ts: it.ts, state: it.state }) : null);
   function safetyCard() {
@@ -5508,6 +5643,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   app.addEventListener('click', (e) => {
     const t = e.target;
     if (t.closest('input,select,textarea,label.filebtn')) return;
+    if (notesClick(t)) return;
     if (t.dataset.copyprompt !== undefined) {
       const m = document.getElementById('cpm');
       try {
