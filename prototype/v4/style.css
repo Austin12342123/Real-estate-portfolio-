@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"2157fa51"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"49b66ca6"}/*ENDSTAMP*/
 /* Manrope (SIL OFL 1.1, fonts/OFL.txt), latin subset, bundled offline */
 @font-face{font-family:Manrope;font-style:normal;font-weight:400;font-display:swap;src:local("Manrope Regular"),url(fonts/manrope-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Manrope;font-style:normal;font-weight:500;font-display:swap;src:local("Manrope Medium"),url(fonts/manrope-latin-500-normal.woff2) format("woff2")}
@@ -795,27 +795,7 @@ button,.row,.seg button,.chip,.info{touch-action:manipulation}
 .iw:focus-within,.card.lg .iw:focus-within{box-shadow:0 0 0 2px var(--acc);border-radius:var(--rm)}
 .tag{background:var(--field);border-color:transparent}
 /* end design system v9 */
-/* L1 Learn: theme tokens only; targets >= 44px; inputs 16px */
-.lrn-mod{padding:0;margin:0 0 8px;overflow:hidden}
-.lrn-h{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 14px;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:600;text-align:left}
-.lrn-h .cx{color:var(--mut);font-weight:500;font-size:var(--fs);white-space:nowrap}
-.lrn-tick{color:var(--ok)}
-.lrn-body{padding:0 14px 12px;font-size:var(--fm);line-height:1.45}
-.lrn-body h4{margin:12px 0 4px;font-size:var(--fs);color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
-.lrn-body ul{margin:0 0 0 18px;padding:0}
-.lrn-list{list-style:none;margin:0!important;padding:0!important}
-.lrn-link{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}
-.lrn-link a{color:var(--acc);font-weight:600;overflow-wrap:anywhere;min-height:24px}
-.lrn-kind{font-size:var(--fxs);color:var(--mut)}.lrn-by,.lrn-why{font-size:var(--fs);color:var(--mut)}
-.lrn-chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0}
-.lrn-chip,.lrn-choice{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:var(--rp);background:var(--card);color:var(--ink);font:inherit;font-size:var(--fm)}
-.lrn-chip.on{background:var(--acc);color:var(--card);border-color:var(--acc)}
-.lrn-choices{display:flex;flex-direction:column;gap:8px}
-.lrn-choice{border-radius:var(--rs);text-align:left;width:100%}
-.lrn-choice.right{border-color:var(--ok);color:var(--ok)}.lrn-choice.wrong{border-color:var(--bad);color:var(--bad)}
-.lrn-q{font-weight:600;margin:4px 0 8px}
-.lrn-term{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}
-.lrn-term span{color:var(--mut);font-size:var(--fm)}.lrn-ex{font-size:var(--fs)!important}
-.lrn-search{width:100%;min-height:44px;font-size:16px;padding:8px 12px;margin:0 0 8px;border:1px solid var(--line);border-radius:var(--rs);background:var(--field);color:var(--ink);box-sizing:border-box}
+/* L1 Learn: the search box fills its row */
+.iw.lrnq,.iw.lrnq input{width:100%;text-align:left}
 /* N1 notes */
 .ntext{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}

@@ -44,11 +44,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     await page.waitForSelector('[data-testid=learn-progress]');
     ok(page.url().endsWith('#learn'), tag + 'route is #learn');
     ok((await page.locator('[data-testid=learn-progress]').innerText()).startsWith('0 of ' + LEARN.course.modules.length), tag + 'starts at 0 done');
-    const heads = await page.locator('.lrn-h').evaluateAll((b) => b.map((x) => x.getAttribute('aria-expanded')));
+    const heads = await page.locator('.sec.cs[data-coll^=lrn-]').evaluateAll((b) => b.map((x) => x.getAttribute('aria-expanded')));
     ok(heads.length === LEARN.course.modules.length + 2 && heads.every((x) => x === 'false'), tag + 'every section starts collapsed (' + heads.length + ')');
     /* open lesson 1, wrong then right answer */
-    await page.click('[data-lrn-sec="m:' + mod.id + '"]');
-    ok((await page.locator('.lrn-body li').count()) >= mod.keyPoints.length && (await page.locator('.lrn-chip').count()) === mod.vocab.length, tag + 'key points and word chips shown');
+    await page.click('[data-coll="lrn-m-' + mod.id + '"]');
+    ok((await page.locator('[data-testid=learn-module] li').count()) >= mod.keyPoints.length && (await page.locator('[data-testid=learn-module] .chip[data-lrn-term]').count()) === mod.vocab.length, tag + 'key points and word chips shown');
     const wrong = mod.check.choices.findIndex((_, i) => i !== mod.check.answer);
     await page.click('[data-lrn-ans="' + mod.id + ':' + wrong + '"]');
     ok((await page.locator('[data-testid=learn-result]').innerText()).startsWith('Not quite') && (await page.locator('[data-testid=learn-progress]').innerText()).startsWith('0 of'), tag + 'wrong answer: not done');
@@ -57,7 +57,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     await page.click('[data-lrn-term="' + mod.vocab[0] + '"]');
     ok((await page.locator('[data-testid=learn-term]').count()) === 1, tag + 'word chip shows its meaning');
     /* resources */
-    await page.click('[data-lrn-sec=res]');
+    await page.click('[data-coll=lrn-res]');
     const all = await page.locator('#lrn-board [data-testid=learn-link]').count();
     await page.click('[data-lrn-tag=podcast]');
     const pod = await page.locator('#lrn-board [data-testid=learn-link]').count();
@@ -65,7 +65,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     const rels = await page.locator('[data-testid=learn-link]').evaluateAll((a) => a.map((x) => [x.target, x.rel, x.href.startsWith('https://')]));
     ok(rels.length > 0 && rels.every(([t, r, s]) => t === '_blank' && /noopener/.test(r) && s), tag + 'links: new tab, rel=noopener, https');
     /* words */
-    await page.click('[data-lrn-sec=words]');
+    await page.click('[data-coll=lrn-words]');
     const total = await page.locator('#lrn-words [data-testid=learn-term]').count();
     ok(total === LEARN.vocab.length, tag + 'all ' + total + ' words listed');
     await page.fill('#lrn-q', 'dscr');
@@ -86,10 +86,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     await page.evaluate(() => window.__app.whenSaved());
     await page.reload(); await page.waitForSelector('[data-testid=learn-progress]');
     ok((await page.locator('[data-testid=learn-progress]').innerText()).startsWith('1 of'), tag + 'progress survives reload');
-    ok((await page.locator('.lrn-h').evaluateAll((b) => b.every((x) => x.getAttribute('aria-expanded') === 'false'))), tag + 'open state is not stored (collapsed again)');
-    ok((await page.locator('[data-testid=learn-module][data-done=true]').count()) === 1 && (await page.locator('.lrn-tick').count()) === 1, tag + 'lesson 1 shows done');
+    ok((await page.locator('.sec.cs[data-coll^=lrn-]').evaluateAll((b) => b.every((x) => x.getAttribute('aria-expanded') === 'false'))), tag + 'open state is not stored (collapsed again)');
+    ok((await page.locator('[data-testid=learn-module][data-done=true]').count()) === 1 && (await page.locator('[data-testid=learn-module][data-done=true]').innerText()).includes('✓'), tag + 'lesson 1 shows done');
     await ctx.setOffline(true);
-    await page.click('[data-lrn-sec="m:' + mod.id + '"]');
+    await page.click('[data-coll="lrn-m-' + mod.id + '"]');
     ok((await page.locator('[data-testid=learn-q]').count()) === 1, tag + 'works offline');
     await ctx.setOffline(false);
     await page.click('[data-testid=learn-undone]');
