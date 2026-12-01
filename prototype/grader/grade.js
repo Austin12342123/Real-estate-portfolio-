@@ -101,7 +101,7 @@ async function mkCtx(o = {}) {
 }
 let pageSeq = 0;
 async function mkPage(ctx, label) {
-  const page = await ctx.newPage(); page.setDefaultTimeout(4000); page.__d = []; { const pc = page.click.bind(page); page.click = (sl, o) => pc(sl, o).catch((e) => { console.log('DBGCLICK ' + label + ' ' + sl); throw e; }); } const tag = label || 'p' + pageSeq++;
+  const page = await ctx.newPage(); page.setDefaultTimeout(4000); page.__d = []; const tag = label || 'p' + pageSeq++;
   page.on('console', (m) => { if (m.type() === 'error' && !collect.paused) collect.errors.push(`[${tag}] console: ${m.text()}`); });
   page.on('pageerror', (e) => collect.errors.push(`[${tag}] pageerror: ${e.message} @ ${String(e.stack || '').split('\n').slice(1, 3).join(' <- ').trim()}`));
   page.on('dialog', (d) => { page.__d.push(d.message()); d.accept().catch(() => {}); });
