@@ -137,7 +137,7 @@
       ' (' +
       (pooled ? 'room ' + fm(room) + ' + trust cash ' + fm(tcash) : 'savings above the cushion ' + fm(sav)) +
       ')' +
-      (ok ? ' by ' + mAt(m0) : '');
+      (ok && m0 > 0 ? ' by ' + mAt(m0) : '');
     if (!ok)
       add(
         mkC(
@@ -224,7 +224,7 @@
           'ltv',
           'Loan-to-value',
           'ok',
-          hasLoan ? ltv.toFixed(0) + '%' : 'no loan',
+          hasLoan ? ltv.toFixed(1) + '%' : 'no loan',
           '',
           hasLoan ? 'Custom loan: no program limit to test.' : 'No loan on this asset.',
         ),
@@ -235,14 +235,14 @@
           'ltv',
           'Loan-to-value',
           ltv > ltvMax + 0.01 ? 'fail' : 'ok',
-          ltv.toFixed(0) + '%',
+          ltv.toFixed(1) + '%',
           'max ' + ltvMax + '%',
           'loan ' +
             fm(L) +
             ' / price ' +
             fm(baseAmt(h)) +
             ' = ' +
-            ltv.toFixed(0) +
+            ltv.toFixed(1) +
             '% vs the ' +
             ltvMax +
             '% the ' +
@@ -253,11 +253,11 @@
             kind: 'nolender',
             text:
               'Not possible: the loan is ' +
-              ltv.toFixed(0) +
+              ltv.toFixed(1) +
               '% of the price, over the ' +
               ltvMax +
               '% this loan lends',
-            short: 'Not possible - LTV ' + ltv.toFixed(0) + '% over ' + ltvMax + '%',
+            short: 'Not possible - LTV ' + ltv.toFixed(1) + '% over ' + ltvMax + '%',
           },
         ),
       );
@@ -339,8 +339,7 @@
             ' vs the ' +
             ((S.p && S.p.emergencyMonths) || 0) +
             '-month reserve ' +
-            fm(rsv / dfm) +
-            " (today's dollars)",
+            fm(rsv / dfm),
           {
             kind: 'nocashflow',
             text:

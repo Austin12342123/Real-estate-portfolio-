@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'7976a862'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'c943f663'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -3119,7 +3119,7 @@
       ' (' +
       (pooled ? 'room ' + fm(room) + ' + trust cash ' + fm(tcash) : 'savings above the cushion ' + fm(sav)) +
       ')' +
-      (ok ? ' by ' + mAt(m0) : '');
+      (ok && m0 > 0 ? ' by ' + mAt(m0) : '');
     if (!ok)
       add(
         mkC(
@@ -3206,7 +3206,7 @@
           'ltv',
           'Loan-to-value',
           'ok',
-          hasLoan ? ltv.toFixed(0) + '%' : 'no loan',
+          hasLoan ? ltv.toFixed(1) + '%' : 'no loan',
           '',
           hasLoan ? 'Custom loan: no program limit to test.' : 'No loan on this asset.',
         ),
@@ -3217,14 +3217,14 @@
           'ltv',
           'Loan-to-value',
           ltv > ltvMax + 0.01 ? 'fail' : 'ok',
-          ltv.toFixed(0) + '%',
+          ltv.toFixed(1) + '%',
           'max ' + ltvMax + '%',
           'loan ' +
             fm(L) +
             ' / price ' +
             fm(baseAmt(h)) +
             ' = ' +
-            ltv.toFixed(0) +
+            ltv.toFixed(1) +
             '% vs the ' +
             ltvMax +
             '% the ' +
@@ -3235,11 +3235,11 @@
             kind: 'nolender',
             text:
               'Not possible: the loan is ' +
-              ltv.toFixed(0) +
+              ltv.toFixed(1) +
               '% of the price, over the ' +
               ltvMax +
               '% this loan lends',
-            short: 'Not possible - LTV ' + ltv.toFixed(0) + '% over ' + ltvMax + '%',
+            short: 'Not possible - LTV ' + ltv.toFixed(1) + '% over ' + ltvMax + '%',
           },
         ),
       );
@@ -3321,8 +3321,7 @@
             ' vs the ' +
             ((S.p && S.p.emergencyMonths) || 0) +
             '-month reserve ' +
-            fm(rsv / dfm) +
-            " (today's dollars)",
+            fm(rsv / dfm),
           {
             kind: 'nocashflow',
             text:
@@ -4352,7 +4351,21 @@
           value: c.trustCash,
           how:
             'cash held by the assets above it' +
-            (c.closest ? ' at the closest month, ' + mAt(c.month) : c.pooled ? ' ' + inM(c.month) : ''),
+            (c.closest ? ' at the closest month' : ''),
+        },
+        room: {
+          label: 'Borrowing room',
+          value: c.room,
+          how:
+            g.cap +
+            "% of the assets' value (a business " +
+            g.capBiz +
+            '%) less their loans and what is already drawn',
+        },
+        pull: {
+          label: 'Cash you can pull out then',
+          value: c.have,
+          how: fm(c.savings) + ' + ' + fm(c.trustCash) + ' + ' + fm(c.room) + ' = ' + fm(c.have),
         },
         room: {
           label: 'Borrowing room',
@@ -4373,7 +4386,21 @@
             ? {
                 label: 'Down payment short',
                 value: -c.short,
-                how: fm(c.have) + ' can pull out - ' + fm(c.need) + ' needed = ' + sgn(c.have - c.need),
+                how:
+                  (() => {
+                    const pt = [
+                      ['savings', c.savings],
+                      ['trust cash', c.trustCash],
+                      ['borrowing room', c.room],
+                    ]
+                      .filter((x) => x[1] > 0.5)
+                      .map((x) => x[0] + ' ' + fm(x[1]));
+                    return pt.length ? pt.join(' + ') : fm(0);
+                  })() +
+                  ' - ' +
+                  fm(c.need) +
+                  ' needed = ' +
+                  sgn(c.have - c.need),
               }
             : {
                 label: 'Down payment covered',
@@ -4381,6 +4408,11 @@
                 how: fm(c.have) + ' can pull out - ' + fm(c.need) + ' needed = ' + fm(c.have - c.need) + ' to spare',
                 suf: ' to spare',
               },
+        uncovered: {
+          label: 'Money still uncovered',
+          value: c.uncovered > 0 ? -c.uncovered : 0,
+          how: fm(c.have) + ' can pull out - ' + fm(c.need) + ' cash to close = ' + sgn(c.have - c.need),
+        },
         uncovered: {
           label: 'Money still uncovered',
           value: c.uncovered > 0 ? -c.uncovered : 0,
@@ -4408,7 +4440,7 @@
             ' + pool ' +
             fm(mo.poolCf) +
             (mo.personal > 0 ? ' + your surplus ' + fm(mo.personal) : '') +
-            " per month, today's dollars",
+            " per month",
         },
         monthShort: {
           label: mo.covered ? 'Monthly cash flow covered' : 'Monthly cash flow short',
