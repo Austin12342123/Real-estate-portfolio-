@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'49b66ca6'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'4d6e7620'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -6807,7 +6807,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     <div class="sec">Lessons</div>${d.modules.map((m) => learnModule(m, RepLearn.progress.isDone(meta, m.id))).join('') || '<p class="note">No lessons are available.</p>'}
     <div class="sec">More to explore</div>
     ${colSec('lrn-res', 'Resources', d.board.length + ' links', `<section class="card">${['all'].concat(tags).map((t) => `<button type="button" class="chip${LRN.tag === t ? ' on' : ''}" data-lrn-tag="${esc(t)}" aria-pressed="${LRN.tag === t}">${esc(t)}</button>`).join('')}<div id="lrn-board">${learnBoard()}</div></section>`)}
-    ${colSec('lrn-words', 'Word list', d.vocab.length + ' words', `<section class="card"><label class="f"><span class="lb">Search words</span><span class="iw lrnq"><input type="search" id="lrn-q" data-lrn-q aria-label="Search words" autocomplete="off" value="${esc(LRN.q)}"></span></label><div id="lrn-words">${learnWords()}</div></section>`)}
+    ${colSec('lrn-words', 'Word list', d.vocab.length + ' words', `<section class="card"><label class="f"><span class="lb">Search words</span><span class="iw" style="flex:1;margin-left:var(--gm)"><input style="width:100%;text-align:left" type="search" id="lrn-q" data-lrn-q aria-label="Search words" autocomplete="off" value="${esc(LRN.q)}"></span></label><div id="lrn-words">${learnWords()}</div></section>`)}
     <p class="note">Links open in a new tab and need a connection. Everything else works offline.</p>`;
   }
   const learnRedraw = (focusSel) => {

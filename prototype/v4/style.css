@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"49b66ca6"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"4d6e7620"}/*ENDSTAMP*/
 /* Manrope (SIL OFL 1.1, fonts/OFL.txt), latin subset, bundled offline */
 @font-face{font-family:Manrope;font-style:normal;font-weight:400;font-display:swap;src:local("Manrope Regular"),url(fonts/manrope-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Manrope;font-style:normal;font-weight:500;font-display:swap;src:local("Manrope Medium"),url(fonts/manrope-latin-500-normal.woff2) format("woff2")}
@@ -795,7 +795,5 @@ button,.row,.seg button,.chip,.info{touch-action:manipulation}
 .iw:focus-within,.card.lg .iw:focus-within{box-shadow:0 0 0 2px var(--acc);border-radius:var(--rm)}
 .tag{background:var(--field);border-color:transparent}
 /* end design system v9 */
-/* L1 Learn: the search box fills its row */
-.iw.lrnq,.iw.lrnq input{width:100%;text-align:left}
 /* N1 notes */
 .ntext{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
