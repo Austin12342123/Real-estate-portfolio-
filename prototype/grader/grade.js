@@ -761,6 +761,13 @@ async function reqChecks(page) {
     P.t(JSON.stringify(await store(page)) === S1, 'changing the money view does not change the portfolio data', 0.2);
     await goHash(page, '#assumptions'); await clickSel(page, '[data-mv=today]'); await page.waitForTimeout(60); await goMain(page); const s3 = await snap(page);
     P.t(nearRel(s3.nw, sT.nw, 1, 0.0001), 'switching back shows today\'s money again', 0.3, `${s3.nw}`);
+    { const sb = SB(), pn = E.plan(sb), pr = E.planR(sb), rN = RH(sb, pn), rR = RH(sb, pr), yb = Math.round(pn.planM / 12); await loadState(page, sb); let s5 = await snap(page);
+      P.t(s5.real && nearRel(s5.real.nw, rR.nw, 1, 0.004) && nearRel(s5.real.cf, rR.cf, 1, 0.003) && nearRel(s5.real.mon, rR.monthly, 1, 0.003), 'Real page top card is in today\'s money by default (no small line)', 0.3, s5.real && s5.real.nw + ' vs ' + Math.round(rR.nw));
+      await setMV(page, 'todaySub'); await showTab(page, 'real'); const ra = money(await readK('alt-kpi-networth')); await showTab(page, 'planned'); P.t(nearRel(ra, rN.nw, 1, 0.004), 'Today\'s with future below: the Real page small line is the plan-end future amount', 0.2, String(ra));
+      await goHash(page, '#assumptions'); await clickSel(page, '[data-mv=future]'); await page.waitForTimeout(60); s5 = await snap(page);
+      P.t(s5.real && nearRel(s5.real.nw, rN.nw, 1, 0.004) && nearRel(s5.real.cf, rN.cf, 1, 0.003), 'Future money only (default year): the Real page shows the engine\'s plan-end figures', 0.3, s5.real && s5.real.nw + ' vs ' + Math.round(rN.nw));
+      if (yb > 5) { await goHash(page, '#assumptions'); await page.selectOption('[data-fyear]', '5'); await page.waitForTimeout(60); await goMain(page); s5 = await snap(page); const k = E.dfac(sb, 60) / E.dfac(sb, pn.planM);
+        P.t(s5.real && nearRel(s5.real.nw, rN.nw * k, 1, 0.004), 'Future year 5: the Real page shows the plan-end figures in year-5 dollars', 0.3, s5.real && s5.real.nw + ' vs ' + Math.round(rN.nw * k)); } }
     await reset(page); return P; });
   await check('A33', 'A', "Prices stay today's prices: every planned asset's price on screen is the entered price (nothing is inflated), the cash a purchase needs is its down payment + closing + improvements on that price whatever month it is bought, and the glossary says so", 2, 'Read row prices and the funding math; engine needFor', async () => {
     const P = new Parts(); await reset(page); const S = E.normalize(clone(await store(page))), pl = E.plan(S), s = await snap(page);
