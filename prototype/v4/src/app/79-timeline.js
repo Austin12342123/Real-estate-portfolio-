@@ -228,7 +228,7 @@
       const name = many ? u.ids.length + ' assets' : tlName(r0),
         tag = many ? (isSel ? tlName(M.assets[sel]) : '') : r0.owned ? '✔ Owned' : '◷ ' + tlWhen(r0),
         drg = !many && !r0.owned ? ' data-tl-drag="1"' : '';
-      h += `</div><button class="box${isSel ? ' on' : ''}" data-tl-sel="${esc(bid)}"${drg} data-testid="tl-box" aria-pressed="${isSel}" style="left:${p.x}px;top:${top(u.year) + (ph ? 0 : 3)}px;width:${boxW}px;height:${ph ? rowH : rowH - 6}px" title="${esc(r0.name)}${drg ? '. Hold and drag up or down to change the buy year, or press Alt with the up or down arrow.' : ''}">${drg ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="bn">${name}</span><span class="bt">${tag}</span></button>`;
+      h += `</div><button class="box${isSel ? ' on' : ''}" data-tl-sel="${esc(bid)}"${drg} data-testid="tl-box" aria-pressed="${isSel}" style="left:${p.x}px;top:${top(u.year) + (ph ? 0 : 3)}px;width:${boxW}px;height:${ph ? rowH : rowH - 6}px" title="${esc(r0.name)}${drg ? '. Hold and drag up or down to change the buy year, or press Alt with the up or down arrow.' : ''}">${drg ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="tbn">${name}</span><span class="tbt">${tag}</span></button>`;
     });
     h += tlLabels(M, pos, U, sel, { top, rowH, boxW, off, lim });
     h += `</div><div class="ycol${ph ? ' sm' : ''}">`;

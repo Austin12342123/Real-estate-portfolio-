@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"2e2de5de"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"bf288780"}/*ENDSTAMP*/
 /* Manrope (SIL OFL 1.1, fonts/OFL.txt), latin subset, bundled offline */
 @font-face{font-family:Manrope;font-style:normal;font-weight:400;font-display:swap;src:local("Manrope Regular"),url(fonts/manrope-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Manrope;font-style:normal;font-weight:500;font-display:swap;src:local("Manrope Medium"),url(fonts/manrope-latin-500-normal.woff2) format("woff2")}
@@ -820,8 +820,8 @@ button,.row,.seg button,.chip,.info{touch-action:manipulation}
 .tlp .box{position:absolute;z-index:3;padding:var(--gxs) var(--gs);min-height:0;border-radius:var(--rs);border:2px solid var(--ink);background:var(--acc);color:var(--card);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .tlp .box::after{content:"";position:absolute;inset:-3px 0}
 .tlp .box.on{background:var(--card);color:var(--ink);box-shadow:0 0 0 3px var(--ok)}
-.tlp .box .bn{font-weight:700;font-size:var(--fs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.tlp .box .bt{font-size:var(--fxs);white-space:nowrap}
+.tlp .box .tbn{font-weight:700;font-size:var(--fs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tlp .box .tbt{overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:var(--fxs);white-space:nowrap}
 .tlp .ln{position:absolute;z-index:1;width:4px;margin-left:-2px;border-radius:var(--gxs)}
 .tlp .ln.l1{background:repeating-linear-gradient(to bottom,var(--ink) 0 9px,transparent 9px 14px)}
 .tlp .ln.l2{background:none;width:9px;margin-left:-4px;border:3px solid var(--ok);border-bottom-width:0;border-radius:var(--gxs) var(--gxs) 0 0;box-sizing:border-box}
@@ -864,4 +864,7 @@ body.tl-dragging{-webkit-user-select:none;user-select:none}
 .tlp .tlt th,.tlp .tlt td{text-align:left;padding:var(--gs) var(--gxs);border-bottom:1px solid var(--line)}
 .tlp .tlyr{margin-top:var(--gl)}
 .tlp .tlwhen>summary,.tlp .tldebt>summary{min-height:44px}
+.tlp .box,.tlp .by{line-height:1.1}
+.tlp .box{padding:0 var(--gxs)}
+.tlp .box .tbn,.tlp .box .tbt{line-height:1.15}
 /* end timeline */
