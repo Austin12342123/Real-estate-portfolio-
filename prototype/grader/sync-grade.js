@@ -85,7 +85,7 @@ exports.run = async function run(X) {
 /* design v5: the loan options are behind the Loan row on Add; open the list */
   const openLoansS = async (pg) => { if (!(await pg.$('[data-testid=loan-options]'))) await pg.click('[data-testid=loan-row]'); await pg.waitForSelector('[data-testid=loan-options]'); };
   async function load(page, S, hash, ui) {
-    const u = Object.assign({ tab: 'nw', open: true, coll: { drivers: false }, hideLegend: true }, ui || {});
+    const u = Object.assign({ tab: 'nw', open: true, coll: { drivers: false }, hideLegend: true, moneyView: 'todaySub' }, ui || {});
     await BOOT.boot(page, { base: base(), tag: 'g', S, DATA_V, hash, write: [([k, s, uk, uu]) => { try { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); localStorage.setItem(uk, JSON.stringify(uu)); } catch (e) {} }, [KEY, S, UIKEY, u]] });
     await page.evaluate(EXPAND_JS);
   }

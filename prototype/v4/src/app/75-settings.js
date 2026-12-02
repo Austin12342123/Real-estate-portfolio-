@@ -205,17 +205,20 @@
     ${colSec('set-pay', 'Paying loans down', g.autoPay === false ? 'off' : 'on', `<section class="card" data-testid="autopay-card"><div class="subh"><h3>Paying loans down</h3>${infoBtn('autopay')}</div><div class="f" style="border-top:0;min-height:36px"><span class="lb">Send profit and job money to loans</span></div><div class="seg" style="margin-top:0" role="tablist" aria-label="Send profit and job money to loans"><button data-autopay="on" class="${g.autoPay !== false ? 'on' : ''}" data-testid="autopay-on">On</button><button data-autopay="off" class="${g.autoPay === false ? 'on' : ''}" data-testid="autopay-off">Off</button></div>${jobAllocUI(g)}</section>`, true)}
     ${colSec('set-qual', 'Who helps you qualify', 'DTI limit ' + g.dti + '%', `<section class="card"><div class="subh"><h3>Who helps you qualify</h3>${infoBtn('qualifying')}</div>${F('Co-signer 1 / yr', 'p1', { pre: '$' })}${F('Co-signer 2 / yr', 'p2', { pre: '$' })}${F('Debt-to-income limit', 'dti', { suf: '%' })}${F('Rent counted', 'rentCount', { suf: '%' })}${F('Other monthly debts', 'otherDebt', { pre: '$' })}</section>`, true)}
     ${colSec('set-ops', 'Operating costs', 'vacancy ' + g.vac + '%', `<section class="card">${F('Vacancy', 'vac', { suf: '%' })}${F('Management (of rent)', 'mgmt', { suf: '%' })}${F('Repairs / yr', 'maint', { suf: '%' })}${F('Growth / yr', 'appr', { suf: '%' })}${F('Projection length (years)', 'planYears', {})}</section>`, true)}
-    <div class="sec">Show figures in${infoBtn('units')}</div><section class="card" data-testid="unit-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Show figures in">${[
-      ['today', "Today's dollars"],
-      ['future', 'Future dollars'],
+    <div class="sec">Money view${infoBtn('units')}</div><section class="card" data-testid="unit-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Money view">${[
+      ['today', "Today's money only"],
+      ['future', 'Future money only'],
+      ['todaySub', "Today's, with future below"],
     ]
       .map(
         ([k, l]) =>
-          `<button type="button" role="radio" data-unit="${k}" class="${isToday() === (k === 'today') ? 'on' : ''}" aria-checked="${isToday() === (k === 'today')}" data-testid="unit-${k}">${l}</button>`,
+          `<button type="button" role="radio" data-mv="${k}" class="${UI.moneyView === k ? 'on' : ''}" aria-checked="${UI.moneyView === k}" data-testid="mv-${k}">${l}</button>`,
       )
       .join(
         '',
-      )}</div><p class="note" data-testid="unit-help">${isToday() ? 'Every figure at the end of the plan is divided by the cost increase of those years, so it reads in what money buys today; the future-dollar amount is shown smaller.' : "Every figure at the end of the plan is shown in the dollars of that year (rents, values and costs have grown). Today's-dollar amounts are shown smaller."} Prices of planned assets are today's prices; nothing is inflated.</p></section>
+      )}</div><div class="f stack"><span class="lb">Future year</span><select class="loansel" data-fyear aria-label="Future year" data-testid="future-year">${Array.from({ length: Math.max(1, Math.round(g.planYears || 20)) }, (_, i) => i + 1)
+      .map((n) => `<option value="${n}"${n === FY(S) ? ' selected' : ''}>${new Date().getFullYear() + n} (year ${n})</option>`)
+      .join('')}</select></div><p class="note" data-testid="unit-help">Today's money: every figure at the end of the plan is divided by the cost increase of those years, so it reads in what money buys today. Future money: the same figures in the dollars of the year you pick, using the Cost increase per year you typed. Changing this changes no saved number. Prices of planned assets are today's prices; nothing is inflated.</p></section>
     <div class="sec">Open the app on${infoBtn('openon')}</div><section class="card" data-testid="openon-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Open the app on">${[
       ['planned', 'Planned'],
       ['real', 'Real'],
@@ -271,6 +274,7 @@
       true,
     )}
     ${D ? lazySec('safety', 'Safety copies', safeList().length + (safeList().length === 1 ? ' copy' : ' copies'), safetyCard, true) : ''}
+    <button type="button" class="scn" data-go="learn" data-testid="learn-row"><b>Learn</b><span>Short lessons, key words and resources</span></button>
     ${D ? lazySec('report', 'Report a problem', 'copy a bug report', reportCard, true) : ''}`;
   }
 

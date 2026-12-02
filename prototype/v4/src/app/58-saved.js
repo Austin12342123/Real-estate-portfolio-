@@ -1,7 +1,7 @@
   /* ---------- Saved page: portfolios kept on this device ---------- */
   const savedMemo = new Map();
   const statsOf = (rec) => {
-    const k = rec.id + ':' + rec.ts + ':' + UI.unit;
+    const k = rec.id + ':' + rec.ts + ':' + UI.unit + ':' + FY(rec.state);
     let m = savedMemo.get(k);
     if (!m) {
       try {
@@ -10,8 +10,9 @@
         st.p = E.normalizePersonal(st.p);
         const p = E.plan(st),
           q = E.realPlan(st, p),
-          pf = UI.unit === 'future' ? p : q,
-          pa = UI.unit === 'future' ? q : p;
+          qf = E.realPlan(st, p, FY(st) * 12),
+          pf = UI.unit === 'future' ? qf : q,
+          pa = UI.unit === 'future' ? q : qf;
         m = {
           n: st.houses.length,
           nw: pf.horizon.nw,
