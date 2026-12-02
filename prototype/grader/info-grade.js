@@ -161,6 +161,8 @@ exports.run = async function run(X) {
       for (const id of ['fh', 'k2', 'br', 'cs', 'sb']) await visit(page, mixedS(), '#house-' + id);
       { const S1 = E.normalize(JSON.parse(JSON.stringify(E.seedPlan()))); S1.v = DATA_V; await visit(page, S1, '#house-' + S1.houses.find((h) => h.status !== 'owned').id); } /* the first planned asset: its job-money-saved-up box and the comp value box */
       await visit(page, mixedS(), '#'); await visit(page, sampleS(), '#import-new');
+      /* Timeline page (new route): the (i) buttons on the board key and the selected-asset pane count as coverage */
+      await visit(page, sampleS(), '#timeline', async (pg) => { const b = pg.locator('[data-testid=tl-box]').first(); if (await b.count()) await b.click(); await pg.waitForTimeout(80); });
       const never = Object.keys(INFO).filter((k) => !seenKeys.has(k));
       P.t(never.length === 0, 'no orphan glossary entries: every definition can be opened from some page (' + Object.keys(INFO).length + ' entries)', 3, never.length + ' never shown: ' + never.join(', '));
       return P; });
