@@ -60,6 +60,9 @@
           loanEndMonth: ok && isFinite(le) && le > 0 ? le : null,
           payoffYear: ok && isFinite(le) && le > 0 ? c.yearOf(le) : null,
           noLoan: ok && le === 0,
+          termM: +h.term > 0 ? +h.term : null,
+          /* the month the loan is due: the purchase month plus its term (payments run months p+1 .. p+term, so the last one is in month p+term, NOT p+term-1). An owned asset has no purchase month here, so its loan end month is used. */
+          matMonth: ok && le !== 0 && isFinite(le) ? (owned ? le : +h.term > 0 ? p + Math.round(+h.term) : le) : null,
           offPlan: ok && !isFinite(le),
           readyMonth: tr && isFinite(tr.ready) ? tr.ready : null,
           held: !!(tr && tr.held),
@@ -96,5 +99,19 @@
     });
     return { Y0, show, years, assets, order, units, compact, unfunded: hs.filter((h) => !assets[h.id].funded).map((h) => h.id) };
   }
-  return { model, clock, partOf, partRange, partName, PARTS };
+  /* debt rows at the end of year y: loan left, rate, payment, due month; only assets bought by then */
+  function debtRows(S, pl, M, y, today) {
+    const c = clock(today),
+      t = Math.max(0, c.endOf(y)); /* balAt clamps to the engine's own horizon */
+    return (S.houses || [])
+      .map((h) => {
+        const r = M.assets[h.id];
+        if (!r || !r.funded || r.buyYear > y || r.noLoan) return null;
+        const left = pl.balAt(h.id, t),
+          mm = r.matMonth;
+        return { id: h.id, name: r.name, left, rate: +h.rate, pay: pl.V[h.id].P, matYear: mm === null ? null : c.yearOf(mm), matMo: mm === null ? null : c.monthOf(mm), paid: left <= 0.005 };
+      })
+      .filter(Boolean);
+  }
+  return { model, debtRows, clock, partOf, partRange, partName, PARTS };
 });

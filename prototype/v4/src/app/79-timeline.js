@@ -110,8 +110,27 @@
     });
     return out.join('');
   }
+  /* the quick tour: shown on 1 in 10 opens (random per open) unless turned off for good (UI.tlCoachOff, saved with the other settings; storage errors are caught inside save()). ?tl_coach=1 forces it, ?tl_coach=0 never, so tests are deterministic. */
+  const tlRoll = () => {
+    let q = null;
+    try {
+      q = new URLSearchParams(location.search).get('tl_coach');
+    } catch (e) {}
+    return q === '1' ? true : q === '0' ? false : Math.random() < 0.1;
+  };
+  window.addEventListener('hashchange', () => {
+    if (routeOf() !== 'timeline') TLS.opened = false;
+  });
+  const tlCoachHtml = () =>
+    TLS.coach
+      ? `<section class="card tlcoach" role="dialog" aria-label="Quick tour" data-testid="tl-coach"><b>Quick tour</b><ol><li>Each box is an asset, placed on the year it is bought.</li><li>Tap a box to see its lines and details. The dashed line is the loan, the hollow line runs until you can buy the next one, the solid line is cash flow.</li><li>Hold a box and drag it up or down to try another buy year. Tap a label or an (i) for what it means.</li></ol><div><button type="button" class="chip" data-tl-coach-ok data-testid="tl-coach-ok">Got it</button><button type="button" class="chip" data-tl-coach-off data-testid="tl-coach-off">Do not show this again</button></div></section>`
+      : '';
   function timelinePage() {
     TLS.tips = [];
+    if (!TLS.opened) {
+      TLS.opened = true;
+      TLS.coach = !UI.tlCoachOff && tlRoll();
+    }
     const M = tlModel(),
       B = tlBase();
     if (!TLS.sel || !M.assets[TLS.sel] || !M.assets[TLS.sel].funded) TLS.sel = M.order[0] || null;
@@ -123,7 +142,7 @@
     const planned = S.houses.filter((h) => h.status !== 'owned'),
       next = planned.map((h) => M.assets[h.id]).filter((r) => r.funded).sort((a, b) => a.buyMonth - b.buyMonth)[0];
     const hero = `<h1 class="hero c-hero" data-testid="tl-hero">Cash flow grows from ${$s(first.cfM)}/mo in ${M.Y0} to ${$s(lastY.cfM)}/mo by ${M.show}.</h1>`;
-    const sub = `<p class="sub" data-testid="tl-sub">${next ? 'Next buy: ' + tlName(next) + ' in ' + tlWhen(next) + '.' : 'No planned buys.'}${M.unfunded.length ? ' ' + M.unfunded.length + (M.unfunded.length === 1 ? ' asset is' : ' assets are') + ' not funded within the plan.' : ''} Figures are in ${UNIT()}.${wi ? ' <b>What-if on:</b> your portfolio is not changed. <button type="button" class="chip link" data-tl-reset data-testid="tl-reset">Reset what-ifs</button>' : ''}</p>`;
+    const sub = `<p class="sub" data-testid="tl-sub">${next ? 'Next buy: ' + tlName(next) + ' in ' + tlWhen(next) + '.' : 'No planned buys.'}${M.unfunded.length ? ' ' + M.unfunded.length + (M.unfunded.length === 1 ? ' asset is' : ' assets are') + ' not funded within the plan.' : ''} Figures are in ${UNIT()}.${wi ? ' <b>What-if on:</b> your portfolio is not changed. <button type="button" class="chip link" data-tl-reset data-testid="tl-reset">Reset what-ifs</button>' : ''}</p>${tlCoachHtml()}`;
     const U = tlUnits(M),
       compact = M.compact || U.length * 100 > (ph ? window.innerWidth - 24 : 640),
       rowH = 44,
@@ -170,7 +189,7 @@
     const yw = ph ? 92 : 118,
       lim = Math.max(W, 300) + 80;
     let h = `<div class="tlp" data-testid="timeline-page" data-pane="${TLS.pane}"><div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="tl-back">‹</button><h2>Timeline</h2></div>${hero}${sub}`;
-    h += `<details class="tlkey" data-testid="tl-key"><summary class="chip">Show key</summary><div class="legend c-leg" data-testid="tl-legend"><span><i class="sw2 l1"></i>Loan, until paid off ${infoBtn('tllines')}</span><span><i class="sw2 l2"></i>Until you can buy the next one</span><span><i class="sw2 l3"></i>Cash flow a month, by year</span><span><i class="ptl"></i>Pull out (borrowing room) ${infoBtn('tlpull')}</span><span>⠿ Hold a box and drag up or down to move its buy year ${infoBtn('tldrag')}</span><span>Not shown: auto-buy, refinance and spare-cash markers. This plan buys through the trust, which draws on its line and sweeps cash flow by itself.</span></div></details>`;
+    h += `<details class="tlkey" data-testid="tl-key"><summary class="chip">Show key</summary><div class="legend c-leg" data-testid="tl-legend"><span><i class="sw2 l1"></i>Loan, until paid off ${infoBtn('tllines')}</span><span><i class="sw2 l2"></i>Until you can buy the next one</span><span><i class="sw2 l3"></i>Cash flow a month, by year</span><span><i class="ptl"></i>Pull out (borrowing room) ${infoBtn('tlpull')}</span><span>⠿ Hold a box and drag up or down to move its buy year ${infoBtn('tldrag')}</span><span><button type="button" class="chip" data-tl-coach-show data-testid="tl-coach-show">Show the quick tour</button></span><span>Not shown: auto-buy, refinance and spare-cash markers. This plan buys through the trust, which draws on its line and sweeps cash flow by itself.</span></div></details>`;
     if (compact) h += '<p class="note c-note" data-testid="tl-compact-note">To fit the screen, only the box you pick shows its loan and cash flow lines.</p>';
     h += `<div class="tlseg" role="group" aria-label="Show"><button type="button" class="chip${TLS.pane ? '' : ' on'}" data-tl-pane="0" aria-pressed="${!TLS.pane}" data-testid="tl-seg-lines">Lines</button><button type="button" class="chip${TLS.pane ? ' on' : ''}" data-tl-pane="1" aria-pressed="${!!TLS.pane}" data-testid="tl-seg-details">Details</button></div><div class="tlsplit"><div class="tlbd">`;
     h += `<div class="board" id="tl-board" data-testid="tl-board"><div class="cgrid" style="grid-template-columns:minmax(${W}px,1fr) ${yw}px"><div class="canvas" style="height:${rows * rowH}px">`;
@@ -227,6 +246,45 @@
       id = 'tlw-' + w.k;
     return `<div class="tlsl"><label for="${id}">${w.label}</label><input type="range" min="${w.min}" max="${w.max}" step="${w.step}" value="${cur}" data-tl-wi="${w.k}" data-tl-lnk="${id}" aria-label="${w.label}"><input id="${id}" class="tlnum" inputmode="decimal" value="${cur}" data-tl-wi="${w.k}" aria-label="${w.label}, type a value"></div>`;
   };
+  /* the buy date: a month, then early (1st to 10th), mid (11th to 20th) or late (21st to the end) inside it. The engine counts whole months from today (no day of the month), so the month sets the real 'Not before (months)' and the part is a saved, displayed field (h.buyPart); it moves no figure. */
+  function tlPick(mo, yr, part) {
+    const id = TLS.sel,
+      h = id && H(id),
+      M = tlBase(),
+      r = M.assets[id];
+    if (!h || h.status === 'owned' || !r) return;
+    const c = RepTimeline.clock(TODAY0),
+      y = yr !== null ? yr : r.buyYear,
+      m = mo !== null ? mo : r.buyMo === null ? 0 : r.buyMo;
+    h.buyIn = Math.max(0, c.indexOf(y, m));
+    h.buyPart = RepTimeline.PARTS.indexOf(part || h.buyPart) >= 0 ? part || h.buyPart : 'early';
+    save();
+    render();
+    const r2 = tlBase().assets[id],
+      pr = RepTimeline.partRange(h.buyPart, y, m);
+    tlToast((h.addr || 'Asset') + ': ' + MON[m] + ' ' + y + ', ' + h.buyPart + ' (' + pr[0] + 'th to ' + pr[1] + 'th). The plan buys it ' + (r2 ? tlWhen(r2) : '') + '.');
+  }
+  function tlWhenPicker(r) {
+    const c = RepTimeline.clock(TODAY0),
+      h = H(r.id),
+      part = h.buyPart && RepTimeline.PARTS.indexOf(h.buyPart) >= 0 ? h.buyPart : 'early',
+      yrs = [];
+    for (let y = c.ty; y <= c.ty + 40; y++) yrs.push(y);
+    const rg = RepTimeline.partRange(part, r.buyYear, r.buyMo || 0),
+      nm = { early: 'Early', mid: 'Mid', late: 'Late' };
+    return `<details class="tlwhen" data-testid="tl-when"><summary class="chip">Buy date: ${tlWhen(r)}, ${part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div><div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note">${nm[part]} means the ${rg[0]}th to the ${rg[1]}th. The plan counts whole months, so this sets the month the plan starts looking and keeps the part with the asset. The plan can buy it later if the money is not there.</p></details>`;
+  }
+  /* the picked year: cash flow, cash and net worth from the plan, and the debt at the end of that year with each loan's due month */
+  function tlYearPane(M) {
+    if (TLS.year === null || TLS.year < M.Y0 || TLS.year > M.show) return '';
+    const Y = M.years[TLS.year - M.Y0],
+      rows = RepTimeline.debtRows(S, PLAN(S), M, TLS.year, TODAY0);
+    const tb = rows.length
+      ? `<table class="tlt" data-testid="tl-debt"><thead><tr><th>Asset</th><th>Loan left</th><th>Rate</th><th>Due</th></tr></thead><tbody>${rows.map((q) => `<tr><td>${esc(q.name)}</td><td class="num">${q.paid ? 'Paid off' : $f(q.left)}</td><td class="num">${r1(q.rate)}%</td><td class="num">${q.matYear === null ? '–' : MON[q.matMo] + ' ' + q.matYear}</td></tr>`).join('')}</tbody></table>`
+      : '<p class="note">No loans yet.</p>';
+    return `<section class="card tlyr" data-testid="tl-yearpane"><h3>${TLS.year}</h3><div class="tlrow"><span>Cash flow a month</span><b class="num">${$s(Y.cfM)}</b></div><div class="tlrow"><span>Net worth</span><b class="num">${$f(Y.nw)}</b></div><div class="tlrow"><span>Cash in the trust</span><b class="num">${$f(Y.cash)}</b></div><details class="tldebt"><summary class="chip">Debt, end of ${TLS.year}</summary>${tb}</details></section>`;
+  }
+  const r1 = (n) => (isFinite(n) ? String(+(+n).toFixed(3)) : '–');
   function tlPane(M, sel) {
     const r = sel ? M.assets[sel] : null;
     if (!r) return '<aside class="tlpane card" data-testid="tl-pane"><p class="note">Nothing to show yet.</p></aside>';
@@ -238,9 +296,25 @@
     let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.held ? ' (held to your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
     if (!r.owned)
       h += `<details class="tlwi" data-testid="tl-whatif"><summary class="chip">What if? (does not change your portfolio)</summary>${TL_WI.map((w) => tlSlider(r, w)).join('')}<button type="button" class="chip" data-tl-reset data-testid="tl-reset2">Reset what-ifs</button></details>`;
-    return h + '</aside>';
+    if (!r.owned) h += tlWhenPicker(r);
+    return h + '</aside>' + tlYearPane(M);
   }
   function timelineClick(t) {
+    if (t.closest('[data-tl-coach-ok],[data-tl-coach-show],[data-tl-coach-off]')) {
+      const off = t.closest('[data-tl-coach-off]');
+      TLS.coach = !!t.closest('[data-tl-coach-show]');
+      if (off) {
+        UI.tlCoachOff = true;
+        save();
+      }
+      render();
+      return true;
+    }
+    const mp = t.closest('[data-tl-part]');
+    if (mp) {
+      tlPick(null, null, mp.dataset.tlPart);
+      return true;
+    }
     const tip = t.closest('[data-tl-tip]');
     document.querySelectorAll('.tlpop').forEach((n) => n.remove());
     if (tip && TLS.tips[+tip.dataset.tlTip]) {
@@ -285,6 +359,13 @@
     }
     return false;
   }
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (!t.dataset || (t.dataset.tlMo === undefined && t.dataset.tlYr === undefined) || routeOf() !== 'timeline') return;
+    const mo = document.getElementById('tl-mo'),
+      yr = document.getElementById('tl-yr');
+    tlPick(+mo.value, +yr.value, null);
+  });
   /* what-if boxes and sliders (a copy of the portfolio, never saved) */
   document.addEventListener('input', (e) => {
     const t = e.target;

@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"a0fbf5b4"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"2e2de5de"}/*ENDSTAMP*/
 /* Manrope (SIL OFL 1.1, fonts/OFL.txt), latin subset, bundled offline */
 @font-face{font-family:Manrope;font-style:normal;font-weight:400;font-display:swap;src:local("Manrope Regular"),url(fonts/manrope-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Manrope;font-style:normal;font-weight:500;font-display:swap;src:local("Manrope Medium"),url(fonts/manrope-latin-500-normal.woff2) format("woff2")}
@@ -855,4 +855,13 @@ body.tl-dragging{-webkit-user-select:none;user-select:none}
 @media(min-width:900px){.tlp .tlsplit{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:var(--gl);align-items:start}.tlp .tlpane{margin-top:0}}
 @media(max-width:899px){.tlp .tlseg{display:flex}.tlp[data-pane="0"] .tlpane{display:none}.tlp[data-pane="1"] .tlbd{display:none}}
 @media(min-width:900px){#app[data-pg=timeline]{max-width:1280px;padding-inline:calc(var(--gxx) + var(--gs))}}
+.tlp .tlcoach{margin:var(--gs) 0}
+.tlp .tlcoach ol{margin:var(--gs) 0;padding-left:var(--gxl);font-size:var(--fs)}
+.tlp .tlseg2{display:flex;flex-wrap:wrap;gap:var(--gxs)}
+.tlp .tlseg2 .chip.on{background:var(--acc);color:var(--card)}
+.tlp select{min-height:44px;width:100%;border:1px solid var(--line);border-radius:var(--rs);background:var(--field);color:var(--ink);padding:0 var(--gm)}
+.tlp .tlt{width:100%;border-collapse:collapse;font-size:var(--fs)}
+.tlp .tlt th,.tlp .tlt td{text-align:left;padding:var(--gs) var(--gxs);border-bottom:1px solid var(--line)}
+.tlp .tlyr{margin-top:var(--gl)}
+.tlp .tlwhen>summary,.tlp .tldebt>summary{min-height:44px}
 /* end timeline */

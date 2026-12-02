@@ -25,7 +25,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     const S = E.seedPlan(); if (!S.p) S.p = E.samplePersonal(); S.v = DATA_V;
     await page.goto(base + '/manifest.webmanifest?x=' + Math.random());
     await page.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, ['rep-v4', S]);
-    await page.goto(base + '/index.html?y=' + Math.random());
+    await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random());
     await page.waitForSelector('[data-testid=timeline-link]');
     await page.click('[data-testid=timeline-link]');
     await page.waitForSelector('[data-testid=timeline-page]');
@@ -79,6 +79,50 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     await page.mouse.up();
     await page.waitForSelector('[data-testid=tl-toast]');
     ok((await page.locator('[data-testid=tl-toast]').innerText()).length > 5, tag + 'toast after a drag: ' + (await page.locator('[data-testid=tl-toast]').innerText()));
+    ok(errs.length === 0, tag + 'no page errors ' + errs.join(';'));
+    await ctx.close();
+  }
+  /* segment 3: date picker, year pane, tutorial (deterministic with ?tl_coach) */
+  for (const [w, h, scheme] of [[393, 852, 'light'], [393, 852, 'dark'], [1280, 900, 'light']]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme });
+    const page = await ctx.newPage();
+    const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
+    const tag = w + scheme + ': ';
+    const S = E.seedPlan(); if (!S.p) S.p = E.samplePersonal(); S.v = DATA_V;
+    await page.goto(base + '/manifest.webmanifest?x=' + Math.random());
+    await page.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, ['rep-v4', S]);
+    const open = async (q) => { await page.goto(base + '/index.html?' + q + '&y=' + Math.random()); await page.waitForSelector('[data-testid=timeline-link]'); await page.click('[data-testid=timeline-link]'); await page.waitForSelector('[data-testid=timeline-page]'); };
+    await open('tl_coach=1');
+    ok((await page.locator('[data-testid=tl-coach]').count()) === 1, tag + 'tutorial shows when forced');
+    await page.click('[data-testid=tl-coach-ok]');
+    ok((await page.locator('[data-testid=tl-coach]').count()) === 0, tag + 'Got it closes the tour');
+    await page.click('[data-testid=tl-key] > summary');
+    await page.click('[data-testid=tl-coach-show]');
+    ok((await page.locator('[data-testid=tl-coach]').count()) === 1, tag + 'Show the quick tour reopens it');
+    await page.click('[data-testid=tl-coach-off]');
+    await open('tl_coach=1');
+    ok((await page.locator('[data-testid=tl-coach]').count()) === 0, tag + 'turned off for good: not shown even when forced');
+    if (w < 900) await page.click('[data-testid=tl-seg-details]');
+    await page.locator('[data-testid=tl-when] > summary').click();
+    await page.selectOption('[data-testid=tl-month]', '4');
+    await page.waitForTimeout(300);
+    const det = page.locator('[data-testid=tl-when]');
+    if (!(await det.evaluate((d) => d.open))) await det.locator('summary').click();
+    await page.click('[data-testid=tl-part-late]');
+    await page.waitForTimeout(300);
+    const tt = await page.locator('[data-testid=tl-toast]').innerText();
+    ok(tt.indexOf('late') >= 0, tag + 'toast names the part: ' + tt);
+    await page.reload();
+    await page.waitForSelector('[data-testid=timeline-page]');
+    if (w < 900) await page.click('[data-testid=tl-seg-details]');
+    const sm = await page.locator('[data-testid=tl-when] > summary').first().innerText();
+    ok(/, late$/.test(sm), tag + 'part late survives a reload (' + sm + ')');
+    if (w < 900) await page.click('[data-testid=tl-seg-lines]').catch(() => {});
+    await page.locator('[data-testid=tl-year]').nth(8).click();
+    if (w < 900) await page.click('[data-testid=tl-seg-details]');
+    ok((await page.locator('[data-testid=tl-yearpane]').count()) === 1, tag + 'year pane with the debt table');
+    if (w < 900) await page.click('[data-testid=tl-seg-lines]');
+    if (process.env.TL_SHOT) await page.screenshot({ path: process.env.TL_SHOT + '-' + w + '-' + scheme + '.png' });
     ok(errs.length === 0, tag + 'no page errors ' + errs.join(';'));
     await ctx.close();
   }
