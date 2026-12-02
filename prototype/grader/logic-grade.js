@@ -13,7 +13,7 @@ const R = require('./logic/ref.js');
 
 const CATS = { L1: ['Loan / amortization / payoff math', 14], L2: ['Income, expense and NOI model', 14], L3: ['Leverage, LTV/CLTV and credit-line rules', 12], L4: ['Lender qualification (DTI / DSCR / rental haircut)', 10],
   L5: ['Loan-product terms vs sources (every LOANS preset)', 12], L6: ['Appreciation, rent growth, inflation and time basis', 10], L7: ['Taxes, selling costs and depreciation', 8], L8: ['Business valuation, growth and operating model', 8],
-  L9: ['Plan integrity (ordering, trust funding, cash recycling, stress test)', 7], L10: ['Disclosure, labels, units and glossary accuracy', 5], L12: ['Can-I-buy-this feasibility, shortfall and buy order (engine)', 14], L11: ['Purchase examples (16 typical purchases)', 6] };
+  L9: ['Plan integrity (ordering, trust funding, cash recycling, stress test)', 7], L10: ['Disclosure, labels, units and glossary accuracy', 5], L13: ['Loan types and the cash-out refinance what-if (B1, B2)', 6], L12: ['Can-I-buy-this feasibility, shortfall and buy order (engine)', 14], L11: ['Purchase examples (16 typical purchases)', 6] };
 const checks = [], unverified = [];
 const near = (a, b, tol) => Math.abs(a - b) <= (tol === undefined ? 0.01 : tol);
 const nearRel = (a, b, t) => Math.abs(a - b) <= Math.max(0.01, Math.abs(b) * (t || 1e-9));
@@ -915,6 +915,78 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
 
 /* ---------------- L9.J: your job money in the trust, per home (grader/logic/jobmoney.js) ---------------- */
 { const JM = require('./logic/jobmoney.js').checks(E); Object.keys(JM).forEach((id) => chk('L9', id, JM[id].name, 1, JM[id].fn)); }
+
+
+/* ---------------- L13: loan types (B2) and the cash-out refinance what-if (B1) ---------------- */
+{
+  const NEW = ['va', 'sellerh', 'hardm', 'heloc', 'iohome', 'subto', 'private', 'conv40'], OLD = ['conv30', 'conv15', 'fha', 'k203', 'dscr', 'cashh'];
+  chk('L13', 'L13.1', 'Home loan list: the six original presets come first with their numbers unchanged, then VA, seller financing, hard money, HELOC, interest-only, subject-to, private money and 40-year; each is complete and appears in the Add / editor list; Custom stays', 1, () => {
+    const hl = E.loansFor('house').map((l) => l.id), bad = [];
+    const want = { conv30: [20, 7.5, 360, 3], conv15: [20, 7, 180, 3], fha: [3.5, 6.9, 360, 4], k203: [3.5, 7.15, 360, 5], dscr: [25, 7.75, 360, 4], cashh: [100, 0, 360, 2] };
+    OLD.forEach((id, i) => { const l = LN(id); if (hl[i] !== id || !l || [l.dp, l.rate, l.term, l.closing].join() !== want[id].join()) bad.push('old ' + id); });
+    NEW.forEach((id) => { const l = LN(id); if (!l) return bad.push('missing ' + id); if (hl.indexOf(id) < 0) bad.push('not listed ' + id);
+      if (!(l.dp >= 0 && l.dp <= 100 && l.rate >= 0 && l.rate <= 20 && l.term >= 12 && l.term <= 600 && l.closing >= 1 && l.closing <= 5 && l.source && l.name && l.note)) bad.push('incomplete ' + id);
+      const a = E.newAsset('house', id); if (!(a.dp === l.dp && a.rate === l.rate && a.term === l.term && !!a.io === !!l.io && a.loanId === id)) bad.push('applyLoan ' + id); });
+    const c = E.newAsset('house', 'conv30'); c.loanId = 'custom'; if (E.applyLoan(c, 'no-such-loan').loanId !== 'custom') bad.push('custom');
+    return { pass: !bad.length, detail: bad.join('; ') };
+  });
+  chk('L13', 'L13.2', 'New loan types carry published terms or are labelled editable templates: VA 0% down + 2.15% funding fee + owner-occupied; hard money / private money / HELOC / interest-only are interest-only; 40-year is 480 months; seller financing carries a balloon; each non-VA preset says "Template" in its note and cites a source', 1, () => {
+    const bad = [], g = (id) => LN(id) || {};
+    if (!(g('va').dp === 0 && g('va').upfrontMip === 2.15 && g('va').ownerOcc === true && g('va').annualMip === 0)) bad.push('va');
+    ['hardm', 'private', 'heloc', 'iohome'].forEach((id) => { if (g(id).io !== true) bad.push(id + ' io'); });
+    if (g('conv40').term !== 480) bad.push('conv40 term'); if (!(g('sellerh').mat > 0 && g('sellerh').mat < g('sellerh').term)) bad.push('sellerh balloon');
+    NEW.filter((id) => id !== 'va').forEach((id) => { if (!/Template/.test(g(id).note || '')) bad.push(id + ' not labelled'); });
+    NEW.forEach((id) => { if (!(g(id).source && g(id).source.length > 12)) bad.push(id + ' source'); });
+    return { pass: !bad.length, detail: bad.join('; ') };
+  });
+  chk('L13', 'L13.3', 'Interest-only and balloon presets run through the plan: an asset on hard money is due at its term and refinanced at the Assumptions rate; the seller-financing balloon resets to 0 when the loan is switched back to a level loan (no stale balloon)', 1, () => {
+    const h = E.newAsset('house', 'hardm', { id: 'h1', price: 100000, rent: 1500, tax: 100, ins: 50 }); const bad = [];
+    const pth = E.loanPath ? E.loanPath(mk({}, [h]), h, 0) : null; if (pth && !(pth.m === h.term)) bad.push('hard money not due at term ' + (pth && pth.m));
+    const s = E.newAsset('house', 'sellerh', { id: 's1' }); if (!(s.mat > 0)) bad.push('seller mat not applied'); E.applyLoan(s, 'conv30'); if (s.mat) bad.push('stale balloon ' + s.mat);
+    return { pass: !bad.length, detail: bad.join('; ') };
+  });
+  /* the what-if: independent arithmetic from the plan's own numbers */
+  const S0 = E.seedPlan(), P0 = E.plan(S0), snap = JSON.stringify(S0), planKey = JSON.stringify([P0.purchase, P0.series.nw.length, P0.final]);
+  const ids = S0.houses.map((h) => h.id), rid = ids[0];
+  const ref = (o) => E.cashOutRefi(S0, rid, o);
+  chk('L13', 'L13.4', 'Cash-out refinance: proceeds = new loan - payoff - costs; new loan = LTV x value; new payment is the level payment on the new loan; cash flow change = old payment - new payment', 1, () => {
+    const r = ref({ month: 30, ltv: 75, rate: 7, term: 360, costPct: 2 }), a = P0.assetsAt(30).find((x) => x.id === rid), pay = (L) => R.paymentClosed(L, 7, 360), bad = [];
+    if (!r || !r.ok) return { pass: false, detail: 'not ok ' + JSON.stringify(r).slice(0, 200) };
+    const payoff = P0.balAt(rid, 30), nl = 0.75 * a.value;
+    if (!near(r.value, a.value, 0.01)) bad.push('value ' + r.value + ' vs ' + a.value); if (!near(r.payoff, payoff, 0.01)) bad.push('payoff ' + r.payoff + ' vs ' + payoff);
+    if (!near(r.newLoan, nl, 0.01)) bad.push('newLoan'); if (!near(r.costs, 0.02 * nl, 0.01)) bad.push('costs'); if (!near(r.proceeds, nl - payoff - 0.02 * nl, 0.01)) bad.push('proceeds ' + r.proceeds);
+    if (!near(r.newPay, pay(nl), 0.01)) bad.push('newPay'); if (!near(r.cfAfter - r.cfBefore, r.oldPay - r.newPay, 0.01)) bad.push('cf delta'); if (!near(r.cfBefore, a.cf, 0.01)) bad.push('cfBefore ' + r.cfBefore + ' vs ' + a.cf);
+    return { pass: !bad.length, detail: bad.join('; ') };
+  });
+  chk('L13', 'L13.5', 'What-ifs never change the real plan: the portfolio object and its plan are identical after cashOutRefi / rankRefi; a refinance that returns no cash (LTV below payoff) says so and moves nothing', 1, () => {
+    ref({ month: 30 }); E.rankRefi(S0, {}); const none = ref({ month: 30, ltv: 1 }), bad = [];
+    if (JSON.stringify(S0) !== snap) bad.push('portfolio mutated'); if (JSON.stringify([E.plan(S0).purchase, E.plan(S0).series.nw.length, E.plan(S0).final]) !== planKey) bad.push('plan changed');
+    if (!none || none.ok !== false || !none.reason || none.proceeds > 0 && none.next) bad.push('no-cash refi not refused: ' + JSON.stringify(none).slice(0, 150));
+    return { pass: !bad.length, detail: bad.join('; ') };
+  });
+  chk('L13', 'L13.6', 'Reinvesting the proceeds into the next down payment: the plan funds purchases from borrowing room + cash, so a refinance only adds money above the credit-line cap (cap 85%): at 75% it unlocks nothing (costs only) and the next date does not move earlier; at 95% it unlocks cash and the date is never later, never before the refinance month, and never earlier with less cash-out; without reinvesting it never moves earlier', 1, () => {
+    const bad = [], at = (o) => ref(Object.assign({ month: 30 }, o)), lo = at({ ltv: 75 }), mid = at({ ltv: 90 }), hi = at({ ltv: 95 }), nr = at({ ltv: 95, reinvest: false });
+    if (!lo.ok || !lo.next || !hi.ok || !hi.next) return { pass: false, detail: 'no next purchase found ' + JSON.stringify(hi).slice(0, 200) };
+    if (!(lo.unlocked <= 0)) bad.push('unlocked at 75%: ' + lo.unlocked); if (lo.next.monthsEarlier !== 0) bad.push('75% moved the date');
+    if (!(hi.unlocked > 0)) bad.push('95% unlocked ' + hi.unlocked); if (!near(hi.unlocked, hi.proceeds + hi.roomAfter - hi.roomBefore, 0.01)) bad.push('unlocked formula');
+    [lo, mid, hi, nr].forEach((x, i) => { const n = x.next; if (!n) return; if (n.monthAfter > n.monthBefore) bad.push('later ' + i); if (n.monthAfter < Math.min(30, n.monthBefore)) bad.push('before refi ' + i); if (n.monthsEarlier !== n.monthBefore - n.monthAfter) bad.push('monthsEarlier ' + i); if (n.monthBefore !== P0.purchase[n.id]) bad.push('monthBefore != plan'); });
+    if (mid.ok && mid.next && hi.next.monthsEarlier < mid.next.monthsEarlier) bad.push('more cash-out gave a later date');
+    if (nr.next && nr.next.monthsEarlier !== 0) bad.push('not reinvested moved the date');
+    return { pass: !bad.length, detail: bad.join('; ') + ' hi earlier=' + hi.next.monthsEarlier };
+  });
+  chk('L13', 'L13.7', 'BRRRR ranking: every asset with a purchase is ranked by return on the cash left in the deal (cash left = cash put in - proceeds; none left = best), sorted best first with a rank number, and rankRefi agrees with cashOutRefi per asset', 1, () => {
+    const rk = E.rankRefi(S0, { ltv: 75 }), bad = [];
+    if (!Array.isArray(rk) || rk.length < 3) return { pass: false, detail: 'ranking ' + (rk && rk.length) };
+    for (let i = 1; i < rk.length; i++) if (rk[i - 1].ok === rk[i].ok && rk[i - 1].ok && rk[i - 1].coc < rk[i].coc) bad.push('order ' + i);
+    rk.forEach((x, i) => { if (x.rank !== i + 1) bad.push('rank'); if (x.ok) { const r = E.cashOutRefi(S0, x.id, { month: x.month, ltv: 75 }); if (!near(r.proceeds, x.proceeds, 0.01)) bad.push('proceeds ' + x.id); if (!near(x.cashLeft, Math.max(0, x.invested - x.proceeds), 0.01)) bad.push('cashLeft ' + x.id); } });
+    return { pass: !bad.length, detail: bad.slice(0, 5).join('; ') };
+  });
+  chk('L13', 'L13.8', 'Golden plan untouched: the seeded plan has 36 assets, none on a new loan type, planned net worth >= $125M and the plan does not depend on the new modules', 1, () => {
+    const bad = []; if (S0.houses.length !== 36) bad.push('assets ' + S0.houses.length); if (S0.houses.some((h) => NEW.indexOf(h.loanId) >= 0)) bad.push('new loan in plan');
+    const nw = P0.series.nw[P0.planM]; if (!(nw >= 125e6)) bad.push('nw ' + nw);
+    return { pass: !bad.length, detail: bad.join('; ') + ' nw=' + Math.round(P0.series.nw[P0.planM]) };
+  });
+}
 
 /* ---------------- score ---------------- */
 const score = {}; let total = 0;

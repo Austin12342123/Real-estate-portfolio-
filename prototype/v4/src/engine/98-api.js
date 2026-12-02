@@ -138,6 +138,8 @@
     TYPES,
     LOANS,
     MFLOANS,
+    cashOutRefi,
+    rankRefi,
     loanById,
     mfCat,
     mfFit,

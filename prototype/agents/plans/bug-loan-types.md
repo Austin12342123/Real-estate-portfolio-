@@ -1,0 +1,8 @@
+# Plan: bug-loan-types (B1 timeline cash-out refi what-if, B2 loan types)
+Goal (user): B2 add VA, seller financing, hard money, HELOC, interest-only, subject-to, private money, 40-year; Custom stays. B1 Timeline what-if: cash-out refinance, reinvest proceeds into next down payment, rank strategies by return (BRRRR).
+Misreadings to avoid: (1) changing existing loan numbers/golden plan; (2) what-if mutating the real plan; (3) inventing lender rates silently.
+Work in worktree /home/user/.wt/bug-loan-types (branch claude/bug-loan-types). Claim refused (mf1fix holds v4/* in MAIN); worktree is isolated, grader runs in a worktree are not claim-blocked.
+Files: v4/src/engine/12-loan-types.js (NEW, appended to LOANS, existing ids/order untouched), 20-asset.js (balloon reset only), v4/info.js (new INFO + LOAN map), v4/src/engine/58-cashout-refi.js (NEW: E.cashOutRefi, E.rankRefi, pure, never mutates S), 98-api.js (export), v4/src/app/79-timeline.js (minimal UI), grader/logic-grade.js (L13 checks).
+Steps: 1 RED checks (L13) 2 loan types 3 engine refi + rank 4 minimal Timeline UI (what-if only, Apply not in scope) 5 build+stamp 6 logic slice, then info/design/ux slices as touched.
+Budget: <=10 slice runs, no full run (orchestrator runs it). Golden plan unchanged: new loans are appended, no asset uses them; engine-diff style check in L13.
+Honesty: VA fee 2.15% from VA funding-fee table (va.gov unreachable from this session; 2.15% is the figure the repo already uses for mfVa/S sources). Others are labelled templates (hard money from lender surveys 8-15%, 1-4 points, 65-75% LTV; HELOC prime+margin with prime 7.00% per grader S14).
