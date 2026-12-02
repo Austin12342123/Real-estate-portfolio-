@@ -35,14 +35,50 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     ok((await page.locator('[data-testid=tl-year]').count()) > 5, tag + 'year column rows');
     ok((await page.locator('[data-testid=tl-pane]').count()) === 1, tag + 'selected asset pane');
     const before = await page.locator('[data-testid=tl-pane] h3').innerText();
-    await page.locator('[data-testid=tl-box]').nth(Math.min(2, n - 1)).click({ force: true });
+    const b2 = page.locator('[data-testid=tl-box]').nth(Math.min(2, n - 1));
+    await b2.scrollIntoViewIfNeeded(); await b2.evaluate((e) => { const bd = document.getElementById('tl-board'); bd.scrollLeft = Math.max(0, e.offsetLeft - 20); });
+    await b2.click({ force: true });
     const after = await page.locator('[data-testid=tl-pane] h3').innerText();
     ok(n < 3 || before !== after, tag + 'select a box changes the pane (' + before + ' -> ' + after + ')');
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), tag + 'no horizontal page overflow');
     const small = await page.evaluate(() => [...document.querySelectorAll('.tlp *')].filter((e) => [...e.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12).length);
     ok(small === 0, tag + 'no text under 12px (' + small + ')');
-    const tiny = await page.evaluate(() => [...document.querySelectorAll('.tlp button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && (r.height < 43.5 || r.width < 43.5) && !b.classList.contains('box') && !b.classList.contains('by'); }).map((b) => b.className + ':' + Math.round(b.getBoundingClientRect().height)));
+    const tiny = await page.evaluate(() => [...document.querySelectorAll('.tlp button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && (r.height < 43.5 || r.width < 43.5) && !b.classList.contains('box') && !b.classList.contains('by') && !b.classList.contains('lbl'); }).map((b) => b.className + ':' + Math.round(b.getBoundingClientRect().height)));
     ok(tiny.length === 0, tag + '44px targets ' + tiny.join(','));
+    /* segment 2 */
+    ok((await page.locator('[data-testid=tl-key]').evaluate((d) => !d.open)), tag + 'Show key starts closed');
+    ok((await page.locator('.tlwi').count()) === 1 && (await page.locator('.tlwi').evaluate((d) => !d.open)), tag + 'what-if section starts collapsed');
+    ok((await page.locator('.tlp .lbl').count()) > 0, tag + 'labels drawn on the picked box (' + (await page.locator('.tlp .lbl').count()) + ')');
+    await page.locator('.tlp .lbl').first().click({ force: true });
+    ok((await page.locator('[data-testid=tl-pop]').count()) === 1, tag + 'a label opens its popover');
+    await page.mouse.click(2, 2);
+    if (w < 900) {
+      await page.click('[data-testid=tl-seg-details]');
+      ok(await page.locator('[data-testid=tl-pane]').isVisible(), tag + 'Details shows the pane on a phone');
+      await page.click('[data-testid=tl-seg-lines]');
+    }
+    if (w < 900) await page.click('[data-testid=tl-seg-details]');
+    await page.locator('.tlwi > summary').click();
+    const nowTxt = await page.locator('[data-testid=tl-hero]').innerText();
+    await page.locator('input.tlnum[data-tl-wi=rent]').fill('6000');
+    await page.waitForTimeout(600);
+    ok((await page.locator('[data-testid=tl-reset]').count()) >= 1, tag + 'what-if shows the notice and a reset');
+    const saved = await page.evaluate(() => localStorage.getItem('rep-v4'));
+    ok(!saved.includes('"rent":6000'), tag + 'what-if never changes the saved portfolio');
+    await page.locator('[data-testid=tl-reset]').first().click();
+    if (w < 900) await page.click('[data-testid=tl-seg-lines]');
+    ok((await page.locator('[data-testid=tl-hero]').innerText()) === nowTxt, tag + 'reset restores the plan');
+    const dr = page.locator('[data-tl-drag]').first();
+    await dr.scrollIntoViewIfNeeded(); await dr.evaluate((e) => { const bd = document.getElementById('tl-board'); bd.scrollLeft = Math.max(0, e.offsetLeft - 20); });
+    const bb = await dr.boundingBox();
+    await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(600);
+    await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2 + 88, { steps: 4 });
+    ok((await page.locator('[data-testid=tl-dtip]').count()) === 1, tag + 'dragging shows the ok/no tooltip');
+    await page.mouse.up();
+    await page.waitForSelector('[data-testid=tl-toast]');
+    ok((await page.locator('[data-testid=tl-toast]').innerText()).length > 5, tag + 'toast after a drag: ' + (await page.locator('[data-testid=tl-toast]').innerText()));
     ok(errs.length === 0, tag + 'no page errors ' + errs.join(';'));
     await ctx.close();
   }

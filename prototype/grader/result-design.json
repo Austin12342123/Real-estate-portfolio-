@@ -1,6 +1,6 @@
 {
   "design": {
-    "earned": 97.73,
+    "earned": 100,
     "max": 100,
     "checks": [
       {
@@ -12,7 +12,7 @@
         "ratio": 1,
         "detail": "7/7 sub-checks pass",
         "repro": "compare class names on the new screens with the classes of the existing screens",
-        "seconds": 20
+        "seconds": 20.8
       },
       {
         "id": "K16",
@@ -23,7 +23,7 @@
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "scan the editor CSS block and template; list the classes on the editor screens against the existing screens",
-        "seconds": 2.8
+        "seconds": 2.6
       },
       {
         "id": "K21",
@@ -41,11 +41,11 @@
         "category": "K",
         "name": "iPad: tokens only (the v7 CSS has no hard-coded colour, every var() is a token, every radius is a token), Manrope everywhere, text of at least 12px (14px for the grey lines under figures on a tablet), boxes of 16px so iPadOS does not zoom on focus",
         "points": 18.18,
-        "earned": 15.91,
-        "ratio": 0.875,
-        "detail": "7/8 sub-checks pass. FAIL: every var() in the v7 CSS is a :root token (--gxl --gm --fhero --gpage --card --line --rp --shd --gxs --fs --fxs --gsec --gs --gl --ok --warn --bad --ink --rm --fm --field --acc --fl --mut --rs --rh) [--rh,--rh,--rh,--rh,--rh,--rh]",
+        "earned": 18.18,
+        "ratio": 1,
+        "detail": "8/8 sub-checks pass",
         "repro": "scan the v7 CSS block; tablet sweep: radii, fonts, computed font sizes",
-        "seconds": 335.2
+        "seconds": 325.7
       },
       {
         "id": "K46",
