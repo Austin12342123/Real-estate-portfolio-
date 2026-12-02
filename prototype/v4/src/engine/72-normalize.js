@@ -109,6 +109,12 @@
               +h.jobPay,
             ); /* your job money sent to this home's loan each month; null = the plan's own split (default) */
       if (h.type === 'business') h.mgmtPct = null;
+      h.managerPct =
+        h.type === 'business' && h.managerPct !== null && h.managerPct !== '' && isFinite(+h.managerPct)
+          ? Math.min(100, Math.max(0, +h.managerPct))
+          : null; /* MF1: a business's manager pay as a % of its revenue; null = the flat Finances manager pay (unchanged until the user accepts a percent) */
+      h.mgmtSrc = h.mgmtSrc === 'area' || h.mgmtSrc === 'typed' ? h.mgmtSrc : null; /* where the chosen manager % came from */
+      h.mgmtDismissed = !!h.mgmtDismissed; /* the inline manager-fee card was dismissed for this asset */
       ['mipUp', 'mipAnn'].forEach((k) => {
         h[k] = isFinite(+h[k]) ? Math.max(0, +h[k]) : 0;
       });
