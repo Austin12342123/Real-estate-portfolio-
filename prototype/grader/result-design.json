@@ -1,6 +1,6 @@
 {
   "design": {
-    "earned": 62.32,
+    "earned": 81,
     "max": 100,
     "checks": [
       {
@@ -23,7 +23,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "emulate prefers-color-scheme on every new screen and measure text vs its real background",
-        "seconds": 16.7
+        "seconds": 15.6
       },
       {
         "id": "K3",
@@ -34,7 +34,7 @@
         "ratio": 1,
         "detail": "7/7 sub-checks pass",
         "repro": "compare class names on the new screens with the classes of the existing screens",
-        "seconds": 27.9
+        "seconds": 26.8
       },
       {
         "id": "K4",
@@ -45,7 +45,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "measure buttons, inputs and selects and the page width on each new screen at three widths",
-        "seconds": 27
+        "seconds": 25
       },
       {
         "id": "K5",
@@ -56,7 +56,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "collect Range client rects of every text node and test them pairwise",
-        "seconds": 16.7
+        "seconds": 15.3
       },
       {
         "id": "K6",
@@ -67,7 +67,7 @@
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "collect computed font-size / margin / padding / radius on the existing screens, then on the new screens, and compare the sets",
-        "seconds": 8.4
+        "seconds": 7.4
       },
       {
         "id": "K7",
@@ -78,7 +78,7 @@
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "compare computed styles of existing and new controls",
-        "seconds": 0.8
+        "seconds": 0.7
       },
       {
         "id": "K8",
@@ -89,7 +89,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "measure every .note and the guide on the new screens",
-        "seconds": 8.1
+        "seconds": 7.9
       },
       {
         "id": "K9",
@@ -100,7 +100,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "tap through the flow and count",
-        "seconds": 10.4
+        "seconds": 10.6
       },
       {
         "id": "K10",
@@ -111,7 +111,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every new screen",
-        "seconds": 45.7
+        "seconds": 46.2
       },
       {
         "id": "K11",
@@ -122,7 +122,7 @@
         "ratio": 1,
         "detail": "5/5 sub-checks pass",
         "repro": "scan the examples CSS block and the addPage template; list the classes used by the control",
-        "seconds": 0.4
+        "seconds": 0.5
       },
       {
         "id": "K12",
@@ -133,7 +133,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "emulate prefers-color-scheme and measure text vs its real background on each example screen",
-        "seconds": 12.7
+        "seconds": 12.6
       },
       {
         "id": "K13",
@@ -144,7 +144,7 @@
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "measure buttons, page width and text rectangles on each example screen at three widths",
-        "seconds": 19.8
+        "seconds": 16.6
       },
       {
         "id": "K14",
@@ -155,7 +155,7 @@
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "measure the closed line, the Add button position with and without the line, and compare style sets with the existing screens",
-        "seconds": 9.6
+        "seconds": 8.4
       },
       {
         "id": "K15",
@@ -166,7 +166,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every example screen",
-        "seconds": 33.3
+        "seconds": 32
       },
       {
         "id": "K16",
@@ -177,7 +177,7 @@
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "scan the editor CSS block and template; list the classes on the editor screens against the existing screens",
-        "seconds": 3.9
+        "seconds": 3.8
       },
       {
         "id": "K17",
@@ -188,7 +188,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "emulate prefers-color-scheme and measure text vs its real background on each editor screen",
-        "seconds": 7
+        "seconds": 6.9
       },
       {
         "id": "K18",
@@ -199,7 +199,7 @@
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "measure controls, page width and text rectangles on each editor screen at three widths",
-        "seconds": 9.6
+        "seconds": 9.9
       },
       {
         "id": "K19",
@@ -210,7 +210,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "tap through the flow, press keys, measure notes",
-        "seconds": 2.4
+        "seconds": 2.3
       },
       {
         "id": "K20",
@@ -221,16 +221,16 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every editor screen",
-        "seconds": 18.1
+        "seconds": 18
       },
       {
         "id": "K21",
         "category": "K",
         "name": "The safety and report UI adds no CSS of its own: style.css equals the shipped file apart from the build stamp line; no colour, hex or rgb in its templates; every inline style it uses is already used elsewhere in the app",
         "points": 1.59,
-        "earned": 0.96,
-        "ratio": 0.6,
-        "detail": "3/4 sub-checks pass. FAIL: style.css outside the design-system block adds no new class selector vs the committed file (.ntext) [66963 vs 60787]",
+        "earned": 1.59,
+        "ratio": 1,
+        "detail": "4/4 sub-checks pass",
         "repro": "diff style.css with git HEAD (minus the stamp line); scan the new templates in app.js",
         "seconds": 0
       },
@@ -243,7 +243,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "emulate prefers-color-scheme on each new screen and measure text vs its real background",
-        "seconds": 17.1
+        "seconds": 17.4
       },
       {
         "id": "K23",
@@ -254,7 +254,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "compare class names with the baseline of existing screens",
-        "seconds": 12.6
+        "seconds": 13.3
       },
       {
         "id": "K24",
@@ -265,7 +265,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "measure buttons, boxes and the page width on each new screen at three widths",
-        "seconds": 24.9
+        "seconds": 24
       },
       {
         "id": "K25",
@@ -276,7 +276,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "collect Range client rects of every text node and test them pairwise",
-        "seconds": 15.9
+        "seconds": 15.1
       },
       {
         "id": "K26",
@@ -287,7 +287,7 @@
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "collect computed font-size / margin / padding / radius on the existing screens, then on the new ones",
-        "seconds": 7.8
+        "seconds": 7.7
       },
       {
         "id": "K27",
@@ -298,7 +298,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "count taps; measure notes; open the (i) sheet",
-        "seconds": 15.6
+        "seconds": 13.1
       },
       {
         "id": "K28",
@@ -309,27 +309,27 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every new screen",
-        "seconds": 48
+        "seconds": 42.1
       },
       {
         "id": "K29",
         "category": "K",
         "name": "Font: the theme font loads offline (document.fonts.check for 400 and 700; Manrope stays as the fallback), every face used is loaded, and no text on any page falls back to another family",
         "points": 1.91,
-        "earned": 0,
-        "ratio": 0,
-        "detail": "CRASH in check: page.emulateMedia: Target page, context or browser has been closed\n    at sweep (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:450:16)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:456:32\n    at async kcheck (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:15:15)\n    at async Object.run (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:455:3)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:1337:20",
+        "earned": 1.11,
+        "ratio": 0.5833333333333334,
+        "detail": "4/6 sub-checks pass. FAIL: --serif, --sans and body all start with the theme font (--th-font-body) [{\"tf\":\"Lora\",\"c4\":true,\"c7\":true,\"n\":5,\"loaded\":[\"400 700\"],\"body\":\"Lora\",\"serif\":\"\\\"Lora\\\"\",\"sans\":\"\\\"Lora\\\"\"}]; no text falls back to another family on any of 16 pages x 4 widths x 2 schemes [assumptions@320l: B=Nunito, n=Nunito, SMALL=Nunito | assumptions@390l: B=Nunito, n=Nunito, SMALL=Nunito | assumptions@430l: B=Nunito, n=Nunito, SMALL=Nunito | assumptions@1280l: B=Nunito, n=Nunito, SMALL=Nunito | assumptions@320d: B=Lora, n=Lora, SMALL=Lora | assumptions@390d: B=Lora, n=Lora, SMALL=Lora]",
         "repro": "sweep every page at 4 widths in light and dark; computed font-family of every text element must start with Manrope; document.fonts.check",
-        "seconds": 178.8
+        "seconds": 194.7
       },
       {
         "id": "K30",
         "category": "K",
         "name": "Every page at 320, 390, 430 and 1280 (light and dark): no sideways scroll, nothing past the edge, and no clipped text (cut-off input values and placeholders, ellipsised or overflowing text)",
         "points": 2.23,
-        "earned": 0.97,
-        "ratio": 0.43333333333333335,
-        "detail": "5/9 sub-checks pass. FAIL: 320px: no clipped text on any page [asset@320l: cx \"Hide ▾\" | asset-owned@320l: cx \"Hide ▾\" | shortfall@320l: cx \"Hide ▾\" | shortfall@320d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]; 390px: no clipped text on any page [shortfall@390d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]; 430px: no clipped text on any page [shortfall@430d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]; all 128 page visits worked [asset-owned@1280 elementHandle.click: Target page, context or browser has been closed\nCall log:\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    - waiting for element to be visible, | asset-sell@1280 page.goto: Target page, context or browser has been closed | shortfall@1280 page.goto: Target page, context or browser has been closed]",
+        "earned": 0.74,
+        "ratio": 0.3333333333333333,
+        "detail": "5/9 sub-checks pass. FAIL: 320px: no clipped text on any page [asset@320l: cx \"Hide ▾\" | asset-owned@320l: cx \"Hide ▾\" | shortfall@320l: cx \"Hide ▾\" | shortfall@320d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]; 390px: no clipped text on any page [shortfall@390d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]; 430px: no clipped text on any page [shortfall@430d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]; 1280px: no clipped text on any page [shortfall@1280d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]",
         "repro": "sweep: scrollWidth, element rects, canvas-measured text width against each box, scrollWidth vs clientWidth of overflow:hidden text",
         "seconds": 0
       },
@@ -382,11 +382,11 @@
         "category": "K",
         "name": "Desktop: the asset page opens beside the list (master-detail, 1280) and is a single column on a phone; (i) shows NO hover tooltip (it opens on click only); a mouse drags a Buy order row with no hold; shortcuts work and are documented in an (i); focus rings are visible and Tab follows the visual order",
         "points": 2.55,
-        "earned": 0,
-        "ratio": 0,
-        "detail": "CRASH in check: page.emulateMedia: Target page, context or browser has been closed\n    at /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:490:68\n    at async kcheck (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:15:15)\n    at async Object.run (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:489:3)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:1337:20",
+        "earned": 2.55,
+        "ratio": 1,
+        "detail": "8/8 sub-checks pass",
         "repro": "desktop context 1280x900 (mouse, hover): open an asset, hover (i), drag row 2 above row 1, press o / ? / Esc, Tab through Planned",
-        "seconds": 0
+        "seconds": 4.6
       },
       {
         "id": "K36",
@@ -404,31 +404,31 @@
         "category": "K",
         "name": "Screenshots (light and dark, 390 and 1280) of every page are saved to grader/screens/v6-*.png",
         "points": 0.96,
-        "earned": 0,
-        "ratio": 0,
-        "detail": "CRASH in check: page.emulateMedia: Target page, context or browser has been closed\n    at /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:515:116\n    at async kcheck (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:15:15)\n    at async Object.run (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:513:3)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:1337:20",
+        "earned": 0.96,
+        "ratio": 1,
+        "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every page",
-        "seconds": 0
+        "seconds": 135.6
       },
       {
         "id": "K38",
         "category": "K",
         "name": "iPad layout mode follows the width: phone column under 600, one wide tablet column 600-899 (portrait iPad, split view 678), master-detail from 900 (landscape iPad: Planned in two columns, the asset opens beside the list); turning the iPad changes the layout live",
         "points": 2.23,
-        "earned": 0,
-        "ratio": 0,
-        "detail": "CRASH in check: browser.newContext: Target page, context or browser has been closed\n    at async mkCtx (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:97:15)\n    at async tabletSweep (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:543:72)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:552:39\n    at async kcheck (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:15:15)\n    at async Object.run (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:551:3)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:1337:20",
+        "earned": 2.23,
+        "ratio": 1,
+        "detail": "9/9 sub-checks pass",
         "repro": "touch-emulated pages at 10 viewports; measure #app width, .mdw, list/detail rects, grid columns; resize portrait -> landscape -> portrait on an asset page",
-        "seconds": 0
+        "seconds": 414
       },
       {
         "id": "K39",
         "category": "K",
         "name": "iPad: every page at the 10 viewports (light and dark) has no sideways scroll, nothing past the edge, and no clipped text",
         "points": 2.23,
-        "earned": 1.49,
-        "ratio": 0.6666666666666666,
-        "detail": "10/20 sub-checks pass. FAIL: ipad-p768: no sideways scroll and nothing past the edge on 16 pages x 2 schemes []; ipad-p820: no sideways scroll and nothing past the edge on 16 pages x 2 schemes []; ipad-p834: no sideways scroll and nothing past the edge on 16 pages x 2 schemes []; ipad-l1024: no sideways scroll and nothing past the edge on 16 pages x 2 schemes []; ipad-l1180: no sideways scroll and nothing past the edge on 16 pages x 2 schemes []; ipad-l1366: no sideways scroll and nothing past the edge on 16 pages x 2 schemes []; split-320: no sideways scroll and nothing past the edge on 16 pages x 2 schemes []; split-375: no sideways scroll and nothing past the edge on 16 pages x 2 schemes []; split-507: no sideways scroll and nothing past the edge on 16 pages x 2 schemes []; split-678: no sideways scroll and nothing past the edge on 16 pages x 2 schemes []",
+        "earned": 0.74,
+        "ratio": 0.3333333333333333,
+        "detail": "10/20 sub-checks pass. FAIL: ipad-p768: no clipped text [shortfall@ipad-p768d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]; ipad-p820: no clipped text [shortfall@ipad-p820d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]; ipad-p834: no clipped text [shortfall@ipad-p834d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]; ipad-l1024: no clipped text [shortfall@ipad-l1024d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]; ipad-l1180: no clipped text [shortfall@ipad-l1180d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]; ipad-l1366: no clipped text [shortfall@ipad-l1366d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]; split-320: no clipped text [asset@split-320l: cx \"Hide ▾\" | asset-owned@split-320l: cx \"Hide ▾\" | shortfall@split-320l: cx \"Hide ▾\" | shortfall@split-320d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]; split-375: no clipped text [shortfall@split-375d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]; split-507: no clipped text [shortfall@split-507d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]; split-678: no clipped text [shortfall@split-678d: h.g.loan \"20,250,000\" 88>87, h.g.need \"10,300,000\" 88>87]",
         "repro": "tablet sweep: scrollWidth, element rects, canvas-measured input text, overflow:hidden text",
         "seconds": 0
       },
@@ -437,9 +437,9 @@
         "category": "K",
         "name": "iPad: every button, box, select and summary on every page is at least 44px tall at the 10 viewports, and the page tabs are at least 48px",
         "points": 1.91,
-        "earned": 1.59,
-        "ratio": 0.8333333333333334,
-        "detail": "10/11 sub-checks pass. FAIL: the Planned / Real / Saved tabs are at least 48px tall on a tablet []",
+        "earned": 1.91,
+        "ratio": 1,
+        "detail": "11/11 sub-checks pass",
         "repro": "tablet sweep: bounding-box heights",
         "seconds": 0
       },
@@ -448,9 +448,9 @@
         "category": "K",
         "name": "iPad: every piece of text on every page has contrast >= 4.5:1 in light and in dark at the 10 viewports",
         "points": 1.91,
-        "earned": 0,
-        "ratio": 0,
-        "detail": "0/2 sub-checks pass. FAIL: light: 0 elements on 16 pages x 10 viewports all >= 4.5:1 []; dark: 0 elements on 16 pages x 10 viewports all >= 4.5:1 []",
+        "earned": 1.91,
+        "ratio": 1,
+        "detail": "2/2 sub-checks pass",
         "repro": "tablet sweep: text colour against the real composited background",
         "seconds": 0
       },
@@ -459,9 +459,9 @@
         "category": "K",
         "name": "iPad: tokens only (the v7 CSS has no hard-coded colour, every var() is a token, every radius is a token), Manrope everywhere, text of at least 12px (14px for the grey lines under figures on a tablet), boxes of 16px so iPadOS does not zoom on focus",
         "points": 1.91,
-        "earned": 1.91,
-        "ratio": 1,
-        "detail": "8/8 sub-checks pass",
+        "earned": 1.75,
+        "ratio": 0.9166666666666666,
+        "detail": "7/8 sub-checks pass. FAIL: no text falls back to another family [assumptions@ipad-p768l: B=Nunito, n=Nunito, SMALL=Nunito | assumptions@ipad-p820l: B=Nunito, n=Nunito, SMALL=Nunito | assumptions@ipad-p834l: B=Nunito, n=Nunito, SMALL=Nunito | assumptions@ipad-l1024l: B=Nunito, n=Nunito, SMALL=Nunito | assumptions@ipad-l1180l: B=Nunito, n=Nunito, SMALL=Nunito | assumptions@ipad-l1366l: B=Nunito, n=Nunito, SMALL=Nunito]",
         "repro": "scan the v7 CSS block; tablet sweep: radii, fonts, computed font sizes",
         "seconds": 0
       },
@@ -470,66 +470,66 @@
         "category": "K",
         "name": "iPad thumb navigation, safe area and touch: the page tabs float at the bottom on a tablet (inside the safe area, not covering content, a tap switches page), (i) opens its sheet by tap with no hover tooltip, no hover-only rule, safe-area insets on every edge",
         "points": 2.23,
-        "earned": 0,
-        "ratio": 0,
-        "detail": "CRASH in check: TypeError: Cannot read properties of null (reading 'setViewportSize')\n    at /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:605:74\n    at async kcheck (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:15:15)\n    at async Object.run (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:598:3)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:1337:20",
+        "earned": 2.23,
+        "ratio": 1,
+        "detail": "16/16 sub-checks pass",
         "repro": "tablet sweep tab rects + touch taps + CSS scan",
-        "seconds": 0
+        "seconds": 4.7
       },
       {
         "id": "K44",
         "category": "K",
         "name": "iPad touch drag and keyboard: pressing and holding a Buy order row with a finger lifts it and a drag reorders it (portrait 820 and landscape 1180); a quick swipe scrolls and moves nothing; keyboard shortcuts do nothing on a touch screen (fine pointer only)",
         "points": 1.91,
-        "earned": 0,
-        "ratio": 0,
-        "detail": "CRASH in check: TypeError: Cannot read properties of null (reading 'newCDPSession')\n    at /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:623:72\n    at async kcheck (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:15:15)\n    at async Object.run (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:622:3)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:1337:20",
+        "earned": 1.91,
+        "ratio": 1,
+        "detail": "6/6 sub-checks pass",
         "repro": "CDP touch events on the Buy order page; press O / N / ? on a touch page",
-        "seconds": 0
+        "seconds": 5.8
       },
       {
         "id": "K45",
         "category": "K",
         "name": "Screenshots (light and dark) of every page at iPad portrait 820x1180 and iPad landscape 1180x820 are saved to grader/screens/v7-<page>-<ipad-portrait|ipad-landscape>-<light|dark>.png",
         "points": 0.96,
-        "earned": 0,
-        "ratio": 0,
-        "detail": "CRASH in check: TypeError: Cannot read properties of null (reading 'emulateMedia')\n    at /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:640:140\n    at async kcheck (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:15:15)\n    at async Object.run (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:638:3)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:1337:20",
+        "earned": 0.96,
+        "ratio": 1,
+        "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every page at both orientations",
-        "seconds": 0
+        "seconds": 106.4
       },
       {
         "id": "K46",
         "category": "K",
         "name": "Page margin: on every page at the 10 viewports (light and dark) no content touches the screen edge: at least 20px of side gutter on a phone (under 600) and 32px on a tablet or desktop, the floating tabs and the open info sheet are inset too, and the gutter comes from one token (--gpage) that respects the safe-area inset",
         "points": 2.23,
-        "earned": 0,
-        "ratio": 0,
-        "detail": "CRASH in check: TypeError: Cannot read properties of null (reading 'setViewportSize')\n    at /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:651:119\n    at async kcheck (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:15:15)\n    at async Object.run (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:645:3)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:1337:20",
+        "earned": 2.23,
+        "ratio": 1,
+        "detail": "15/15 sub-checks pass",
         "repro": "tablet sweep: min left / max right of every non-fixed element; fixed tabs and sheet rects; CSS scan",
-        "seconds": 0
+        "seconds": 2
       },
       {
         "id": "K47",
         "category": "K",
         "name": "Planned page order and desktop margins: the Sold card sits directly under the More figures card (order Health, More figures, Sold) on phone, iPad and desktop, even while More figures is collapsed; and on a desktop from 900 to 1920 px wide nothing in the left column is clipped or touches its card edge (at least 8px inside, card at least 32px from the screen edge)",
         "points": 1.91,
-        "earned": 0,
-        "ratio": 0,
-        "detail": "CRASH in check: TypeError: Cannot read properties of null (reading 'setViewportSize')\n    at /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:659:119\n    at async kcheck (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:15:15)\n    at async Object.run (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:656:3)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:1337:20",
+        "earned": 0.85,
+        "ratio": 0.4444444444444444,
+        "detail": "4/5 sub-checks pass. FAIL: desktop 900-1920 (light and dark): left column text stays 8px inside its card and cards 32px from the screen edge [planned-open@900l: chev 308/6, chev 308/6 | planned-open@1000l: chev 349/6, chev 349/6 | planned-open@1100l: chev 391/6, chev 391/6 | planned-open@1280l: chev 399/6, chev 399/6]",
         "repro": "DOM order of the Planned page at 390, 820, 1180 (touch) and 1600 (mouse); sweep of desktop widths in light and dark",
-        "seconds": 0
+        "seconds": 36.7
       },
       {
         "id": "K48",
         "category": "K",
         "name": "Cap rate chip: the asset page shows a Good / Okay / Low chip with its word (never colour alone) next to the cap rate for a home, multi-family, commercial and business asset, the word matches E.capVerdict for that asset type, and at 320, 390, 820 and 1180 (light and dark) nothing is clipped, low contrast or past the edge",
         "points": 1.91,
-        "earned": 0,
-        "ratio": 0,
-        "detail": "CRASH in check: browser.newContext: Target page, context or browser has been closed\n    at async mkCtx (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:97:15)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:673:33\n    at async kcheck (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:15:15)\n    at async Object.run (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:672:3)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:1337:20",
+        "earned": 1.91,
+        "ratio": 1,
+        "detail": "3/3 sub-checks pass",
         "repro": "asset pages of every kind and several cap rates; read the chip, compare with E.capVerdict, run the sweep",
-        "seconds": 0
+        "seconds": 60.3
       },
       {
         "id": "K50",
@@ -538,9 +538,9 @@
         "points": 1.59,
         "earned": 0,
         "ratio": 0,
-        "detail": "CRASH in check: browser.newContext: Target page, context or browser has been closed\n    at async mkCtx (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:97:15)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:692:144\n    at async kcheck (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:15:15)\n    at async Object.run (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:690:3)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:1337:20",
+        "detail": "CRASH in check: page.goto: Target page, context or browser has been closed\n    at Object.boot (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/boot.js:27:14)\n    at loadOn (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:407:46)\n    at goAll (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:417:42)\n    at /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:696:29\n    at async kcheck (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:15:15)\n    at async Object.run (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:690:3)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:1337:20",
         "repro": "sweep every page; list elements with overflow-y auto/scroll/overlay whose scrollHeight exceeds clientHeight, and read .mdd computed style",
-        "seconds": 0
+        "seconds": 135.9
       },
       {
         "id": "K51",
@@ -595,7 +595,7 @@
         "ratio": 0,
         "detail": "CRASH in check: browser.newContext: Target page, context or browser has been closed\n    at async mkCtx (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:97:15)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:772:45\n    at async kcheck (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:15:15)\n    at async Object.run (/home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/design-grade.js:771:3)\n    at async /home/user/Real-estate-portfolio-/.claude/worktrees/th1v2/prototype/grader/grade.js:1337:20",
         "repro": "type into the two fields on the maple asset page and read the state",
-        "seconds": 0
+        "seconds": 0.1
       },
       {
         "id": "K56",
