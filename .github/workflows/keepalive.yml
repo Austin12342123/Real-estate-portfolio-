@@ -39,7 +39,6 @@ jobs:
           set -eu
           day=$(date -u +%d)
           if [ "${DRY:-}" != "true" ] && [ "$day" != "01" ]; then echo "not the 1st; skipping"; exit 0; fi
-          git config user.name "keepalive"; git config user.email "keepalive@users.noreply.github.com"
           REPO="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
           if git ls-remote --exit-code --heads "$REPO" keepalive >/dev/null 2>&1; then
             git clone -q --branch keepalive --depth 1 "$REPO" ka
@@ -47,6 +46,7 @@ jobs:
             mkdir ka && cd ka && git init -q -b keepalive && git remote add origin "$REPO" && cd ..
           fi
           cd ka
+          git config user.name "keepalive"; git config user.email "keepalive@users.noreply.github.com"
           echo "keepalive $(date -u +%Y-%m-%d)" >> keepalive.txt
           git add keepalive.txt
           git commit -q -m "keepalive $(date -u +%Y-%m-%d)"
