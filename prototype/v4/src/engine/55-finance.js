@@ -35,11 +35,12 @@
     });
     return c;
   };
-  function realPlan(S, pl) {
+  function realPlan(S, pl, baseM) {
     if (!pl) pl = plan(S);
     if (pl.raw) return pl;
     const T = pl.T,
-      f = (m) => dfac(S, m),
+      fb = baseM > 0 ? dfac(S, baseM) : 1 /* C2: baseM = the month whose dollars to show (Future money, chosen year); none = today's dollars */,
+      f = (m) => dfac(S, m) / fb,
       r = Object.assign({}, pl, { raw: pl, real: true });
     r.series = Object.assign({}, pl.series);
     PL_K.forEach((k) => {
@@ -74,7 +75,7 @@
   }
   const planR = (S) => realPlan(S, plan(S));
   /* the same plan in future dollars or today's dollars: u = 'today' (default) | 'future' */
-  const planIn = (S, u) => (u === 'future' ? plan(S) : planR(S));
+  const planIn = (S, u, baseM) => (u === 'future' ? realPlan(S, plan(S), baseM > 0 ? baseM : plan(S).planM) : planR(S));
 
   /* "Lasts" stress test for one category (rows = plan-end snapshot rows of that category): if about 45% of the assets (the biggest earners) stop earning, rent/profit is gone but the
      fixed costs (tax, insurance, HOA) and the loan payments are still due. Everything is at plan-end values: the fixed costs grow with the asset exactly as its income does (income / today's NOI). */

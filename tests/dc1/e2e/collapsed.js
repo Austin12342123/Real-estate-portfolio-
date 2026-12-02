@@ -17,6 +17,8 @@ const nOpen = (page) => page.evaluate(() => document.querySelectorAll('[aria-exp
     ok((await nOpen(page)) === 0, w + ': fresh open: nothing expanded');
     const hv = await page.evaluate(() => { const e = document.querySelector('[data-testid=checks-ok],[data-testid=checks-flag]'); return e ? e.textContent : ''; });
     ok(/afford this portfolio|Tight:|Not affordable:/.test(hv), w + ': Health collapsed verdict line: ' + hv.slice(0, 70));
+    await page.click('[data-testid=checks-details]'); await page.waitForTimeout(80);
+    ok((await page.getAttribute('[data-testid=checks-details]', 'aria-expanded')) === 'true' && (await page.locator('[data-testid=checks-list]').count()) === 1, w + ': Health Details opens on the first tap');
     for (const b of await page.$$('[data-coll][aria-expanded="false"]')) { try { await b.click({ timeout: 800 }); } catch (e) {} }
     ok((await nOpen(page)) > 0, w + ': sections open within the visit');
     await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('rep-v4-ui') || '{}'); o.coll = { more: false, afford: false, checks: false }; o.open = true; localStorage.setItem('rep-v4-ui', JSON.stringify(o)); });
@@ -27,6 +29,13 @@ const nOpen = (page) => page.evaluate(() => document.querySelectorAll('[aria-exp
     const ui = await page.evaluate(() => JSON.parse(localStorage.getItem('rep-v4-ui') || '{}'));
     const bad = ['coll', 'open', 'addLoanOpen', 'addMore'].filter((k) => k in ui);
     ok(bad.length === 0, w + ': saved UI state has no open/closed keys' + (bad.length ? ' (' + bad + ')' : ''));
+    /* asset page: every section collapsed too (Loan option, Rent & expenses, Funded by the trust ...) */
+    await page.evaluate(() => { location.hash = '#house-maple'; }); await page.waitForTimeout(600);
+    ok((await page.locator('[data-coll]').count()) > 3 && (await nOpen(page)) === 0, w + ': asset page: sections present, all collapsed');
+    if (await page.locator('[data-testid=scorecard-details]').count()) {
+      await page.click('[data-testid=scorecard-details]'); await page.waitForTimeout(80);
+      ok((await page.getAttribute('[data-testid=scorecard-details]', 'aria-expanded')) === 'true' && (await page.locator('[data-testid=scorecard-list]').count()) === 1, w + ': Can I buy this? Details opens on the first tap');
+    }
     /* typed value survives a reload while sections reset */
     await page.evaluate(() => { location.hash = '#assumptions'; }); await page.waitForTimeout(500);
     for (const b of await page.$$('[data-coll][aria-expanded="false"]')) { try { await b.click({ timeout: 800 }); } catch (e) {} }

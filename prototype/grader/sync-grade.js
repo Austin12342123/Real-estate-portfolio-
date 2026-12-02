@@ -85,7 +85,7 @@ exports.run = async function run(X) {
 /* design v5: the loan options are behind the Loan row on Add; open the list */
   const openLoansS = async (pg) => { if (!(await pg.$('[data-testid=loan-options]'))) await pg.click('[data-testid=loan-row]'); await pg.waitForSelector('[data-testid=loan-options]'); };
   async function load(page, S, hash, ui) {
-    const u = Object.assign({ tab: 'nw', open: true, coll: { drivers: false }, hideLegend: true }, ui || {});
+    const u = Object.assign({ tab: 'nw', open: true, coll: { drivers: false }, hideLegend: true, moneyView: 'todaySub' }, ui || {});
     await BOOT.boot(page, { base: base(), tag: 'g', S, DATA_V, hash, write: [([k, s, uk, uu]) => { try { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); localStorage.setItem(uk, JSON.stringify(uu)); } catch (e) {} }, [KEY, S, UIKEY, u]] });
     await page.evaluate(EXPAND_JS);
   }
@@ -331,7 +331,7 @@ exports.run = async function run(X) {
       const A = new Agg();
       for (const d of DATA) chkPortfolio(d.main, A, d.tag);
       /* tooltip at the right end of the chart (sample) */
-      const d0 = DATA[0]; await load(page, d0.S0, '#'); await nav(page, '#');
+      const d0 = DATA[0]; await load(page, d0.S0, '#'); await nav(page, '#'); await page.click('[data-tab=nw]'); await page.waitForTimeout(120); /* DC1: the chart is no longer restored open: tap Net worth */
       const tip = await page.evaluate(async () => { const svg = document.querySelector('svg.nw'); if (!svg) return null; const b = svg.getBoundingClientRect(); const x = b.right - 10 * (b.width / 340), y = b.top + b.height / 2;
         svg.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true, pointerType: 'mouse' })); await new Promise((r) => setTimeout(r, 40)); const t = document.getElementById('nwtip'); return t && !t.hidden ? t.textContent : null; });
       const kp = d0.main.kpis.find((k) => k.id === 'kpi-networth').v;

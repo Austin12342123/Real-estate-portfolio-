@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'bfc64953'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'07a1f588'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -1435,6 +1435,10 @@
       JC,
       JLO,
       JSH,
+      JAV,
+      JNA,
+      JAL,
+      JCF,
       JCR,
       LQ,
       SALET,
@@ -1627,6 +1631,10 @@
       JC = new Array(TS + 1).fill(0);
       JLO = new Array(TS + 1).fill(0);
       JSH = new Array(TS + 1).fill(0);
+      JAV = new Array(TS + 1).fill(0);
+      JNA = {};
+      JAL = {};
+      JCF = {};
       JCR = new Array(TS + 1).fill(0);
       LQ = new Array(TS + 1).fill(0);
       SALET = new Array(TS + 1).fill(0);
@@ -1880,8 +1888,8 @@
           });
         }
         if (cf > 0) reinv[t] = cf - (x - pSpent);
-        if (jCand * scale > 0.005) {
-          const J0 = jCand * scale;
+        if (pp && autoPay) {
+          const J0 = Math.max(0, jCand * scale);
           let J = J0,
             want = 0;
           /* your own amount for a home (jobPay, set on its page) is paid to that loan first, never more than the loan, never more than the job money there is; what it could not get is recorded (JSH) so the page can warn */
@@ -1889,21 +1897,35 @@
             1 + infl,
             t / 12,
           ); /* the amount is in today's dollars (2026*), like everything the page shows; the plan works in future dollars, so it grows with the cost increase */
+          /* AL1: each owned asset gets its own amount: what you typed (jobPay), or with nothing typed (Auto) just enough to cash-flow +$50/mo today (recomputed every month as costs rise). Filled in buy order from the job money there is. The part that covers the asset's own negative cash flow is already paid by the pool, so it is counted but stays in the leftover; the rest pays this loan down. */
+          JAV[t] = J0;
+          let R = J0,
+            need = 0,
+            took = 0;
           snap.forEach((x2) => {
-            const jp0 = x2.h.jobPay,
-              jp = jp0 === null || jp0 === undefined ? jp0 : jp0 * jfac;
-            if (jp === null || jp === undefined || !(cap[x2.h.id] > 0.005)) return;
-            want += jp;
-            const give = Math.min(jp, cap[x2.h.id], J);
-            if (give > 0) {
+            const cfa = x2.inc - x2.sched - x2.hi,
+              jp0 = x2.h.jobPay,
+              jp = jp0 === null || jp0 === undefined ? Math.max(0, 50 * jfac - cfa) : jp0 * jfac,
+              take = Math.min(jp, R),
+              cov = Math.min(take, Math.max(0, -cfa)),
+              give = Math.min(take - cov, cap[x2.h.id] || 0);
+            JNA[x2.h.id] = JNA[x2.h.id] || new Array(TS + 1).fill(0);
+            JAL[x2.h.id] = JAL[x2.h.id] || new Array(TS + 1).fill(0);
+            JCF[x2.h.id] = JCF[x2.h.id] || new Array(TS + 1).fill(0);
+            JCF[x2.h.id][t] = cfa;
+            JNA[x2.h.id][t] = jp;
+            JAL[x2.h.id][t] = take;
+            need += jp;
+            R -= take;
+            took += take;
+            if (give > 0.005) {
               JOBX[x2.h.id][t] += give;
               cap[x2.h.id] -= give;
               JLO[t] += give;
               J -= give;
             }
           });
-          const fixedPaid = J0 - J;
-          JSH[t] = Math.max(0, want - fixedPaid);
+          JSH[t] = Math.max(0, need - took);
           let y = payLine(J);
           JLN[t] = J - y;
           if (pending) {
@@ -1915,7 +1937,7 @@
               y,
               snap.map((x2) => ({
                 id: x2.h.id,
-                w: x2.h.jobPay === null || x2.h.jobPay === undefined ? 1 : 0,
+                w: x2.h.jobPay === null || x2.h.jobPay === undefined ? 1 : 0 /* a home with its own typed amount (even 0) is out of the equal split */,
                 cap: cap[x2.h.id] || 0,
               })),
             );
@@ -2224,6 +2246,7 @@
     const jobs = {
       short: JSH.slice(0, T + 1),
       surplus: JS.slice(0, T + 1),
+      avail: JAV.slice(0, T + 1),
       used: JU.slice(0, T + 1),
       line: JLN.slice(0, T + 1),
       cash: JC.slice(0, T + 1),
@@ -2282,8 +2305,12 @@
       balAt,
       autoAt: shareAt(AUTO),
       jobAt: shareAt(JOBX),
+      jobWantAt: (id, t) => (JNA[id] ? JNA[id][t] || 0 : 0),
+      jobCfAt: (id, t) => (JCF[id] ? JCF[id][t] || 0 : 0),
+      jobGivenAt: (id, t) => (JAL[id] ? JAL[id][t] || 0 : 0),
       autoFrom: firstPos(AUTO),
       jobFrom: firstPos(JOBX),
+      jobWantFrom: firstPos(JNA),
       funds,
       fundedByLOC: funds,
       trust,
@@ -2342,11 +2369,12 @@
     });
     return c;
   };
-  function realPlan(S, pl) {
+  function realPlan(S, pl, baseM) {
     if (!pl) pl = plan(S);
     if (pl.raw) return pl;
     const T = pl.T,
-      f = (m) => dfac(S, m),
+      fb = baseM > 0 ? dfac(S, baseM) : 1 /* C2: baseM = the month whose dollars to show (Future money, chosen year); none = today's dollars */,
+      f = (m) => dfac(S, m) / fb,
       r = Object.assign({}, pl, { raw: pl, real: true });
     r.series = Object.assign({}, pl.series);
     PL_K.forEach((k) => {
@@ -2381,7 +2409,7 @@
   }
   const planR = (S) => realPlan(S, plan(S));
   /* the same plan in future dollars or today's dollars: u = 'today' (default) | 'future' */
-  const planIn = (S, u) => (u === 'future' ? plan(S) : planR(S));
+  const planIn = (S, u, baseM) => (u === 'future' ? realPlan(S, plan(S), baseM > 0 ? baseM : plan(S).planM) : planR(S));
 
   /* "Lasts" stress test for one category (rows = plan-end snapshot rows of that category): if about 45% of the assets (the biggest earners) stop earning, rent/profit is gone but the
      fixed costs (tax, insurance, HOA) and the loan payments are still due. Everything is at plan-end values: the fixed costs grow with the asset exactly as its income does (income / today's NOI). */
@@ -3104,7 +3132,7 @@
       ' (' +
       (pooled ? 'room ' + fm(room) + ' + trust cash ' + fm(tcash) : 'savings above the cushion ' + fm(sav)) +
       ')' +
-      (ok ? ' by ' + mAt(m0) : '');
+      (ok && m0 > 0 ? ' by ' + mAt(m0) : '');
     if (!ok)
       add(
         mkC(
@@ -3191,7 +3219,7 @@
           'ltv',
           'Loan-to-value',
           'ok',
-          hasLoan ? ltv.toFixed(0) + '%' : 'no loan',
+          hasLoan ? ltv.toFixed(1) + '%' : 'no loan',
           '',
           hasLoan ? 'Custom loan: no program limit to test.' : 'No loan on this asset.',
         ),
@@ -3202,14 +3230,14 @@
           'ltv',
           'Loan-to-value',
           ltv > ltvMax + 0.01 ? 'fail' : 'ok',
-          ltv.toFixed(0) + '%',
+          ltv.toFixed(1) + '%',
           'max ' + ltvMax + '%',
           'loan ' +
             fm(L) +
             ' / price ' +
             fm(baseAmt(h)) +
             ' = ' +
-            ltv.toFixed(0) +
+            ltv.toFixed(1) +
             '% vs the ' +
             ltvMax +
             '% the ' +
@@ -3220,11 +3248,11 @@
             kind: 'nolender',
             text:
               'Not possible: the loan is ' +
-              ltv.toFixed(0) +
+              ltv.toFixed(1) +
               '% of the price, over the ' +
               ltvMax +
               '% this loan lends',
-            short: 'Not possible - LTV ' + ltv.toFixed(0) + '% over ' + ltvMax + '%',
+            short: 'Not possible - LTV ' + ltv.toFixed(1) + '% over ' + ltvMax + '%',
           },
         ),
       );
@@ -3306,8 +3334,7 @@
             ' vs the ' +
             ((S.p && S.p.emergencyMonths) || 0) +
             '-month reserve ' +
-            fm(rsv / dfm) +
-            " (today's dollars)",
+            fm(rsv / dfm),
           {
             kind: 'nocashflow',
             text:
@@ -4264,7 +4291,21 @@
           value: c.trustCash,
           how:
             'cash held by the assets above it' +
-            (c.closest ? ' at the closest month, ' + mAt(c.month) : c.pooled ? ' ' + inM(c.month) : ''),
+            (c.closest ? ' at the closest month' : ''),
+        },
+        room: {
+          label: 'Borrowing room',
+          value: c.room,
+          how:
+            g.cap +
+            "% of the assets' value (a business " +
+            g.capBiz +
+            '%) less their loans and what is already drawn',
+        },
+        pull: {
+          label: 'Cash you can pull out then',
+          value: c.have,
+          how: fm(c.savings) + ' + ' + fm(c.trustCash) + ' + ' + fm(c.room) + ' = ' + fm(c.have),
         },
         room: {
           label: 'Borrowing room',
@@ -4285,7 +4326,21 @@
             ? {
                 label: 'Down payment short',
                 value: -c.short,
-                how: fm(c.have) + ' can pull out - ' + fm(c.need) + ' needed = ' + sgn(c.have - c.need),
+                how:
+                  (() => {
+                    const pt = [
+                      ['savings', c.savings],
+                      ['trust cash', c.trustCash],
+                      ['borrowing room', c.room],
+                    ]
+                      .filter((x) => x[1] > 0.5)
+                      .map((x) => x[0] + ' ' + fm(x[1]));
+                    return pt.length ? pt.join(' + ') : fm(0);
+                  })() +
+                  ' - ' +
+                  fm(c.need) +
+                  ' needed = ' +
+                  sgn(c.have - c.need),
               }
             : {
                 label: 'Down payment covered',
@@ -4293,6 +4348,11 @@
                 how: fm(c.have) + ' can pull out - ' + fm(c.need) + ' needed = ' + fm(c.have - c.need) + ' to spare',
                 suf: ' to spare',
               },
+        uncovered: {
+          label: 'Money still uncovered',
+          value: c.uncovered > 0 ? -c.uncovered : 0,
+          how: fm(c.have) + ' can pull out - ' + fm(c.need) + ' cash to close = ' + sgn(c.have - c.need),
+        },
         uncovered: {
           label: 'Money still uncovered',
           value: c.uncovered > 0 ? -c.uncovered : 0,
@@ -4320,7 +4380,7 @@
             ' + pool ' +
             fm(mo.poolCf) +
             (mo.personal > 0 ? ' + your surplus ' + fm(mo.personal) : '') +
-            " per month, today's dollars",
+            " per month",
         },
         monthShort: {
           label: mo.covered ? 'Monthly cash flow covered' : 'Monthly cash flow short',
@@ -7973,8 +8033,9 @@
       });
       q = plan(S2);
     }
-    const f = q.jobFrom(id);
-    return { amount: f >= 0 ? q.jobAt(id, f) / dfac(S, f) : 0, from: f };
+    /* AL1: the default (Auto) is the amount that takes this home to +$50/mo cash flow, from the first month it needs any */
+    const f = q.jobWantFrom(id);
+    return { amount: f >= 0 ? q.jobWantAt(id, f) / dfac(S, f) : 0, from: f };
   }; /* today's dollars (2026*), the unit the box takes */
   /* PR1: a copy of the portfolio with only the Owned assets, as if nothing else is bought (the Finances "Real" view). The original is not changed. */
   const realOnly = (S) => Object.assign({}, S, { houses: (S.houses || []).filter((h) => h.status === 'owned') });
