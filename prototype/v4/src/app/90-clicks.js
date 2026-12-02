@@ -40,9 +40,10 @@
       showPage(pg.dataset.page);
       return;
     }
-    const un = t.closest('[data-unit]');
+    const un = t.closest('[data-mv]');
     if (un) {
-      UI.unit = un.dataset.unit === 'future' ? 'future' : 'today';
+      UI.moneyView = ['future', 'todaySub'].indexOf(un.dataset.mv) >= 0 ? un.dataset.mv : 'today';
+      syncMV();
       save();
       render();
       return;

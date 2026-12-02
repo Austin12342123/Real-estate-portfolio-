@@ -344,6 +344,14 @@
       }, 0);
   });
   app.addEventListener('change', (e) => {
+    if (e.target.dataset.fyear !== undefined) {
+      const y = Math.round(+e.target.value),
+        last = Math.max(1, Math.round(S.g.planYears || 20));
+      UI.futureYear = y >= 1 && y < last ? y : null; /* the last year is the default: stored as null */
+      save();
+      render();
+      return;
+    }
     if (e.target.dataset.exloan !== undefined && exEdit) {
       const r2 = E.exDraftSet(E.exampleShipped(exEdit.id), exEdit.draft, 'loanId', e.target.value);
       if (r2.ok) exEdit.draft = r2.draft;
