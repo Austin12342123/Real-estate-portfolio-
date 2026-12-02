@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"07a1f588"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"0af1a2f9"}/*ENDSTAMP*/
 /* Manrope (SIL OFL 1.1, fonts/OFL.txt), latin subset, bundled offline */
 @font-face{font-family:Manrope;font-style:normal;font-weight:400;font-display:swap;src:local("Manrope Regular"),url(fonts/manrope-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Manrope;font-style:normal;font-weight:500;font-display:swap;src:local("Manrope Medium"),url(fonts/manrope-latin-500-normal.woff2) format("woff2")}
@@ -806,12 +806,12 @@ button,.row,.seg button,.chip,.info{touch-action:manipulation}
 .tlp .sw2.l1{background:repeating-linear-gradient(to bottom,var(--ink) 0 5px,transparent 5px 8px)}
 .tlp .sw2.l2{border:3px solid var(--ok)}
 .tlp .sw2.l3{background:var(--acc)}
-.tlp .board{overflow:auto;border:1px solid var(--line);border-radius:var(--rm);background:var(--card);position:relative;max-height:calc(100vh - 230px)}
-.tlp .cgrid{display:grid;min-width:max-content}
+.tlp .board{border:1px solid var(--line);border-radius:var(--rm);background:var(--card);position:relative}
+.tlp .cgrid{display:grid}
 .tlp .canvas{position:relative;background:repeating-linear-gradient(to bottom,transparent 0 43px,var(--line) 43px 44px)}
 .tlp .rhit{position:absolute;left:0;right:0;height:44px;cursor:pointer}
 .tlp .rsel{position:absolute;left:0;right:0;height:44px;background:color-mix(in srgb,var(--acc) 12%,var(--card))}
-.tlp .ycol{position:sticky;right:0;z-index:4;display:flex;flex-direction:column;background:var(--field)}
+.tlp .ycol{z-index:4;display:flex;flex-direction:column;background:var(--field)}
 .tlp .by{height:44px;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;padding:0 var(--gm);border:0;border-left:2px solid var(--ink);border-bottom:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;font-size:var(--fxs)}
 .tlp .by b{font-size:var(--fs)}
 .tlp .by .ycf,.tlp .by .dl{font-size:var(--fxs);white-space:nowrap}
@@ -839,8 +839,8 @@ button,.row,.seg button,.chip,.info{touch-action:manipulation}
 .tlp .lbl.c2{border-color:var(--ok)}
 .tlp .lbl.c3{border-color:var(--acc)}
 .tlp .grip{position:absolute;left:2px;top:0;font-size:var(--fxs);opacity:.7}
-.tlp .box[data-tl-drag]{cursor:grab;touch-action:pan-x pan-y;-webkit-user-select:none;user-select:none}
-.tlp .box.drag{z-index:9;opacity:.85;box-shadow:0 0 0 3px var(--acc)}
+.tlp .box[data-tl-drag]{cursor:grab;touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.tlp .box.drag{z-index:9;opacity:.85;box-shadow:0 0 0 3px var(--acc);touch-action:none}
 .tlp .by.chg{box-shadow:inset 4px 0 0 var(--acc)}
 .tlp .tlseg{display:none;gap:var(--gs);margin:var(--gs) 0}
 .tlp .tlseg .chip.on{background:var(--acc);color:var(--card)}
