@@ -1,18 +1,62 @@
 {
   "design": {
-    "earned": 100,
+    "earned": 97.73,
     "max": 100,
     "checks": [
       {
-        "id": "K54",
+        "id": "K3",
         "category": "K",
-        "name": "Hero and asset page copy: the Planned hero big number is net worth TODAY (equal to the bought assets + savings from the engine; the plan-end figure is the small line \"$X at year N\"); the status sentence (\"Nothing bought yet ... is funded at ...\") is not visible in the hero by default and lives behind the Can I afford this? Details; the Buy position helper sentence is gone from the asset page and its (i) says the order spans homes, commercial and businesses; the Real page net worth equals the same engine figure",
-        "points": 100,
-        "earned": 100,
+        "name": "The new UI is built from the existing components: field rows (label + (i) + box), .card sections with the same collapsible header, segmented controls like Home / Commercial / Business, chips, loan cards with an (i), the cmp table, the warning box; at most a handful of new classes, all defined with tokens",
+        "points": 24.24,
+        "earned": 24.24,
         "ratio": 1,
-        "detail": "16/16 sub-checks pass",
-        "repro": "phone 390 and desktop 1280: read hero, open Details, read asset page",
-        "seconds": 7.1
+        "detail": "7/7 sub-checks pass",
+        "repro": "compare class names on the new screens with the classes of the existing screens",
+        "seconds": 20
+      },
+      {
+        "id": "K16",
+        "category": "K",
+        "name": "Editor reuses the app: colours only from tokens (CSS and inline styles), no new class (only existing card, field, loan select, warning box, tag, chip, button, (i), confirm and live-line components), the loan picker is the same select as the asset page, fields use the same label + (i) + box",
+        "points": 21.21,
+        "earned": 21.21,
+        "ratio": 1,
+        "detail": "4/4 sub-checks pass",
+        "repro": "scan the editor CSS block and template; list the classes on the editor screens against the existing screens",
+        "seconds": 2.8
+      },
+      {
+        "id": "K21",
+        "category": "K",
+        "name": "The safety and report UI adds no CSS of its own: style.css equals the shipped file apart from the build stamp line; no colour, hex or rgb in its templates; every inline style it uses is already used elsewhere in the app",
+        "points": 15.15,
+        "earned": 15.15,
+        "ratio": 1,
+        "detail": "4/4 sub-checks pass",
+        "repro": "diff style.css with git HEAD (minus the stamp line); scan the new templates in app.js",
+        "seconds": 0
+      },
+      {
+        "id": "K42",
+        "category": "K",
+        "name": "iPad: tokens only (the v7 CSS has no hard-coded colour, every var() is a token, every radius is a token), Manrope everywhere, text of at least 12px (14px for the grey lines under figures on a tablet), boxes of 16px so iPadOS does not zoom on focus",
+        "points": 18.18,
+        "earned": 15.91,
+        "ratio": 0.875,
+        "detail": "7/8 sub-checks pass. FAIL: every var() in the v7 CSS is a :root token (--gxl --gm --fhero --gpage --card --line --rp --shd --gxs --fs --fxs --gsec --gs --gl --ok --warn --bad --ink --rm --fm --field --acc --fl --mut --rs --rh) [--rh,--rh,--rh,--rh,--rh,--rh]",
+        "repro": "scan the v7 CSS block; tablet sweep: radii, fonts, computed font sizes",
+        "seconds": 335.2
+      },
+      {
+        "id": "K46",
+        "category": "K",
+        "name": "Page margin: on every page at the 10 viewports (light and dark) no content touches the screen edge: at least 20px of side gutter on a phone (under 600) and 32px on a tablet or desktop, the floating tabs and the open info sheet are inset too, and the gutter comes from one token (--gpage) that respects the safe-area inset",
+        "points": 21.21,
+        "earned": 21.21,
+        "ratio": 1,
+        "detail": "15/15 sub-checks pass",
+        "repro": "tablet sweep: min left / max right of every non-fixed element; fixed tabs and sheet rects; CSS scan",
+        "seconds": 1.6
       }
     ]
   }

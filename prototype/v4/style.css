@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"7ba7a4b4"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"3af1d278"}/*ENDSTAMP*/
 /* Manrope (SIL OFL 1.1, fonts/OFL.txt), latin subset, bundled offline */
 @font-face{font-family:Manrope;font-style:normal;font-weight:400;font-display:swap;src:local("Manrope Regular"),url(fonts/manrope-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Manrope;font-style:normal;font-weight:500;font-display:swap;src:local("Manrope Medium"),url(fonts/manrope-latin-500-normal.woff2) format("woff2")}
@@ -808,11 +808,11 @@ button,.row,.seg button,.chip,.info{touch-action:manipulation}
 .tlp .sw2.l3{background:var(--acc)}
 .tlp .board{overflow:auto;border:1px solid var(--line);border-radius:var(--rm);background:var(--card);position:relative;max-height:calc(100vh - 230px)}
 .tlp .cgrid{display:grid;min-width:max-content}
-.tlp .canvas{position:relative;background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--rh) - 1px),var(--line) calc(var(--rh) - 1px) var(--rh))}
-.tlp .rhit{position:absolute;left:0;right:0;height:var(--rh);cursor:pointer}
-.tlp .rsel{position:absolute;left:0;right:0;height:var(--rh);background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+.tlp .canvas{position:relative;background:repeating-linear-gradient(to bottom,transparent 0 43px,var(--line) 43px 44px)}
+.tlp .rhit{position:absolute;left:0;right:0;height:44px;cursor:pointer}
+.tlp .rsel{position:absolute;left:0;right:0;height:44px;background:color-mix(in srgb,var(--acc) 12%,var(--card))}
 .tlp .ycol{position:sticky;right:0;z-index:4;display:flex;flex-direction:column;background:var(--field)}
-.tlp .by{height:var(--rh);min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;padding:0 var(--gm);border:0;border-left:2px solid var(--ink);border-bottom:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;font-size:var(--fxs)}
+.tlp .by{height:44px;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;padding:0 var(--gm);border:0;border-left:2px solid var(--ink);border-bottom:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;font-size:var(--fxs)}
 .tlp .by b{font-size:var(--fs)}
 .tlp .by .ycf,.tlp .by .dl{font-size:var(--fxs);white-space:nowrap}
 .tlp .by.sel{background:color-mix(in srgb,var(--acc) 18%,var(--field))}
