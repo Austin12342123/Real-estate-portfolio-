@@ -503,7 +503,9 @@
                   ? '#order'
                   : p === 'learn'
                     ? '#learn'
-                    : '#';
+                    : p === 'timeline'
+                      ? '#timeline'
+                      : '#';
   const routeOf = () => {
     const h = location.hash.slice(1);
     return h === 'assumptions'
@@ -520,7 +522,9 @@
                 ? 'order'
                 : h === 'learn'
                   ? 'learn'
-                  : '';
+                  : h === 'timeline'
+                    ? 'timeline'
+                    : '';
   };
   const goto = (p) => {
     location.hash = hashOf(p);

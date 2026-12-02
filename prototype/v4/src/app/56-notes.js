@@ -37,7 +37,7 @@
       ${list.length ? `<div class="nlist" data-testid="notes-list">${rows}</div>` : '<p class="note" data-testid="notes-empty">No notes yet.</p>'}</section>`;
   }
   const userNotesBtn = () =>
-    `<button type="button" class="chip" data-notes-open data-testid="notes-link" aria-expanded="${UI.notesOpen ? 'true' : 'false'}">Notes${userNotes().length ? ' (' + userNotes().length + ')' : ''}</button>`;
+    `<button type="button" class="chip" data-notes-open data-testid="notes-link" aria-expanded="${UI.notesOpen ? 'true' : 'false'}">Notes${userNotes().length ? ' (' + userNotes().length + ')' : ''}</button><button type="button" class="chip" data-go="timeline" data-testid="timeline-link">Timeline</button>`;
   function assetNotesHtml(h) {
     const list = sortedNotes(userNotes().filter((n) => n.assetId === h.id));
     if (!list.length) return '';

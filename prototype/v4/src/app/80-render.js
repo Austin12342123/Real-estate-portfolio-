@@ -118,7 +118,9 @@
                 ? settings()
                 : route === 'learn'
                   ? learnPage()
-                  : route.startsWith('h/') && H(route.slice(2))
+                  : route === 'timeline'
+                    ? timelinePage()
+                    : route.startsWith('h/') && H(route.slice(2))
                   ? wide
                     ? `<div class="mdw"><div class="mdl">${main()}</div><div class="mdd" data-testid="md-detail">${house(H(route.slice(2)))}</div></div>`
                     : house(H(route.slice(2)))

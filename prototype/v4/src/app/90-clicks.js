@@ -2,6 +2,7 @@
     const t = e.target;
     if (t.closest('input,select,textarea,label.filebtn')) return;
     if (notesClick(t)) return;
+    if (timelineClick(t)) return;
     if (t.dataset.copyprompt !== undefined) {
       const m = document.getElementById('cpm');
       try {
