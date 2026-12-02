@@ -40,6 +40,14 @@
     const cm = Math.max(0, h.capexMonths || 0);
     return +h.arv > 0 && k >= cm ? h.arv * Math.pow(1 + gr(S, h) / 100, (k - cm) / 12) : valK(S, h, k);
   };
+  /* value for the DEBT-VS-VALUE test only: a financed rehab (203(k)/FHA) puts the rehab in the loan from day one, so the value is the finished (appraised) value from purchase, not the as-is price until the work ends. An appraisal below the price is a bad input: it is not used here (the as-is value stays) and the test flags it instead. */
+  const arvBad = (h) => !!(h.finCapex && (+h.capex || 0) > 0 && (+h.arv || 0) > 0 && +h.arv < (+h.price || 0));
+  const valCltv = (S, h, k) => {
+    const cm = Math.max(0, h.capexMonths || 0);
+    if (!(h.finCapex && (+h.capex || 0) > 0) || k >= cm || arvBad(h)) return valAt(S, h, k);
+    const a = +h.arv > 0 ? +h.arv : autoArv(h);
+    return a > 0 ? a : valAt(S, h, k);
+  };
   /* cash a planned asset needs the day it is bought: down payment + closing costs + improvements paid in cash (a financed rehab is part of the loan) */
   const needFor = (S, h) =>
     downAmt(h) + (h.price * clPct(S, h)) / 100 + (h.finCapex ? 0 : Math.max(0, h.capex || 0));

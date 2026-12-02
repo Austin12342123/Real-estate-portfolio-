@@ -137,7 +137,7 @@
       ' (' +
       (pooled ? 'room ' + fm(room) + ' + trust cash ' + fm(tcash) : 'savings above the cushion ' + fm(sav)) +
       ')' +
-      (ok ? ' by ' + mAt(m0) : '');
+      (ok && m0 > 0 ? ' by ' + mAt(m0) : '');
     if (!ok)
       add(
         mkC(
@@ -224,7 +224,7 @@
           'ltv',
           'Loan-to-value',
           'ok',
-          hasLoan ? ltv.toFixed(0) + '%' : 'no loan',
+          hasLoan ? ltv.toFixed(1) + '%' : 'no loan',
           '',
           hasLoan ? 'Custom loan: no program limit to test.' : 'No loan on this asset.',
         ),
@@ -235,14 +235,14 @@
           'ltv',
           'Loan-to-value',
           ltv > ltvMax + 0.01 ? 'fail' : 'ok',
-          ltv.toFixed(0) + '%',
+          ltv.toFixed(1) + '%',
           'max ' + ltvMax + '%',
           'loan ' +
             fm(L) +
             ' / price ' +
             fm(baseAmt(h)) +
             ' = ' +
-            ltv.toFixed(0) +
+            ltv.toFixed(1) +
             '% vs the ' +
             ltvMax +
             '% the ' +
@@ -253,11 +253,11 @@
             kind: 'nolender',
             text:
               'Not possible: the loan is ' +
-              ltv.toFixed(0) +
+              ltv.toFixed(1) +
               '% of the price, over the ' +
               ltvMax +
               '% this loan lends',
-            short: 'Not possible - LTV ' + ltv.toFixed(0) + '% over ' + ltvMax + '%',
+            short: 'Not possible - LTV ' + ltv.toFixed(1) + '% over ' + ltvMax + '%',
           },
         ),
       );
@@ -339,8 +339,7 @@
             ' vs the ' +
             ((S.p && S.p.emergencyMonths) || 0) +
             '-month reserve ' +
-            fm(rsv / dfm) +
-            " (today's dollars)",
+            fm(rsv / dfm),
           {
             kind: 'nocashflow',
             text:
@@ -745,26 +744,37 @@
         },
       ),
     );
-    const cl = pl.at(Math.min(T, pl.lastBuy)).cltv;
+    const clM = Math.min(T, pl.lastBuy),
+      cl = pl.at(clM).cltv,
+      badArv = planned.filter(arvBad);
     if (nPl)
       add(
-        mkC(
-          'p-cltv',
-          'Debt vs value',
-          cl > g.cap + 0.5 ? 'fail' : 'ok',
-          cl.toFixed(0) + '%',
-          'max ' + g.cap + '%',
-          'all debt / all value when the last asset is bought = ' +
-            cl.toFixed(0) +
-            '% vs the ' +
-            g.cap +
-            '% cap',
-          {
-            hard: cl > g.cap + 0.5,
-            kind: 'nolender',
-            text: 'Total debt is ' + cl.toFixed(0) + '% of value, over the ' + g.cap + '% cap',
-            short: 'Debt over the cap',
-          },
+        Object.assign(
+          mkC(
+            'p-cltv',
+            'Debt vs value',
+            badArv.length ? 'caution' : cl > g.cap + 0.5 ? 'fail' : 'ok',
+            cl.toFixed(0) + '%',
+            'max ' + g.cap + '%',
+            'all debt / all value when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap',
+            badArv.length
+              ? {
+                  hard: false,
+                  kind: 'nolender',
+                  text:
+                    'Check the new appraised value of ' +
+                    (badArv[0].addr || 'an asset') +
+                    ': it is below the price, so debt vs value is not reliable',
+                  short: 'Check the appraised value',
+                }
+              : {
+                  hard: cl > g.cap + 0.5,
+                  kind: 'nolender',
+                  text: 'Total debt is ' + cl.toFixed(0) + '% of value, over the ' + g.cap + '% cap',
+                  short: 'Debt over the cap',
+                },
+          ),
+          { cltvMonth: clM, badInput: badArv.length > 0 },
         ),
       );
     if (fin) {

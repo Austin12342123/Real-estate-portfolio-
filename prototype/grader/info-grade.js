@@ -161,7 +161,10 @@ exports.run = async function run(X) {
       for (const id of ['fh', 'k2', 'br', 'cs', 'sb']) await visit(page, mixedS(), '#house-' + id);
       { const S1 = E.normalize(JSON.parse(JSON.stringify(E.seedPlan()))); S1.v = DATA_V; await visit(page, S1, '#house-' + S1.houses.find((h) => h.status !== 'owned').id); } /* the first planned asset: its job-money-saved-up box and the comp value box */
       await visit(page, mixedS(), '#'); await visit(page, sampleS(), '#import-new');
-      const never = Object.keys(INFO).filter((k) => !seenKeys.has(k));
+      /* Timeline page (new route): the (i) buttons on the board key and the selected-asset pane count as coverage */
+      await visit(page, sampleS(), '#timeline', async (pg) => { const b = pg.locator('[data-testid=tl-box]').first(); if (await b.count()) await b.click(); await pg.waitForTimeout(80); });
+      const HP1_KEPT = ['outsidecash', 'concentration', 'lasts']; /* HP1: their rows left Health, but docs/cut-list-v2.tsv pins their popup text (H4), so they stay in the glossary */
+      const never = Object.keys(INFO).filter((k) => !seenKeys.has(k) && !HP1_KEPT.includes(k));
       P.t(never.length === 0, 'no orphan glossary entries: every definition can be opened from some page (' + Object.keys(INFO).length + ' entries)', 3, never.length + ' never shown: ' + never.join(', '));
       return P; });
 
@@ -375,6 +378,7 @@ exports.run = async function run(X) {
       await setVal(page, `[data-p="j.${id}.hours"]`, '30');
       /* persists */
       await page.reload(); await page.waitForSelector('#app > *'); await nav(page, '#finances'); S = await stateOf(page); j = S.p.jobs.find((q) => q.id === id);
+      { const b = await page.$('[data-coll=fin-inc][aria-expanded=false]'); if (b) { await b.click(); await page.waitForTimeout(40); } } /* DC1: the Income group is collapsed again after the reload */
       P.t(!!j && j.kind === 'hourly' && j.wage === 20 && j.tips === 5 && j.hours === 30 && j.weeks === 48 && j.gross === 36000 && (await page.locator('[data-testid=kind-hourly]').count()) >= 1, 'the hourly job survives a reload with every value', 0.6, JSON.stringify(j));
       await matchFin(P, page, 'after reload', 0.3);
       await page.click(`[data-dp="job:${id}"]`); await page.click('[data-dp-yes]'); await page.waitForTimeout(50); S = await stateOf(page);
@@ -470,19 +474,19 @@ exports.run = async function run(X) {
 
   /* ================================================================ H9 collapsed defaults + renamed labels */
   const coll = (pg, id) => pg.evaluate((id) => { const b = document.querySelector(`#app [data-coll="${id}"]`); return b ? { exp: b.getAttribute('aria-expanded'), role: b.getAttribute('role') || b.tagName, tab: b.getAttribute('tabindex'), txt: b.textContent.replace(/\s+/g, ' ').trim() } : null; }, id);
-  await hcheck('H9', 'Disclosure defaults and new wording: collapsed sections open on tap (and stay open), renamed labels, Hold/Sell/Merge + Status, loan grouping, import preview title', 8,
+  await hcheck('H9', 'Disclosure defaults and new wording: collapsed sections open on tap (and close again on reload), renamed labels, Hold/Sell/Merge + Status, loan grouping, import preview title', 8,
     'Fresh state: check aria-expanded, hidden fields, labels', async () => {
       const P = new Parts(); await load(page, sampleS(), '#house-maple');
       const secs = ['loan', 'rent', 'exit', 'impact']; const st = {}; for (const s of secs) st[s] = await coll(page, s);
       const hidden = await page.evaluate(() => ({ rate: !!document.querySelector('[data-p="h.maple.rate"]'), rent: !!document.querySelector('[data-p="h.maple.rent"]'), need: !!document.querySelector('[data-p="h.maple.need"]'), capex: !!document.querySelector('[data-p="h.maple.capex"]'), impact: !!document.querySelector('[data-testid=impact]'), price: !!document.querySelector('[data-p="h.maple.price"]'), dp: !!document.querySelector('[data-p="h.maple.dp"]') }));
-      P.t(secs.every((s) => st[s] && st[s].exp === 'false' && (st[s].role === 'button' || st[s].role === 'BUTTON') && st[s].tab === '0') && !hidden.rate && !hidden.rent && !hidden.need && !hidden.capex && !hidden.impact && hidden.price && hidden.dp && (await coll(page, 'loc')).exp === 'true', 'Asset page: loan, rent, exit and impact are collapsed by default (focusable buttons, aria-expanded=false, fields not rendered); the Funded by the trust section is open so the explanation is visible; price and down payment stay visible', 1.5, JSON.stringify([secs.map((s) => st[s] && st[s].exp), hidden]));
+      P.t(secs.every((s) => st[s] && st[s].exp === 'false' && (st[s].role === 'button' || st[s].role === 'BUTTON') && st[s].tab === '0') && !hidden.rate && !hidden.rent && !hidden.need && !hidden.capex && !hidden.impact && hidden.price && hidden.dp && (await coll(page, 'loc')).exp === 'false', 'Asset page: loan, rent, exit and impact are collapsed by default (focusable buttons, aria-expanded=false, fields not rendered); the Funded by the trust section is collapsed too (DC1; was open so the explanation was visible); price and down payment stay visible', 1.5, JSON.stringify([secs.map((s) => st[s] && st[s].exp), hidden]));
       await page.click('[data-coll="loan"]'); await page.waitForTimeout(40); const o1 = await coll(page, 'loan'), f1 = await page.evaluate(() => !!document.querySelector('[data-p="h.maple.rate"]'));
       P.t(o1.exp === 'true' && f1, 'tapping a section header opens it (aria-expanded=true, fields appear)', 0.5);
       await page.focus('[data-coll="rent"]'); await page.keyboard.press('Enter'); await page.waitForTimeout(40); const o2 = await coll(page, 'rent'); await page.focus('[data-coll="exit"]'); await page.keyboard.press('Space'); await page.waitForTimeout(40); const o3 = await coll(page, 'exit');
       P.t(o2.exp === 'true' && o3.exp === 'true', 'sections also open from the keyboard (Enter and Space)', 0.5, [o2.exp, o3.exp]);
       await page.reload(); await page.waitForSelector('#app > *'); const o4 = await coll(page, 'loan'), o5 = await coll(page, 'impact');
-      P.t(o4.exp === 'true' && o5.exp === 'false', 'an opened section stays open after reload; the others stay closed', 0.5, [o4.exp, o5.exp]);
-      await page.click('[data-coll="loan"]'); await page.waitForTimeout(40); P.t((await coll(page, 'loan')).exp === 'false' && !(await page.evaluate(() => !!document.querySelector('[data-p="h.maple.rate"]'))), 'tapping again closes it', 0.3);
+      P.t(o4.exp === 'false' && o5.exp === 'false', 'an opened section is closed again after reload (every section starts collapsed; DC1)', 0.5, [o4.exp, o5.exp]);
+      await page.click('[data-coll="loan"]'); await page.waitForTimeout(40); await page.click('[data-coll="loan"]'); await page.waitForTimeout(40); P.t((await coll(page, 'loan')).exp === 'false' && !(await page.evaluate(() => !!document.querySelector('[data-p="h.maple.rate"]'))), 'tapping again closes it', 0.3);
       await load(page, sampleS(), '#assumptions'); const b = await coll(page, 'backup'), sm = await coll(page, 'samples'), ex = await page.evaluate(() => !!document.querySelector('[data-testid=export]'));
       P.t(b && sm && b.exp === 'false' && sm.exp === 'false' && !ex && (await page.locator('[data-p="g.cap"]').count()) === 1, 'Assumptions: backup and samples are collapsed (export hidden), the settings fields are visible', 0.8, JSON.stringify([b, sm, ex]));
       await load(page, sampleS(), '#finances', null, true); const fi = await coll(page, 'fin-inc'), fc = await coll(page, 'fin-cash'), cashHidden = (await page.locator('[data-p="p.cash"]').count()) === 0; await page.click('[data-coll=fin-cash]'); await page.click('[data-coll=fin-inc]'); await page.waitForTimeout(40); const ft = await coll(page, 'fin-tax'), fm = await coll(page, 'fin-time'), jid = (await stateOf(page)).p.jobs[0].id, jm = await coll(page, 'jmo:' + jid);

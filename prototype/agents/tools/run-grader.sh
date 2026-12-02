@@ -41,6 +41,7 @@ if [ "${1:-}" = "__selftest" ]; then
   export GRADER_CMD='sleep 5'; bash "$TOOLS_DIR/claim.sh" release v4 --owner OTHER >/dev/null
   t 1 bash "$S" --owner T4 --slice logic --task d --timeout-sec 1
   grep -q '"verdict":"timeout"' "$T/agents/ledger/grader-runs.jsonl" && echo "ok   timeout verdict" || { echo "FAIL timeout"; fail=1; }
+  NODE_PATH="$(npm root -g 2>/dev/null)" node "$(cd "$(dirname "$S")" && pwd)/../../grader/grade-sharded.js" --self-test >"$T/o.txt" 2>&1 && echo "ok   sharded-full merge self-test (grade-sharded.js --self-test)" || { echo "FAIL sharded-full merge self-test"; cat "$T/o.txt"; fail=1; }
   rm -rf "$T"; [ $fail = 0 ] && echo "run-grader.sh self-test PASS (fake grader only; no node, no browser)" || { echo "run-grader.sh self-test FAIL"; exit 1; }; exit 0
 fi
 owner="" slice="" task="${TASK_ID:-default}" note="" waitsec=0 tmo="" maxs="${MAX_SLICES:-10}" maxf="${MAX_FULL:-2}"
@@ -56,7 +57,8 @@ case "$slice" in
  *) die "unknown slice '$slice'";; esac
 tmo="${tmo:-$dflt}"
 # (2) foreign claims
-if ! out="$(bash "$TOOLS_DIR/claim.sh" foreign-edit --owner "$owner")"; then echo "REFUSED (76): $out"; echo "Wait for release or ask the orchestrator; do not run the grader over someone else's edits."; exit 76; fi
+# claims guard the shared MAIN checkout only: a run inside a separate git worktree edits nothing of anyone else
+if [ "$ROOT" = "${MAIN:-$ROOT}" ] && ! out="$(bash "$TOOLS_DIR/claim.sh" foreign-edit --owner "$owner")"; then echo "REFUSED (76): $out"; echo "Wait for release or ask the orchestrator; do not run the grader over someone else's edits."; exit 76; fi
 # (4) budget
 if [ -f "$LEDGER" ]; then
   used_s=$(jq -s --arg o "$owner" --arg t "$task" '[.[]|select(.event=="start" and .owner==$o and .task==$t and .kind=="slice")]|length' "$LEDGER")
@@ -91,6 +93,10 @@ SNAP="$LEDGER_DIR/tmp/$rid"; mkdir -p "$SNAP"; for f in report.md result.json; d
 [ -f "$GRADER_DIR/logic/report.md" ] && mkdir -p "$SNAP/logic" && cp "$GRADER_DIR/logic/report.md" "$SNAP/logic/report.md"
 touch "$SNAP/.marker"
 GCMD="${GRADER_CMD:-NODE_PATH=\$(npm root -g) node grade.js}"
+# workers: 2 per run only while the OTHER slot is idle (4 CPUs: two slots x two workers = four browsers made timing checks time out); else 1. GRADER_WORKERS overrides.
+other="$LOCKS/grader.lock.B"; [ "$got" = B ] && other="$LOCKS/grader.lock"
+if [ -z "${GRADER_WORKERS:-}" ]; then if ( flock -n 8 ) 8>"$other" 2>/dev/null; then export GRADER_WORKERS=2; else export GRADER_WORKERS=1; fi; fi
+[ "$kind" = full ] && [ -z "${GRADER_CMD:-}" ] && GCMD="NODE_PATH=\$(npm root -g) node grade-sharded.js"   # full = independent sections on GRADER_WORKERS (default 2) parallel workers, merged identically (GRADER_WORKERS=1: sequential grade.js)
 echo ">> running $slice (timeout ${tmo}s); log: $RUND/output.log"
 ( cd "$GRADER_DIR" && env $envs timeout "$tmo" bash -c "$GCMD" ) > "$RUND/output.log" 2>&1; ec=$?
 t1=$(now); h1="$(v4_hash)"

@@ -64,7 +64,15 @@
       flushText(
         false,
       ); /* a pending name always lands before anything is redrawn (route change, Back, another control) */
-    const route = routeOf(),
+    const route = routeOf();
+    if (window.__dc1Route !== undefined && window.__dc1Route !== route + '|' + UI.view) {
+      UI.coll = { drivers: true };
+      UI.open = false;
+      UI.addLoanOpen = false;
+      UI.addMore = false;
+    } /* DC1: leaving a page folds everything */
+    window.__dc1Route = route + '|' + UI.view;
+    const
       a = document.activeElement,
       app = document.getElementById('app');
     if (selId && !H(selId)) selId = null;
@@ -108,7 +116,11 @@
               ? importPage(route.slice(7))
               : route === 'settings'
                 ? settings()
-                : route.startsWith('h/') && H(route.slice(2))
+                : route === 'learn'
+                  ? learnPage()
+                  : route === 'timeline'
+                    ? timelinePage()
+                    : route.startsWith('h/') && H(route.slice(2))
                   ? wide
                     ? `<div class="mdw"><div class="mdl">${main()}</div><div class="mdd" data-testid="md-detail">${house(H(route.slice(2)))}</div></div>`
                     : house(H(route.slice(2)))

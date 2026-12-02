@@ -1,3 +1,4 @@
+  const OPENKEYS = ['coll', 'open', 'addLoanOpen', 'addMore']; /* DC1: open/closed state: never saved, never restored */
   let S,
     UI = {
       unit: 'today',
@@ -222,16 +223,31 @@
   fixOrder(S);
   try {
     UI = Object.assign(UI, JSON.parse(localStorage.getItem(UIKEY)) || {});
+    OPENKEYS.forEach((k) => delete UI[k]);
+    UI.coll = { drivers: true }; /* DC1: open/closed state is never restored */
   } catch (e) {}
-  if (UI.unit !== 'future')
-    UI.unit = 'today'; /* Show figures in: today's dollars (default) or future dollars */
+  UI.notesOpen = false; /* N1: the Notes sheet is closed every time the page opens (UI is saved as a whole, so reset it here) */
+  UI.noteEdit = UI.noteDel = null;
+  /* C2 Money view: today (default) | future | todaySub (today's, with the future amount as a small line). UI.unit is derived from it (future or today) so every screen reads one switch. */
+  if (['today', 'future', 'todaySub'].indexOf(UI.moneyView) < 0) UI.moneyView = 'today';
+  if (!(UI.futureYear >= 1)) UI.futureYear = null; /* null = the plan's last year */
+  const syncMV = () => {
+    UI.unit = UI.moneyView === 'future' ? 'future' : 'today';
+  };
+  syncMV();
+  const FY = (s) => {
+    const last = Math.max(1, Math.round((s && s.g && s.g.planYears) || 20));
+    return UI.futureYear >= 1 && UI.futureYear < last ? Math.round(UI.futureYear) : last;
+  }; /* the year whose dollars Future money shows: next year .. the plan's last year */
   if (UI.finView !== 'real') UI.finView = 'plan'; /* Finances: Planned (default) or Real (owned assets only) */
   const isToday = () => UI.unit !== 'future';
+  const isSub = () => UI.moneyView === 'todaySub';
   const PLAN = (s) =>
     E.planIn(
       s,
       UI.unit,
-    ); /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars) */
+      FY(s) * 12,
+    ); /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */
   const UNIT = () => (isToday() ? "today's dollars" : 'future dollars');
   const PAGES = ['planned', 'real', 'saved'];
   if (PAGES.indexOf(UI.openOn) < 0) UI.openOn = 'planned';
@@ -297,7 +313,8 @@
     let p,
       walPut = 0;
     try {
-      IDBMETA.moneyView = UI.unit === 'future' ? 'future' : 'today';
+      IDBMETA.moneyView = UI.moneyView;
+      IDBMETA.futureYear = UI.futureYear;
       IDBMETA.walT = WALT;
       p = RepData.toV22(S, { meta: IDBMETA, id: 'current' });
       walPut = WALT;
@@ -350,7 +367,10 @@
       }
     } catch (e) {}
     try {
-      localStorage.setItem(UIKEY, JSON.stringify(UI));
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
     } catch (e) {}
     if (IDBS.isWriter && !IDBS.needsReload) {
       try {
@@ -401,7 +421,10 @@
       }
       localStorage.setItem(KEY, js);
       LASTJS = js;
-      localStorage.setItem(UIKEY, JSON.stringify(UI));
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
       storageOK = true;
       RW.ok = localStorage.getItem(KEY) === js;
       RW.chars = js.length;
@@ -478,7 +501,11 @@
                 ? '#finances'
                 : p === 'order'
                   ? '#order'
-                  : '#';
+                  : p === 'learn'
+                    ? '#learn'
+                    : p === 'timeline'
+                      ? '#timeline'
+                      : '#';
   const routeOf = () => {
     const h = location.hash.slice(1);
     return h === 'assumptions'
@@ -493,7 +520,11 @@
               ? 'finances'
               : h === 'order'
                 ? 'order'
-                : '';
+                : h === 'learn'
+                  ? 'learn'
+                  : h === 'timeline'
+                    ? 'timeline'
+                    : '';
   };
   const goto = (p) => {
     location.hash = hashOf(p);

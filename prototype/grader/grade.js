@@ -9,7 +9,10 @@ const http = require('http'), fs = require('fs'), path = require('path'), os = r
 const { spawnSync } = require('child_process');
 const { chromium } = require('playwright');
 const BOOT = require('./boot.js');
-if (process.env.LOGIC_ONLY) { require('./logic-grade.js'); return; } /* L1-L10 logic and math grader (node only): LOGIC_ONLY=1 node grade.js */
+/* Sharded full run (grade-sharded.js): SHARD_OUT=<dir> makes a *_ONLY worker dump its raw section result to <dir>/shard-<name>.json instead of writing reports; GRADE_MERGE=<dir> (no browser, no checks) loads those dumps and writes report.md/result.json/summary exactly as the sequential full run does. */
+const SHARD_OUT = process.env.SHARD_OUT || '', MERGE_DIR = process.env.GRADE_MERGE || '';
+const shardWrite = (name, obj) => require('fs').writeFileSync(require('path').join(SHARD_OUT, 'shard-' + name + '.json'), JSON.stringify(obj));
+if (process.env.LOGIC_ONLY) { const L = require('./logic-grade.js'); if (SHARD_OUT) shardWrite('logic', { total: L.total, max: L.max }); return; } /* L1-L10 logic and math grader (node only): LOGIC_ONLY=1 node grade.js */
 
 const V4 = path.resolve(__dirname, '../v4');
 globalThis.RepDate = { dtm: (m) => require('./dates.js').fmtM(m) }; /* the engine writes 'month N (Mon YYYY)' when a calendar is present, as in the app (today is pinned to 2026-11-12) */
@@ -446,7 +449,7 @@ async function reqChecks(page) {
         await goHash(page, '#add'); await page.click(`[data-addtype=${tp}]`); await openLoans(page); const cnt = await page.locator('[data-pickloan]').count();
         if (cnt !== E.loansFor(tp).length) badFill.push(tp + ' options ' + cnt);
         await page.click(`[data-pickloan=${lo.id}]`); await page.click('[data-testid=confirm-add]'); await page.waitForTimeout(100);
-        const hash = await page.evaluate(() => location.hash); const id = hash.replace('#house-', '');
+        const hash = await page.evaluate(() => location.hash); const id = hash.replace('#house-', ''); for (let i = 0; i < 20; i++) { const l = page.locator('#app [data-coll][aria-expanded=false]'); if (!(await l.count())) break; await l.first().click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(30); } /* DC1: the sections start collapsed; a retrying locator click (a handle detaches on re-render) */
         const f = await page.evaluate((id) => { const g = (k) => { const e = document.querySelector(`[data-p="h.${id}.${k}"]`); return e ? parseFloat(e.value.replace(/,/g, '')) : NaN; }; const sel = document.querySelector('[data-loan]'); return { dp: g('dp'), rate: g('rate'), termY: g('termY'), cl: g('closingPct'), loan: sel ? sel.value : null, io: /Interest-only/.test(document.getElementById('app').innerText) }; }, id);
         const okFill = /^#house-/.test(hash) && near(f.dp, lo.dp, 0.01) && near(f.rate, lo.rate, 0.001) && near(f.termY, lo.term / 12, 0.01) && near(f.cl, lo.closing, 0.01) && f.loan === lo.id && f.io === !!lo.io;
         if (!okFill) badFill.push(tp + '/' + lo.id + ' ' + JSON.stringify(f));
@@ -601,6 +604,7 @@ async function reqChecks(page) {
     await setExtra(page, 'a', '2000'); const a = await snap(page); P.t(a.row('b').buy <= s.row('b').buy && a.row('c').buy <= s.row('c').buy && (a.row('b').buy < s.row('b').buy || a.row('c').buy < s.row('c').buy), 'more extra on an earlier asset -> later assets bought sooner', 0.5, `b ${s.row('b').buy}->${a.row('b').buy} c ${s.row('c').buy}->${a.row('c').buy}`); return P; });
   /* ---------------- the three pages (Planned | Real | Saved), the start-page setting and saved portfolios ---------------- */
   const SKEY = 'rep-v4-saved', UIK = 'rep-v4-ui';
+  const setMV = async (pg, v) => { await goHash(pg, '#assumptions'); await clickSel(pg, '[data-mv=' + v + ']'); await pg.waitForTimeout(60); await goMain(pg); }; /* C2: pick a Money view */
   const clickSel = (pg, sel) => pg.evaluate(async (sel) => { const el = document.querySelector(sel); if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 25)); return true; }, sel);
   const tabTxt = () => page.evaluate(() => [...document.querySelectorAll('[data-testid=page-tabs] [role=tab]')].map((b) => b.textContent.trim()));
   const tabOn = () => page.evaluate(() => { const b = document.querySelector('[data-testid=page-tabs] [aria-selected=true]'); return b ? b.textContent.trim() : ''; });
@@ -708,7 +712,7 @@ async function reqChecks(page) {
       P.t(JSON.stringify(st2.houses.map((h) => h.id)) === oldHouses && st2.houses.every((h, i) => h.price === old.houses[i].price && h.status === old.houses[i].status), 'opening it brings the old portfolio back exactly', 0.5); }
     return P; });
   await check('A27', 'A', "Default plan on screen: in TODAY'S dollars net worth at least $125.0M (up to about $140M: the plan-end savings, about $3.7M in today's dollars, are now part of net worth) and cash flow at least $1.3M a month at year 28 and AFTER-TAX cash flow at least $1.3M a month at plan end (the future-dollar amounts, at the cost-increase rate, shown smaller), in one clear plan line and in the KPIs", 2, 'Fresh load: read the plan line and KPIs', async () => {
-    await reset(page); const P = new Parts(); const s = await snap(page), S0 = E.seedPlan(), nom = E.plan(S0).horizon, f = Math.pow(1 + S0.p.inflation / 100, 28), tg = await page.locator('[data-testid=plan-target]').textContent();
+    await reset(page); const P = new Parts(); await setMV(page, 'todaySub'); const s = await snap(page), S0 = E.seedPlan(), nom = E.plan(S0).horizon, f = Math.pow(1 + S0.p.inflation / 100, 28), tg = await page.locator('[data-testid=plan-target]').textContent();
     const altNw = money(await page.locator('[data-testid=alt-kpi-networth]').textContent()), altCf = money(await page.locator('[data-testid=alt-kpi-cashflow]').textContent({ timeout: 300 }).catch(() => ''));
     P.t(/2026\*/.test(tg) && !/outlook|Year \d+/i.test(tg) && s.nw >= 125e6 && s.nw <= 140e6, 'the plan label reads "2026*" once (no "Year 28 outlook") and the KPIs show net worth >= $125.0M (<= $135M) in today\'s dollars (the $1.3M a month floor is now the AFTER-TAX plan-end check below)', 1, tg + ' | ' + s.nw + ' ' + s.cf);
     P.t(nearRel(s.nw, nom.nw / f, 1, 0.004) && nearRel(s.cf, PH(S0, E.planR(S0)).cf, 1, 0.002), 'net worth = the engine\'s future-dollar figure divided by 1.03^28; cash flow = today\'s terms (the assets\' own month-0 cash flows)', 0.7, `nw ${s.nw} vs ${nom.nw / f}; cf ${s.cf}`);
@@ -721,7 +725,7 @@ async function reqChecks(page) {
   const dfy = (S, yrs) => Math.pow(1 + ((S.p && S.p.inflation) || 0) / 100, yrs); /* independent of Engine.dfac: the grader's own division */
   const readK = (id) => page.evaluate((i) => { const b = document.querySelector('[data-testid=' + i + ']'); return b ? (b.dataset.planEnd || b.textContent.trim()) : ''; }, id);
   await check('A31', 'A', "Today's dollars on screen: with 5% cost increase and a sold asset, the Planned top card, category strips, breakdown and every row show the engine's future-dollar figure divided by 1.05^(months/12) (28 years at the plan end), the smaller line shows the future-dollar figure, and the Saved card follows the same rule", 3, 'Load a state with inflation 5%; read KPIs, breakdown, rows; save it and read the Saved card', async () => {
-    const P = new Parts(), S0 = E.seedPlan(); S0.p.inflation = 5; S0.p = E.normalizePersonal(S0.p); S0.v = DATA_V; await loadState(page, S0); const s = await snap(page), S = E.normalize(clone(await store(page))), nom = E.plan(S), nh = nom.horizon, yrs = nom.planM / 12, f = dfy(S, yrs);
+    const P = new Parts(), S0 = E.seedPlan(); S0.p.inflation = 5; S0.p = E.normalizePersonal(S0.p); S0.v = DATA_V; await loadState(page, S0); await setMV(page, 'todaySub'); const s = await snap(page), S = E.normalize(clone(await store(page))), nom = E.plan(S), nh = nom.horizon, yrs = nom.planM / 12, f = dfy(S, yrs);
     P.t(S.p.inflation === 5 && nom.planM === 336, 'precondition: the loaded state has 5% cost increase and a 28-year plan', 0.1, S.p.inflation + ' ' + nom.planM);
     const td5 = PH(S, E.planR(S));
     P.t(nearRel(s.nw, nh.nw / f, 1, 0.004) && nearRel(s.mon, td5.monthly, 1, 0.002) && nearRel(s.cf, td5.cf, 1, 0.002), 'top card net worth = future dollars / 1.05^28; monthly payments and cash flow = today\'s terms (unchanged by the cost-increase rate)', 0.8, `nw ${s.nw} vs ${Math.round(nh.nw / f)}; mon ${s.mon} vs ${Math.round(td5.monthly)}; cf ${s.cf} vs ${Math.round(td5.cf)}`);
@@ -737,27 +741,33 @@ async function reqChecks(page) {
     await saveAs('Real dollars'); const c = await cards(); P.t(c.length === 1 && nearRel(money(c[0].nw), nh.nw / f, 1, 0.004) && nearRel(money(c[0].cf), nh.cf / f, 1, 0.002), 'the Saved card shows net worth and cash flow in today\'s dollars (future / 1.05^28)', 0.5, JSON.stringify(c[0] || {}));
     const alt = await page.locator('[data-testid=saved-alt]').first().textContent(); P.t(/future dollars/.test(alt) && nearRel(money(alt), nh.nw, 1, 0.004) && /today's dollars/.test(await page.locator('[data-testid=saved-scope]').first().textContent()), 'the Saved card shows the future-dollar amount smaller and says "in today\'s dollars"', 0.3, alt);
     return P; });
-  await check('A32', 'A', "Show figures in: Assumptions has Today's dollars | Future dollars with an (i), default Today's, tap targets >= 44px; switching shows the engine's future-dollar figures on the Planned and Real top cards and the breakdown; the choice persists in the UI storage and after a reload; nothing in the portfolio data changes", 3, 'Assumptions > Show figures in; reload', async () => {
+  await check('A32', 'A', "Money view (C2): Assumptions has Today's money only | Future money only | Today's with future below (default Today's money only, tap targets >= 44px) and a Future year list; Today's shows 150000-style today figures with no small line; Today's with future below adds the small plan-end line; Future shows the engine's figure in the chosen year's dollars; the choice persists in the UI storage and after a reload; nothing in the portfolio data changes", 3, 'Assumptions > Money view; reload', async () => {
     const P = new Parts(); await reset(page); const S1 = JSON.stringify(await store(page)), eng = E.plan(E.seedPlan()).horizon;
     await goHash(page, '#assumptions');
-    const sel = await page.evaluate(() => ({ n: document.querySelectorAll('[data-unit]').length, on: [...document.querySelectorAll('[data-unit]')].filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.dataset.unit), txt: [...document.querySelectorAll('[data-unit]')].map((b) => b.textContent.trim()), tgt: [...document.querySelectorAll('[data-unit]')].map((b) => Math.round(b.getBoundingClientRect().height)), info: !!document.querySelector('[data-info=units]') }));
-    P.t(sel.n === 2 && sel.txt.join() === "Today's dollars,Future dollars" && sel.on.join() === 'today' && sel.info && Math.min(...sel.tgt) >= 44, 'two choices (Today\'s dollars selected by default, >= 44px) with an (i) glossary entry', 0.6, JSON.stringify(sel));
-    await clickSel(page, '[data-unit=future]'); await page.waitForTimeout(60); let u = await lsGet(UIK);
-    P.t(u && u.unit === 'future', 'choosing Future dollars is stored in the UI storage', 0.3, JSON.stringify(u && u.unit));
-    const s = await snap(page); const tdE = PH(E.seedPlan(), E.plan(E.seedPlan()));
-    P.t(nearRel(s.nw, eng.nw, 1, 0.004) && nearRel(s.cf, tdE.cf, 1, 0.002) && nearRel(s.mon, tdE.monthly, 1, 0.002) && /future dollars/i.test(await page.locator('[data-testid=plan-target]').textContent()), 'in Future dollars the top card shows the engine\'s plan-end net worth ($' + Math.round(eng.nw / 1e6) + 'M) labelled "future dollars"; cash flow and payments stay today\'s terms', 0.6, `${s.nw} vs ${Math.round(eng.nw)}`);
-    const a = money(await readK('alt-kpi-networth')); P.t(nearRel(a, eng.nw / Math.pow(1.03, 28), 1, 0.004) && /today's dollars/.test(await readK('alt-kpi-networth')), 'the smaller line then shows today\'s dollars', 0.3, String(a));
-    const pr = s.bd['Portfolio']; P.t(!!pr && nearRel(money(pr[1]), eng.nw, 1, 0.003), 'the breakdown follows the choice', 0.3, JSON.stringify(pr));
+    const sel = await page.evaluate(() => ({ n: document.querySelectorAll('[data-mv]').length, on: [...document.querySelectorAll('[data-mv]')].filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.dataset.mv), tgt: [...document.querySelectorAll('[data-mv]')].map((b) => Math.round(b.getBoundingClientRect().height)), yrs: document.querySelectorAll('[data-fyear] option').length, info: !!document.querySelector('[data-info=units]'), old: document.querySelectorAll('[data-unit]').length }));
+    P.t(sel.n === 3 && sel.on.join() === 'today' && sel.info && Math.min(...sel.tgt) >= 44 && sel.yrs === 28 && sel.old === 0, 'three choices (Today\'s money only selected by default, >= 44px), a Future year list of 28 years, an (i), and the old "Show figures in" switch is gone', 0.6, JSON.stringify(sel));
+    await goMain(page); const sT = await snap(page), td = PH(E.seedPlan(), E.planR(E.seedPlan()));
+    P.t(nearRel(sT.nw, eng.nw / Math.pow(1.03, 28), 1, 0.004) && (await page.locator('[data-testid=alt-kpi-networth]').count()) === 0, 'Today\'s money only: net worth in today\'s dollars and no small future line', 0.5, String(sT.nw));
+    await setMV(page, 'todaySub'); const sS = await snap(page), a = money(await readK('alt-kpi-networth'));
+    P.t(nearRel(sS.nw, sT.nw, 1, 0.0001) && nearRel(a, eng.nw, 1, 0.004), 'Today\'s with future below: the same big number plus the engine\'s plan-end future amount as a small line', 0.5, `${sS.nw} ${a}`);
+    await goHash(page, '#assumptions'); await clickSel(page, '[data-mv=future]'); await page.waitForTimeout(60); let u = await lsGet(UIK);
+    P.t(u && u.moneyView === 'future', 'choosing Future money only is stored in the UI storage', 0.3, JSON.stringify(u && u.moneyView));
+    const s = await snap(page);
+    P.t(nearRel(s.nw, eng.nw, 1, 0.004) && nearRel(s.cf, td.cf, 1, 0.002) && /future dollars/i.test(await page.locator('[data-testid=plan-target]').textContent()) && (await page.locator('[data-testid=alt-kpi-networth]').count()) === 0, 'Future money only (default year = the plan\'s last year): the engine\'s plan-end net worth, labelled "future dollars", no small line; cash flow stays today\'s terms', 0.6, `${s.nw} vs ${Math.round(eng.nw)}`);
+    await goHash(page, '#assumptions'); await page.selectOption('[data-fyear]', '10'); await page.waitForTimeout(60); await goMain(page); const s10 = await snap(page); u = await lsGet(UIK);
+    P.t(u && u.futureYear === 10 && nearRel(s10.nw, eng.nw * Math.pow(1.03, 10) / Math.pow(1.03, 28), 1, 0.004), 'Future year 10: the plan-end figure in year-10 dollars (engine figure x 1.03^10 / 1.03^28)', 0.6, `${s10.nw}`);
     await page.reload(); await page.waitForSelector('[data-testid=page-tabs]'); const s2 = await snap(page), u2 = await lsGet(UIK);
-    P.t(u2 && u2.unit === 'future' && nearRel(s2.nw, eng.nw, 1, 0.004), 'after a reload the choice is kept', 0.4, `${s2.nw}`);
-    P.t(JSON.stringify(await store(page)) === S1, 'switching the unit does not change the portfolio data', 0.2);
-    await goHash(page, '#assumptions'); await clickSel(page, '[data-unit=today]'); await page.waitForTimeout(60); const s3 = await snap(page); u = await lsGet(UIK);
-    P.t(u && u.unit === 'today' && nearRel(s3.nw, eng.nw / Math.pow(1.03, 28), 1, 0.004), 'switching back shows today\'s dollars again', 0.3, `${s3.nw}`);
-    { const sb = SB(), pn = E.plan(sb), pr = E.planR(sb), rN = RH(sb, pn), rR = RH(sb, pr); await loadState(page, sb); let s5 = await snap(page);
-      P.t(s5.real && nearRel(s5.real.nw, rR.nw, 1, 0.004) && nearRel(s5.real.cf, rR.cf, 1, 0.003) && nearRel(s5.real.mon, rR.monthly, 1, 0.003) && rN.nw > rR.nw, 'Real page top card (net worth, payments, cash flow) is in today\'s dollars by default', 0.3, s5.real && s5.real.nw + ' vs ' + Math.round(rR.nw));
-      await showTab(page, 'real'); const ra = money(await readK('alt-kpi-networth')); await showTab(page, 'planned'); P.t(nearRel(ra, rN.nw, 1, 0.004), 'and the smaller line there is the future-dollar amount', 0.2, String(ra));
-      await goHash(page, '#assumptions'); await clickSel(page, '[data-unit=future]'); await page.waitForTimeout(60); s5 = await snap(page);
-      P.t(s5.real && nearRel(s5.real.nw, rN.nw, 1, 0.004) && nearRel(s5.real.cf, rN.cf, 1, 0.003), 'in Future dollars the Real page shows the engine\'s plan-end figures', 0.3, s5.real && s5.real.nw + ' vs ' + Math.round(rN.nw)); }
+    P.t(u2 && u2.moneyView === 'future' && u2.futureYear === 10 && nearRel(s2.nw, s10.nw, 1, 0.0001), 'after a reload the choice and the year are kept', 0.4, `${s2.nw}`);
+    P.t(JSON.stringify(await store(page)) === S1, 'changing the money view does not change the portfolio data', 0.2);
+    await goHash(page, '#assumptions'); await clickSel(page, '[data-mv=today]'); await page.waitForTimeout(60); await goMain(page); const s3 = await snap(page);
+    P.t(nearRel(s3.nw, sT.nw, 1, 0.0001), 'switching back shows today\'s money again', 0.3, `${s3.nw}`);
+    { const sb = SB(), pn = E.plan(sb), pr = E.planR(sb), rN = RH(sb, pn), rR = RH(sb, pr), yb = Math.round(pn.planM / 12); await loadState(page, sb); let s5 = await snap(page);
+      P.t(s5.real && nearRel(s5.real.nw, rR.nw, 1, 0.004) && nearRel(s5.real.cf, rR.cf, 1, 0.003) && nearRel(s5.real.mon, rR.monthly, 1, 0.003), 'Real page top card is in today\'s money by default (no small line)', 0.3, s5.real && s5.real.nw + ' vs ' + Math.round(rR.nw));
+      await setMV(page, 'todaySub'); await showTab(page, 'real'); const ra = money(await readK('alt-kpi-networth')); await showTab(page, 'planned'); P.t(nearRel(ra, rN.nw, 1, 0.004), 'Today\'s with future below: the Real page small line is the plan-end future amount', 0.2, String(ra));
+      await goHash(page, '#assumptions'); await clickSel(page, '[data-mv=future]'); await page.waitForTimeout(60); s5 = await snap(page);
+      P.t(s5.real && nearRel(s5.real.nw, rN.nw, 1, 0.004) && nearRel(s5.real.cf, rN.cf, 1, 0.003), 'Future money only (default year): the Real page shows the engine\'s plan-end figures', 0.3, s5.real && s5.real.nw + ' vs ' + Math.round(rN.nw));
+      if (yb > 5) { await goHash(page, '#assumptions'); await page.selectOption('[data-fyear]', '5'); await page.waitForTimeout(60); await goMain(page); s5 = await snap(page); const k = E.dfac(sb, 60) / E.dfac(sb, pn.planM);
+        P.t(s5.real && nearRel(s5.real.nw, rN.nw * k, 1, 0.004), 'Future year 5: the Real page shows the plan-end figures in year-5 dollars', 0.3, s5.real && s5.real.nw + ' vs ' + Math.round(rN.nw * k)); } }
     await reset(page); return P; });
   await check('A33', 'A', "Prices stay today's prices: every planned asset's price on screen is the entered price (nothing is inflated), the cash a purchase needs is its down payment + closing + improvements on that price whatever month it is bought, and the glossary says so", 2, 'Read row prices and the funding math; engine needFor', async () => {
     const P = new Parts(); await reset(page); const S = E.normalize(clone(await store(page))), pl = E.plan(S), s = await snap(page);
@@ -779,8 +789,8 @@ async function reqChecks(page) {
     P.t(nearRel(s.nw, pr.horizon.nw, 1, 0.004), 'Net worth KPI = planR plan-end net worth (today\'s dollars)', 0.3, `${s.nw}`);
     const subs = await page.evaluate(() => ['kpi-monthly', 'kpi-cashflow', 'kpi-dscr'].map((k) => { const b = document.querySelector('[data-testid=' + k + ']'), sub = b && b.parentElement.querySelector('.sub'); return { sub: sub ? sub.textContent.trim() : null, alt: !!(b && b.parentElement.querySelector('.alt')) }; }));
     P.t(subs.every((x) => x.sub === 'Positive total income' && !x.alt), 'under payments, cash flow and DSCR the only text is "Positive total income" (no second value, no date)', 0.6, JSON.stringify(subs));
-    const tg = await page.locator('[data-testid=plan-target]').textContent(), foot = await page.locator('[data-testid=unit-foot]').count(), INFOSRC = require('fs').readFileSync(require('path').resolve(__dirname, '../v4/info.js'), 'utf8'), UNITS = (/units: \{ t: 'Show figures in', b: '((?:[^'\\\\]|\\.)*)'/.exec(INFOSRC) || [, ''])[1];
-    /* EXPECTATION CHANGE (user: remove the caption): was foot (the inline caption) has "today's dollars" and "no inflation"; now there is no caption and the (i) text says it */ P.t(/2026\*/.test(tg) && foot === 0 && /today\\'s dollars/.test(UNITS) && /no inflation/.test(UNITS) && /future dollars/.test(UNITS) && /year-28 amount in future dollars/.test(UNITS) && (await page.locator('[data-testid=plan-target] [data-info=units]').count()) === 1, 'the label is "2026*" with an (i) and no inline caption; the (i) explains today\'s dollars, no inflation and that the year-28 line is in future dollars', 0.4, tg);
+    const tg = await page.locator('[data-testid=plan-target]').textContent(), foot = await page.locator('[data-testid=unit-foot]').count(), INFOSRC = require('fs').readFileSync(require('path').resolve(__dirname, '../v4/info.js'), 'utf8'), UNITS = (/units: \{ t: 'Money view', b: '((?:[^'\\\\]|\\.)*)'/.exec(INFOSRC) || [, ''])[1];
+    /* EXPECTATION CHANGE (user: remove the caption): was foot (the inline caption) has "today's dollars" and "no inflation"; now there is no caption and the (i) text says it */ P.t(/2026\*/.test(tg) && foot === 0 && /today\\'s dollars/.test(UNITS) && /no inflation/.test(UNITS) && /Future money/.test(UNITS) && /small line/.test(UNITS) && (await page.locator('[data-testid=plan-target] [data-info=units]').count()) === 1, 'the label is "2026*" with an (i) and no inline caption; the (i) explains today\'s dollars, no inflation and that the year-28 line is in future dollars', 0.4, tg);
     P.t(!/outlook/i.test(s.body) && !/Year \d+/.test(s.body) && !/\bmonth \d+/.test(s.body), 'no "Year 28", "outlook" or "month N" wording on the Planned page (it says N months from today)', 0.5, (/outlook|Year \d+|\bmonth \d+/i.exec(s.body) || [''])[0]);
     const rows = s.rows.filter((r) => !r.sold), bad = [];
     rows.forEach((r) => { const v = pr.V[r.id]; if (!v) return; const inSnap = HZs.includes(r.id); if (inSnap && Math.abs(r.cfN - (v.noi - v.P - v.mip)) > 0.51) bad.push(r.id + ' cf ' + r.cfN); if (inSnap && !(/^[+−]\$[\d,.]+[MB]?\/mo$/.test(String(r.cf).replace(/\s/g, '')) && /(Positive|Negative) income/.test(r.text))) bad.push(r.id + ' sign ' + r.cf); });
@@ -798,7 +808,7 @@ async function reqChecks(page) {
     P.t(!!s.real && nearRel(s.real.cf, rH.cf, 1, 0.002) && nearRel(s.real.mon, rH.monthly, 1, 0.002) && nearRel(s.real.nw, rH.nw, 1, 0.004), 'Real KPIs (cash flow, payments, net worth) = the engine\'s today\'s terms / today\'s dollars', 0.8, s.real && `${s.real.cf} ${s.real.mon} ${s.real.nw} vs ${Math.round(rH.cf)} ${Math.round(rH.monthly)} ${Math.round(rH.nw)}`);
     let noi = 0, ds = 0; own.forEach((h) => { const v = E.view(S, h); noi += v.noi; ds += v.P + v.mip; });
     P.t(!!s.real && ds > 0.5 && Math.abs(s.real.dscr - noi / ds) <= 0.006 && Math.abs(rH.dscr - noi / ds) < 1e-9, 'Real DSCR = bought assets\' income before the loan / loan payments (principal, interest, mortgage insurance), the engine\'s ratio', 1, `${s.real && s.real.dscr} vs ${(noi / ds).toFixed(3)}`);
-    await showTab(page, 'real'); const alt = await page.evaluate(() => ['kpi-networth', 'kpi-monthly', 'kpi-cashflow', 'kpi-dscr'].map((k) => { const b = document.querySelector('[data-testid=' + k + ']'), a = b && b.parentElement.querySelector('.alt'); return a ? a.textContent.trim() : ''; })), body = await page.evaluate(() => document.getElementById('app').innerText);
+    await setMV(page, 'todaySub'); await showTab(page, 'real'); const alt = await page.evaluate(() => ['kpi-networth', 'kpi-monthly', 'kpi-cashflow', 'kpi-dscr'].map((k) => { const b = document.querySelector('[data-testid=' + k + ']'), a = b && b.parentElement.querySelector('.alt'); return a ? a.textContent.trim() : ''; })), body = await page.evaluate(() => document.getElementById('app').innerText);
     P.t(nearRel(money(alt[0]), rN.nw, 1, 0.004) && /at year \d+$/.test(alt[0].trim()) && !/future dollars/.test(alt[0]) /* EXPECTATION CHANGE: the "(future dollars)" suffix was removed */ && nearRel(money(alt[1]), rN.y28.monthly, 1, 0.003) && nearRel(money(alt[2]), rN.y28.cf, 1, 0.003) && /at year \d+/.test(alt[2]) && /at year \d+/.test(alt[1]) && (rN.y28.ds > 0.5 ? nearRel(parseFloat(alt[3]), rN.y28.dscr, 0.01, 0.002) : true), 'each Real KPI also shows the year-28 amount as its small line (net worth, payments, cash flow, DSCR)', 0.6, alt.join(' | '));
     P.t(!/outlook/i.test(body) && !/Year \d+/.test(body) && !/\bmonth \d+/.test(body), 'no "Year 28", "outlook" or "month N" wording on the Real page', 0.3);
     const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid=ledger-row]')].map((r) => r.dataset.row));
@@ -811,7 +821,7 @@ async function reqChecks(page) {
     const readChecks = async () => { const n0 = await page.locator('[data-testid=checks-list]').count(); if (!n0) { await page.click('[data-testid=checks-details]'); await page.waitForTimeout(60); } return page.evaluate(() => ({ n: +document.querySelector('[data-testid=checks]').dataset.n, rows: [...document.querySelectorAll('[data-testid=checks-list] .chk')].map((r) => ({ id: r.dataset.testid, lbl: (r.querySelector('.ct b') || {}).textContent, val: (r.querySelector('.cv') || {}).textContent, info: !!r.querySelector('[data-info]'), stat: (r.querySelector('.cst') || {}).textContent, lim: (r.querySelector('[data-testid$=-limit]') || {}).textContent })) })); };
     for (const [name, S] of [['default plan', (() => { const d = E.seedPlan(); d.v = DATA_V; return d; })()], ['mixed sample', SB()]]) {
       await loadState(page, S); await goMain(page); const st = E.normalize(clone(await store(page))), pl = E.planR(st), list = E.checkList(st, pl, E.finance(st, pl)), c = await readChecks();
-      P.t(list.length >= 9 && c.rows.length === list.length && c.n === list.length && JSON.stringify(c.rows.map((r) => r.id)) === JSON.stringify(list.map((x) => x.id)), name + ': the card has exactly the engine\'s ' + list.length + ' checks, in the engine\'s order', 1, `${c.rows.length}/${c.n} vs ${list.length}: ${c.rows.map((r) => r.id).join()}`);
+      P.t(list.length === 4 /* HP1: Health has exactly 4 rows */ && c.rows.length === list.length && c.n === list.length && JSON.stringify(c.rows.map((r) => r.id)) === JSON.stringify(list.map((x) => x.id)), name + ': the card has exactly the engine\'s ' + list.length + ' checks, in the engine\'s order', 1, `${c.rows.length}/${c.n} vs ${list.length}: ${c.rows.map((r) => r.id).join()}`);
       P.t(c.rows.every((r, i) => r.lbl && r.val && r.info && /^(Safe|Watch|Over the limit)$/.test(r.stat || '') && (!list[i].limit || (r.lim || '').length > 0)), name + ': every check shows its label, value, limit, status (Safe / Watch / Over the limit) and an (i)', 1, JSON.stringify(c.rows.filter((r) => !(r.lbl && r.val && r.info && r.stat)).slice(0, 2)));
       const want = { ok: 'Safe', caution: 'Watch', fail: 'Over the limit' }; P.t(c.rows.every((r, i) => r.stat === want[list[i].status] && (r.val || '').trim() === String(list[i].value).trim()), name + ': status and value on screen equal the engine\'s', 0.6); }
     return P; });
@@ -821,7 +831,7 @@ async function reqChecks(page) {
     const S1 = E.seedPlan(); S1.p.cash = 0; S1.p = E.normalizePersonal(S1.p); const f1 = E.finance(S1, E.planR(S1)); const txt = f1.reasons.map((r) => r.text).concat(f1.fixes, [f1.headline]).join(' | ');
     const S2 = E.seedPlan(); S2.p.living = 4600; S2.p = E.normalizePersonal(S2.p); const f2 = E.finance(S2, E.planR(S2)), txt2 = f2.reasons.map((r) => r.text).concat(f2.fixes, [f2.headline]).join(' | '); /* the healthy default plan has no late purchase to name, so a tighter budget supplies the month wording */
     P.t(!/\bmonth \d+/.test(txt + ' | ' + txt2) && /\d+ months? from today/.test(txt + ' ' + txt2 + ' ' + f.reasons.map((r) => r.text).join(' ')), 'Finances reasons, fixes and headline say "N months from today" (default plan, no cash, and a tighter-budget plan whose late purchases name the month)', 0.5, (txt + ' || ' + txt2).slice(0, 200));
-    P.t(['runway', 'hours', 'cltv', 'concentration'].every((k) => require(path.join(V4, 'info.js')).INFO[k] && require(path.join(V4, 'info.js')).INFO[k].b), 'the glossary has an entry for each new Checks row (runway, hours, debt vs value, concentration)', 0.5);
+    P.t(['runway', 'hours', 'cltv', 'cushion', 'dti'].every((k) => require(path.join(V4, 'info.js')).INFO[k] && require(path.join(V4, 'info.js')).INFO[k].b), 'the glossary has an entry for each new Checks row (runway, hours, debt vs value, cushion, debt-to-income)', 0.5);
     return P; });
   /* ================= A64-A73: the asset-page batch (property manager, cap rate, appraisal follows budget, rent increase, Sale first, Impact reconciliation, bought-on date, cleared storage, page order) ================= */
   const A_S = () => { const S = E.seedPlan(); S.v = DATA_V; return S; };
@@ -1263,11 +1273,22 @@ async function robustChecks(page) {
 
 /* ================================================================ main */
 (async () => {
-  const t0 = Date.now(); const { srv, port } = await startServer(); BASE = 'http://127.0.0.1:' + port;
-  console.log('Serving', V4, 'on', BASE);
-  browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  const t0 = MERGE_DIR && process.env.GRADE_T0 ? +process.env.GRADE_T0 : Date.now(); let srv = null;
+  if (!MERGE_DIR) { const st = await startServer(); srv = st.srv; BASE = 'http://127.0.0.1:' + st.port;
+    console.log('Serving', V4, 'on', BASE);
+    browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] }); }
   let finance = null, sync = null, info = null, gest = null, ux = null, design = null, numb = null;
   try {
+    if (MERGE_DIR) {
+      /* the section logs in the sequential full run's order (their 'Serving' line is kept once); then the shard results */
+      const ORDER = [['main', null], ['finance', 'finance'], ['sync', 'sync'], ['info', 'info'], ['gest', 'gest'], ['ux', 'ux'], ['design', 'design'], ['numbering', 'numb']];
+      const rd = (n) => { try { return fs.readFileSync(path.join(MERGE_DIR, n), 'utf8'); } catch (e) { return null; } };
+      for (const [sec, key] of ORDER) {
+        const log = rd(sec + '.log'), sh = rd('shard-' + sec + '.json'); if (log != null) process.stdout.write(sec === 'main' ? log : log.split('\n').filter((l) => !/^Serving /.test(l)).join('\n'));
+        if (sh == null) { console.log('GRADER CRASH: section ' + sec + ' produced no result (see its log above)'); process.exitCode = 2; continue; }
+        const o = JSON.parse(sh); if (sec === 'main') { results.length = 0; o.results.forEach((r) => results.push(r)); } else if (key === 'finance') finance = o.finance; else if (key === 'sync') sync = o.sync; else if (key === 'info') info = o.info; else if (key === 'gest') gest = o.gest; else if (key === 'ux') ux = o.ux; else if (key === 'design') design = o.design; else if (key === 'numb') numb = o.numb;
+      }
+    } else {
     if (!FIN_ONLY && !SYNC_ONLY && !INFO_ONLY && !GEST_ONLY && !UX_ONLY && !DES_ONLY && !NUM_ONLY) {
     await engineChecks();
     const ctx = await mkCtx(); const page = await mkPage(ctx, 'main');
@@ -1322,7 +1343,15 @@ async function robustChecks(page) {
     try { numb = await require('./numbering-grade.js').run({ E, Parts, mkS, DATA_V, KEY, money, near, nearRel, BAD, mkCtx, mkPage, reset, loadState, goHash, goMain, setVal, store, collect, expandAll, EXPAND_JS, base: () => BASE }); }
     catch (e) { numb = { earned: 0, max: 100, checks: [{ id: 'N00', category: 'N', name: 'Numbering module failed to run', points: 100, earned: 0, ratio: 0, detail: 'ERROR: ' + (e && e.stack || e), repro: 'node -e "require(\'./numbering-grade.js\')"' }] }; console.log('  N module failed: ' + (e && e.message)); }
     }
-  } finally { await browser.close(); srv.close(); }
+    }
+  } finally { if (browser) await browser.close(); if (srv) srv.close(); }
+
+  if (SHARD_OUT) { /* worker of a sharded full run: dump the raw section result, no report files */
+    const nm = MAIN_ONLY ? 'main' : FIN_ONLY ? 'finance' : SYNC_ONLY ? 'sync' : INFO_ONLY ? 'info' : GEST_ONLY ? 'gest' : UX_ONLY ? 'ux' : DES_ONLY ? 'design' : NUM_ONLY ? 'numbering' : 'x';
+    shardWrite(nm, { results: MAIN_ONLY ? results : undefined, finance, sync, info, gest, ux, design, numb });
+    { const st1 = require('./stamp-check.js').check(V4); if (!st1.ok || st1.want !== STAMP0.want) { console.error('\n*** GRADER ERROR: v4/ changed while the grader was running (stamp ' + STAMP0.want + ' at start, ' + st1.want + ' now). Run again with nothing editing v4/.\n'); process.exitCode = 4; } }
+    return;
+  }
 
   const fmt2 = (n) => (Math.round(n * 100) / 100).toFixed(2);
   const finMd = () => { if (!finance) return ''; let m = `\n## F. Personal finances: **${fmt2(finance.earned)} / ${finance.max}** (separate scale; a design review adds 10 later; not included in the A-E + R total)\n\n| ID | Check | Pts | Earned | Detail |\n|---|---|---|---|---|\n`;
@@ -1385,8 +1414,8 @@ async function robustChecks(page) {
   const fails = results.filter((r) => r.earned < r.points - 0.001).sort((a, b) => (b.points - b.earned) - (a.points - a.earned));
   md += `\n## Top failures\n\n`; if (!fails.length) md += 'None.\n'; fails.slice(0, 15).forEach((r, i) => (md += `${i + 1}. **${r.id} ${r.name}** (-${f2(r.points - r.earned)})\n   - Detail: ${String(r.detail).slice(0, 500)}\n   - Reproduce: ${r.repro}\n`));
   md += finMd() + syncMd() + infoMd() + gestMd() + uxMd() + desMd() + numMd();
-  fs.writeFileSync(path.join(__dirname, 'report.md'), md);
-  fs.writeFileSync(path.join(__dirname, 'result.json'), JSON.stringify({ total: +f2(total), max, categories: per, results, finance, sync, info, gest, ux, design, numb }, null, 2));
+  fs.writeFileSync(path.join(process.env.GRADE_OUT_DIR || __dirname, 'report.md'), md);
+  fs.writeFileSync(path.join(process.env.GRADE_OUT_DIR || __dirname, 'result.json'), JSON.stringify({ total: +f2(total), max, categories: per, results, finance, sync, info, gest, ux, design, numb }, null, 2));
   console.log('\nCategory scores:'); Object.keys(cats).forEach((c) => console.log(`  ${c}  ${f2(per[c].earned)} / ${f2(per[c].max)}  ${cats[c]}`));
   { const st1 = require('./stamp-check.js').check(V4); if (!st1.ok || st1.want !== STAMP0.want) { console.error('\n*** GRADER ERROR: v4/ changed while the grader was running (stamp ' + STAMP0.want + ' at start, ' + st1.want + (st1.ok ? '' : ', stale: ' + st1.stale.join(', ')) + ' now). Page-vs-engine checks (category G) are NOT reliable. Run again with nothing editing v4/.\n'); process.exitCode = 4; } }
   console.log(`\nTOTAL ${f2(total)} / ${max}`);
@@ -1397,5 +1426,8 @@ async function robustChecks(page) {
   if (numb) console.log(`\nN Asset numbering: ${fmt2(numb.earned)}/${numb.max}`);
   if (design) console.log(`\nK Design consistency and flow: ${fmt2(design.earned)}/${design.max}`);
   if (ux) console.log(`\nJ Dates, math boxes, Checks, sold profit: ${fmt2(ux.earned)}/${ux.max}`);
+  if (MERGE_DIR) { /* the logic worker already ran logic-grade.js: print its block, then the same summary line */
+    try { const lg = fs.readFileSync(path.join(MERGE_DIR, 'logic.log'), 'utf8'), L = JSON.parse(fs.readFileSync(path.join(MERGE_DIR, 'shard-logic.json'), 'utf8')); process.stdout.write(lg); console.log(`\nL Logic and math: ${fmt2(L.total)}/${L.max} (details: grader/logic/report.md)`); } catch (e) { console.log('\nL Logic grader failed: ' + e.message); process.exitCode = 2; }
+  } else
   try { delete require.cache[require.resolve('./logic-grade.js')]; const L = require('./logic-grade.js'); console.log(`\nL Logic and math: ${fmt2(L.total)}/${L.max} (details: grader/logic/report.md)`); } catch (e) { console.log('\nL Logic grader failed: ' + e.message); }
 })().catch((e) => { console.error('GRADER CRASH', e); process.exit(2); });
