@@ -56,6 +56,14 @@
     return t ? downAmt(t) + (t.price * clPct(S, t)) / 100 : 0;
   };
   /* operating income per month (rent or owner profit minus operating costs), before any loan payment */
+  /* A4: the rent of the unit(s) the owner lives in is not income. h.liveUnits = how many units you live in (0 = none, the default; the FHA / owner-occupied multi-family options set 1 when they are picked); that share of the rent (units you live in / units) is left out of every income figure. */
+  const liveUnitsOf = (h) =>
+    h && h.ownerOcc && (h.type || 'house') === 'house' && h.kind === 'multi'
+      ? Math.max(0, Math.min(Math.round(+h.liveUnits || 0), Math.max(2, Math.round(+h.units || 2)) ))
+      : 0;
+  const liveRentOf = (h) =>
+    liveUnitsOf(h) > 0 ? ((+h.rent || 0) * liveUnitsOf(h)) / Math.max(2, Math.round(+h.units || 2)) : 0;
+  const rentIn = (h) => (+h.rent || 0) - liveRentOf(h); /* the rent that counts as income */
   const reimbOf = (h) =>
     (h.type || 'house') === 'business'
       ? 0
@@ -75,14 +83,14 @@
     (h.type || 'house') === 'business'
       ? 0
       : (mgmtOf(S, h) / 100) *
-        (h.rent + reimbOf(h)) *
+        (rentIn(h) + reimbOf(h)) *
         (1 - S.g.vac / 100); /* the property manager per month in dollars */
   const maintOf = (S, h) =>
     isMulti(h) && h.maintPct != null && h.maintPct !== '' && isFinite(+h.maintPct) ? +h.maintPct : S.g.maint;
   const noiOf = (S, h) => {
     const g = S.g;
     if ((h.type || 'house') === 'business') return h.rent;
-    const egi = (h.rent + reimbOf(h)) * (1 - g.vac / 100);
+    const egi = (rentIn(h) + reimbOf(h)) * (1 - g.vac / 100);
     return (
       egi -
       (h.tax +
@@ -98,8 +106,8 @@
   function mfInfo(S, h) {
     const g = S.g,
       n = unitsOf(h),
-      egi = (h.rent + reimbOf(h)) * (1 - g.vac / 100),
-      gross = h.rent + reimbOf(h);
+      egi = (rentIn(h) + reimbOf(h)) * (1 - g.vac / 100),
+      gross = rentIn(h) + reimbOf(h);
     const L = {
       vac: gross - egi,
       tax: h.tax,
@@ -267,7 +275,7 @@
       egi = h.rent;
       escrow = 0;
     } else {
-      egi = (h.rent + reimb) * (1 - g.vac / 100);
+      egi = (rentIn(h) + reimb) * (1 - g.vac / 100);
       escrow = h.tax + h.ins + h.hoa;
     }
     const pth = loanPath(S, h, X),

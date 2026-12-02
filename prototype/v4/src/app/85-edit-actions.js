@@ -173,6 +173,9 @@
       h.mgmtPct = Math.min(30, Math.max(0, n));
     } else if (k === 'maintPct') {
       h.maintPct = Math.min(10, Math.max(0, n));
+    } else if (k === 'liveUnits') {
+      if (!E.isMulti(h) || n !== Math.round(n) || n < 0 || n > E.unitsOf(h)) return false;
+      h.liveUnits = n; /* A4: the units you live in; their rent is not income */
     } else if (k === 'extra') {
       h.extra = Math.max(0, n);
       h.driver = 'extra';
@@ -268,7 +271,10 @@
         0,
         Math.round(h.price + (h.capex || 0) + h.gain),
       ); /* a typed gain keeps the appraisal in step */
-    if (['dp', 'down', 'rate', 'termY'].indexOf(k) >= 0) h.loanId = 'custom';
+    if (k === 'tax') h.taxAuto = false; /* A7: a typed tax / insurance stops following the state */
+    if (k === 'ins') h.insAuto = false;
+    if (k === 'price' && (h.taxAuto || h.insAuto)) E.applyStateDefaults(h);
+    if (['dp', 'down', 'rate', 'termY'].indexOf(k) >= 0) E.applyLoan(h, 'custom'); /* A3: custom terms, no program: no mortgage insurance */
     return true;
   }
   /* the Undo toast: set it here so it always has its 10-second timer; clearing it (an edit, Undo, the timer) takes the toast off the screen */

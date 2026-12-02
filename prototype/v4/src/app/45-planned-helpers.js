@@ -11,6 +11,12 @@
     }
     return m;
   }
+  /* A3: the one-line explanation of the DSCR every screen shows */
+  function dscrBasisLine() {
+    return E.dscrBasisOf(S) === 'noi'
+      ? 'DSCR = income after costs / loan payment (principal, interest, mortgage insurance), for every asset. Change the basis in Assumptions.'
+      : 'DSCR = rent / full payment (loan, mortgage insurance, tax, insurance, HOA) for homes, which is how DSCR lenders count; commercial and business use income after costs / loan payment. Change the basis in Assumptions.';
+  }
   function verdictFor(pl, h) {
     const tr = pl.trust[h.id],
       A = feasFor(pl).fe.assets[h.id];
@@ -18,8 +24,8 @@
       const cls = A.verdict === 'no' ? 'bad' : A.verdict === 'tight' ? 'warn' : 'ok';
       return {
         cls,
-        word: cls === 'bad' ? 'Not possible' : cls === 'warn' ? 'Possible, tight' : 'Possible',
-        why: A.short ? A.short.replace(/^(Not possible|Tight|Late) - /, '') : '',
+        word: cls === 'bad' ? (A.kind === 'nolender' ? 'Lender rule not met' : A.kind === 'nocashflow' && A.monthly && A.monthly.covered ? 'Plan rule not met' : 'Not possible') : cls === 'warn' ? 'Possible, tight' : 'Possible', /* A5: a lender rule is not the same as the plan not affording it */
+        why: A.short ? A.short.replace(/^(Not possible|Lender rule|Plan rule|Tight|Late) - /, '') : '',
         verdict: A.verdict,
         kind: A.kind,
       };
@@ -71,7 +77,7 @@
         ${ln('cashNeeded', '')}${ln('savings', '')}${ln('trustCash', '')}${c.short > 0.5 ? ln('downShort', 'bad', 'sf-downShort') : ''}
         <div class="sfh">Every month</div>
         ${ln('payment', '')}${ln('available', '')}${ln('monthShort', mo.covered ? 'ok' : 'bad')}
-        <div class="sfh">What needs to change</div>${sf.changes.length ? `<ol class="sfch" data-testid="sf-changes">${sf.changes.map((x) => `<li data-testid="sf-change-${x.id}">${esc(x.text)}</li>`).join('')}</ol>` : '<p class="note" data-testid="sf-changes">Nothing in the numbers is short. The note above says what is tight.</p>'}
+        <div class="sfh">What needs to change</div>${sf.changes.length ? `<ol class="sfch" data-testid="sf-changes">${sf.changes.map((x) => `<li data-testid="sf-change-${x.id}">${esc(x.text)}${x.apply ? ` <button type="button" class="chip" data-apply="${h.id}" data-key="${x.apply.key}" data-val="${x.apply.value}" data-testid="sf-apply-${x.id}">Apply</button>` : ''}${(x.options || []).map((o) => ` <button type="button" class="chip" data-apply="${h.id}" data-key="loan" data-val="${esc(o.apply.loan)}" data-testid="sf-apply-${x.id}-${esc(o.apply.loan)}">Use ${esc(o.label)}</button>`).join('')}</li>`).join('')}</ol>` : '<p class="note" data-testid="sf-changes">Nothing in the numbers is short. The note above says what is tight.</p>'}
         <p class="note">Worked out from your live plan each time.</p></section>`;
     }
     const cs = A.criteria.filter((x) => !HIDE_CHK[x.id]),

@@ -655,7 +655,7 @@
           hi = (a.heloc * hel) / 1200,
           sched = a.live ? PAY[h.id][t] + mipNow(h, a) : 0,
           ex = a.live ? v.X : 0,
-          rentG = h.rent * a.gfi,
+          rentG = rentIn(h) * a.gfi,
           reimbG = v.reimb * a.gfi;
         const intr = (a.live ? a.B * RAT[h.id][t] : 0) + hi,
           dep = depCum(S, h, a.depAge + 1) - depCum(S, h, a.depAge),

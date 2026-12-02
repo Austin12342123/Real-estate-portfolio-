@@ -392,6 +392,22 @@
       }
       return;
     }
+    const apl = t.closest('[data-apply]');
+    if (apl) {
+      /* A6: one-click Apply for a 'What needs to change' suggestion (rent, price, down payment, or another loan) */
+      const ha = H(apl.dataset.apply),
+        key = apl.dataset.key,
+        val = apl.dataset.val;
+      if (ha) {
+        if (key === 'loan') E.applyLoan(ha, val);
+        else if (key === 'dp') ha.dp = Math.min(100, Math.max(0, +val));
+        else setField('h.' + ha.id + '.' + key, String(val));
+        logEv('apply-change', 'applied a suggested change: ' + key);
+        save();
+        render();
+      }
+      return;
+    }
     const lo2 = t.closest('[data-loanopen]');
     if (lo2) {
       UI.addLoanOpen = !UI.addLoanOpen;

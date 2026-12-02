@@ -299,7 +299,7 @@ exports.run = async function run(X) {
     T('hero is labeled "Payment now" and "Cash flow now"', /Payment (now|while held)/i.test(pay.label) && /Cash flow (now|while held)/i.test(cf.label), 0.5, pay.label + ' / ' + cf.label);
     T('"Payment now" = P&I + extra + costs + insurance (engine view)', eq(pay.v, v.payment), 1, pay.v + ' vs ' + $f(v.payment));
     T('"Cash flow now" = NOI - payment (engine view)', eq(cf.v, v.cf), 1, cf.v + ' vs ' + $f(v.cf));
-    const dscr = v.P > 0 ? v.noi / v.P : NaN; T('DSCR now = NOI / P&I', isFinite(dscr) ? Math.abs(parseFloat(ds.v) - dscr) <= 0.0051 : /—|NaN/.test(ds.v), 0.5, ds.v + ' vs ' + R(dscr, 2));
+    const dscr = v.P > 0 ? E.dscrOf(S, h).value : NaN; /* A3: was v.noi / v.P */ T('DSCR now = the one DSCR (E.dscrOf)', isFinite(dscr) ? Math.abs(parseFloat(ds.v) - dscr) <= 0.0051 : /—|NaN/.test(ds.v), 0.5, ds.v + ' vs ' + R(dscr, 2));
     const capv = v.valueNow > 0 ? v.noi * 12 / v.valueNow * 100 : NaN; T('cap rate now = yearly NOI / value', isFinite(capv) ? Math.abs(parseFloat(cap.v) - capv) <= 0.051 : /—/.test(cap.v), 0.5, cap.v + ' vs ' + R(capv, 1));
     const comps = [v.P > 0, v.X > 0.5, v.escrow > 0, v.mip > 0].filter(Boolean).length, amts = (pay.sub.match(/\$[\d,.]+[MB]?/g) || []).map(money);
     T('"Payment now" subtext lists every part and the parts add up to the headline (no subtext when there is only one part)', comps > 1 ? amts.length === comps && Math.abs(amts.reduce((a, b) => a + b, 0) - money(pay.v)) <= 3.5 : pay.sub === '', 1, pay.v + ' but "' + pay.sub + '"' + (v.mip > 0 ? ' (insurance $' + Math.round(v.mip) + '/mo)' : ''));
@@ -480,7 +480,7 @@ exports.run = async function run(X) {
     add('hero "Payment now" = P&I + extra + costs', Math.abs(money(pay.v) - (P + X + I.escrow(h) + mip)) <= dispTol(pay.v) + 0.01, pay.v + ' vs ' + $f(P + X + I.escrow(h) + mip));
     add('hero "Cash flow now" = NOI - P&I - insurance', eq(hcf.v, cf), hcf.v + ' vs ' + $f(cf));
     const valN = E.view(S, h).valueNow; add('hero cap rate = yearly NOI / value', valN > 0 ? Math.abs(parseFloat(cap.v) - noi * 12 / valN * 100) <= 0.051 : /—/.test(cap.v), cap.v + ' vs ' + R(noi * 12 / valN * 100, 1));
-    add('hero DSCR = NOI / P&I', P > 0 ? Math.abs(parseFloat(ds.v) - noi / P) <= 0.0051 : /—|NaN/.test(ds.v), ds.v + ' vs ' + R(noi / P, 2));
+    add('hero DSCR = the one DSCR (E.dscrOf)', P > 0 ? Math.abs(parseFloat(ds.v) - E.dscrOf(S, h).value) <= 0.0051 : /—|NaN/.test(ds.v), ds.v + ' vs ' + R(P > 0 ? E.dscrOf(S, h).value : NaN, 2)); /* A3: was NOI / P&I */
     /* guardrail */
     const warn = g.t['home-loses'];
     add('home guardrail appears iff "Cash flow now" < 0 and quotes that amount', h.type === 'house' ? (cf < -0.5 ? !!warn && eq((/(\$[\d,.]+[MB]?) a month/.exec(warn) || [])[1], -cf) : !warn) : !warn, (warn || 'no warning') + ' vs cash flow now ' + $f(cf));

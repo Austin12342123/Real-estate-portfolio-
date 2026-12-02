@@ -14,11 +14,23 @@
     return C;
   };
   const tlWhatIf = () => Object.keys(TLS.wi).some((id) => Object.keys(TLS.wi[id]).length);
-  const tlModel = () => {
-    const C = tlWhatIf() ? tlClone(TLS.wi) : S;
-    return RepTimeline.model(C, tlWhatIf() ? E.planIn(C, UI.unit, FY(S) * 12) : PLAN(S), TODAY0);
+  /* A5: the Timeline never schedules a planned asset the Plan marks 'no' (Not possible / lender rule not met): they are listed as not scheduled */
+  const tlBlocked = (Sx, plx) => {
+    const o = {};
+    try {
+      const F = Sx === S && plx === PLAN(S) ? feasFor(plx).fe : E.feasible(Sx, plx.raw || plx, null);
+      Object.keys(F.assets).forEach((id) => {
+        if (F.assets[id].verdict === 'no') o[id] = 1;
+      });
+    } catch (e) {}
+    return o;
   };
-  const tlBase = () => RepTimeline.model(S, PLAN(S), TODAY0);
+  const tlModel = () => {
+    const C = tlWhatIf() ? tlClone(TLS.wi) : S,
+      pl = tlWhatIf() ? E.planIn(C, UI.unit, FY(S) * 12) : PLAN(S);
+    return RepTimeline.model(C, pl, TODAY0, tlBlocked(C, pl));
+  };
+  const tlBase = () => RepTimeline.model(S, PLAN(S), TODAY0, tlBlocked(S, PLAN(S)));
   const tlName = (r) => esc(r.name);
   const tlWhen = (r) => (r.owned ? 'Owned' : r.buyMo === null ? '' : MON[r.buyMo] + ' ' + r.buyYear);
   const tlTip = (t, x) => {
@@ -32,7 +44,8 @@
     const c = RepTimeline.clock(TODAY0),
       n = Math.max(0, c.indexOf(y, 0)),
       C = tlClone(Object.assign({}, TLS.wi, { [id]: Object.assign({}, TLS.wi[id] || {}, { buyIn: n }) })),
-      M = RepTimeline.model(C, E.planIn(C, UI.unit, FY(S) * 12), TODAY0),
+      pl2 = E.planIn(C, UI.unit, FY(S) * 12),
+      M = RepTimeline.model(C, pl2, TODAY0, tlBlocked(C, pl2)),
       r = M.assets[id];
     return { ok: !!r && r.buyYear === y, got: r ? r.buyYear : null, n };
   }

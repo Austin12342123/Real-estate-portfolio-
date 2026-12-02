@@ -29,7 +29,7 @@
       indexOf: (y, mo) => (y - ty) * 12 + mo - tm /* months from today of month mo (0-11) of year y */,
     };
   };
-  function model(S, pl, today) {
+  function model(S, pl, today, blocked) {
     const c = clock(today),
       hs = S.houses || [],
       last = Math.max(0, Math.min(pl.T, pl.planM)),
@@ -46,7 +46,7 @@
     hs.forEach((h) => {
       const owned = h.status === 'owned',
         p = owned ? 0 : pl.purchase[h.id],
-        ok = isFinite(p),
+        ok = isFinite(p) && !(blocked && blocked[h.id] && !owned), /* A5: a planned asset the Plan marks Not possible is not scheduled */
         le = pl.loanEnd[h.id],
         tr = pl.trust && pl.trust[h.id],
         r = {

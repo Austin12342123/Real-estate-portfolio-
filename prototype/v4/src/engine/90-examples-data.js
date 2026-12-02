@@ -228,7 +228,7 @@
       loanId: 'mfFha',
       units: 4,
       pack: false,
-      f: { price: 520000, rent: 6200 },
+      f: { price: 520000, rent: 6200, liveUnits: 0 } /* the example counts all four units' rent (units x rent = total); mark the unit you live in on the asset page to leave its rent out */,
       why: (m, x) => [
         TYP +
           "A fourplex where you live in one unit and rent the other three. FHA allows 3.5% down on 2-4 units you live in (580+ score, move in within about 60 days, stay a year) and adds mortgage insurance. The unit you live in is counted at market rent, because it replaces the rent you would pay elsewhere. Tax, insurance, management, repairs and reserves are the app's per-unit multi-family defaults.",

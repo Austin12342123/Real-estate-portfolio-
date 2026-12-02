@@ -80,6 +80,10 @@
     const lo = loanById(id);
     if (!lo) {
       h.loanId = 'custom';
+      h.mipUp = 0; /* A3: a custom loan has no mortgage insurance and is not an owner-occupied program */
+      h.mipAnn = 0;
+      h.ownerOcc = false;
+      h.liveUnits = 0;
       return h;
     }
     const wasAuto =
@@ -101,6 +105,7 @@
     h.mipUp = lo.upfrontMip || 0;
     h.mipAnn = lo.annualMip || 0;
     h.ownerOcc = !!lo.ownerOcc;
+    h.liveUnits = lo.ownerOcc && h.kind === 'multi' ? 1 : 0; /* A4: picking a loan you live in marks one unit as yours (its rent is left out); change it on the asset page */
     if (wasAuto) {
       h.arv = autoArv(h);
       h.arvAuto = true;
@@ -153,6 +158,10 @@
         mipUp: 0,
         mipAnn: 0,
         ownerOcc: false,
+        liveUnits: 0,
+        state: '',
+        taxAuto: false,
+        insAuto: false,
         kind: 'single',
         units: 1,
         pack: false,
@@ -172,6 +181,12 @@
       loanId || (o && o.kind === 'multi' ? mfFirst(+o.units || 2, !!o.pack) : loansFor(type)[0].id),
     );
     Object.assign(h, o || {});
+    if (h.ownerOcc && h.kind === 'multi' && !(o && o.liveUnits !== undefined)) h.liveUnits = 1; /* A4: a new owner-occupied building starts with one unit you live in */
+    if (type === 'house' && h.state && !(o && (o.tax !== undefined || o.ins !== undefined))) {
+      h.taxAuto = true;
+      h.insAuto = true;
+      applyStateDefaults(h); /* A7: a home made with a state starts from that state's tax and insurance (when the table has it) */
+    }
     if (type === 'business' && o && o.rent !== undefined) {
       if (o.revenue === undefined) h.revenue = null;
       if (o.margin === undefined) h.margin = null;
