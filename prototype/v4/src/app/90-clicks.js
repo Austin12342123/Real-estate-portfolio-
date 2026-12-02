@@ -581,7 +581,7 @@
           h.mgmtSrc = 'typed';
         } else {
           const sg = E.managerFeeSuggest(h);
-          if (tp !== 'business' && sg.pct != null) {
+          if (tp !== 'business' && h.mgmtPct == null && sg.pct != null) {
             h.mgmtPct = sg.pct;
             h.mgmtSrc = 'area';
           }

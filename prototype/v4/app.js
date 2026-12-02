@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'213d4b30'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'851cd6a0'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -3907,7 +3907,7 @@
     const phP = exm ? exm.price : dfl.price,
       phR = exm ? exm.rent || (exm.revenue * (exm.margin || 0)) / 100 : dfl.rent;
     const ef = (lab, p, val, ph, pre, info, tid) =>
-      `<label class="f lf"><span class="lb">${lblOf(lab, info)}</span><span class="iw">${pre ? `<em>${pre}</em>` : ''}<input inputmode="text" data-num="1" data-pre="${esc(pre || '')}" data-suf="" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" data-p="${p}" data-k="${p}" data-testid="${tid}" aria-label="${esc(lab)}" placeholder="${esc(ph)}" value="${val === undefined ? '' : grp(val)}"></span></label>`;
+      `<label class="f lf"><span class="lb">${lblOf(lab, info)}</span><span class="iw">${pre ? `<em>${pre}</em>` : ''}<input inputmode="${p === 'a.add.mgr' ? 'decimal' : 'text'}" data-num="1" data-pre="${esc(pre || '')}" data-suf="" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" data-p="${p}" data-k="${p}" data-testid="${tid}" aria-label="${esc(lab)}" placeholder="${esc(ph)}" value="${val === undefined ? '' : grp(val)}"></span></label>`;
     const nmPh = {
       house: '12 Oak Street',
       commercial: 'Corner retail building',
@@ -6954,7 +6954,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
           h.mgmtSrc = 'typed';
         } else {
           const sg = E.managerFeeSuggest(h);
-          if (tp !== 'business' && sg.pct != null) {
+          if (tp !== 'business' && h.mgmtPct == null && sg.pct != null) {
             h.mgmtPct = sg.pct;
             h.mgmtSrc = 'area';
           }
