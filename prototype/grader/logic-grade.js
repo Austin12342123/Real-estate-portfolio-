@@ -541,6 +541,29 @@ chk('L9', 'L9.12', 'The default plan owns nothing: every asset is planned, the f
   return { pass: none && !tr.pooled && second.pooled && tr.savings > 0 && noJob.unfunded.length === seed.houses.length && plS.horizon.nw > off.horizon.nw, detail: 'owned ' + !none + ' first pooled ' + tr.pooled + ' no-job unfunded ' + noJob.unfunded.length + ' NW on/off ' + (plS.horizon.nw / 1e6).toFixed(1) + '/' + (off.horizon.nw / 1e6).toFixed(1) };
 });
 
+chk('L9', 'L9.13', 'AL1 job money: each owned home gets an Auto box that takes it to +$50/mo cash flow; the part of the box that covers the home\'s negative cash flow is counted once (it is not also paid to that loan as a box payment), only the rest of the box pays the loan; what is left after the boxes goes to the loans split equally once nothing is left to buy, or to the trust line and cash while a planned asset waits (month 0, independent arithmetic)', 3, () => {
+  const mkA = (id, price, rent) => A('house', 'conv30', { id, status: 'owned', price, rate: 6, term: 360, paid: 0, rent, tax: 100, ins: 50, growth: 0, extra: 0 });
+  const jobs = [{ id: 'j', name: 'j', gross: 96000, raise: 0, tax: 25, hours: 40, start: 0, end: null }], p = { cash: 0, living: 2500, jobs }, g = { vac: 0, mgmt: 0, maint: 0, autoPay: true, otherDebt: 200 };
+  const a = mkA('a', 200000, 1000), b = mkA('b', 300000, 2600), surplus = 96000 * 0.75 / 12 - 2500 - 200;
+  const out = []; let bad = 0;
+  const T = (ok, m) => { if (!ok) { bad++; out.push(m); } };
+  /* nothing left to buy: a is negative, b is positive */
+  const S = mkP(g, p, [a, b]), pl = E.plan(S); if (typeof pl.jobCfAt !== 'function') return { pass: false, detail: 'plan has no per-home job box (jobCfAt)' };
+  const cfA = (a.rent - 150) - E.payment(a), want = 50 - cfA, got = pl.jobGivenAt('a', 0), cov = Math.min(got, Math.max(0, -cfA)), boxLoan = got - cov;
+  T(near(pl.jobCfAt('a', 0), cfA, 0.01) && near(want, pl.jobWantAt('a', 0), 0.01) && near(got, want, 0.01) && pl.jobGivenAt('b', 0) === 0 && near(boxLoan, 50, 0.01), 'Auto box for the negative home ' + got.toFixed(2) + ' vs ' + want.toFixed(2) + ', loan part ' + boxLoan.toFixed(2));
+  const share = (surplus - boxLoan) / 2;
+  T(near(pl.jobAt('a', 0) + pl.jobAt('b', 0), surplus, 0.05), 'every job dollar reaches a loan once: ' + (pl.jobAt('a', 0) + pl.jobAt('b', 0)).toFixed(2) + ' vs ' + surplus.toFixed(2));
+  T(near(pl.jobAt('b', 0), share, 0.05) && near(pl.jobAt('a', 0), share + boxLoan, 0.05), 'leftover split equally ' + pl.jobAt('a', 0).toFixed(2) + '/' + pl.jobAt('b', 0).toFixed(2) + ' share ' + share.toFixed(2));
+  /* a typed box on one home is paid to it, and that home is out of the equal split: the rest goes to the other loan */
+  const S2 = JSON.parse(JSON.stringify(S)); S2.houses.find((h) => h.id === 'b').jobPay = 400; const p2 = E.plan(S2);
+  T(near(p2.jobGivenAt('b', 0), 400, 0.01) && near(p2.jobAt('b', 0), 400, 0.05) && near(p2.jobAt('a', 0), surplus - 400, 0.05), 'typed box 400 on b: ' + p2.jobAt('a', 0).toFixed(2) + '/' + p2.jobAt('b', 0).toFixed(2) + ' vs ' + (surplus - 400).toFixed(2) + '/400');
+  /* a planned asset waits: the leftover funds the trust line and cash instead of the loans */
+  const c = A('house', 'conv30', { id: 'c', status: 'planned', price: 900000, rent: 6000, tax: 100, ins: 50, growth: 0, buyIn: 0 }), S3 = mkP(g, p, [a, b, c]), p3 = E.plan(S3);
+  const toLoans = p3.jobAt('a', 0) + p3.jobAt('b', 0), toTrust = p3.jobs.line[0] + p3.jobs.cash[0];
+  T(near(toLoans, boxLoan, 0.05) && near(toTrust, surplus - boxLoan, 0.05), 'planned asset waits: loans ' + toLoans.toFixed(2) + ' (box part ' + boxLoan.toFixed(2) + ') trust ' + toTrust.toFixed(2) + ' vs ' + (surplus - boxLoan).toFixed(2));
+  return { pass: bad === 0, detail: bad ? out.join('; ') : 'box ' + got.toFixed(0) + ' (covers ' + cov.toFixed(0) + '), leftover ' + share.toFixed(0) + ' to each loan' };
+});
+
 /* ====================== L10 disclosure, labels, units, glossary ====================== */
 chk('L10', 'L10.1', 'Glossary numbers agree with sources: FHA 1.75% + 0.55% (HUD), Limited 203(k) $75,000 (ML 2024-13), SBA 7(a) $5M and 504 $5.5M (SBA.gov), DSCR 1.2/1.25 wording, 43% DTI wording', 1.5, () => {
   const ok = /1\.75%/.test(INFO.mip.b) && /0\.55%/.test(INFO.mip.b) && /\$75,000/.test(INFO.k203.b) && /\$5 million/.test(INFO.sba.b) && /\$5\.5 million/.test(INFO.sba.b) && !/usually want 43% or less\./.test(INFO.dti.b); return { pass: ok, detail: '' };
@@ -752,14 +775,23 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
   chk('L12', 'L12.10', "The default plan stays green: 36 assets, nothing owned, verdict yes, every asset and portfolio test ok, real net worth >= $125M", 1, () => {
     const S = E.seedPlan(), pl = E.plan(S), f = E.finance(S, pl), F = f.feas, bad = F.criteria.filter((c) => c.status !== 'ok').map((c) => c.id).concat(...Object.values(F.assets).map((a) => a.criteria.filter((c) => c.status !== 'ok').map((c) => a.addr + ':' + c.id)));
     const nw = E.planR(S).horizon.nw; return { pass: S.houses.length === 36 && !S.houses.some((h) => h.status === 'owned') && f.status === 'yes' && F.verdict === 'yes' && !bad.length && nw >= 125e6, detail: f.status + ' ' + bad.slice(0, 4) + ' ' + Math.round(nw) }; });
-  chk('L12', 'L12.11', "Nothing planned: one bought asset at 98% debt and no planned asset gives no plan-only rows (no 'last 0 mo', no check-buy, no outside-cash), verdict is never 'no', feasible.none is set; the default plan and an owned + planned plan keep their rows and verdicts", 1, () => {
+  chk('L12', 'L12.11', "Nothing planned: one bought asset at 98% debt and no planned asset gives no plan-only rows (no 'last 0 mo', no check-buy, no outside-cash); the default plan and an owned + planned plan keep their Health rows and verdicts, verdict is never 'no', feasible.none is set; the default plan and an owned + planned plan keep their rows and verdicts", 1, () => {
     const own = A('house', 'conv30', { id: 'o1', status: 'owned', price: 175000, dp: 2, rent: 1500, tax: 100, ins: 50, paid: 12, capex: 8000 }), bad = [];
     const S = mkF([own], { cash: 20000 }), pl = E.plan(S), f = E.finance(S, pl), F = f.feas, cl = E.checkList(S, pl, f);
     if (F.verdict === 'no' || !F.none || F.reasons.length) bad.push('verdict ' + F.verdict + ' none=' + F.none + ' reasons=' + F.reasons.length);
     if (cl.some((c) => c.key === 'p-funding' || c.key === 'buy' || c.id === 'check-buy' || c.id === 'check-pace' || c.id === 'outside-cash' || /last 0 mo/.test(c.value))) bad.push('plan-only rows ' + cl.map((c) => c.id + ':' + c.value).join(','));
-    const D = E.seedPlan(), fd = E.finance(D, E.plan(D)), cd = E.checkList(D, E.plan(D), fd); if (fd.feas.verdict !== 'yes' || fd.feas.none || !cd.some((c) => c.id === 'check-pace') || !cd.some((c) => c.id === 'check-buy')) bad.push('default changed');
+    const D = E.seedPlan(), fd = E.finance(D, E.plan(D)), cd = E.checkList(D, E.plan(D), fd); if (fd.feas.verdict !== 'yes' || fd.feas.none || !cd.some((c) => c.id === 'check-cltv')) bad.push('default changed');
     const M = mkF([own, A('house', 'conv30', { id: 'p1', price: 100000, rent: 1500, tax: 100, ins: 50 })], { cash: 20000 }), fm2 = E.finance(M, E.plan(M)), cm = E.checkList(M, E.plan(M), fm2);
-    if (fm2.feas.none || !cm.some((c) => c.id === 'check-buy') || !cm.some((c) => c.id === 'check-pace') || !fm2.feas.criteria.some((c) => c.id === 'p-cltv')) bad.push('owned+planned lost rows');
+    if (fm2.feas.none || !cm.some((c) => c.id === 'check-cltv') || !fm2.feas.criteria.some((c) => c.id === 'p-cltv')) bad.push('owned+planned lost rows');
+    return { pass: !bad.length, detail: bad.join('; ') }; });
+  chk('L12', 'L12.13', "HP1: Health lists exactly 4 rows (cash, paycheck stops, debt-to-income, debt vs value) on the default plan; with a financed rehab (203(k)) the debt-vs-value test counts the finished appraised value from the purchase day (not the as-is price), shows its dollars, and an appraisal below the price is flagged 'Check the appraised value' instead of a verdict", 1, () => {
+    const bad = [], D = E.seedPlan(), cd = E.checkList(D, E.plan(D), E.finance(D, E.plan(D))).map((c) => c.id).join(',');
+    if (cd !== 'check-cushion,check-runway,check-dti,check-cltv') bad.push('rows ' + cd);
+    const mk = (arv) => { const h = A('house', 'k203', { id: 'k1', price: 92000, capex: 32000, rent: 1500, tax: 100, ins: 50 }); if (arv) h.arv = arv; return mkF([h], { cash: 100000 }); };
+    const S = mk(0), pl = E.plan(S), q = pl.at(pl.lastBuy), h = S.houses[0], want = E.autoArv(h);
+    if (!(want > h.price) || Math.abs(q.valueC - want) > 1 || !(q.cltv < (q.debt / q.value) * 100 - 1)) bad.push('cltv not on finished value: valueC ' + Math.round(q.valueC) + ' vs ' + Math.round(want) + ', cltv ' + q.cltv.toFixed(1) + ' vs as-is ' + (q.debt / q.value * 100).toFixed(1));
+    const c1 = E.checkList(S, pl, E.finance(S, pl)).find((c) => c.id === 'check-cltv'); if (!c1 || !/value = /.test(c1.how)) bad.push('how lacks dollars: ' + (c1 && c1.how));
+    const B = mk(80000), cb = E.checkList(B, E.plan(B), E.finance(B, E.plan(B))).find((c) => c.id === 'check-cltv'); if (!cb || cb.status !== 'caution' || !/appraised value/.test(cb.how)) bad.push('bad appraisal not flagged: ' + (cb && cb.status));
     return { pass: !bad.length, detail: bad.join('; ') }; });
   chk('L12', 'L12.12', "Changing the loan type re-derives an AUTO appraisal (203(k) = (price+rehab) x 1.15 to $1,000; any other loan = price + 1.4 x budget, both directions) and never touches an appraisal the user typed (E25)", 1, () => {
     const bad = [], h = A('house', 'k203', { id: 'k1', price: 92000, capex: 32000 }); /* auto: price + rehab financed, arvAuto */

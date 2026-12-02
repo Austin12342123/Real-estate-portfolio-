@@ -36,13 +36,13 @@
       : '';
   };
   const kpi = (id, label, val, sub, cls, sm, alt, pe) =>
-    `<div class="kpi ${sm ? 'sm' : ''}"><small>${kpiLbl(label, infoBtn(GL.LABEL[label]))}</small><b class="${cls || ''}" data-testid="${id}" data-k="${id}"${pe ? ' data-plan-end="' + pe + '"' : ''}>${val}</b>${sub ? `<span class="sub">${sub}</span>` : ''}${alt ? `<span class="alt" data-testid="alt-${id}">${alt}</span>` : ''}</div>`;
+    `<div class="kpi ${sm ? 'sm' : ''}"><small>${kpiLbl(label, infoBtn(GL.LABEL[label]))}</small><b class="${cls || ''}" data-testid="${id}" data-k="${id}"${pe ? ' data-plan-end="' + pe + '"' : ''}>${val}</b>${sub ? `<span class="sub">${sub}</span>` : ''}${alt && isSub() ? `<span class="alt" data-testid="alt-${id}">${alt}</span>` : ''}</div>`;
   const altLbl = () => (isToday() ? 'future dollars' : "today's dollars");
 
   const CDEF = {};
   const colSec = (id, title, sum, inner, defCollapsed) => {
-    CDEF[id] = !!defCollapsed;
-    const open = !(UI.coll[id] === undefined ? !!defCollapsed : UI.coll[id]);
+    CDEF[id] = true; /* DC1: every section starts collapsed (defCollapsed ignored) */
+    const open = !(UI.coll[id] === undefined ? true : UI.coll[id]);
     return `<div class="sec cs" data-coll="${id}" role="button" tabindex="0" aria-expanded="${open}"><span>${title}</span><span class="cx">${open ? 'Hide ▾' : esc(sum) + ' ▸'}</span></div>${open ? inner : ''}`;
   };
   const confirmBox = (msg, yesAttr, yesLabel) =>

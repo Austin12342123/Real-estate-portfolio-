@@ -132,6 +132,8 @@
       saved: SAVED.length,
       exov: exCount(),
       unit: UI.unit,
+      moneyView: UI.moneyView,
+      futureYear: UI.futureYear,
       page,
       sold: pl ? S.houses.filter((h) => pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM).length : null,
       nw: pl ? pl.horizon.nw : null,
@@ -477,7 +479,7 @@
     if (document.hidden) dgSave();
   });
   /* Assumptions: Safety copies and Report a problem */
-  const isOpenSec = (id, def) => !(UI.coll[id] === undefined ? !!def : UI.coll[id]);
+  const isOpenSec = (id, def) => !(UI.coll[id] === undefined ? true : UI.coll[id]);
   const lazySec = (id, title, sum, fn, def) => colSec(id, title, sum, isOpenSec(id, def) ? fn() : '', def);
   const safeStats = (it) => (it.state ? statsOf({ id: 'sc' + it.ts, ts: it.ts, state: it.state }) : null);
   function safetyCard() {

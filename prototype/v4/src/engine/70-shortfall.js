@@ -186,7 +186,21 @@
           value: c.trustCash,
           how:
             'cash held by the assets above it' +
-            (c.closest ? ' at the closest month, ' + mAt(c.month) : c.pooled ? ' ' + inM(c.month) : ''),
+            (c.closest ? ' at the closest month' : ''),
+        },
+        room: {
+          label: 'Borrowing room',
+          value: c.room,
+          how:
+            g.cap +
+            "% of the assets' value (a business " +
+            g.capBiz +
+            '%) less their loans and what is already drawn',
+        },
+        pull: {
+          label: 'Cash you can pull out then',
+          value: c.have,
+          how: fm(c.savings) + ' + ' + fm(c.trustCash) + ' + ' + fm(c.room) + ' = ' + fm(c.have),
         },
         room: {
           label: 'Borrowing room',
@@ -207,7 +221,21 @@
             ? {
                 label: 'Down payment short',
                 value: -c.short,
-                how: fm(c.have) + ' can pull out - ' + fm(c.need) + ' needed = ' + sgn(c.have - c.need),
+                how:
+                  (() => {
+                    const pt = [
+                      ['savings', c.savings],
+                      ['trust cash', c.trustCash],
+                      ['borrowing room', c.room],
+                    ]
+                      .filter((x) => x[1] > 0.5)
+                      .map((x) => x[0] + ' ' + fm(x[1]));
+                    return pt.length ? pt.join(' + ') : fm(0);
+                  })() +
+                  ' - ' +
+                  fm(c.need) +
+                  ' needed = ' +
+                  sgn(c.have - c.need),
               }
             : {
                 label: 'Down payment covered',
@@ -215,6 +243,11 @@
                 how: fm(c.have) + ' can pull out - ' + fm(c.need) + ' needed = ' + fm(c.have - c.need) + ' to spare',
                 suf: ' to spare',
               },
+        uncovered: {
+          label: 'Money still uncovered',
+          value: c.uncovered > 0 ? -c.uncovered : 0,
+          how: fm(c.have) + ' can pull out - ' + fm(c.need) + ' cash to close = ' + sgn(c.have - c.need),
+        },
         uncovered: {
           label: 'Money still uncovered',
           value: c.uncovered > 0 ? -c.uncovered : 0,
@@ -242,7 +275,7 @@
             ' + pool ' +
             fm(mo.poolCf) +
             (mo.personal > 0 ? ' + your surplus ' + fm(mo.personal) : '') +
-            " per month, today's dollars",
+            " per month",
         },
         monthShort: {
           label: mo.covered ? 'Monthly cash flow covered' : 'Monthly cash flow short',
