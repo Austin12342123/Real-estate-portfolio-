@@ -268,7 +268,11 @@
         0,
         Math.round(h.price + (h.capex || 0) + h.gain),
       ); /* a typed gain keeps the appraisal in step */
-    if (['dp', 'down', 'rate', 'termY'].indexOf(k) >= 0) h.loanId = 'custom';
+    if (['dp', 'down', 'rate', 'termY'].indexOf(k) >= 0) {
+      /* A1: only a figure that really differs from the named loan's own turns it into Custom (retyping the same number changes nothing) */
+      const lo = h.loanId && h.loanId !== 'custom' ? E.loanById(h.loanId) : null;
+      if (!(lo && Math.abs(h.dp - lo.dp) < 0.005 && Math.abs(h.rate - lo.rate) < 0.005 && h.term === lo.term)) h.loanId = 'custom';
+    }
     return true;
   }
   /* the Undo toast: set it here so it always has its 10-second timer; clearing it (an edit, Undo, the timer) takes the toast off the screen */

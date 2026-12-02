@@ -1190,7 +1190,7 @@ exports.run = async function run(X) {
     const P = new Parts(), hid = S56.houses[0].id, bad = [];
     const snap = () => page.evaluate(() => { const o = {}; document.querySelectorAll('#app [data-k]').forEach((el) => { o[el.dataset.k] = el.tagName === 'INPUT' ? el.value : el.textContent.replace(/\s+/g, ' ').trim(); }); return o; });
     const diff = (a, b, skip) => Object.keys(Object.assign({}, a, b)).filter((k) => k !== skip && a[k] !== b[k]).map((k) => k + ': live "' + a[k] + '" vs fresh "' + b[k] + '"');
-    const cases = [['price', '310000'], ['rent', '2450'], ['dp', '30'], ['down', '90000'], ['arv', '400000'], ['mgmtPct', '9'], ['rate', '6.75']];
+    const cases = [['price', '310000'], ['rent', '2450'], ['dp', '30'], ['down', '20000'] /* EXPECTATION CHANGE (bug-inputs-sold A1): was '90000', more than this home's price, which a down payment can no longer exceed */, ['arv', '400000'], ['mgmtPct', '9'], ['rate', '6.75']];
     for (const [k, v] of cases) {
       await loadX(S56, '#house-' + hid); await openAllColl(); const q = `#app input[data-p="h.${hid}.${k}"]`;
       if (!(await page.locator(q).count())) { bad.push(k + ' box missing'); continue; }
@@ -1226,6 +1226,106 @@ exports.run = async function run(X) {
       await pg.evaluate(() => document.activeElement.blur()); await pg.waitForTimeout(1500);
       const a2 = await pg.evaluate(() => window.__alive === 1).catch(() => false); P.t(a2 === false, 'after leaving the box the pending update is applied (page reloads)', 2, String(a2));
     } finally { await c2.close(); }
+    return P; });
+
+  /* ---------- BUG REPORT (Austin, 12-02): number boxes, down payment, sold-home dollars, cash flow colours ---------- */
+  const val = (sel) => page.locator(sel).first().inputValue();
+  const stH = async (id) => (await store()).houses.find((x) => x.id === id);
+  const realKey = async (k, s) => { await page.locator(`#app input[data-p="${k}"]`).first().click(); await page.keyboard.press('Control+A'); await page.keyboard.insertText(s); await page.keyboard.press('Tab'); await page.waitForTimeout(450); };
+  await jcheck('J61', 'A number box behaves like a real keyboard user expects: tapping a box selects its whole value, typing REPLACES it (never appends: 3,325 then 20000 is 20000), commas never move the cursor or duplicate digits (also with a 900 ms pause mid-typing), Tab and Enter both commit', 14, 'tap every distinct number box on an asset page WITHOUT select-all and type 7 then 4; then price 3,325 + type 20000 (with and without a pause), Tab; then Enter', async () => {
+    const P = new Parts(); await load(withV(E.seedPlan()), '#house-maple'); await openAllColl();
+    const ps = await page.$$eval('#app input[data-num]', (els) => els.filter((e) => !e.readOnly && e.dataset.p).map((e) => e.dataset.p));
+    const seen = {}, todo = ps.filter((p) => { const k = p.replace(/^h\.[^.]+\./, ''); if (seen[k]) return false; seen[k] = 1; return true; });
+    let nSel = 0, nRep = 0, n = 0; const bad = [];
+    for (const p of todo) {
+      const loc = page.locator(`#app input[data-p="${p}"]`).first(); if (!(await loc.count())) continue;
+      await loc.scrollIntoViewIfNeeded(); await loc.click(); n++;
+      const s = await page.evaluate(() => { const e = document.activeElement; return { a: e.selectionStart, b: e.selectionEnd, l: e.value.length }; });
+      if (s.a === 0 && s.b === s.l) nSel++; else bad.push(p + ' sel ' + s.a + '-' + s.b + '/' + s.l);
+      await page.keyboard.type('7', { delay: 40 }); await page.keyboard.type('4', { delay: 40 });
+      const v = await page.evaluate(() => document.activeElement.value); if (v === '74') nRep++; else bad.push(p + ' typed 7,4 -> ' + v);
+      await blur();
+    }
+    P.t(n >= 20 && nSel === n, 'tapping a box selects its whole value in every box (' + nSel + ' of ' + n + ')', 5, bad.slice(0, 5).join(' | '));
+    P.t(n >= 20 && nRep === n, 'typing 7 then 4 in a freshly tapped box gives 74, not old value + 74 (' + nRep + ' of ' + n + ')', 5, bad.slice(0, 5).join(' | '));
+    await load(withV(E.seedPlan()), '#house-maple'); await openAllColl();
+    const q = '#app input[data-p="h.maple.capex"]';
+    await realKey('h.maple.capex', '3325'); P.t((await val(q)) === '3,325', 'a committed box shows its comma form (3,325)', 1, await val(q));
+    await page.locator(q).click(); await page.keyboard.type('20000', { delay: 60 }); const a = await val(q);
+    await page.keyboard.press('Tab'); await page.waitForTimeout(160); const a2 = await val(q), h1 = await stH('maple');
+    P.t(a === '20000' && a2 === '20,000' && h1.capex === 20000, 'typing 20000 over 3,325 gives 20000 while typing, 20,000 after Tab, stored 20000 (never 320,000,32): ' + a + ' / ' + a2 + ' / ' + h1.capex, 2, '');
+    await page.locator(q).click(); await page.keyboard.type('40', { delay: 60 }); await page.waitForTimeout(900); await page.keyboard.type('000', { delay: 60 });
+    const b = await val(q); await page.keyboard.press('Enter'); await page.waitForTimeout(160);
+    const b2 = await val(q), foc = await page.evaluate(() => !!(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.p)), h2 = await stH('maple');
+    P.t(b === '40000' && b2 === '40,000' && h2.capex === 40000 && !foc, 'typing 40, a 900 ms pause, then 000 gives 40000 (not 400,000 or a mix); Enter commits 40,000 and leaves the box: ' + b + ' / ' + b2 + ' / ' + h2.capex + ' focus ' + foc, 1, '');
+    return P; });
+
+  await jcheck('J62', 'Down payment: it can never be more than the price (live message, and the old value is kept), the down payment % shows at most 2 decimals, and a change that would silently turn the named loan into Custom says so first (while typing, never lands by itself) and again after it lands', 9, 'price 190,000, down $20,000 -> % rounded; down $400,000 on a 330,000 price kept; a new down payment on a named loan shows "Custom" before it lands', async () => {
+    const P = new Parts(); const S = withV(E.seedPlan()); await load(S, '#house-maple'); await openAllColl();
+    const hint = async () => (await page.locator('[data-testid=calc-hint]').first().textContent().catch(() => '')) || '';
+    await realKey('h.maple.price', '190000'); await realKey('h.maple.down', '20000');
+    const dpv = await val('#app input[data-p="h.maple.dp"]'), dv = await val('#app input[data-p="h.maple.down"]');
+    P.t(/^\d+(\.\d{1,2})?$/.test(dpv) && dpv === '10.53' && dv === '20,000', 'down $20,000 on a 190,000 price shows 10.53 % (not 10.526315789473683): ' + dpv, 3, dpv);
+    await realKey('h.maple.dp', '10.526315789473683'); const dpv2 = await val('#app input[data-p="h.maple.dp"]');
+    P.t(/^\d+(\.\d{1,2})?$/.test(dpv2), 'a long % typed into the % box is shown with at most 2 decimals: ' + dpv2, 1, dpv2);
+    await realKey('h.maple.price', '330000'); const before = await stH('maple');
+    await page.locator('#app input[data-p="h.maple.down"]').click(); await page.keyboard.type('400000', { delay: 20 }); const live = await hint();
+    await page.keyboard.press('Tab'); await page.waitForTimeout(250); const after = await stH('maple'), dv2 = await val('#app input[data-p="h.maple.down"]');
+    P.t(/more than the price/i.test(live), 'typing a down payment above the price shows "can\'t be more than the price" live: ' + live, 2, live);
+    P.t(Math.abs(after.dp - before.dp) < 0.001 && /^\d{1,3}(,\d{3})*$/.test(dv2) && num(dv2) <= 330000, 'the too-big down payment is not kept: dp stays ' + before.dp + ' (to the displayed dollar)' + ', box shows ' + dv2, 1, JSON.stringify([before.dp, after.dp, dv2]));
+    await load(withV(E.seedPlan()), '#house-maple'); await openAllColl(); const h0 = await stH('maple');
+    await page.locator('#app input[data-p="h.maple.dp"]').click(); await page.keyboard.type(String(h0.dp === 3 ? 7 : 3), { delay: 20 });
+    const live2 = await hint(); await page.waitForTimeout(1100); const mid = await stH('maple');
+    P.t(/custom/i.test(live2) && mid.loanId === h0.loanId, 'typing a new down payment on a named loan (' + h0.loanId + ') says "Custom" first and does not switch the loan by itself (still ' + mid.loanId + '): ' + live2, 1, live2);
+    await page.keyboard.press('Tab'); await page.waitForTimeout(250); const aft = await stH('maple'), live3 = await hint();
+    P.t(aft.loanId === 'custom' && /custom/i.test(live3), 'after Tab the loan is Custom and the box says so: ' + aft.loanId + ' / ' + live3, 1, live3);
+    await load(withV(E.seedPlan()), '#house-maple'); await openAllColl(); const h3 = await stH('maple');
+    await realKey('h.maple.dp', String(h3.dp)); const h4 = await stH('maple');
+    P.t(h4.loanId === h3.loanId, 'typing the SAME down payment again does not change the loan type (' + h3.loanId + ' -> ' + h4.loanId + ')', 1, h4.loanId);
+    return P; });
+
+  await jcheck('J63', 'Sold homes: the sale card says which dollars it shows (today\'s dollars by default, future dollars when you pick Future money), the Sold for figure is the engine\'s price in that unit, and the improvement-budget appraisal explains its 1.4 rule', 8, 'seed plan with birch sold at month 60; read Sold for under Today and Future money; read the arv-rule note with a 400,000 budget on 330,000', async () => {
+    const P = new Parts(); const S = withV(E.seedPlan()); S.houses.forEach((h) => { if (h.id === 'birch') { h.exit = 'sell'; h.exitMonth = 60; } });
+    const Sn = E.normalize(clone(S)), plT = E.planIn(Sn, 'today'), plF = E.planIn(Sn, 'future', Math.round(Sn.g.planYears || 20) * 12), raw = E.plan(Sn).exits.birch;
+    const read = async () => page.evaluate(() => { const c = document.querySelector('[data-testid=sale-profit]'); const f = c && c.querySelector('.f b'); const n = document.querySelector('[data-testid=sale-unit]'); return { price: f ? +f.textContent.replace(/[^\d.-]/g, '') : NaN, note: n ? n.textContent : '' }; });
+    await load(S, '#house-birch'); await openAllColl(); const a = await read();
+    P.t(Math.abs(a.price - Math.round(plT.exits.birch.price)) <= 1 && /today'?s dollars/i.test(a.note) && !/future dollars/i.test(a.note.replace(/future dollars you/i, '')), 'Today view: Sold for ' + a.price + ' = the engine\'s today-dollars price ' + Math.round(plT.exits.birch.price) + ', labelled today\'s dollars: ' + a.note.slice(0, 80), 3, JSON.stringify(a));
+    await load(S, '#house-birch', { moneyView: 'future' }); await openAllColl(); const f = await read();
+    P.t(Math.abs(f.price - Math.round(plF.exits.birch.price)) <= 1 && /future dollars/i.test(f.note), 'Future view: Sold for ' + f.price + ' = the engine\'s future-dollars price ' + Math.round(plF.exits.birch.price) + ', labelled future dollars: ' + f.note.slice(0, 80), 3, JSON.stringify(f));
+    P.t(Math.abs(raw.price - plT.exits.birch.price * Math.pow(1 + (Sn.p.inflation || 0) / 100, E.plan(Sn).sellAt.birch / 12)) <= 2, 'the today-dollars figure is the nominal sale price deflated by the cost increase over the months to the sale (the explanation the page gives)', 1, raw.price + ' vs ' + plT.exits.birch.price);
+    const S2 = withV(E.seedPlan()); S2.houses.forEach((h) => { if (h.id === 'maple') { h.price = 330000; h.capex = 400000; h.arvAuto = true; h.arv = E.autoArv(Object.assign({}, h, { price: 330000, capex: 400000 })); } });
+    await load(S2, '#house-maple'); await openAllColl(); const rule = (await page.locator('[data-testid=arv-rule]').first().textContent().catch(() => '')) || '';
+    P.t(/1\.4/.test(rule) && /\$890,000/.test(rule) && /\$560,000/.test(rule), 'the appraisal rule line explains price + 1.4 x budget with this home\'s numbers: ' + rule.slice(0, 120), 1, rule);
+    return P; });
+
+  await jcheck('J64', 'Cash flow colours: every cash flow figure on every screen is red (bad) when negative and never red when positive; a negative one is never green; the final "Cash flow after all expenses" line is green only when it is positive', 10, 'a portfolio with a negative-rent asset and the seed portfolio on Planned, Finances, Timeline and two asset pages; read the colour of every cash flow amount', async () => {
+    const P = new Parts();
+    const scan = () => page.evaluate(() => {
+      const col = (v) => { const t = document.createElement('i'); t.style.color = getComputedStyle(document.documentElement).getPropertyValue(v); document.body.appendChild(t); const c = getComputedStyle(t).color; t.remove(); return c; };
+      const ok = col('--ok'), bad = col('--bad'), out = { n: 0, neg: 0, pos: 0, wrong: [] };
+      document.querySelectorAll('#app *').forEach((el) => {
+        if (el.children.length || el.matches('small,.sub,.alt,.dh,.chint,.tip') || el.closest('.sub,.alt,small,.dh')) return;
+        const t = el.textContent.trim(); if (!/^[▼▲]?\s?[−+-]?\s?\$\s?[\d.,]+\s?[KM]?(\/mo)?$/.test(t)) return;
+        const box = el.closest('.f,tr,.kpi,.bkr,.tlrow,.imp,.by,.cfl,.cstrip,.sstat > span');
+        const ctx = box ? box.innerText : '';
+        const isCf = /cash ?flow/i.test(ctx) || el.matches('.cfl b,.ycf') || el.closest('[data-testid=cat-strip-house],[data-testid=cat-strip-commercial],[data-testid=cat-strip-business]');
+        if (!isCf || /cash flow (before|target)|cash flow reinvested|\bat year\b/i.test(ctx) && !el.matches('.cfl b')) { if (!el.matches('.cfl b,.ycf')) return; }
+        const neg = /[−-]/.test(t) || /^▼/.test(t), c = getComputedStyle(el).color; out.n++; neg ? out.neg++ : out.pos++;
+        if (neg && c !== bad) out.wrong.push('negative not red: ' + t + ' in "' + ctx.replace(/\s+/g, ' ').slice(0, 50) + '"');
+        if (!neg && c === bad && !/^\$0(\/mo)?$/.test(t)) out.wrong.push('positive red: ' + t);
+      });
+      out.fin = [...document.querySelectorAll('.bkr.fin b')].map((fin) => { const ng = /[−-]/.test(fin.textContent), c = getComputedStyle(fin).color; return (ng ? 'neg:' : 'pos:') + (c === ok ? 'ok' : c === bad ? 'bad' : 'other'); });
+      return out;
+    });
+    const neg = withV(E.seedPlan()); neg.houses.forEach((h) => { if ((h.type || 'house') === 'house') h.rent = 150; });
+    const routes = [['', null], ['#finances', null], ['#timeline', null], ['#house-maple', null], ['#house-birch', null]];
+    let nAll = 0, nNeg = 0; const wrong = [], fins = [];
+    for (const [nm, S] of [['neg', neg], ['seed', withV(E.seedPlan())]]) for (const [h] of routes) {
+      await load(clone(S), h); await openAllColl(); const r = await scan(); nAll += r.n; nNeg += r.neg; r.wrong.forEach((w) => wrong.push(nm + ' ' + (h || 'planned') + ': ' + w)); (r.fin || []).forEach((f) => fins.push(nm + ' ' + f));
+    }
+    P.t(nAll >= 40 && nNeg >= 8, 'the scan met ' + nAll + ' cash flow figures (' + nNeg + ' negative)', 2, '');
+    P.t(!wrong.length, 'no negative cash flow that is not red and no positive one that is red: ' + wrong.length + ' wrong' + (wrong.length ? ' e.g. ' + wrong.slice(0, 4).join(' | ') : ''), 5, wrong.slice(0, 6).join(' | '));
+    P.t(fins.some((x) => / neg:bad$/.test(x)) && !fins.some((x) => / neg:(ok|other)$/.test(x)) && !fins.some((x) => / pos:(bad|other)$/.test(x)) && fins.some((x) => / pos:ok$/.test(x)), 'the "Cash flow after all expenses" line: negative = red, positive = green: ' + fins.join(', '), 3, fins.join(', '));
     return P; });
 
   await ctx.close();
