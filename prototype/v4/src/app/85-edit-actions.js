@@ -21,7 +21,7 @@
       UI.addF.addr = String(s).slice(0, 80);
       return true;
     } /* the Add screen's name / address draft */
-    if (t === 'a' && (k === 'price' || k === 'rent' || k === 'job' || k === 'dp' || k === 'closing' || k === 'rehab')) {
+    if (t === 'a' && (k === 'price' || k === 'rent' || k === 'job' || k === 'mgr' || k === 'dp' || k === 'closing' || k === 'rehab')) {
       UI.addF = UI.addF || {};
       if (String(s).trim() === '') {
         delete UI.addF[k];
@@ -78,8 +78,16 @@
       const hm = H(x);
       if (!hm || (hm.type || 'house') === 'business') return false;
       hm.mgmtPct = null;
+      hm.mgmtSrc = null;
       return true;
-    } /* blank = back to the Assumptions rate */
+    }
+    if (t === 'h' && k === 'managerPct' && String(s).trim() === '') {
+      const hb = H(x);
+      if (!hb || (hb.type || 'house') !== 'business') return false;
+      hb.managerPct = null;
+      hb.mgmtSrc = null;
+      return true;
+    } /* MF1: blank = back to the flat Finances manager pay */ /* blank = back to the Assumptions rate */
     if (t === 'h' && k === 'closingPct' && String(s).trim() === '') {
       const hc = H(x),
         lc = hc && E.loanById(hc.loanId);
@@ -145,6 +153,8 @@
     if (k === 'mgmtAmt') return false;
     if (k === 'mgmtPct') {
       if ((h.type || 'house') === 'business') return false;
+    } else if (k === 'managerPct') {
+      if ((h.type || 'house') !== 'business') return false;
     } else if (k === 'units' || k === 'rentUnit' || k === 'maintPct') {
       if (!E.isMulti(h)) return false;
     }
@@ -171,6 +181,10 @@
       h.rent = Math.max(0, n) * E.unitsOf(h);
     } else if (k === 'mgmtPct') {
       h.mgmtPct = Math.min(30, Math.max(0, n));
+      h.mgmtSrc = 'typed';
+    } else if (k === 'managerPct') {
+      h.managerPct = Math.min(100, Math.max(0, n));
+      h.mgmtSrc = 'typed';
     } else if (k === 'maintPct') {
       h.maintPct = Math.min(10, Math.max(0, n));
     } else if (k === 'extra') {
@@ -268,7 +282,11 @@
         0,
         Math.round(h.price + (h.capex || 0) + h.gain),
       ); /* a typed gain keeps the appraisal in step */
-    if (['dp', 'down', 'rate', 'termY'].indexOf(k) >= 0) h.loanId = 'custom';
+    if (['dp', 'down', 'rate', 'termY'].indexOf(k) >= 0) {
+      /* A1: only a figure that really differs from the named loan's own turns it into Custom (retyping the same number changes nothing) */
+      const lo = h.loanId && h.loanId !== 'custom' ? E.loanById(h.loanId) : null;
+      if (!(lo && Math.abs(h.dp - lo.dp) < 0.005 && Math.abs(h.rate - lo.rate) < 0.005 && h.term === lo.term)) h.loanId = 'custom';
+    }
     return true;
   }
   /* the Undo toast: set it here so it always has its 10-second timer; clearing it (an edit, Undo, the timer) takes the toast off the screen */

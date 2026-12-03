@@ -372,6 +372,39 @@
       }
       return;
     }
+    const mfa = t.closest('[data-mf-accept],[data-mf-usebiz],[data-mf-dismiss],[data-mf-reset],[data-mf-acceptall]');
+    if (mfa) {
+      const d = mfa.dataset,
+        use = (h) => {
+          const sg = E.managerFeeSuggest(h);
+          if (sg.pct != null && (h.type || 'house') !== 'business') {
+            h.mgmtPct = sg.pct;
+            h.mgmtSrc = 'area';
+          }
+        };
+      if (d.mfUsebiz) {
+        const hb = H(d.mfUsebiz);
+        if (hb && isFinite(+d.pct)) {
+          hb.managerPct = Math.min(100, Math.max(0, +d.pct));
+          hb.mgmtSrc = 'typed';
+        }
+      } else if (d.mfAcceptall) E.managerFeePrompts(S).forEach((x) => use(H(x.id)));
+      else {
+        const hm = H(d.mfAccept || d.mfDismiss || d.mfReset);
+        if (hm && d.mfAccept) use(hm);
+        else if (hm && d.mfDismiss) hm.mgmtDismissed = true;
+        else if (hm && d.mfReset) {
+          hm.mgmtPct = null;
+          hm.managerPct = null;
+          hm.mgmtSrc = null;
+          hm.mgmtDismissed = false;
+          use(hm); /* auto = the area average when one exists (else the Assumptions rate / flat pay) */
+        }
+      }
+      save();
+      render();
+      return;
+    }
     const jsa = t.closest('[data-jobsaved-auto]');
     if (jsa) {
       const hj = H(jsa.dataset.jobsavedAuto);
@@ -561,6 +594,16 @@
         if (AF.closing !== undefined && +h.price > 0) h.closingPct = Math.round(((AF.closing * 100) / h.price) * 1e4) / 1e4;
         if (AF.movein && own) h.boughtOn = AF.movein;
         if (AF.job !== undefined && !own) h.jobPay = Math.max(0, +AF.job || 0);
+        if (AF.mgr !== undefined) {
+          h[tp === 'business' ? 'managerPct' : 'mgmtPct'] = Math.min(tp === 'business' ? 100 : 30, AF.mgr);
+          h.mgmtSrc = 'typed';
+        } else {
+          if (tp !== 'business' && h.mgmtPct == null) {
+            h.mgmtPct = 0;
+            h.mgmtSrc = 'blank';
+          }
+        } /* MF1: left blank = 0% (never a guess), flagged 'blank' so the asset page asks the user to fill it in; an example or building default that carries its own fee keeps it; a business has none, so its card asks */
+        mfRearm();
         UI.addF = {};
         UI.addMore = false;
         UI.addLoanOpen = false;

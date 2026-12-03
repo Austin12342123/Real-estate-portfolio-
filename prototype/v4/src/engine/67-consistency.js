@@ -48,10 +48,6 @@
     if (t === 'a' && x === 'add' && k === 'dp') return pct('Down payment');
     if (t === 'h' && k === 'dp') return pct('Down payment');
     if (t === 'h' && k === 'rate') return rate('Interest rate');
-    if (t === 'h' && k === 'down') {
-      const h = H(S, x);
-      return h && +h.price > 0 && (v < 0 || v > +h.price) ? 'Down payment is 0 to 100% of the price' : null;
-    }
     if (t === 'j' && (k === 'end' || k === 'start')) {
       const j = ((S.p && S.p.jobs) || []).find((q) => q.id === x);
       if (!j) return null;
