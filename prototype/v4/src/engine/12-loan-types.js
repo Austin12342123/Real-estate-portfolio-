@@ -1,7 +1,8 @@
   /* B2: more home loan types, in their own piece so the original LOANS list above stays exactly as it was. They are APPENDED to LOANS, so the existing ids, their order and every number are unchanged
      and loansFor('house')[0] is still the first original loan. Fields as LOANS (dp %, rate %, term in months, io, closing %, upfrontMip / annualMip, ownerOcc, mat = balloon month).
-     source = where the default comes from. Only the VA loan has a published fixed term (funding fee). Every other preset is a TEMPLATE: typical market ranges, not a quote, and not set by any agency.
-     All of them are editable once picked (the asset page boxes) and Custom stays available. Dates: prime 7.00% (Fed H.15) and Freddie Mac 30-year 7.18% as of 2026-11-05, the same figures the loan grader uses. */
+     source = where the default comes from, with the publisher and the date of the figure. Defaults are CURRENT published figures (Nov 2026) wherever a survey or rate table exists; they are typical, not a quote, and every box is editable once the loan is picked (Custom stays available).
+     Still a labelled TEMPLATE (note starts with "Template:"): private money (no published survey, only lender-blog ranges) and subject-to (no lender product: the rate is the seller's own loan). Same-day benchmarks used below: prime 7.00% (WSJ / Fed H.15, unchanged since 2026-09-16);
+     Freddie Mac 30-year 7.18% (2026-11-05); this app's investor 30-year preset 7.5%. Sources were read through web search result summaries on 2026-12-02/03 (va.gov and bankrate.com could not be opened from the build session: those figures are quoted from the search summaries). */
   const MORE_LOANS = [
     {
       id: 'va',
@@ -15,57 +16,57 @@
       upfrontMip: 2.15,
       annualMip: 0,
       ownerOcc: true,
-      source: 'VA funding fee table (va.gov, home loan funding fee): 2.15% of the loan for first use with no down payment. Rate is typical and equals the 2-4 unit VA preset.',
+      source: 'VA funding fee table (va.gov, home loan funding fee, current since April 2023, rechecked from search summaries 2026-12): 2.15% of the loan for first use with no down payment. Rate is typical and equals the 2-4 unit VA preset.',
       note: 'For eligible veterans and service members. No down payment, no monthly mortgage insurance, a one-time funding fee of 2.15% (first use) added to the loan. You must live in it.',
     },
     {
       id: 'sellerh',
       types: ['house'],
       name: 'Seller financing, 5-year balloon',
-      dp: 10,
-      rate: 6.0,
+      dp: 15,
+      rate: 7.5,
       term: 360,
       mat: 60,
       io: false,
       closing: 2,
-      source: 'No published standard: negotiated between buyer and seller. Mirrors the 2+ unit seller note preset (6.0%, balloon at 5 years); down payment 10% to 30% is the usual range quoted by lenders and investor guides.',
-      note: 'Template: edit it to the deal you negotiate. The seller carries the loan on a 30-year schedule and the balance is due in 5 years, when it is refinanced at the Assumptions rate and term.',
+      source: 'Seller financing guide 2026 (mortgage-info.com, 2026): fixed rates 6.5% to 9.0%, down payment 10% to 20%, balloon due in 3 to 10 years on a 20 to 30 year schedule; Bankrate owner-financing page: rates close to conventional. 7.5% = the app investor 30-year rate; 15% down = middle of 10% to 20%; 5-year balloon.',
+      note: 'Terms are negotiated, so edit them to your deal. The seller carries the loan on a 30-year schedule and the balance is due in 5 years, when it is refinanced at the Assumptions rate and term.',
     },
     {
       id: 'hardm',
       types: ['house'],
       name: 'Hard money loan, 12 months',
       dp: 25,
-      rate: 11.0,
+      rate: 10.4,
       term: 12,
       io: true,
       closing: 3,
-      source: 'Lender surveys 2026 (Rocket Mortgage, LendingTree, Crestmont Capital): rate about 8% to 15%, 1 to 4 points up front, 65% to 75% of value, terms of 6 to 24 months. Midpoints used.',
-      note: 'Template: short, interest-only, paid back by a refinance or a sale. Closing is the points plus fees (about 3%). Edit the rate and points to your lender quote.',
+      source: 'HardMoneyLenders.io survey July 2026: national average 10.36%; Lightning Docs September 2026: bridge loan average 10.03%; Analytics Logics Q3 2025: average 2.13 origination points; Rocket Mortgage, LendingTree, Crestmont Capital 2026: terms 6 to 24 months, 65% to 75% of value. Closing 3% = about 2.1 points plus fees.',
+      note: 'Short, interest-only, paid back by a refinance or a sale. Closing is the points plus fees. Rates run about 8% to 15% by lender: edit the rate and points to your quote.',
     },
     {
       id: 'heloc',
       types: ['house'],
       name: 'HELOC on another property, interest-only',
       dp: 20,
-      rate: 8.0,
+      rate: 7.5,
       term: 120,
       io: true,
       closing: 2,
-      source: 'Prime 7.00% (Fed H.15) plus a margin of about 1 point; 10-year draw period with interest-only payments is the common pattern (PenFed, Opendoor); lenders cap total borrowing at 80% to 85% of the other property value.',
-      note: 'Template: you borrow the down payment against a property you own. The rate is variable (prime plus a margin), so the 8.0% is an estimate to edit. After the 10-year draw period the balance is refinanced at the Assumptions rate and term.',
+      source: 'Bankrate national average HELOC rate 7.49% on 2026-11-04 (survey of the largest lenders); prime 7.00% (WSJ, unchanged since 2026-09-16); 10-year draw with interest-only payments (PenFed, Opendoor); total borrowing capped at 80% to 85% of the other property value.',
+      note: 'You borrow the down payment against a property you already own. The rate is variable (prime plus a margin), so it moves when prime moves. After the 10-year draw period the balance is refinanced at the Assumptions rate and term.',
     },
     {
       id: 'iohome',
       types: ['house'],
       name: 'Interest-only investor loan, 10 years',
       dp: 25,
-      rate: 8.25,
+      rate: 8.0,
       term: 120,
       io: true,
       closing: 4,
-      source: 'Lender programs vary (DSCR lenders that offer a 10-year interest-only period); rate set about 0.5 point above the DSCR preset because published rates differ by lender.',
-      note: 'Template: you pay interest only for 10 years, then the balance is refinanced at the Assumptions rate and term. Lower payment, no principal paid down.',
+      source: 'DSCR investor lenders 2026 (The Mortgage Reports, Nov 2026 guide; May 2026 rate table): interest-only runs 0.25 to 0.5 point above amortizing, 10-year interest-only is the common option, range 7.00% to 9.25%. 8.0% = this app DSCR preset 7.75% + 0.25.',
+      note: 'You pay interest only for 10 years, then the balance is refinanced at the Assumptions rate and term. Lower payment, no principal paid down. Rates depend on credit, DSCR and loan size.',
     },
     {
       id: 'subto',
@@ -78,7 +79,7 @@
       term: 300,
       io: false,
       closing: 2,
-      source: "Not a lender product, so no published terms. The default mirrors the 2+ unit subject-to preset: the seller's older low rate with 15% paid in cash.",
+      source: "Not a lender product, so there is no published rate. The default uses the share of mortgages still under 4%: 49.1% of outstanding mortgages (Realtor.com Q2 2026 data), so 4.0% is a typical seller rate; 15% paid in cash is this app 2+ unit subject-to preset.",
       note: "Template: type the seller's real balance, rate and years left. The lender can call the loan due when the title changes (due-on-sale clause).",
     },
     {
@@ -90,7 +91,7 @@
       term: 36,
       io: true,
       closing: 2,
-      source: 'No standard: set by the lender (a person or small fund). Private lender guides quote about 8% to 12% interest, 1 to 3 points, 2 to 3 years; a rate near the low end of the hard money range is used.',
+      source: 'No published survey. Private lender guides and 2026 market commentary quote 8% to 15% (9% to 12% for experienced investors), 1 to 4 points, 6 to 36 months; the low end of the experienced range is used.',
       note: 'Template: a loan from a private individual. Interest only, due in 3 years, then refinanced at the Assumptions rate and term. Edit every number to the agreement you make.',
     },
     {
@@ -98,12 +99,12 @@
       types: ['house'],
       name: '40-year fixed (extended term)',
       dp: 25,
-      rate: 8.25,
+      rate: 8.0,
       term: 480,
       io: false,
       closing: 3,
-      source: 'Not a standard agency loan (Fannie Mae and Freddie Mac offer 40 years only as a modification). Some non-QM lenders sell it at about 1 point above the 30-year investor rate (Freddie Mac 30-year 7.18% on 2026-11-05).',
-      note: 'Template: lower payment than 30 years, much more total interest, and it builds equity slowly. Check that your lender offers it.',
+      source: 'Bankrate 2026-08-11: 40-year loan 7.28% vs 30-year 6.78% (0.5 point more); non-QM only, since Fannie Mae and Freddie Mac offer 40 years only as a modification. 8.0% = this app investor 30-year 7.5% + 0.5.',
+      note: 'Lower payment than 30 years, much more total interest, slow equity build-up. Few lenders offer it for investment homes (credit score about 660 or more).',
     },
   ];
   MORE_LOANS.forEach((l) => LOANS.push(l));

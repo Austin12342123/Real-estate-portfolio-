@@ -139,6 +139,7 @@
     LOANS,
     MFLOANS,
     cashOutRefi,
+    applyCashOut,
     rankRefi,
     loanById,
     mfCat,

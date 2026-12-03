@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'4c2fd56a'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'6c7e8771'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -4595,7 +4595,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (!rf.ok) h += `<p class="note" data-testid="tl-refi-msg">${esc(rf.reason)}</p>`;
     if (rf.next)
       h += row('Next purchase: ' + esc(rf.next.name), tlMonthName(rf.next.monthBefore) + (rf.next.monthsEarlier > 0 ? ', with this cash ' + tlMonthName(rf.next.monthAfter) + ' (' + rf.next.monthsEarlier + ' months earlier)' : ', no earlier'));
-    h += `<p class="note">Your plan already borrows against your properties up to ${S.g.cap}% of their value, so a refinance only adds money for the next purchase above that. This is an estimate; it does not change your plan.</p>`;
+    if (rf.ok)
+      h += `<button type="button" class="chip" data-tl-rf-apply data-testid="tl-refi-apply">Apply to plan</button><p class="note" data-testid="tl-refi-honest">Apply writes this refinance into your plan for this asset only: its loan is replaced in ${tlMonthName(rf.month)} (new loan ${$f(rf.newLoan)} at ${r1(rf.rate)}% over ${Math.round(rf.term / 12)} years, payment ${$f(rf.oldPay)} to ${$f(rf.newPay)}) and the ${$f(rf.proceeds)} cash goes to the trust for your next purchases${rf.next ? '; ' + esc(rf.next.name) + ' goes from ' + tlMonthName(rf.next.monthBefore) + ' to ' + tlMonthName(rf.next.monthAfter) : ''}. You can undo it here. Mortgage insurance loans (FHA) cannot be applied.</p>`;
+    h += `<p class="note">Your plan already borrows against your properties up to ${S.g.cap}% of their value, so a refinance only adds money for the next purchase above that. This is a re-run of your plan on a copy; nothing changes until you tap Apply to plan.</p>`;
     return h;
   }
   function tlRankTable() {
@@ -4603,7 +4605,38 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (!rows.length) return '<p class="note">No asset can cash out at this loan size.</p>';
     return `<table class="tlt" data-testid="tl-rank"><thead><tr><th>#</th><th>Asset</th><th>Cash left in</th><th>Return</th></tr></thead><tbody>${rows.map((x) => `<tr><td class="num">${x.rank}</td><td>${esc(x.name)}</td><td class="num">${x.cashLeft > 0.5 ? $f(x.cashLeft) : 'None'}</td><td class="num">${isFinite(x.coc) ? x.coc.toFixed(1) + '%' : 'All cash back'}</td></tr>`).join('')}</tbody></table>`;
   }
+  function tlRefiApplied(r) {
+    const h = H(r.id),
+      c = h.cashOut,
+      start = r.owned ? 0 : r.buyMonth;
+    return `<div class="tlwi" data-testid="tl-refi-applied"><div class="tlrow"><span>Cash-out refinance applied</span><b class="num">${tlMonthName(start + c.after)}</b></div><div class="tlrow"><span>New loan</span><b class="num">${r1(c.ltv)}% of the value, ${r1(c.rate)}% over ${Math.round(c.term / 12)} years</b></div><p class="note">Your plan uses this refinance now: this asset's loan is replaced in that month and the cash goes to the trust.</p><button type="button" class="chip" data-tl-rf-undo data-testid="tl-refi-undo">Undo refinance</button></div>`;
+  }
+  function tlRefiApply() {
+    const id = TLS.sel,
+      h = id && H(id),
+      r = id && tlBase().assets[id];
+    if (!h || !r) return;
+    const a = E.applyCashOut(S, id, tlRfOpts(r));
+    if (!a.ok) return tlToast(a.reason);
+    safeCopy('before a cash-out refinance');
+    logEv('refi-apply', 'applied a cash-out refinance');
+    h.cashOut = a.cashOut;
+    save();
+    render();
+    tlToast((h.addr || 'Asset') + ': refinance applied to your plan. Use Undo refinance in its pane to remove it.');
+  }
+  function tlRefiUndo() {
+    const h = TLS.sel && H(TLS.sel);
+    if (!h || !h.cashOut) return;
+    safeCopy('before undoing a cash-out refinance');
+    logEv('refi-undo', 'undid a cash-out refinance');
+    delete h.cashOut;
+    save();
+    render();
+    tlToast((h.addr || 'Asset') + ': refinance removed. Your plan is back to before.');
+  }
   function tlRefiPane(r) {
+    if (H(r.id) && H(r.id).cashOut) return tlRefiApplied(r);
     const f = TLS.rf,
       nb = (k, label, v, hint) => `<div class="tlsl"><label for="tlrf-${k}">${label}</label><input id="tlrf-${k}" class="tlnum" inputmode="decimal" value="${v}" data-tl-rf="${k}" aria-label="${label}${hint ? ', ' + hint : ''}"></div>`;
     return `<details class="tlwi" data-testid="tl-refi"><summary class="chip">Cash-out refinance (what if, does not change your portfolio)</summary>${nb('season', 'Refinance this many months after buying', f.season, 'months')}${nb('ltv', 'New loan as % of the home value', f.ltv, 'percent')}${nb('rate', 'New loan rate % (blank = Assumptions)', f.rate === null ? '' : f.rate, 'percent')}<button type="button" class="chip" data-tl-rf-re aria-pressed="${f.reinvest}" data-testid="tl-refi-reinvest">Cash goes to the next down payment: ${f.reinvest ? 'Yes' : 'No'}</button><div data-tl-rf-out data-testid="tl-refi-out">${tlRefiOut(r)}</div><h4>Rank by return (BRRRR)</h4><div data-tl-rf-rank data-testid="tl-refi-rank">${tlRankTable()}</div></details>`;
@@ -4632,6 +4665,14 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         save();
       }
       render();
+      return true;
+    }
+    if (t.closest('[data-tl-rf-apply]')) {
+      tlRefiApply();
+      return true;
+    }
+    if (t.closest('[data-tl-rf-undo]')) {
+      tlRefiUndo();
       return true;
     }
     if (t.closest('[data-tl-rf-re]')) {

@@ -123,6 +123,16 @@
         h[k] =
           h[k] === null || h[k] === '' || h[k] === undefined || !isFinite(+h[k]) ? null : Math.max(0, +h[k]);
       });
+      if (h.cashOut !== undefined) { /* an applied cash-out refinance (Timeline): a complete record or removed; assets without one are left exactly as they were */
+        const c = h.cashOut,
+          n = (v) => v !== null && v !== '' && isFinite(+v);
+        const ok =
+          c && typeof c === 'object' && n(c.after) && +c.after >= 1 && n(c.ltv) && +c.ltv > 0 && +c.ltv <= 100 && n(c.rate) && +c.rate >= 0 && n(c.term) && +c.term >= 12
+            ? { after: Math.round(+c.after), ltv: +c.ltv, rate: +c.rate, term: Math.round(+c.term), costPct: n(c.costPct) ? Math.max(0, +c.costPct) : 2 }
+            : null;
+        if (ok) h.cashOut = ok;
+        else delete h.cashOut;
+      }
       if (h.closingPct != null && !isFinite(+h.closingPct)) h.closingPct = null;
       if (typeof h.loanId !== 'string') h.loanId = '';
       if (['hold', 'sell', 'merge'].indexOf(h.exit) < 0) h.exit = 'hold';

@@ -52,6 +52,7 @@
       JCR,
       LQ,
       SALET,
+      COUT,
       best;
     const exitTimes = (h) => {
       const p = P0[h.id];
@@ -186,6 +187,21 @@
         L.ir = refiRateOf(S, h) / 1200;
         L.Pr = amort(B, L.ir, refiTermOf(S, h));
       }
+      /* B1: an APPLIED cash-out refinance (h.cashOut = { after, ltv, rate, term, costPct }; after = months since the asset's start) replaces this loan in month `after`: new loan = ltv % of the value then, the old balance is paid off, the costs are paid, and what is left goes to the trust's cash (COUT, added in step 1). No cashOut = this branch never runs. */
+      const co = h.cashOut;
+      if (co && age === Math.round(co.after) && age >= 1 && B > 0.005 && !L.co) {
+        const nl = (co.ltv / 100) * valAt(S, h, age),
+          cash = nl - B - (co.costPct / 100) * nl;
+        if (nl > B && cash > 0) {
+          L.co = true;
+          L.P = amort(nl, co.rate / 1200, Math.max(1, Math.round(co.term)));
+          L.i = co.rate / 1200;
+          L.m = Infinity;
+          L.refi = false;
+          COUT[id] = { t, cash };
+          B = nl;
+        }
+      }
       BAL[id][t] = B;
       PAY[id][t] = B > 0.005 ? (L.refi ? L.Pr : L.P) : 0;
       RAT[id][t] = L.refi ? L.ir : L.i;
@@ -229,6 +245,7 @@
       PAY = {};
       RAT = {};
       LS = {};
+      COUT = {};
       AUTO = {};
       JOBX = {};
       CALLS = new Array(TS + 1).fill(0);
@@ -272,6 +289,7 @@
           hs.forEach((h) => {
             if (h.status === 'owned' && !h.finCapex && h.capex > 0) out += h.capex;
           }); /* improvements on assets owned today are paid with outside money */
+        for (const h of bought) if (COUT[h.id] && COUT[h.id].t === t && held(h, t)) C += COUT[h.id].cash; /* cash from an applied cash-out refinance goes to the trust's cash */
         /* 1) sales put net proceeds (after the sold asset's own line draw) in the trust's cash */
         for (const h of bought)
           if (sellAt[h.id] === t) {

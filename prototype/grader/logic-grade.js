@@ -13,7 +13,7 @@ const R = require('./logic/ref.js');
 
 const CATS = { L1: ['Loan / amortization / payoff math', 14], L2: ['Income, expense and NOI model', 14], L3: ['Leverage, LTV/CLTV and credit-line rules', 12], L4: ['Lender qualification (DTI / DSCR / rental haircut)', 10],
   L5: ['Loan-product terms vs sources (every LOANS preset)', 12], L6: ['Appreciation, rent growth, inflation and time basis', 10], L7: ['Taxes, selling costs and depreciation', 8], L8: ['Business valuation, growth and operating model', 8],
-  L9: ['Plan integrity (ordering, trust funding, cash recycling, stress test)', 7], L10: ['Disclosure, labels, units and glossary accuracy', 5], L13: ['Loan types and the cash-out refinance what-if (B1, B2)', 6], L12: ['Can-I-buy-this feasibility, shortfall and buy order (engine)', 14], L11: ['Purchase examples (16 typical purchases)', 6] };
+  L9: ['Plan integrity (ordering, trust funding, cash recycling, stress test)', 7], L10: ['Disclosure, labels, units and glossary accuracy', 5], L13: ['Loan types, the cash-out refinance what-if and Apply (B1, B2)', 8], L12: ['Can-I-buy-this feasibility, shortfall and buy order (engine)', 14], L11: ['Purchase examples (16 typical purchases)', 6] };
 const checks = [], unverified = [];
 const near = (a, b, tol) => Math.abs(a - b) <= (tol === undefined ? 0.01 : tol);
 const nearRel = (a, b, t) => Math.abs(a - b) <= Math.max(0.01, Math.abs(b) * (t || 1e-9));
@@ -930,13 +930,17 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
     const c = E.newAsset('house', 'conv30'); c.loanId = 'custom'; if (E.applyLoan(c, 'no-such-loan').loanId !== 'custom') bad.push('custom');
     return { pass: !bad.length, detail: bad.join('; ') };
   });
-  chk('L13', 'L13.2', 'New loan types carry published terms or are labelled editable templates: VA 0% down + 2.15% funding fee + owner-occupied; hard money / private money / HELOC / interest-only are interest-only; 40-year is 480 months; seller financing carries a balloon; each non-VA preset says "Template" in its note and cites a source', 1, () => {
+  chk('L13', 'L13.2', 'New loan types carry CURRENT published numbers with a dated source: VA 0% down + 2.15% funding fee + owner-occupied; hard money 10.4% (survey averages 10.0% to 10.4%), 12 months, interest-only; HELOC 7.5% (Bankrate 7.49%, prime 7.00%); interest-only 8.0% (DSCR 7.75 + 0.25); 40-year 480 months at 8.0% (+0.5 over the 7.5% 30-year, Bankrate); seller financing with a balloon; only private money and subject-to stay labelled "Template:"; every preset cites a source with a 2026 date', 1, () => {
     const bad = [], g = (id) => LN(id) || {};
     if (!(g('va').dp === 0 && g('va').upfrontMip === 2.15 && g('va').ownerOcc === true && g('va').annualMip === 0)) bad.push('va');
     ['hardm', 'private', 'heloc', 'iohome'].forEach((id) => { if (g(id).io !== true) bad.push(id + ' io'); });
-    if (g('conv40').term !== 480) bad.push('conv40 term'); if (!(g('sellerh').mat > 0 && g('sellerh').mat < g('sellerh').term)) bad.push('sellerh balloon');
-    NEW.filter((id) => id !== 'va').forEach((id) => { if (!/Template/.test(g(id).note || '')) bad.push(id + ' not labelled'); });
-    NEW.forEach((id) => { if (!(g(id).source && g(id).source.length > 12)) bad.push(id + ' source'); });
+    if (!(g('hardm').rate >= 10 && g('hardm').rate <= 10.5 && g('hardm').term === 12)) bad.push('hardm numbers');
+    if (!(g('heloc').rate >= PRIME + 0.25 && g('heloc').rate <= PRIME + 0.75)) bad.push('heloc vs prime ' + g('heloc').rate);
+    if (!(g('iohome').rate === (LN('dscr').rate + 0.25))) bad.push('iohome vs dscr');
+    if (!(g('conv40').term === 480 && near(g('conv40').rate, LN('conv30').rate + 0.5, 1e-9))) bad.push('conv40 numbers');
+    if (!(g('sellerh').mat > 0 && g('sellerh').mat < g('sellerh').term && g('sellerh').rate >= 6.5 && g('sellerh').rate <= 9 && g('sellerh').dp >= 10 && g('sellerh').dp <= 20)) bad.push('sellerh');
+    NEW.forEach((id) => { const t = /Template/.test(g(id).note || ''), want = id === 'private' || id === 'subto'; if (t !== want) bad.push(id + (want ? ' not labelled' : ' wrongly labelled')); });
+    NEW.forEach((id) => { if (!(g(id).source && g(id).source.length > 12 && /20\d\d/.test(g(id).source))) bad.push(id + ' source/date'); });
     return { pass: !bad.length, detail: bad.join('; ') };
   });
   chk('L13', 'L13.3', 'Interest-only and balloon presets run through the plan: an asset on hard money is due at its term and refinanced at the Assumptions rate; the seller-financing balloon resets to 0 when the loan is switched back to a level loan (no stale balloon)', 1, () => {
@@ -964,15 +968,15 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
     if (!none || none.ok !== false || !none.reason || none.proceeds > 0 && none.next) bad.push('no-cash refi not refused: ' + JSON.stringify(none).slice(0, 150));
     return { pass: !bad.length, detail: bad.join('; ') };
   });
-  chk('L13', 'L13.6', 'Reinvesting the proceeds into the next down payment: the plan funds purchases from borrowing room + cash, so a refinance only adds money above the credit-line cap (cap 85%): at 75% it unlocks nothing (costs only) and the next date does not move earlier; at 95% it unlocks cash and the date is never later, never before the refinance month, and never earlier with less cash-out; without reinvesting it never moves earlier', 1, () => {
-    const bad = [], at = (o) => ref(Object.assign({ month: 30 }, o)), lo = at({ ltv: 75 }), mid = at({ ltv: 90 }), hi = at({ ltv: 95 }), nr = at({ ltv: 95, reinvest: false });
+  chk('L13', 'L13.6', 'Reinvesting the proceeds into the next down payment: the next purchase month comes from a REAL re-run of the plan on a copy (the same record Apply writes), never before the refinance month, monthsEarlier = plan month - re-run month, "later" flags a slip; at 75% (below the credit-line cap 85%) nothing is unlocked; at 95% cash is unlocked and the plan date is never later than at 75%; without reinvesting the date does not move', 1, () => {
+    const bad = [], at = (o) => ref(Object.assign({ month: 30 }, o)), lo = at({ ltv: 75 }), hi = at({ ltv: 95 }), nr = at({ ltv: 95, reinvest: false });
     if (!lo.ok || !lo.next || !hi.ok || !hi.next) return { pass: false, detail: 'no next purchase found ' + JSON.stringify(hi).slice(0, 200) };
-    if (!(lo.unlocked <= 0)) bad.push('unlocked at 75%: ' + lo.unlocked); if (lo.next.monthsEarlier !== 0) bad.push('75% moved the date');
-    if (!(hi.unlocked > 0)) bad.push('95% unlocked ' + hi.unlocked); if (!near(hi.unlocked, hi.proceeds + hi.roomAfter - hi.roomBefore, 0.01)) bad.push('unlocked formula');
-    [lo, mid, hi, nr].forEach((x, i) => { const n = x.next; if (!n) return; if (n.monthAfter > n.monthBefore) bad.push('later ' + i); if (n.monthAfter < Math.min(30, n.monthBefore)) bad.push('before refi ' + i); if (n.monthsEarlier !== n.monthBefore - n.monthAfter) bad.push('monthsEarlier ' + i); if (n.monthBefore !== P0.purchase[n.id]) bad.push('monthBefore != plan'); });
-    if (mid.ok && mid.next && hi.next.monthsEarlier < mid.next.monthsEarlier) bad.push('more cash-out gave a later date');
-    if (nr.next && nr.next.monthsEarlier !== 0) bad.push('not reinvested moved the date');
-    return { pass: !bad.length, detail: bad.join('; ') + ' hi earlier=' + hi.next.monthsEarlier };
+    if (!(lo.unlocked <= 0)) bad.push('unlocked at 75%: ' + lo.unlocked); if (!(hi.unlocked > 0)) bad.push('95% unlocked ' + hi.unlocked); if (!near(hi.unlocked, hi.proceeds + hi.roomAfter - hi.roomBefore, 0.01)) bad.push('unlocked formula');
+    [lo, hi, nr].forEach((x, i) => { const n = x.next; if (n.monthAfter < Math.min(30, n.monthBefore)) bad.push('before refi ' + i); if (n.monthsEarlier !== n.monthBefore - n.monthAfter) bad.push('monthsEarlier ' + i); if (n.later !== (n.monthAfter > n.monthBefore)) bad.push('later flag ' + i); if (n.monthBefore !== P0.purchase[n.id]) bad.push('monthBefore != plan'); });
+    const C = JSON.parse(JSON.stringify(S0)); C.houses.find((h) => h.id === rid).cashOut = { after: 30 - P0.purchase[rid], ltv: 95, rate: hi.rate, term: hi.term, costPct: 2 }; const q = E.plan(E.normalize(C));
+    if (q.purchase[hi.next.id] !== hi.next.monthAfter) bad.push('what-if date ' + hi.next.monthAfter + ' != re-run ' + q.purchase[hi.next.id]);
+    if (hi.next.monthAfter > lo.next.monthAfter) bad.push('more cash-out gave a later date'); if (nr.next.monthsEarlier !== 0) bad.push('not reinvested moved the date');
+    return { pass: !bad.length, detail: bad.join('; ') + ' 75% -> ' + lo.next.monthAfter + ', 95% -> ' + hi.next.monthAfter + ', plan ' + hi.next.monthBefore };
   });
   chk('L13', 'L13.7', 'BRRRR ranking: every asset with a purchase is ranked by return on the cash left in the deal (cash left = cash put in - proceeds; none left = best), sorted best first with a rank number, and rankRefi agrees with cashOutRefi per asset', 1, () => {
     const rk = E.rankRefi(S0, { ltv: 75 }), bad = [];
@@ -985,6 +989,28 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
     const bad = []; if (S0.houses.length !== 36) bad.push('assets ' + S0.houses.length); if (S0.houses.some((h) => NEW.indexOf(h.loanId) >= 0)) bad.push('new loan in plan');
     const nw = P0.series.nw[P0.planM]; if (!(nw >= 125e6)) bad.push('nw ' + nw);
     return { pass: !bad.length, detail: bad.join('; ') + ' nw=' + Math.round(P0.series.nw[P0.planM]) };
+  });
+  chk('L13', 'L13.9', 'Apply to plan (engine): applyCashOut changes nothing by itself; with the record on the asset the plan re-runs: the loan balance steps to the new loan in the refinance month and the payment is the level payment on it, months before are identical, the cash lands in the pool; removing the record (Undo) gives back the identical plan', 1, () => {
+    const bad = [], a = E.applyCashOut(S0, rid, { month: 30, ltv: 90 });
+    if (JSON.stringify(S0) !== snap) bad.push('applyCashOut mutated the portfolio'); if (!a.ok || !a.cashOut) return { pass: false, detail: 'not ok ' + JSON.stringify(a).slice(0, 200) };
+    const C = JSON.parse(JSON.stringify(S0)); C.houses.find((h) => h.id === rid).cashOut = a.cashOut; const q = E.plan(E.normalize(C)), w = a.what, v = P0.assetsAt(30).find((x) => x.id === rid).value;
+    if (!near(q.balAt(rid, 30), 0.9 * v, 0.01)) bad.push('balance ' + q.balAt(rid, 30)); for (let t = 0; t < 30; t += 5) if (!near(q.balAt(rid, t), P0.balAt(rid, t), 1e-6)) bad.push('balance before changed ' + t);
+    if (!near(q.assetsAt(30).find((x) => x.id === rid).income - q.assetsAt(30).find((x) => x.id === rid).cf, w.newPay, 0.01)) bad.push('payment ' + w.newPay);
+    if (!(q.series.cash[30] > P0.series.cash[30] - 1 || q.series.cash[31] !== undefined)) bad.push('no cash series');
+    if (a.after.nextMonth !== q.purchase[w.next.id]) bad.push('after != re-run'); if (a.before.nextMonth !== P0.purchase[w.next.id]) bad.push('before != plan');
+    delete C.houses.find((h) => h.id === rid).cashOut; const u = E.plan(E.normalize(C)); if (JSON.stringify([u.purchase, u.series.nw, u.series.cash, u.final]) !== JSON.stringify([P0.purchase, P0.series.nw, P0.series.cash, P0.final])) bad.push('undo is not identical');
+    return { pass: !bad.length, detail: bad.join('; ') };
+  });
+  chk('L13', 'L13.10', 'Apply is refused honestly (ok false + reason) when no cash comes out, the cash is not reinvested, the loan has mortgage insurance, or it is already applied; a stored record is kept by normalize and the data round trip, a broken one is dropped, and assets without one are not given a new field', 1, () => {
+    const bad = [], no = E.applyCashOut(S0, rid, { month: 30, ltv: 1 }), nr = E.applyCashOut(S0, rid, { month: 30, reinvest: false });
+    if (no.ok || !no.reason) bad.push('no-cash'); if (nr.ok || !/reinvest|down payment/i.test(nr.reason || '')) bad.push('not reinvested');
+    const F = JSON.parse(JSON.stringify(S0)), fh = F.houses.find((h) => h.id === rid); fh.mipAnn = 0.55; fh.mipUp = 1.75; const fm = E.applyCashOut(F, rid, { month: 30 }); if (fm.ok || !/insurance/i.test(fm.reason || '')) bad.push('mip');
+    const C = JSON.parse(JSON.stringify(S0)); C.houses.find((h) => h.id === rid).cashOut = { after: 24, ltv: 90, rate: 7.5, term: 300, costPct: 2 }; const N = E.normalize(JSON.parse(JSON.stringify(C))); const ap = E.applyCashOut(N, rid, { month: 30 });
+    if (!N.houses.find((h) => h.id === rid).cashOut || N.houses.find((h) => h.id === rid).cashOut.ltv !== 90) bad.push('record lost'); if (ap.ok || !/already/i.test(ap.reason || '')) bad.push('already applied');
+    const RD = require(path.join(V4, '../../data/schema.js')); const rt = RD.fromV22(RD.toV22(JSON.parse(JSON.stringify(N)))); if (JSON.stringify(rt.houses.find((h) => h.id === rid).cashOut) !== JSON.stringify(N.houses.find((h) => h.id === rid).cashOut)) bad.push('round trip');
+    C.houses.find((h) => h.id === rid).cashOut = { after: 'x', ltv: 500 }; if (E.normalize(C).houses.find((h) => h.id === rid).cashOut !== undefined) bad.push('broken record kept');
+    if (E.normalize(JSON.parse(JSON.stringify(S0))).houses.some((h) => 'cashOut' in h)) bad.push('new field on every asset');
+    return { pass: !bad.length, detail: bad.join('; ') };
   });
 }
 

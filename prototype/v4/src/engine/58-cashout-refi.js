@@ -1,13 +1,14 @@
   /* B1: cash-out refinance what-if (the Timeline page). PURE: it reads the plan the engine built and never changes the portfolio or the plan.
      cashOutRefi(S, id, o): month (months from today; default = purchase month + 6 'seasoning', or 6 for an owned asset), ltv % of the value at that month (75), rate % (Assumptions refinance rate), term months (Assumptions refinance term), costPct % of the new loan (2), reinvest (true = the cash goes into the next planned purchase's down payment).
      proceeds = new loan - payoff - costs. The monthly payment after is the level payment on the new loan. The cash flow change is the asset's own cash flow (income - loan payment - interest-only HELOC interest - mortgage insurance), before and after.
-     next = the next planned purchase after the refinance month: its month in the plan (monthBefore) and an ESTIMATE of its month with the cash (monthAfter): the plan's own pool cash flow keeps accruing, the refinance adds its proceeds (if reinvested) and changes the monthly flow by cfDelta,
-     and the month moves earlier once the down payment (cash needed, the plan's own number for that asset) is covered. It is an estimate until the person applies it: the real plan is only re-run on a copy (Timeline what-ifs). Months are never earlier than the refinance month. */
+     next = the next planned purchase after the refinance month: its month in the plan (monthBefore) and its month after (monthAfter), from a REAL re-run of plan() on a copy with the refinance applied (the same record Apply writes); 'later' = it would slip. Without reinvesting, or for a loan with mortgage insurance, the next purchase is shown unchanged (estimated true).
+     unlocked = the extra money for the next purchase: the plan funds purchases from borrowing room (cap% x (1 - appraisal cut) x value - debt, per asset) plus cash, and a refinance turns room into cash and costs money, so it only adds money above what the line already allowed. */
   function cashOutRefi(S, id, o) {
     o = o || {};
     const h = S.houses.find((x) => x.id === id),
       pl = o._pl || plan(S);
     if (!h) return { ok: false, reason: 'No such asset.' };
+    if (h.cashOut) return { ok: false, applied: true, reason: 'A cash-out refinance is already applied to this asset. Undo it first to try another.' };
     const owned = h.status === 'owned',
       p0 = owned ? 0 : pl.purchase[id];
     if (!isFinite(p0)) return { ok: false, reason: 'This asset is not bought in the plan, so there is nothing to refinance yet.' };
@@ -49,24 +50,21 @@
       const p = x.status === 'owned' ? -1 : pl.purchase[x.id];
       if (x.id !== id && isFinite(p) && p > month && (!nx || p < pl.purchase[nx.id])) nx = x;
     });
-    if (nx) {
+    if (nx && !o.light) {
       const before = pl.purchase[nx.id],
         tr = pl.trust && pl.trust[nx.id],
-        D = tr && isFinite(tr.need) ? tr.need : need(S, nx),
-        c0 = Math.max(0, pl.at(month).cf),
-        c1 = Math.max(0, c0 + r.cfDelta),
-        floor = Math.max(month, Math.round(+nx.buyIn || 0)),
-        delta = r.ok ? r.unlocked : 0;
-      let after = null;
-      /* money available just before month t in the plan: the pool's room left + cash at the end of t (at the plan's own purchase month, the trust's `have`); the refinance adds `delta` and the cash flow change adds up month by month */
-      for (let t = floor; t <= before && after === null; t++) {
-        const q = t < before ? pl.poolAt(t) : null,
-          avail = q ? q.head + q.cash : tr && isFinite(tr.have) ? tr.have : D;
-        if (avail + delta + (c1 - c0) * (t - month) >= D) after = t;
-      }
-      const later = after === null; /* the money no longer covers the plan's date: the date is never moved earlier, and 'later' says the purchase would slip (how far is not estimated) */
-      if (later) after = before;
-      r.next = { id: nx.id, name: nx.addr || 'Next asset', monthBefore: before, monthAfter: after, monthsEarlier: before - after, later, cashNeeded: D };
+        D = tr && isFinite(tr.need) ? tr.need : need(S, nx);
+      let after = before;
+      /* the REAL effect: the plan is re-run on a COPY with the refinance applied (the same record Apply writes). Only when the cash is reinvested and the refinance can be applied; otherwise the next purchase is unchanged. */
+      r.estimated = false;
+      if (r.ok && reinvest && !((h.mipAnn || 0) > 0) && month - p0 >= 1) {
+        const C = JSON.parse(JSON.stringify(S));
+        C.houses.find((x) => x.id === id).cashOut = { after: month - p0, ltv, rate, term, costPct };
+        const q = plan(C);
+        if (isFinite(q.purchase[nx.id])) after = q.purchase[nx.id];
+        else r.next = { id: nx.id, name: nx.addr || 'Next asset', monthBefore: before, monthAfter: before, monthsEarlier: 0, later: true, notBought: true, cashNeeded: D };
+      } else r.estimated = true;
+      if (!r.next) r.next = { id: nx.id, name: nx.addr || 'Next asset', monthBefore: before, monthAfter: after, monthsEarlier: before - after, later: after > before, cashNeeded: D };
     }
     return r;
   }
@@ -83,18 +81,40 @@
         p0 = owned ? 0 : pl.purchase[h.id];
       if (!isFinite(p0)) return;
       const month = owned ? Math.max(0, o.month != null && isFinite(+o.month) ? +o.month : 0) : p0 + season,
-        r = cashOutRefi(S, h.id, Object.assign({}, o, { month, _pl: pl })),
+        r = cashOutRefi(S, h.id, Object.assign({}, o, { month, _pl: pl, light: true })),
         v = view(S, h),
         invested = v.invested + (h.finCapex ? 0 : +h.capex || 0),
         row = { id: h.id, name: h.addr || 'Untitled asset', month, ok: !!r.ok, invested, proceeds: r.proceeds, cashLeft: null, coc: -Infinity, cfAfter: r.cfAfter, reason: r.reason || '' };
       if (r.ok) {
         row.cashLeft = Math.max(0, invested - r.proceeds);
         row.coc = row.cashLeft > 0.005 ? ((r.cfAfter * 12) / row.cashLeft) * 100 : Infinity;
-        row.next = r.next;
       }
       rows.push(row);
     });
     rows.sort((x, y) => (x.ok !== y.ok ? (x.ok ? -1 : 1) : x.coc === y.coc ? y.proceeds - x.proceeds : y.coc - x.coc));
     rows.forEach((x, i) => (x.rank = i + 1));
     return rows;
+  }
+  /* APPLY: the record that goes on the asset (h.cashOut), checked, plus what the plan really does with it. PURE: it runs plan() on a COPY with the record set and compares the two plans; the caller writes `cashOut` onto the asset (and removes it again to undo).
+     before / after = the real plan's next purchase month, the asset's loan payment and cash flow in the refinance month, planned net worth at the plan's end and the number of bought assets. Not allowed (ok false, reason): no cash comes out; the loan has mortgage insurance (FHA / VA fees are not modelled after a refinance); the cash is not reinvested (the plan has no place to keep it); already applied. */
+  function applyCashOut(S, id, o) {
+    o = o || {};
+    const h = S.houses.find((x) => x.id === id),
+      r = cashOutRefi(S, id, o);
+    if (!h) return { ok: false, reason: 'No such asset.' };
+    if (r.applied) return r;
+    if (!r.ok) return { ok: false, reason: r.reason || 'No cash comes out.', what: r };
+    if (r.reinvest === false) return { ok: false, reason: 'Switch on "Cash goes to the next down payment": the plan has no other place to keep the cash.', what: r };
+    if ((h.mipAnn || 0) > 0) return { ok: false, reason: 'This loan carries mortgage insurance (FHA). The plan does not model a cash-out refinance of it.', what: r };
+    const pl = plan(S),
+      start = h.status === 'owned' ? 0 : pl.purchase[id],
+      cashOut = { after: r.month - start, ltv: r.ltv, rate: r.rate, term: r.term, costPct: r.costPct };
+    if (!(cashOut.after >= 1)) return { ok: false, reason: 'Refinance at least 1 month after the purchase.', what: r };
+    const C = JSON.parse(JSON.stringify(S));
+    C.houses.find((x) => x.id === id).cashOut = cashOut;
+    const q = plan(C),
+      at = (p, m) => p.assetsAt(m).find((x) => x.id === id) || { cf: NaN, payment: NaN },
+      nxt = r.next ? r.next.id : null,
+      sum = (p) => ({ nextMonth: nxt ? p.purchase[nxt] : null, cf: at(p, r.month).cf, nw: p.series.nw[p.planM], bought: S.houses.filter((x) => isFinite(p.purchase[x.id]) || x.status === 'owned').length });
+    return { ok: true, cashOut, what: r, before: sum(pl), after: sum(q) };
   }
