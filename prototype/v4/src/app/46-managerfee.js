@@ -3,6 +3,10 @@
     const id = h.id,
       biz = (h.type || 'house') === 'business',
       chosen = biz ? h.managerPct : h.mgmtPct;
+    if (chosen != null && !biz && h.mgmtSrc === 'blank') {
+      const sg0 = E.managerFeeSuggest(h);
+      return `<div class="note" data-testid="mf-blank"><p>Manager fee is 0% because you left it blank. Please fill in what you pay your manager (percent of rent)${sg0.pct != null ? `, or use the area average of <b>${r(sg0.pct, 2)}%</b> (${esc(sg0.label)})` : ''}.</p>${sg0.pct != null ? `<button type="button" class="btn" data-mf-accept="${id}" data-testid="mf-accept">Use ${r(sg0.pct, 2)}%</button>` : ''}</div>`;
+    }
     if (chosen != null) {
       return `<p class="note" data-testid="mf-src" data-src="${h.mgmtSrc || 'typed'}">Manager pay: ${r(chosen, 2)}% of ${biz ? 'revenue' : 'rent'} (${h.mgmtSrc === 'area' ? 'area average, accepted by you' : 'set by you'}). <button type="button" class="btn plain" data-mf-reset="${id}" data-testid="mf-reset">Reset to auto</button></p>`;
     }
