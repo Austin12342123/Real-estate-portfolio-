@@ -85,7 +85,7 @@
       out = [];
     U.forEach((u, i) => rects.push({ x: pos[i].x, y: geo.top(u.year), w: geo.boxW, h: geo.rowH }));
     const place = (cls, x, y, txt, tipHtml) => {
-      const w = txt.length * 7 + 18;
+      const w = txt.replace(/<[^>]*>/g, '').length * 7 + 18;
       for (const x0 of [x, x - w - 20, x + 40]) {
         if (x0 < 2 || x0 + w > geo.lim) continue;
         if (rects.some((b) => x0 < b.x + b.w && x0 + w > b.x && y < b.y + b.h && y + 22 > b.y)) continue;
@@ -107,7 +107,7 @@
         for (let yy = l.from; yy <= l.to; yy++)
           if ((yy - l.from) % 5 === 0 || yy === l.to) {
             const cm = r.cfM[yy] || 0;
-            place('c3', lx + 8, yc(yy), (cm < 0 ? '▼ −' : '▲ +') + $k(Math.abs(cm)) + '/mo', tlTip('Cash flow, ' + yy, esc(r.name) + (cm < 0 ? ' loses ' : ' brings in ') + $f(Math.abs(cm)) + ' a month in ' + yy + ', after every cost and the loan payment.'));
+            place('c3', lx + 8, yc(yy), '<span class="' + cfc(cm) + '">' + (cm < 0 ? '▼ −' : '▲ +') + $k(Math.abs(cm)) + '/mo</span>', tlTip('Cash flow, ' + yy, esc(r.name) + (cm < 0 ? ' loses ' : ' brings in ') + $f(Math.abs(cm)) + ' a month in ' + yy + ', after every cost and the loan payment.'));
           }
       } else if (l.k === 0 && !l.off) {
         place('c1', lx + 10, geo.top(l.to) + geo.rowH / 2 - 11, '✔ Paid off ' + l.to, tlTip('Paid off, ' + l.to, esc(r.name) + '’s loan reaches $0 in ' + l.to + '. The loan payment stops and cash flow rises.'));
@@ -263,7 +263,7 @@
     M.years.forEach((Y, i) => {
       const dcf = Y.cfM - (B.years[i] ? B.years[i].cfM : Y.cfM),
         chg = wi && Math.abs(dcf) >= 1;
-      h += `<button class="by${Y.year === TLS.year ? ' sel' : ''}${chg ? ' chg' : ''}" data-tl-year="${Y.year}" data-testid="tl-year" aria-label="${Y.year} details: cash flow ${$s(Y.cfM)} a month, net worth ${$f(Y.nw)}${chg ? ', changed by your what-if ' + Math.round(dcf) + ' a month' : ''}"><b class="num">${chg ? '✎ ' : ''}${Y.year}</b><span class="ycf">${Math.abs(Y.cfM) >= 1e5 ? (Y.cfM < 0 ? '−' : '+') + $k(Math.abs(Y.cfM)) : $s(Y.cfM)}/mo</span><span class="dl">NW ${$k(Y.nw)}</span></button>`;
+      h += `<button class="by${Y.year === TLS.year ? ' sel' : ''}${chg ? ' chg' : ''}" data-tl-year="${Y.year}" data-testid="tl-year" aria-label="${Y.year} details: cash flow ${$s(Y.cfM)} a month, net worth ${$f(Y.nw)}${chg ? ', changed by your what-if ' + Math.round(dcf) + ' a month' : ''}"><b class="num">${chg ? '✎ ' : ''}${Y.year}</b><span class="ycf ${cfc(Y.cfM)}">${Math.abs(Y.cfM) >= 1e5 ? (Y.cfM < 0 ? '−' : '+') + $k(Math.abs(Y.cfM)) : $s(Y.cfM)}/mo</span><span class="dl">NW ${$k(Y.nw)}</span></button>`;
     });
     h += '</div></div></div></div>' + tlPane(M, sel) + '</div></div>';
     return h;
@@ -310,7 +310,7 @@
     const tb = rows.length
       ? `<table class="tlt" data-testid="tl-debt"><thead><tr><th>Asset</th><th>Loan left</th><th>Rate</th><th>Due</th></tr></thead><tbody>${rows.map((q) => `<tr><td>${esc(q.name)}</td><td class="num">${q.paid ? 'Paid off' : $f(q.left)}</td><td class="num">${r1(q.rate)}%</td><td class="num">${q.matYear === null ? '–' : MON[q.matMo] + ' ' + q.matYear}</td></tr>`).join('')}</tbody></table>`
       : '<p class="note">No loans yet.</p>';
-    return `<section class="card tlyr" data-testid="tl-yearpane"><h3>${TLS.year}</h3><div class="tlrow"><span>Cash flow a month</span><b class="num">${$s(Y.cfM)}</b></div><div class="tlrow"><span>Net worth</span><b class="num">${$f(Y.nw)}</b></div><div class="tlrow"><span>Cash in the trust</span><b class="num">${$f(Y.cash)}</b></div><details class="tldebt"><summary class="chip">Debt, end of ${TLS.year}</summary>${tb}</details></section>`;
+    return `<section class="card tlyr" data-testid="tl-yearpane"><h3>${TLS.year}</h3><div class="tlrow"><span>Cash flow a month</span><b class="num ${cfc(Y.cfM)}">${$s(Y.cfM)}</b></div><div class="tlrow"><span>Net worth</span><b class="num">${$f(Y.nw)}</b></div><div class="tlrow"><span>Cash in the trust</span><b class="num">${$f(Y.cash)}</b></div><details class="tldebt"><summary class="chip">Debt, end of ${TLS.year}</summary>${tb}</details></section>`;
   }
   const r1 = (n) => (isFinite(n) ? String(+(+n).toFixed(3)) : '–');
   function tlPane(M, sel) {
@@ -319,9 +319,9 @@
     const hh = H(sel),
       V = PLAN(S).V[sel],
       tr = PLAN(S).trust[sel];
-    const row = (k, v, i) => `<div class="tlrow"><span>${k}${i ? ' ' + infoBtn(i) : ''}</span><b class="num">${v}</b></div>`;
+    const row = (k, v, i, c) => `<div class="tlrow"><span>${k}${i ? ' ' + infoBtn(i) : ''}</span><b class="num${c ? ' ' + c : ''}">${v}</b></div>`;
     const cf = r.cfM[M.show] || 0;
-    let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${r.blocked ? '<div class="warnbox" data-testid="tl-blocked">⚠ The Plan marks this asset Not possible (see Can I buy this? on its page). It is shown here, not dropped.</div>' : ''}${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.held ? ' (held to your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
+    let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${r.blocked ? '<div class="warnbox" data-testid="tl-blocked">⚠ The Plan marks this asset Not possible (see Can I buy this? on its page). It is shown here, not dropped.</div>' : ''}${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.held ? ' (held to your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf), '', cfc(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
     if (!r.owned)
       h += `<details class="tlwi" data-testid="tl-whatif"><summary class="chip">What if? (does not change your portfolio)</summary>${TL_WI.map((w) => tlSlider(r, w)).join('')}<button type="button" class="chip" data-tl-reset data-testid="tl-reset2">Reset what-ifs</button></details>`;
     if (!r.owned) h += tlWhenPicker(r);

@@ -128,20 +128,22 @@
         re = 0,
         bz = 0,
         nb = 0;
+      const liveBiz = [];
       sn.forEach((x) => {
         room += x.room;
         draw += x.draw;
         cf += x.inc - x.sched - x.hi;
         if (x.biz) {
           bz += x.tx;
-          if (x.live) nb++;
+          if (x.live) {
+            nb++;
+            liveBiz.push(x.h);
+          }
         } else re += x.tx;
       });
       const tax = pp ? portTaxAt(S, t, re, bz) : 0,
         gm = pp
-          ? Math.max(0, nb - (pp.operating || 0)) *
-            (pp.gmMonthly || 0) *
-            Math.pow(1 + (pp.inflation || 0) / 100, t / 12)
+          ? bizManagerPay(pp, liveBiz, Math.pow(1 + (pp.inflation || 0) / 100, t / 12))
           : 0;
       return {
         n: sn.length,
@@ -767,6 +769,7 @@
           hi = (a.heloc * hel) / 1200,
           sched = a.live ? PAY[h.id][t] + mipNow(h, a) : 0;
         sn.push({
+          h,
           inc: v.noi * a.gfi,
           sched,
           hi,

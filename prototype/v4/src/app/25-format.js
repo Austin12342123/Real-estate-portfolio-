@@ -29,6 +29,8 @@
           ? (n < 0 ? '−' : '') + '$' + (a / 1e6).toFixed(2) + 'M'
           : $f(n);
   };
+  /* A8: the class for ANY cash flow figure: red (bad) when it is negative or its verdict failed, amber (warn) when its verdict is tight, green (ok) when it is positive; exactly zero stays plain */
+  const cfc = (n, vd) => (n < -0.5 || vd === 'bad' ? 'bad' : vd === 'warn' ? 'warn' : Math.abs(n) < 0.5 ? '' : 'ok');
   const $cs = (n) => (n < -0.5 ? '−' : '+') + $c(Math.abs(n));
   /* ONE rounded source for a sale: every line is whole dollars, net proceeds is the rounded proceeds, the loan payoff and the cash put in are the remainders, so the card, the note and the proceeds field agree to the dollar and the card adds up exactly */
   const saleParts = (ex) => {

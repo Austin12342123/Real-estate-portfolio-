@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"40ca8deb"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"cbf1af1e"}/*ENDSTAMP*/
 /* Manrope (SIL OFL 1.1, fonts/OFL.txt), latin subset, bundled offline */
 @font-face{font-family:Manrope;font-style:normal;font-weight:400;font-display:swap;src:local("Manrope Regular"),url(fonts/manrope-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Manrope;font-style:normal;font-weight:500;font-display:swap;src:local("Manrope Medium"),url(fonts/manrope-latin-500-normal.woff2) format("woff2")}
@@ -12,7 +12,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 var(--sans);font-variant-numeric:tabular-nums}
-#app{max-width:430px;margin:0 auto;min-height:100vh;padding-block:8px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-x:hidden}
+#app{max-width:430px;margin:0 auto;min-height:100vh;padding-block:8px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-x:hidden;overflow-x:clip}
 h1{font-size:28px;margin:6px 0 10px;display:flex;justify-content:space-between;align-items:center}
 button{font:inherit;cursor:pointer}
 .ic{background:none;border:0;font-size:24px;color:var(--acc);min-width:44px;min-height:44px}
@@ -435,7 +435,7 @@ details[data-testid=model-notes][open]{padding-bottom:10px!important}
 .bk h4{margin:0 0 6px;font-size:var(--fm)}.bk h4 small{font-weight:500;color:var(--mut);font-size:13px;margin-left:4px}
 .bkr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;font-size:var(--fm);border-bottom:1px solid var(--line)}
 .bkr span{min-width:0}.bkr small{color:var(--mut);font-size:13px}.bkr b{font-variant-numeric:tabular-nums;white-space:nowrap}
-.bkr.tot{font-weight:700;border-bottom:2px solid var(--line)}.bkr.fin b{color:var(--ok)}
+.bkr.tot{font-weight:700;border-bottom:2px solid var(--line)}
 /* the revenue box takes long typed text ("1,200,000/yr"): while you type in it, the $ and /mo labels step aside so the text fits */
 .iw:focus-within input[data-per] ~ em, .iw:has(input[data-per]:focus) > em { display: none; }
 
@@ -743,15 +743,12 @@ button,.row,.seg button,.chip,.info{touch-action:manipulation}
 }
 @media(min-width:600px){
 }
-/* tablet nav: the three page tabs float at the bottom edge, where the thumbs rest (touch only; a mouse keeps them at the top) */
+/* tablet nav (D2): the three page tabs stay in the layout, at the top, where they scroll with the page and cover nothing (they used to float over the content); in landscape they sit over the left column */
 @media(min-width:600px) and (pointer:coarse){
-  #app{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
-  .pagetabs{position:fixed;left:50%;bottom:calc(var(--gm) + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(480px,calc(100% - var(--gpage) - var(--gpage)));margin:0;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:var(--rp);box-shadow:var(--shd);padding:var(--gxs)}
   .pagetabs button{border-radius:var(--rp);min-height:48px;font-size:var(--fs)}
-  .toast{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 }
 @media(min-width:900px) and (pointer:coarse){
-  .pagetabs{left:calc(max(0px,(100% - 1280px) / 2) + var(--gpage));transform:none;width:min(380px,calc(42% - var(--gxl)))}
+  .pagetabs{width:min(380px,calc(42% - var(--gxl)))}
 }
 /* tablet text: nothing below 12px, and the small grey lines under figures and rows are 14px (a tablet is read at arm's length) */
 @media(min-width:600px) and (pointer:coarse){

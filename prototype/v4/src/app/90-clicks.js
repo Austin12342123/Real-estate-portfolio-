@@ -201,8 +201,20 @@
       const hh = H(routeOf().slice(2));
       if (hh) {
         hh.exit = ex.dataset.exit;
+        if (hh.exit !== 'hold') UI.coll.exit = false; /* D4: the section with the month and the details opens */
         save();
         render();
+        tlToast(
+          hh.exit === 'sell'
+            ? 'Sell chosen: set the month and the selling costs in Value-add & exit below.'
+            : hh.exit === 'merge'
+              ? 'Merge chosen: pick what it joins and the month in Value-add & exit below.'
+              : 'Hold chosen: this asset stays in your plan.',
+        );
+        if (hh.exit !== 'hold') {
+          const sx = document.querySelector('[data-testid=exit-section]');
+          if (sx) sx.scrollIntoView({ block: 'nearest' });
+        }
       }
       return;
     }
@@ -370,6 +382,39 @@
         save();
         render();
       }
+      return;
+    }
+    const mfa = t.closest('[data-mf-accept],[data-mf-usebiz],[data-mf-dismiss],[data-mf-reset],[data-mf-acceptall]');
+    if (mfa) {
+      const d = mfa.dataset,
+        use = (h) => {
+          const sg = E.managerFeeSuggest(h);
+          if (sg.pct != null && (h.type || 'house') !== 'business') {
+            h.mgmtPct = sg.pct;
+            h.mgmtSrc = 'area';
+          }
+        };
+      if (d.mfUsebiz) {
+        const hb = H(d.mfUsebiz);
+        if (hb && isFinite(+d.pct)) {
+          hb.managerPct = Math.min(100, Math.max(0, +d.pct));
+          hb.mgmtSrc = 'typed';
+        }
+      } else if (d.mfAcceptall) E.managerFeePrompts(S).forEach((x) => use(H(x.id)));
+      else {
+        const hm = H(d.mfAccept || d.mfDismiss || d.mfReset);
+        if (hm && d.mfAccept) use(hm);
+        else if (hm && d.mfDismiss) hm.mgmtDismissed = true;
+        else if (hm && d.mfReset) {
+          hm.mgmtPct = null;
+          hm.managerPct = null;
+          hm.mgmtSrc = null;
+          hm.mgmtDismissed = false;
+          use(hm); /* auto = the area average when one exists (else the Assumptions rate / flat pay) */
+        }
+      }
+      save();
+      render();
       return;
     }
     const jsa = t.closest('[data-jobsaved-auto]');
@@ -559,6 +604,16 @@
             String(tp === 'business' ? Math.round((AF.rent * 100) / Math.max(1, E.marginOf(h))) : AF.rent),
           );
         if (AF.job !== undefined && !own) h.jobPay = Math.max(0, +AF.job || 0);
+        if (AF.mgr !== undefined) {
+          h[tp === 'business' ? 'managerPct' : 'mgmtPct'] = Math.min(tp === 'business' ? 100 : 30, AF.mgr);
+          h.mgmtSrc = 'typed';
+        } else {
+          if (tp !== 'business' && h.mgmtPct == null) {
+            h.mgmtPct = 0;
+            h.mgmtSrc = 'blank';
+          }
+        } /* MF1: left blank = 0% (never a guess), flagged 'blank' so the asset page asks the user to fill it in; an example or building default that carries its own fee keeps it; a business has none, so its card asks */
+        mfRearm();
         UI.addF = {};
         UI.addMore = false;
         UI.addLoanOpen = false;
@@ -636,11 +691,6 @@
     if (t.dataset.hidelegend !== undefined) {
       UI.hideLegend = true;
       save();
-      render();
-      return;
-    }
-    if (t.dataset.togglepaste !== undefined) {
-      UI.paste = !UI.paste;
       render();
       return;
     }
@@ -812,6 +862,7 @@
       if (PAGES.indexOf(bk.openOn) >= 0) UI.openOn = bk.openOn;
       page = UI.openOn;
       pendingImport = null;
+      bkText = ''; /* the pasted text was used: do not leave the old backup in the box (a failed read still keeps it, D4) */
       notice = '';
       save();
       goto('');
@@ -890,6 +941,8 @@
         save();
         if (routeOf().startsWith('h/')) {
           selId = null;
+          keepScrollY = window.scrollY; /* D3: the copy is the same page: same scroll position, sections stay open */
+          window.__dc1Route = 'h/' + c.id + '|' + UI.view;
           goto('h/' + c.id);
         } else {
           selId = c.id;
