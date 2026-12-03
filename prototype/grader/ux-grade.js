@@ -1228,6 +1228,8 @@ exports.run = async function run(X) {
     } finally { await c2.close(); }
     return P; });
 
+  await require('./uifeel-checks.js').run({ jcheck, Parts, mkCtx, mkPage, base, E, DATA_V, KEY, BOOT, withV, clone }); /* group D: how the app feels (tooltips, Saved banner, tabs, scroll, example plan, Merge / Sell, import, multi-unit labels) */
+
   await ctx.close();
   const earned = checks.reduce((a, c) => a + c.earned, 0), max = checks.reduce((a, c) => a + c.points, 0);
   return { earned: Math.round(earned / max * 10000) / 100, max: 100, checks: checks.map((c) => Object.assign({}, c, { points: Math.round(c.points / max * 10000) / 100, earned: Math.round(c.earned / max * 10000) / 100 })) };
