@@ -4,6 +4,7 @@
    Touch gestures are sent as real touch events through the Chrome DevTools protocol (Input.dispatchTouchEvent); the long-press drag is also tried with the mouse. Never modifies the app. */
 const path = require('path');
 const BOOT = require('./boot.js');
+const ADDFILL = require('./addfill.js'); /* B3: Add needs typed Address, Price and Rent */
 
 exports.run = async function run(X) {
   const { E, Parts, mkS, DATA_V, KEY, money, mkCtx, mkPage, base, collect } = X;
@@ -173,7 +174,7 @@ exports.run = async function run(X) {
     await page.reload(); await page.waitForSelector('[data-testid=cat-header-house]'); P.t((await page.locator('[data-catbody=house]').count()) === 0, 'after reload every section is collapsed (open/closed state is not remembered; DC1)', 0.8);
     await openCat('house'); await openCat('commercial'); await page.waitForTimeout(40);
     await clickAdd('[data-testid=add-commercial]'); await page.waitForTimeout(80); P.t((await hash()) === '#add' && (await page.locator('[data-addtype=commercial].on').count()) === 1, 'the Add button in Commercial opens Add with Commercial preselected', 0.7);
-    await page.click('[data-testid=confirm-add]'); await page.waitForTimeout(100); const nid = (await hash()).replace('#house-', ''); await page.evaluate(() => { location.hash = '#'; }); await page.waitForTimeout(100);
+    await ADDFILL.click(page); await page.waitForTimeout(100); const nid = (await hash()).replace('#house-', ''); await page.evaluate(() => { location.hash = '#'; }); await page.waitForTimeout(100);
     const ct = (await page.locator('[data-testid=cat-count-commercial]').textContent()).trim(); P.t(ct === String(vis('commercial').length + 1), 'a newly added asset is counted in its category strip', 1.5, ct);
     /* empty portfolio */
     await load(mk([]), null); const t = await page.evaluate(() => document.getElementById('app').innerText);

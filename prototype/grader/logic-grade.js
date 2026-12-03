@@ -684,7 +684,7 @@ chk('L11', 'L11.7', 'Warnings fire exactly when the rule is broken: over thousan
   for (let i = 0; i < 4000; i++) { const x = pickk(EX), sh = E.exampleShipped(x.id); let d = {}; const k = 1 + Math.floor(rr() * 4);
     for (let j = 0; j < k; j++) { const f = pickk(FIELDSOF[x.cat].concat(['loanId'])); let v; if (f === 'loanId') { const ls = x.cat === 'multi' ? E.MFLOANS : E.LOANS.filter((l) => l.types.includes(x.type)); v = pickk(ls).id; } else if (f === 'units') v = pickk([2, 3, 4, 5, 8, 20, 30, 50, 120, 500]); else { const [lo, hi] = RULE[f]; const cur = E.exVal(E.exEff(sh, d), f); v = rr() < 0.5 ? cur * (0.3 + rr() * 2.2) : Math.min(hi, lo + rr() * (f === 'price' ? 2e7 : f === 'rent' || f === 'revenue' ? 2e5 : f === 'margin' || f === 'dp' || f === 'nnn' ? 100 : f === 'growth' ? 20 : f === 'sellCost' ? 15 : 5e5)); v = Math.min(hi, Math.max(lo, v)); } const r = E.exDraftSet(sh, d, f, v); if (r.ok) d = r.draft; }
     const ex = E.exEff(sh, d), m = E.exampleMetrics(S0, ex), got = E.exWarnings(S0, ex, m).map((w) => w.id).sort().join(), h = m.h, lo = E.loanById(ex.loanId), want = [];
-    if (m.cf < 0) want.push('cf'); const pay = E.payment(h) + E.mipMonthly(h); if (pay > 0.5 && E.minDscrOf(ex.loanId) > 0 && E.noiOf(S0, h) / pay < E.minDscrOf(ex.loanId)) want.push('dscr');
+    if (m.cf < 0) want.push('cf'); const pay = E.payment(h) + E.mipMonthly(h); const dmin = h.ownerOcc ? 0 : E.minDscrOf(ex.loanId), dsr = h.type === 'house' ? (h.rent - E.liveRentOf(h)) / (pay + h.tax + h.ins + h.hoa) : E.noiOf(S0, h) / pay; if (pay > 0.5 && dmin > 0 && dsr < dmin) want.push('dscr'); /* A3: one DSCR (home: rent / full payment; no test on a loan you live in); was E.noiOf / pay < minDscrOf */
     if (x.cat === 'multi' && !E.mfFit(lo, E.unitsOf(h), !!x.pack).ok) want.push('elig'); if (ex.loanId === 'sba7a' && E.loan(h) > 5e6) want.push('sba');
     if (x.multRange) { const mu = h.rent > 0 ? h.price / (h.rent * 12) : 0; if (mu < x.multRange[0] || mu > x.multRange[1]) want.push('mult'); }
     if (x.capBand) { const cp = E.noiOf(S0, h) * 12 / h.price * 100; if (cp < x.capBand[0] || cp > x.capBand[1]) want.push('cap'); } if (x.arvRule && h.price > h.arv * x.arvRule / 100 - h.capex) want.push('rule');
@@ -913,8 +913,13 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
     return { pass: !bad.length, detail: bad.join('; ') }; });
 }
 
+/* ---------------- L4.B / L12.B / L7.B: lender rules, part B of Austin's in-app bug report (grader/logic/lender.js) ---------------- */
+{ const LR = require('./logic/lender.js').checks(E); Object.keys(LR).forEach((id) => chk(id.split('.')[0], id, LR[id].name, 1, LR[id].fn)); }
+
 /* ---------------- L9.J: your job money in the trust, per home (grader/logic/jobmoney.js) ---------------- */
 { const JM = require('./logic/jobmoney.js').checks(E); Object.keys(JM).forEach((id) => chk('L9', id, JM[id].name, 1, JM[id].fn)); }
+/* ---------------- L10.C: consistency and validation (bug report part 2, group C + B3; grader/logic/consistency.js) ---------------- */
+{ const CC = require('./logic/consistency.js').checks(E); Object.keys(CC).forEach((id) => chk('L10', id, CC[id].name, 1, CC[id].fn)); }
 
 /* ---------------- score ---------------- */
 const score = {}; let total = 0;

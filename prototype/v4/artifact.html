@@ -30,12 +30,12 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"af0bddd8"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"53e28d55"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 var(--sans);font-variant-numeric:tabular-nums}
-#app{max-width:430px;margin:0 auto;min-height:100vh;padding-block:8px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-x:hidden}
+#app{max-width:430px;margin:0 auto;min-height:100vh;padding-block:8px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-x:hidden;overflow-x:clip}
 h1{font-size:28px;margin:6px 0 10px;display:flex;justify-content:space-between;align-items:center}
 button{font:inherit;cursor:pointer}
 .ic{background:none;border:0;font-size:24px;color:var(--acc);min-width:44px;min-height:44px}
@@ -766,15 +766,12 @@ button,.row,.seg button,.chip,.info{touch-action:manipulation}
 }
 @media(min-width:600px){
 }
-/* tablet nav: the three page tabs float at the bottom edge, where the thumbs rest (touch only; a mouse keeps them at the top) */
+/* tablet nav (D2): the three page tabs stay in the layout, at the top, where they scroll with the page and cover nothing (they used to float over the content); in landscape they sit over the left column */
 @media(min-width:600px) and (pointer:coarse){
-  #app{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
-  .pagetabs{position:fixed;left:50%;bottom:calc(var(--gm) + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(480px,calc(100% - var(--gpage) - var(--gpage)));margin:0;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:var(--rp);box-shadow:var(--shd);padding:var(--gxs)}
   .pagetabs button{border-radius:var(--rp);min-height:48px;font-size:var(--fs)}
-  .toast{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 }
 @media(min-width:900px) and (pointer:coarse){
-  .pagetabs{left:calc(max(0px,(100% - 1280px) / 2) + var(--gpage));transform:none;width:min(380px,calc(42% - var(--gxl)))}
+  .pagetabs{width:min(380px,calc(42% - var(--gxl)))}
 }
 /* tablet text: nothing below 12px, and the small grey lines under figures and rows are 14px (a tablet is read at arm's length) */
 @media(min-width:600px) and (pointer:coarse){
@@ -921,7 +918,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'af0bddd8'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'53e28d55'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -1506,6 +1503,92 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
   };
   const mfLoans = (units, pack) => MFLOANS.map((l) => Object.assign({ loan: l }, mfFit(l, units, pack)));
   const mfFirst = (units, pack) => (mfLoans(units, pack).find((x) => x.ok) || { loan: MFLOANS[0] }).loan.id;
+  /* A7: default property tax and insurance from the state and the price.
+     SOURCES (fetched 2026-12-03):
+       taxPct = effective property tax rate on owner-occupied housing, percent of home value per year, all 50 states + DC. Tax Foundation, "Facts & Figures 2026: How Does Your State Compare?", Table 33 "Property Taxes Paid as a Percentage of Owner-Occupied Housing Value, Calendar Year 2024" (US Census Bureau, American Community Survey; Tax Foundation calculations; US 0.90 percent).
+         https://taxfoundation.org/wp-content/uploads/2026/05/TaxFoundation_FactsFigures26-5-28.pdf
+       insYear = average annual homeowners insurance premium for $300,000 of dwelling coverage (STATE_REF_PRICE), excluding flood. Bankrate, "National Average Cost of Home Insurance in the United States is $2,470" (True Cost of Home Insurance report, Quadrant Information Services data, 2025-08-25), the ten states that release publishes:
+         https://www.bankrate.com/press-releases/national-average-cost-of-home-insurance-in-the-united-states-is-2470/
+         Bankrate's full 50-state table is rendered by script and could not be read here, and the NAIC site is not reachable from this environment, so every other state is null: null = no published figure was read, the flat default ($110 a month) stays. Do not fill a null from memory; add the figure with its source.
+     Entry: { taxPct, insYear } (insYear null = keep the flat insurance default). stateDefaults() returns null for a state with no entry. */
+  const STATE_DEFAULTS = {
+    AK: { taxPct: 0.94, insYear: 942 },
+    AL: { taxPct: 0.37, insYear: null },
+    AR: { taxPct: 0.56, insYear: null },
+    AZ: { taxPct: 0.48, insYear: null },
+    CA: { taxPct: 0.7, insYear: null },
+    CO: { taxPct: 0.5, insYear: null },
+    CT: { taxPct: 1.54, insYear: null },
+    DC: { taxPct: 0.6, insYear: null },
+    DE: { taxPct: 0.54, insYear: 964 },
+    FL: { taxPct: 0.78, insYear: 5735 },
+    GA: { taxPct: 0.79, insYear: null },
+    HI: { taxPct: 0.29, insYear: null },
+    IA: { taxPct: 1.33, insYear: null },
+    ID: { taxPct: 0.5, insYear: null },
+    IL: { taxPct: 1.88, insYear: null },
+    IN: { taxPct: 0.76, insYear: null },
+    KS: { taxPct: 1.21, insYear: null },
+    KY: { taxPct: 0.74, insYear: null },
+    LA: { taxPct: 0.55, insYear: 6274 },
+    MA: { taxPct: 1.0, insYear: null },
+    MD: { taxPct: 0.92, insYear: null },
+    ME: { taxPct: 0.98, insYear: null },
+    MI: { taxPct: 1.19, insYear: null },
+    MN: { taxPct: 1.0, insYear: null },
+    MO: { taxPct: 0.89, insYear: null },
+    MS: { taxPct: 0.58, insYear: 3468 },
+    MT: { taxPct: 0.61, insYear: null },
+    NC: { taxPct: 0.66, insYear: null },
+    ND: { taxPct: 0.92, insYear: null },
+    NE: { taxPct: 1.44, insYear: 6425 },
+    NH: { taxPct: 1.5, insYear: 1036 },
+    NJ: { taxPct: 1.88, insYear: 1206 },
+    NM: { taxPct: 0.63, insYear: null },
+    NV: { taxPct: 0.5, insYear: null },
+    NY: { taxPct: 1.3, insYear: null },
+    OH: { taxPct: 1.36, insYear: null },
+    OK: { taxPct: 0.79, insYear: 4623 },
+    OR: { taxPct: 0.81, insYear: null },
+    PA: { taxPct: 1.26, insYear: null },
+    RI: { taxPct: 1.12, insYear: null },
+    SC: { taxPct: 0.49, insYear: null },
+    SD: { taxPct: 1.0, insYear: null },
+    TN: { taxPct: 0.52, insYear: null },
+    TX: { taxPct: 1.4, insYear: null },
+    UT: { taxPct: 0.48, insYear: null },
+    VA: { taxPct: 0.78, insYear: null },
+    VT: { taxPct: 1.51, insYear: 834 },
+    WA: { taxPct: 0.75, insYear: null },
+    WI: { taxPct: 1.32, insYear: null },
+    WV: { taxPct: 0.51, insYear: null },
+    WY: { taxPct: 0.53, insYear: null },
+  };
+  const STATE_REF_PRICE = 300000; /* the home value the average premium is quoted for; the premium is scaled by price / this, within 0.5x to 3x */
+  const STATE_NAMES = {
+    AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
+  };
+  /* monthly { tax, ins } for a home in a state at a price, or null when the table has no entry (then nothing changes) */
+  function stateDefaults(state, price) {
+    const d = STATE_DEFAULTS[String(state || '').toUpperCase()];
+    if (!d || !(+price > 0)) return null;
+    return {
+      tax: Math.round(((+price * d.taxPct) / 100 / 12) / 5) * 5,
+      ins:
+        d.insYear == null
+          ? null
+          : Math.round(((d.insYear / 12) * Math.min(3, Math.max(0.5, +price / STATE_REF_PRICE))) / 5) * 5,
+    };
+  }
+  /* put the state's tax and insurance on a home. Only the parts still on 'auto' (taxAuto / insAuto, set when the state is picked) follow the state and the price; a typed tax or insurance is never overwritten. */
+  function applyStateDefaults(h) {
+    if ((h.type || 'house') !== 'house') return h;
+    const d = stateDefaults(h.state, h.price);
+    if (!d) return h;
+    if (h.taxAuto) h.tax = d.tax;
+    if (h.insAuto && d.ins !== null) h.ins = d.ins; /* no published premium for the state: the flat default stays */
+    return h;
+  }
   /* typical starting numbers by size (the research brief, typical not a quote): price, rent, tax and insurance per unit, management %, repairs %, reserve per unit per year, other owner-paid costs per month (utilities, payroll).
      Packs: single houses bought together (10% management, older houses so 1.2% repairs). 5-19 units: 8%. 20-49: 6% plus a part-time maintenance tech. 50+: 5% plus an on-site manager. All editable. */
   function mfDefaults(units, pack) {
@@ -1588,6 +1671,10 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
     const lo = loanById(id);
     if (!lo) {
       h.loanId = 'custom';
+      h.mipUp = 0; /* A3: a custom loan has no mortgage insurance and is not an owner-occupied program */
+      h.mipAnn = 0;
+      h.ownerOcc = false;
+      h.liveUnits = 0;
       return h;
     }
     const wasAuto =
@@ -1609,6 +1696,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
     h.mipUp = lo.upfrontMip || 0;
     h.mipAnn = lo.annualMip || 0;
     h.ownerOcc = !!lo.ownerOcc;
+    h.liveUnits = lo.ownerOcc && h.kind === 'multi' ? null : 0; /* A4: picking a loan you live in does NOT guess: null = the user is asked how many units they live in (nothing is left out until they answer) */
     if (wasAuto) {
       h.arv = autoArv(h);
       h.arvAuto = true;
@@ -1661,6 +1749,10 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
         mipUp: 0,
         mipAnn: 0,
         ownerOcc: false,
+        liveUnits: null,
+        state: '',
+        taxAuto: false,
+        insAuto: false,
         kind: 'single',
         units: 1,
         pack: false,
@@ -1680,6 +1772,12 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
       loanId || (o && o.kind === 'multi' ? mfFirst(+o.units || 2, !!o.pack) : loansFor(type)[0].id),
     );
     Object.assign(h, o || {});
+    if (h.ownerOcc && h.kind === 'multi' && !(o && o.liveUnits !== undefined)) h.liveUnits = null; /* A4: asked, never guessed */
+    if (type === 'house' && h.state && !(o && (o.tax !== undefined || o.ins !== undefined))) {
+      h.taxAuto = true;
+      h.insAuto = true;
+      applyStateDefaults(h); /* A7: a home made with a state starts from that state's tax and insurance (when the table has it) */
+    }
     if (type === 'business' && o && o.rent !== undefined) {
       if (o.revenue === undefined) h.revenue = null;
       if (o.margin === undefined) h.margin = null;
@@ -1776,6 +1874,14 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
     return t ? downAmt(t) + (t.price * clPct(S, t)) / 100 : 0;
   };
   /* operating income per month (rent or owner profit minus operating costs), before any loan payment */
+  /* A4: the rent of the unit(s) the owner lives in is not income. h.liveUnits = how many units you live in (null or 0 = none counted, never guessed; the FHA / owner-occupied multi-family options set 1 when they are picked); that share of the rent (units you live in / units) is left out of every income figure. */
+  const liveUnitsOf = (h) =>
+    h && h.ownerOcc && (h.type || 'house') === 'house' && h.kind === 'multi'
+      ? Math.max(0, Math.min(Math.round(+h.liveUnits || 0), Math.max(2, Math.round(+h.units || 2)) ))
+      : 0;
+  const liveRentOf = (h) =>
+    liveUnitsOf(h) > 0 ? ((+h.rent || 0) * liveUnitsOf(h)) / Math.max(2, Math.round(+h.units || 2)) : 0;
+  const rentIn = (h) => (+h.rent || 0) - liveRentOf(h); /* the rent that counts as income */
   const reimbOf = (h) =>
     (h.type || 'house') === 'business'
       ? 0
@@ -1795,14 +1901,14 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
     (h.type || 'house') === 'business'
       ? 0
       : (mgmtOf(S, h) / 100) *
-        (h.rent + reimbOf(h)) *
+        (rentIn(h) + reimbOf(h)) *
         (1 - S.g.vac / 100); /* the property manager per month in dollars */
   const maintOf = (S, h) =>
     isMulti(h) && h.maintPct != null && h.maintPct !== '' && isFinite(+h.maintPct) ? +h.maintPct : S.g.maint;
   const noiOf = (S, h) => {
     const g = S.g;
     if ((h.type || 'house') === 'business') return h.rent;
-    const egi = (h.rent + reimbOf(h)) * (1 - g.vac / 100);
+    const egi = (rentIn(h) + reimbOf(h)) * (1 - g.vac / 100);
     return (
       egi -
       (h.tax +
@@ -1818,8 +1924,8 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
   function mfInfo(S, h) {
     const g = S.g,
       n = unitsOf(h),
-      egi = (h.rent + reimbOf(h)) * (1 - g.vac / 100),
-      gross = h.rent + reimbOf(h);
+      egi = (rentIn(h) + reimbOf(h)) * (1 - g.vac / 100),
+      gross = rentIn(h) + reimbOf(h);
     const L = {
       vac: gross - egi,
       tax: h.tax,
@@ -1987,7 +2093,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
       egi = h.rent;
       escrow = 0;
     } else {
-      egi = (h.rent + reimb) * (1 - g.vac / 100);
+      egi = (rentIn(h) + reimb) * (1 - g.vac / 100);
       escrow = h.tax + h.ins + h.hoa;
     }
     const pth = loanPath(S, h, X),
@@ -2970,7 +3076,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
           hi = (a.heloc * hel) / 1200,
           sched = a.live ? PAY[h.id][t] + mipNow(h, a) : 0,
           ex = a.live ? v.X : 0,
-          rentG = h.rent * a.gfi,
+          rentG = rentIn(h) * a.gfi,
           reimbG = v.reimb * a.gfi;
         const intr = (a.live ? a.B * RAT[h.id][t] : 0) + hi,
           dep = depCum(S, h, a.depAge + 1) - depCum(S, h, a.depAge),
@@ -3963,10 +4069,40 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
     return '$' + (a >= 1e6 ? String(+(a / 1e6).toFixed(2)) + 'M' : Math.round(a).toLocaleString('en-US'));
   };
   const sgn = (n) => (n < -0.5 ? '−' : '') + fm(n);
+  /* A3: ONE minimum DSCR per loan (a custom loan with no program uses FEAS.dscrDefault 1.25). A4: a loan you live in (FHA, VA, owner-occupied conventional) has no DSCR test at all (min 0). */
+  const isFhaLoan = (id) => id === 'fha' || id === 'k203' || id === 'mfFha' || id === 'mfK203';
   const dscrMinOf = (h) => {
+    if (h && h.ownerOcc) return 0;
     const l = loanById(h.loanId);
     return l || MINDSCR[h.loanId] != null ? minDscrOf(h.loanId) : FEAS.dscrDefault;
   };
+  /* A3: ONE DSCR for every screen. Basis 'lender' (the default, S.g.dscrBasis): for a home or building, what a DSCR lender uses = gross monthly rent / the full payment (loan principal + interest + mortgage insurance + tax + insurance + HOA). Commercial and business assets, and basis 'noi', use income after costs / loan payment (P&I + mortgage insurance). Returns the value, the two parts, the minimum, whether it is tested, the basis and a one-line explanation. */
+  const dscrBasisOf = (S) => (S && S.g && S.g.dscrBasis === 'noi' ? 'noi' : 'lender');
+  function dscrOf(S, h) {
+    const type = h.type || 'house',
+      pay = payment(h) + mipMonthly(h),
+      lender = dscrBasisOf(S) === 'lender' && type === 'house',
+      carry = (+h.tax || 0) + (+h.ins || 0) + (+h.hoa || 0),
+      num = lender ? rentIn(h) + reimbOf(h) : noiOf(S, h),
+      den = lender ? pay + carry : pay,
+      has = pay > 0.5,
+      min = dscrMinOf(h);
+    const value = has ? num / den : null;
+    return {
+      value,
+      num,
+      den,
+      pay,
+      min,
+      tested: has && min > 0,
+      basis: lender ? 'lender' : 'noi',
+      line: !has
+        ? 'No loan payment, so no DSCR.'
+        : lender
+          ? 'DSCR ' + value.toFixed(2) + ' = rent ' + fm(num) + ' / full payment ' + fm(den) + ' (loan ' + fm(payment(h)) + (mipMonthly(h) > 0.5 ? ' + mortgage insurance ' + fm(mipMonthly(h)) : '') + ' + tax, insurance, HOA ' + fm(carry) + ').'
+          : 'DSCR ' + value.toFixed(2) + ' = income after costs ' + fm(num) + ' / loan payment ' + fm(den) + '.',
+    };
+  }
   const mkC = (id, label, status, measured, limit, how, o) =>
     Object.assign(
       { id, label, status, measured, limit, how, hard: false, kind: '', text: '', short: '' },
@@ -4099,11 +4235,25 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
       );
     else add(mkC('funding', 'Cash to close', 'ok', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1));
     /* 2) lender tests */
-    const dmin = dscrMinOf(h),
+    const ds = dscrOf(S, h),
+      dmin = ds.min,
       hasLoan = L > 0.5 && pay > 0.5,
-      dscr = hasLoan ? noi / pay : Infinity;
+      dscr = hasLoan && ds.value !== null ? ds.value : Infinity;
     if (!hasLoan)
       add(mkC('dscr', 'Loan DSCR', 'ok', 'no loan', '', 'No loan on this asset, so no lender test.'));
+    else if (!ds.tested)
+      add(
+        mkC(
+          'dscr',
+          'Loan DSCR',
+          'ok',
+          dscr.toFixed(2),
+          h.ownerOcc ? 'not tested' : 'none',
+          (h.ownerOcc
+            ? 'You live here, so the lender qualifies you on your own income (debt-to-income), not on this asset\'s DSCR. '
+            : 'This loan has no DSCR minimum. ') + ds.line,
+        ),
+      );
     else
       add(
         mkC(
@@ -4112,27 +4262,19 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
           dscr < dmin - FEAS.dscrNear ? 'fail' : dscr < dmin + FEAS.dscrNear ? 'caution' : 'ok',
           dscr.toFixed(2),
           'min ' + dmin,
-          'income ' +
-            fm(noi) +
-            '/mo / loan payment ' +
-            fm(pay) +
-            '/mo = ' +
-            dscr.toFixed(2) +
-            ' vs the ' +
-            dmin +
-            ' this loan wants',
+          ds.line + ' The ' + dmin + ' is what this loan wants.',
           {
             hard: dscr < dmin - FEAS.dscrNear,
             kind: 'nolender',
             text:
-              (dscr < dmin - FEAS.dscrNear ? 'Not possible: ' : '') +
+              (dscr < dmin - FEAS.dscrNear ? 'Lender rule: ' : '') +
               "the loan's DSCR is " +
               dscr.toFixed(2) +
               (dscr < dmin ? ', under the ' : ', close to the ') +
               dmin +
               ' the lender wants',
             short:
-              (dscr < dmin - FEAS.dscrNear ? 'Not possible - ' : 'Tight - ') +
+              (dscr < dmin - FEAS.dscrNear ? 'Lender rule - ' : 'Tight - ') +
               'DSCR ' +
               dscr.toFixed(2) +
               ' vs ' +
@@ -4177,15 +4319,54 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
             hard: ltv > ltvMax + 0.01,
             kind: 'nolender',
             text:
-              'Not possible: the loan is ' +
+              'Lender rule: the loan is ' +
               ltv.toFixed(1) +
               '% of the price, over the ' +
               ltvMax +
               '% this loan lends',
-            short: 'Not possible - LTV ' + ltv.toFixed(1) + '% over ' + ltvMax + '%',
+            short: 'Lender rule - LTV ' + ltv.toFixed(1) + '% over ' + ltvMax + '%',
           },
         ),
       );
+    if (h.ownerOcc && isMulti(h) && (h.liveUnits === null || h.liveUnits === undefined))
+      add(
+        mkC('live-units', 'Units you live in', 'caution', 'not set', 'tell us', 'An owner-occupied loan needs to know how many units you live in; the rent of those units is not income. Nothing is left out until you say.', {
+          kind: '',
+          text: 'Say how many units you live in: their rent is left out of income',
+          short: 'Tight - say how many units you live in',
+        }),
+      );
+    /* A4: FHA is for ONE home you live in at a time (HUD 4000.1: a borrower may generally hold only one FHA-insured owner-occupied loan). A warning, never a block. */
+    if (isFhaLoan(h.loanId)) {
+      const span = (q) => {
+          const st = q.status === 'owned' ? 0 : pl.purchase[q.id];
+          return isFinite(st) ? [st, q.exit === 'sell' && +q.exitMonth > 0 ? st + Math.round(+q.exitMonth) : Infinity] : null;
+        },
+        me = span(h),
+        other = me
+          ? S.houses.filter((q) => {
+              if (q.id === h.id || !isFhaLoan(q.loanId)) return false;
+              const o = span(q);
+              return o && o[0] < me[1] && me[0] < o[1];
+            })
+          : [];
+      if (other.length)
+        add(
+          mkC(
+            'fha-one',
+            'One FHA loan at a time',
+            'caution',
+            other.length + 1 + ' at once',
+            'one',
+            'FHA lends for one home you live in at a time; you would hold ' + (other.length + 1) + ' FHA loans together (' + other.map((q) => q.addr || 'another asset').join(', ') + ').',
+            {
+              kind: 'nolender',
+              text: 'Warning: FHA allows one owner-occupied loan at a time and you would hold ' + (other.length + 1) + ' together',
+              short: 'Tight - more than one FHA loan at once',
+            },
+          ),
+        );
+    }
     const cap = FEAS.loanMax[h.loanId];
     add(
       cap
@@ -4199,8 +4380,8 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
             {
               hard: L > cap,
               kind: 'nolender',
-              text: 'Not possible: the loan is ' + fm(L) + ', over the ' + fm(cap) + ' limit of this program',
-              short: 'Not possible - loan over ' + fm(cap),
+              text: 'Lender rule: the loan is ' + fm(L) + ', over the ' + fm(cap) + ' limit of this program',
+              short: 'Lender rule - loan over ' + fm(cap),
             },
           )
         : mkC(
@@ -4233,8 +4414,8 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
           kind: 'nolender',
           text:
             dti >= 999
-              ? 'Not possible: no qualifying income is set'
-              : (dti > dl ? 'Not possible: ' : '') +
+              ? 'Lender rule: no qualifying income is set'
+              : (dti > dl ? 'Lender rule: ' : '') +
                 'debt-to-income reaches ' +
                 dti.toFixed(0) +
                 '% with this loan (limit ' +
@@ -4242,8 +4423,8 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
                 '%)',
           short:
             dti >= 999
-              ? 'Not possible - no income set'
-              : (dti > dl ? 'Not possible - ' : 'Tight - ') + 'debt-to-income ' + dti.toFixed(0) + '%',
+              ? 'Lender rule - no income set'
+              : (dti > dl ? 'Lender rule - ' : 'Tight - ') + 'debt-to-income ' + dti.toFixed(0) + '%',
         },
       ),
     );
@@ -4332,7 +4513,23 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
     /* 5) deal quality */
     const lose = v.cf < -0.5,
       absorbed = -v.cf <= absorb + 0.5;
-    if (type === 'house' && lose)
+    if (type === 'house' && lose && h.ownerOcc)
+      add(
+        mkC(
+          'cashflow',
+          'Cash flow after the loan',
+          'caution',
+          sgn(v.cf) + '/mo',
+          'a warning, not a block',
+          'income ' + fm(noi) + ' - payment ' + fm(pay) + ' = ' + sgn(v.cf) + '/mo. You live here, so this is your housing cost.',
+          {
+            kind: 'nocashflow',
+            text: 'Warning: you live here and it costs ' + fm(-v.cf) + '/mo after the loan (your housing cost, not a block)',
+            short: 'Tight - you pay ' + fm(-v.cf) + '/mo to live here',
+          },
+        ),
+      );
+    else if (type === 'house' && lose)
       add(
         mkC(
           'cashflow',
@@ -4345,10 +4542,10 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
             hard: true,
             kind: 'nocashflow',
             text:
-              'Not possible: a home must never lose money, and this one is ' +
+              'Plan rule: a home must never lose money, and this one is ' +
               sgn(v.cf) +
               '/mo after the loan',
-            short: 'Not possible - loses ' + fm(-v.cf) + '/mo',
+            short: 'Plan rule - loses ' + fm(-v.cf) + '/mo',
           },
         ),
       );
@@ -4443,7 +4640,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
     );
     /* 6) stress tests */
     const lossV =
-        type === 'business' ? 0 : (FEAS.vacPts / 100) * (h.rent + reimbOf(h)) * (1 - mgmtOf(S, h) / 100),
+        type === 'business' ? 0 : (FEAS.vacPts / 100) * (rentIn(h) + reimbOf(h)) * (1 - mgmtOf(S, h) / 100),
       cfV = v.cf - lossV,
       okV = cfV >= -0.5 || -cfV <= absorb + 0.5;
     add(
@@ -4901,6 +5098,8 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
     if (pl && pl.raw) pl = pl.raw;
     pl = pl || plan(S);
     const o = { n: 0, cf: 0, payment: 0, noi: 0, ds: 0, price: 0, rent: 0, dscr: null };
+    let dn = 0,
+      dm = 0;
     (ids || S.houses.map((h) => h.id)).forEach((id) => {
       const v = pl.V[id],
         h = H(S, id);
@@ -4910,6 +5109,10 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
       o.payment += v.payment;
       o.noi += v.noi;
       o.ds += v.P + v.mip;
+      const dd = dscrOf(S, h); /* A3: the same DSCR basis as the asset page: totals of the numerators and denominators, so the portfolio figure matches its assets */
+      const lend = dd.basis === 'lender';
+      dn += lend ? rentIn(h) + reimbOf(h) : v.noi;
+      dm += lend ? v.P + v.mip + (+h.tax || 0) + (+h.ins || 0) + (+h.hoa || 0) : v.P + v.mip;
       o.price += +h.price || 0;
       o.rent += +h.rent || 0;
     });
@@ -4927,10 +5130,8 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
     o.cash = S.p ? Math.max(0, +S.p.cash || 0) : 0;
     o.trust = Math.max(0, (pl.series && pl.series.cash && pl.series.cash[0]) || 0);
     o.nw = netWorth(o.eq, o.cash, o.trust); /* NET WORTH TODAY = bought assets (value - loan - liens - credit line) + your savings + the cash the trust holds today (the engine's month-0 trust cash, separate from your savings, so nothing is counted twice) */
-    o.dscr =
-      o.ds > 0.5
-        ? o.noi / o.ds
-        : null; /* DSCR = income before the loan / loan payment (principal + interest + mortgage insurance), the same ratio the asset page shows */
+    o.dscr = o.ds > 0.5 ? dn / dm : null; /* DSCR on the one basis the app uses everywhere (E.dscrOf): rent / full payment for homes, income / loan payment for commercial and business */
+    o.dscrBasis = dscrBasisOf(S);
     return o;
   }
 
@@ -5064,6 +5265,100 @@ const MF_STATE = (function () { var module = { exports: {} }; var self; /* Pure 
 
  return module.exports; })();
 const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue","quality":"LOW. Only search-result snippets were reachable (WebFetch hosts baselane.com, ipropertymanagement.com, bls.gov were blocked by the session network). Every figure is third-party marketing or aggregator content, not a survey table. pct:null means no single defensible number is published; use range if present, else the app must choose and label it.","types":{"home":{"national":{"pct":8.49,"range":[8,12],"source":"https://www.baselane.com/resources/property-management-fee-statistics","asOf":"2022 (iPropertyManagement research as cited by Baselane/VantaInsights; page date not verified)","note":"Average % of collected rent; range 3.75-14 across locations/types. Range 8-12 for single-family: https://www.apartmentlist.com/rental-management/average-property-management-fees"},"byState":{"CA":{"pct":7.44,"source":"https://www.baselane.com/resources/property-management-fee-statistics","asOf":"undated snippet (not verified)","note":"Baselane average of collected rent; flat-fee alternative $111.61"},"FL":{"pct":9.04,"source":"https://www.baselane.com/resources/property-management-fee-statistics","asOf":"undated snippet (not verified)","note":"Baselane average of collected rent"}}},"multi":{"national":{"pct":null,"range":[10,15],"source":"https://www.apartmentlist.com/rental-management/average-property-management-fees","asOf":"2024 (page title)","note":"Published range for 2-4 unit multi-family. Larger multifamily not found. No point average published; app should label any chosen point (e.g. midpoint 12.5) as derived."},"byState":{}},"commercial":{"national":{"pct":null,"range":[4,12],"source":"https://www.commercialrealestate.loans/commercial-real-estate-glossary/commercial-property-management-fees","asOf":"undated","note":"Broad glossary range. Other snippets: 3-8% (a manager's fee page), 3-4% NNN (BiggerPockets forum posts, anecdotal). No survey average found."},"byState":{}},"business":{"national":{"pct":null,"source":"https://www.bls.gov/oes/current/featured_data.htm","asOf":"May 2024","note":"BLS OEWS general and operations managers national mean annual wage $133,120 (median $102,950), employment 3,584,420. No published manager-pay-as-percent-of-revenue exists; would need a revenue benchmark (SBA/BizBuySell/IBISWorld) not reached. Not invented."},"byState":{}}},"notes":["Property management % is of collected rent. Leasing/tenant-placement and other extras were not found as part of any published average and are NOT included.","Arizona 6-10% (https://www.turbotenant.com/property-management/fees-arizona/) and Ohio 6-10% (snippet) are ranges only; not entered as points.","Phoenix city 8.7% (iPropertyManagement, single-home owners) is city-level, not state."],"gaps":["home: 48 states + DC have no point figure (all except CA, FL); AZ and OH range-only","multi: no state or point national figure","commercial: no state figure, no point national figure","business: no percent of revenue at any level; BLS state wages (not reached) are the only possible basis"]};
+  /* ---------- CONSISTENCY AND VALIDATION (bug report part 2, group C + B3) ----------
+     kindOf / kindGroups: what an asset really is, so every summary counts a fourplex, a duplex and a pack of houses as what they are (never as 'single-family homes').
+     rangeCheck: the one table of allowed ranges for typed numbers (percent boxes 0-100, rates not negative, a job ends after it starts); null = fine, else the message the box shows.
+     assumptionIssues: the same rules applied to what is STORED (an old or imported portfolio), so a bad value is shown, never silently turned into $0 or clamped.
+     addMissing: what the Add screen still needs before it makes an asset (no silent default price). */
+  const KIND_ORDER = ['single', 'multi', 'pack', 'commercial', 'business'];
+  const KIND_LABEL = {
+    single: 'Single-family homes',
+    multi: 'Multi-family buildings',
+    pack: 'Packs of houses',
+    commercial: 'Commercial properties',
+    business: 'Businesses',
+  };
+  const kindOf = (h) => {
+    const t = h.type || 'house';
+    if (t === 'commercial' || t === 'business') return t;
+    return isMulti(h) ? (h.pack ? 'pack' : 'multi') : 'single';
+  };
+  function kindGroups(S, ids) {
+    const by = {};
+    (ids || S.houses.map((h) => h.id)).forEach((id) => {
+      const h = H(S, id);
+      if (!h) return;
+      const k = kindOf(h);
+      (by[k] = by[k] || { key: k, label: KIND_LABEL[k], n: 0, ids: [] }).n++;
+      by[k].ids.push(id);
+    });
+    return KIND_ORDER.filter((k) => by[k]).map((k) => by[k]);
+  }
+  const RANGE_G = {
+    cap: 'Max loan vs value',
+    capBiz: 'Max loan vs value (business)',
+    haircut: 'Appraisal cut',
+    closing: 'Closing costs',
+    vac: 'Vacancy',
+    dti: 'Debt-to-income limit',
+    rentCount: 'Rent counted',
+  };
+  const RATE_G = { hrate: 'Line of credit rate', refiRate: 'Refinance rate', mgmt: 'Management', maint: 'Repairs' };
+  function rangeCheck(S, p, v) {
+    v = +v;
+    if (!isFinite(v)) return null;
+    const pct = (label) => (v < 0 || v > 100 ? label + ' is 0 to 100%' : null),
+      rate = (label) => (v < 0 ? "Can't be negative" : v > 100 ? label + ' is 0 to 100%' : null);
+    const [t, x, k] = String(p).split('.');
+    if (t === 'g' && RANGE_G[x]) return pct(RANGE_G[x]);
+    if (t === 'g' && RATE_G[x]) return rate(RATE_G[x]);
+    if (t === 'a' && x === 'add' && k === 'dp') return pct('Down payment');
+    if (t === 'h' && k === 'dp') return pct('Down payment');
+    if (t === 'h' && k === 'rate') return rate('Interest rate');
+    if (t === 'j' && (k === 'end' || k === 'start')) {
+      const j = ((S.p && S.p.jobs) || []).find((q) => q.id === x);
+      if (!j) return null;
+      if (k === 'end' && v < (+j.start || 0))
+        return 'A job must end after it starts (it starts in month ' + Math.round(+j.start || 0) + ')';
+      if (k === 'start' && j.end !== null && j.end !== undefined && v > +j.end)
+        return 'A job must start before it ends (it ends in month ' + Math.round(+j.end) + ')';
+    }
+    return null;
+  }
+  function assumptionIssues(S) {
+    const out = [],
+      g = S.g || {};
+    Object.keys(RANGE_G).forEach((k) => {
+      const m = isFinite(+g[k]) ? rangeCheck(S, 'g.' + k, g[k]) : null;
+      if (m) out.push({ id: 'g.' + k, msg: RANGE_G[k] + ' is ' + g[k] + '%: it must be 0 to 100%.' });
+    });
+    Object.keys(RATE_G).forEach((k) => {
+      if (isFinite(+g[k]) && +g[k] < 0) out.push({ id: 'g.' + k, msg: RATE_G[k] + ' is ' + g[k] + '%: a rate cannot be negative.' });
+    });
+    ((S.p && S.p.jobs) || []).forEach((j) => {
+      if (j.end !== null && j.end !== undefined && +j.end < (+j.start || 0))
+        out.push({
+          id: 'job:' + j.id,
+          msg:
+            (j.name || 'A job') +
+            ' ends in month ' +
+            Math.round(+j.end) +
+            ' but starts in month ' +
+            Math.round(+j.start || 0) +
+            ', so it adds no income. Change the months.',
+        });
+    });
+    return out;
+  }
+  function addMissing(tp, f, hasExample) {
+    if (hasExample) return [];
+    f = f || {};
+    const out = [];
+    if (!String(f.addr || '').trim()) out.push(tp === 'business' ? 'Business name' : 'Address or name');
+    if (!(+f.price > 0)) out.push('Price');
+    if (!(+f.rent > 0)) out.push(tp === 'business' ? 'Owner profit / month' : 'Rent / month');
+    return out;
+  }
   /* MF1 manager fee: every manager is paid a PERCENT of that asset's revenue (rent for a property, revenue for a business).
      Nothing here changes a stored number: h.mgmtPct (property) and h.managerPct (business) stay null until the user types a percent or accepts an inline suggestion, so a plan without one keeps the Assumptions rate / the flat Finances manager pay exactly as before.
      The suggestion comes from data/manager-fees.json (state average, else national average, else the midpoint of a published range, else nothing). The data is a default; setManagerFeeData() swaps in a newer file (the GitHub Action output) without touching any portfolio. */
@@ -5180,6 +5475,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             id: 'price',
             text: 'Lower the price to ' + fm(P) + ' or less (now ' + fm(h.price) + ')',
             price: P,
+            apply: { key: 'price', value: P },
           });
       }
       const fits = loansFor(type, h)
@@ -5210,6 +5506,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
               .map((l) => l.name + ' (' + fm(l.need) + ' to close)')
               .join('; '),
           loans: ok2.slice(0, 3),
+          options: ok2.slice(0, 3).map((l) => ({ label: l.name, apply: { loan: l.id } })),
         });
       else if (fits.length && fits[0].need < c.need - 0.5)
         ch.push({
@@ -5234,9 +5531,10 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     if (tr && tr.ok && fund.status !== 'ok' && fund.status !== 'fail')
       ch.push({ id: 'wait', text: 'Wait: the plan funds it ' + inM(tr.month), month: tr.month });
     if (dsc && dsc.status === 'fail') {
-      const min = dscrMinOf(h),
-        want = min * mo.payment - v.noi,
-        k = type === 'business' ? 1 : (1 - g.vac / 100) * (1 - mgmtOf(S, h) / 100);
+      const dd = dscrOf(S, h),
+        min = dd.min,
+        k = type === 'business' ? 1 : (1 - g.vac / 100) * (1 - mgmtOf(S, h) / 100),
+        want = dd.basis === 'lender' ? min * dd.den - dd.num : (min * dd.den - dd.num) / k;
       if (want > 0)
         ch.push({
           id: 'rent',
@@ -5244,10 +5542,48 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             'Raise ' +
             (type === 'business' ? 'profit' : 'rent') +
             ' by ' +
-            fm(want / k) +
+            fm(want) +
             '/mo so the loan reaches DSCR ' +
             min,
-          amount: want / k,
+          amount: want,
+          apply: { key: 'rent', value: Math.ceil((+h.rent || 0) + want) },
+        });
+      /* A6 alternatives: a bigger down payment, or another loan that this asset passes */
+      const loanL = loan(h);
+      if (loanL > 0 && dd.pay > 0.5) {
+        const target = dd.basis === 'lender' ? dd.num / min - ((+h.tax || 0) + (+h.ins || 0) + (+h.hoa || 0)) : dd.num / min;
+        if (target > 0) {
+          const dp2 = Math.min(100, Math.ceil((100 - (100 - h.dp) * (target / dd.pay)) * 10) / 10);
+          if (dp2 > h.dp && dp2 < 100)
+            ch.push({
+              id: 'dp',
+              text: 'Raise the down payment to ' + dp2 + '% (now ' + h.dp + '%) so the loan reaches DSCR ' + min,
+              dp: dp2,
+              apply: { key: 'dp', value: dp2 },
+            });
+        }
+      }
+      const alt = loansFor(type, h)
+        .filter(
+          (l) =>
+            l.id !== h.loanId &&
+            !l.finRehab &&
+            !l.info &&
+            (type !== 'house' || !h.kind || h.kind !== 'multi' || mfFit(l, unitsOf(h), !!h.pack).ok) &&
+            (!FEAS.loanMax[l.id] || (h.price * (100 - l.dp)) / 100 <= FEAS.loanMax[l.id]),
+        )
+        .map((l) => {
+          const h2 = applyLoan(Object.assign({}, h), l.id),
+            d2 = dscrOf(S, h2);
+          return { id: l.id, name: l.name, dscr: d2.value, min: d2.min, ok: d2.value === null || d2.value >= d2.min - 1e-9 };
+        })
+        .filter((x) => x.ok && x.dscr !== null);
+      if (alt.length)
+        ch.push({
+          id: 'switchloan',
+          text: 'Switch to a loan this asset passes: ' + alt.slice(0, 3).map((x) => x.name + ' (DSCR ' + x.dscr.toFixed(2) + ')').join('; '),
+          loans: alt.slice(0, 3),
+          options: alt.slice(0, 3).map((x) => ({ label: x.name, apply: { loan: x.id } })),
         });
     } else if (!mo.covered) {
       const k = type === 'business' ? 1 : (1 - g.vac / 100) * (1 - mgmtOf(S, h) / 100);
@@ -5255,6 +5591,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         id: 'rent',
         text: 'Raise ' + (type === 'business' ? 'profit' : 'rent') + ' by ' + fm(-mo.short / k) + '/mo',
         amount: -mo.short / k,
+        apply: { key: 'rent', value: Math.ceil((+h.rent || 0) + -mo.short / k) },
       });
     }
     const after = S.houses
@@ -5543,6 +5880,15 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       });
       h.finCapex = !!h.finCapex;
       h.ownerOcc = !!h.ownerOcc;
+      if (h.loanId === 'custom') {
+        h.mipUp = 0; /* A3: a custom loan carries no mortgage insurance (an older save may still hold the last program's) */
+        h.mipAnn = 0;
+        h.ownerOcc = false;
+      }
+      h.liveUnits = h.liveUnits === null || h.liveUnits === '' || h.liveUnits === undefined || !isFinite(+h.liveUnits) ? null : Math.max(0, Math.round(+h.liveUnits)); /* null = not answered yet (asked on the asset page; counts as none) */
+      h.state = typeof h.state === 'string' ? h.state.toUpperCase().slice(0, 2) : '';
+      h.taxAuto = !!h.taxAuto;
+      h.insAuto = !!h.insAuto;
       if (h.term < 12 && !h.io) h.term = 360;
       h.io = !!h.io;
       if (h.growth != null && !isFinite(+h.growth)) h.growth = null;
@@ -7427,7 +7773,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       loanId: 'mfFha',
       units: 4,
       pack: false,
-      f: { price: 520000, rent: 6200 },
+      f: { price: 520000, rent: 6200, },
       why: (m, x) => [
         TYP +
           "A fourplex where you live in one unit and rent the other three. FHA allows 3.5% down on 2-4 units you live in (580+ score, move in within about 60 days, stay a year) and adds mortgage insurance. The unit you live in is counted at market rent, because it replaces the rent you would pay elsewhere. Tax, insurance, management, repairs and reserves are the app's per-unit multi-family defaults.",
@@ -8391,9 +8737,9 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       noiAfter: noi2,
       cf: noi - pay,
       cfAfter: noi2 - pay,
-      dscr: pay > 0.5 ? noi / pay : Infinity,
-      dscrAfter: pay > 0.5 ? noi2 / pay : Infinity,
-      minDscr: minDscrOf(h.loanId),
+      dscr: pay > 0.5 ? dscrOf(S, h).value : Infinity /* A3: the one DSCR (E.dscrOf) */,
+      dscrAfter: pay > 0.5 ? dscrOf(S, h2).value : Infinity,
+      minDscr: dscrMinOf(h),
       cash: needFor(S, h),
       cap: ((noi * 12) / h.price) * 100,
       mult: h.rent > 0 ? h.price / (h.rent * 12) : 0,
@@ -9104,6 +9450,12 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     FEAS,
     feasible,
     todayTotals,
+    kindOf,
+    kindGroups,
+    KIND_LABEL,
+    rangeCheck,
+    assumptionIssues,
+    addMissing,
     netWorth,
     checkList,
     shortfall,
@@ -9140,6 +9492,17 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     exampleShipped,
     MINDSCR,
     minDscrOf,
+    dscrOf,
+    STATE_DEFAULTS,
+    STATE_NAMES,
+    stateDefaults,
+    applyStateDefaults,
+    dscrMinOf,
+    dscrBasisOf,
+    rentIn,
+    liveRentOf,
+    liveUnitsOf,
+    isFhaLoan,
     exCat,
     examplesFor,
     exampleById,
@@ -9246,7 +9609,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'af0bddd8'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'53e28d55'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -9418,7 +9781,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     'DSCR': 'dscr', 'DSCR now': 'dscr', 'DSCR while held': 'dscr', 'Cash flow while held': 'cashflow', 'Cap rate now': 'caprate', 'Cap rate while held': 'caprate', 'Net proceeds before tax': 'proceeds', 'Net worth': 'networth', 'Cash flow / mo': 'cashflow', 'Cash flow now': 'cashflow', 'Loan option': 'loanoption',
     'Max loan vs value (business)': 'debtcapbiz', 'Refinance rate': 'refi', 'Refinance term (years)': 'refi', 'Loan comes due in (months)': 'refi', 'Your own rent or mortgage / month': 'housing', 'Tenants pay costs (NNN)': 'nnn',
     'Tax on portfolio income (blank = worked out)': 'portfoliotax', 'Tax on gains when you sell (blank = worked out)': 'salestax', 'State income tax': 'statetax', 'Land share of a property purchase': 'landshare', 'Goodwill share of a business price': 'goodwillshare',
-    'Home type': 'hometype', 'Number of units': 'unitcount', 'Building or pack': 'mfpack', 'Rent per unit / mo': 'rentunit', 'Total rent / mo': 'rentunit', 'Replacement reserve / unit / yr': 'mfreserve', 'Other owner-paid costs / mo': 'mfother'
+    'Home type': 'hometype', 'Number of units': 'unitcount', 'Building or pack': 'mfpack', 'Rent per unit / mo': 'rentunit', 'Total rent / mo': 'rentunit', 'Total rent, all units / mo': 'rentunit', 'Replacement reserve / unit / yr': 'mfreserve', 'Other owner-paid costs / mo': 'mfother'
   };
   const LOAN = { conv30: 'conv', conv15: 'conv', fha: 'fha', k203: 'k203', dscr: 'dscrloan', cashh: 'cashbuy', cashb: 'cashbuy', comm25: 'bankloan', sba504: 'sba', bridge: 'bridge', sellerc: 'sellerfin', sba7a: 'sba', bankbiz: 'bankloan', sellerb: 'sellerfin',
     mfFha: 'mfFha', mfVa: 'mfVa', mfConvOO: 'mfConvOO', mfK203: 'mfK203', mfConvInv: 'mfConvInv', mfBlanket: 'mfBlanket', mfDscr: 'mfDscr', mfSbl: 'mfSbl', mfAgency: 'mfAgency', mfHud: 'mfHud', mfBank5: 'mfBank5', mfBank10: 'mfBank10', mfCmbs: 'mfCmbs', mfSba504: 'mfSba504', mfBridge: 'mfBridge', mfSeller: 'mfSeller', mfSellerIO: 'mfSellerIO', mfAssume: 'mfAssume', mfLease: 'mfLease', mfSubTo: 'mfSubTo', mfJv: 'mfJv', mfCash: 'cashbuy' };
@@ -9428,7 +9791,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'af0bddd8'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'53e28d55'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -9924,7 +10287,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       indexOf: (y, mo) => (y - ty) * 12 + mo - tm /* months from today of month mo (0-11) of year y */,
     };
   };
-  function model(S, pl, today) {
+  function model(S, pl, today, blocked) {
     const c = clock(today),
       hs = S.houses || [],
       last = Math.max(0, Math.min(pl.T, pl.planM)),
@@ -9962,6 +10325,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           readyMonth: tr && isFinite(tr.ready) ? tr.ready : null,
           held: !!(tr && tr.held),
           funded: ok,
+          blocked: !!(blocked && blocked[h.id] && !owned), /* A5: the Plan marks this planned asset Not possible / lender rule not met: it stays on the Timeline, flagged */
           cfM: {},
         };
       assets[h.id] = r;
@@ -10526,6 +10890,26 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     return s;
   }; /* list order = buy order, sorted once; after that the saved order is the truth */
   fixOrder(S);
+  /* D5: a device with nothing stored starts on the built-in example plan (36 assets). It is the same on every device and says so; once any asset is changed it is the user's own plan and the note is gone. */
+  const exSig = (s) => JSON.stringify(s, (k, v) => (k === 'created' || k === 'seq' ? undefined : v));
+  let EXDEF = null;
+  const isExample = () => {
+    try {
+      if (EXDEF === null) {
+        const d = E.seedPlan();
+        E.normalize(d);
+        if (!d.p) d.p = E.samplePersonal();
+        d.p = E.normalizePersonal(d.p);
+        d.v = DATA_V;
+        E.applyAdditions(d);
+        fixOrder(d);
+        EXDEF = exSig(d);
+      }
+      return exSig(S) === EXDEF;
+    } catch (e) {
+      return false;
+    }
+  };
   try {
     UI = Object.assign(UI, JSON.parse(localStorage.getItem(UIKEY)) || {});
     OPENKEYS.forEach((k) => delete UI[k]);
@@ -11402,10 +11786,14 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     tip.style.left = left + 'px';
     tip.style.top = Math.max(cy * sc - tip.offsetHeight - 12, 0) + 'px';
   }
-  function nwLeave(e) {
-    const svg = e.target && e.target.closest && e.target.closest('svg.nw');
-    if (!svg) return;
-    ['#nwx', '#nwd'].forEach((q) => svg.querySelector(q).setAttribute('visibility', 'hidden'));
+  /* D1: the readout stays open when the pointer leaves the chart or the page scrolls; it closes on a tap or click outside the chart, on Escape, or when the page is redrawn */
+  function nwHide() {
+    document.querySelectorAll('svg.nw').forEach((svg) =>
+      ['#nwx', '#nwd'].forEach((q) => {
+        const n = svg.querySelector(q);
+        if (n) n.setAttribute('visibility', 'hidden');
+      }),
+    );
     const tip = document.getElementById('nwtip');
     if (tip) tip.hidden = true;
   }
@@ -11423,6 +11811,12 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     }
     return m;
   }
+  /* A3: the one-line explanation of the DSCR every screen shows */
+  function dscrBasisLine() {
+    return E.dscrBasisOf(S) === 'noi'
+      ? 'DSCR = income after costs / loan payment (principal, interest, mortgage insurance), for every asset. Change the basis in Assumptions.'
+      : 'DSCR = rent / full payment (loan, mortgage insurance, tax, insurance, HOA) for homes, which is how DSCR lenders count; commercial and business use income after costs / loan payment. Change the basis in Assumptions.';
+  }
   function verdictFor(pl, h) {
     const tr = pl.trust[h.id],
       A = feasFor(pl).fe.assets[h.id];
@@ -11430,8 +11824,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       const cls = A.verdict === 'no' ? 'bad' : A.verdict === 'tight' ? 'warn' : 'ok';
       return {
         cls,
-        word: cls === 'bad' ? 'Not possible' : cls === 'warn' ? 'Possible, tight' : 'Possible',
-        why: A.short ? A.short.replace(/^(Not possible|Tight|Late) - /, '') : '',
+        word: cls === 'bad' ? (A.kind === 'nolender' ? 'Lender rule not met' : A.kind === 'nocashflow' && A.monthly && A.monthly.covered ? 'Plan rule not met' : 'Not possible') : cls === 'warn' ? 'Possible, tight' : 'Possible', /* A5: a lender rule is not the same as the plan not affording it */
+        why: A.short ? A.short.replace(/^(Not possible|Lender rule|Plan rule|Tight|Late) - /, '') : '',
         verdict: A.verdict,
         kind: A.kind,
       };
@@ -11456,6 +11850,13 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     return { cls: 'ok', word: 'Possible', why: '' };
   }
   /* the shortfall panel (planned assets that are not 'yes') and the 'Can I buy this?' scorecard (every planned asset): both read E.feasible / E.shortfall for the live plan */
+  /* stored values that break the allowed ranges (an old or imported portfolio): shown, never silently clamped or turned into $0 */
+  const issuesBox = () => {
+    const l = E.assumptionIssues(S);
+    return l.length
+      ? `<div class="warnbox" role="status" data-testid="assumption-issues">${l.map((x) => esc(x.msg)).join('<br>')}</div>`
+      : '';
+  };
   const LVC = { ok: 'ok', caution: 'warn', fail: 'bad' };
   /* BC2: these checks still run in E.feasible (they drive the verdict, the tag and the why line) but are not listed as rows in Details */
   const HIDE_CHK = { ltv: 1, loanmax: 1, dti: 1, carry: 1, cap: 1, balloon: 1, 'stress-vac': 1, 'stress-rate': 1, concentration: 1 };
@@ -11477,13 +11878,13 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       const c = sf.cash,
         mo = sf.monthly,
         top = A.top;
-      panel = `<section class="card sfp" data-vd="${vd.cls}" data-testid="shortfall-panel" data-verdict="${A.verdict}" data-kind="${A.kind}"><div class="f head"><span class="lb"><b>Can I buy this?</b>${infoBtn('buyscore')}</span><span class="vchip ${vd.cls}" data-testid="sf-verdict">${vd.word}</span></div>
+      panel = `<section class="card sfp" data-vd="${vd.cls}" data-testid="shortfall-panel" data-verdict="${A.verdict}" data-kind="${A.kind}"><div class="f head"><span class="lb"><b>What it takes to buy this</b>${infoBtn('buyscore')}</span><span class="vchip ${vd.cls}" data-testid="sf-verdict">${vd.word}</span></div>
         <p class="note sfwhy" data-testid="sf-why">${esc(top ? top.text || top.short || top.how : '')}</p>
         <div class="sfh">Cash to close${c.month > 0 || !isFinite(c.month) ? ' · ' + mondH(c.month) : ''}${c.closest ? ' (closest the plan gets)' : ''}</div>
         ${ln('cashNeeded', '')}${ln('savings', '')}${ln('trustCash', '')}${c.short > 0.5 ? ln('downShort', 'bad', 'sf-downShort') : ''}
         <div class="sfh">Every month</div>
         ${ln('payment', '')}${ln('available', cfc(sf.lines.available.value))}${ln('monthShort', mo.covered ? 'ok' : 'bad')}
-        <div class="sfh">What needs to change</div>${sf.changes.length ? `<ol class="sfch" data-testid="sf-changes">${sf.changes.map((x) => `<li data-testid="sf-change-${x.id}">${esc(x.text)}</li>`).join('')}</ol>` : '<p class="note" data-testid="sf-changes">Nothing in the numbers is short. The note above says what is tight.</p>'}
+        <div class="sfh">What needs to change</div>${sf.changes.length ? `<ol class="sfch" data-testid="sf-changes">${sf.changes.map((x) => `<li data-testid="sf-change-${x.id}">${esc(x.text)}${x.apply ? ` <button type="button" class="chip" data-apply="${h.id}" data-key="${x.apply.key}" data-val="${x.apply.value}" data-testid="sf-apply-${x.id}">Apply</button>` : ''}${(x.options || []).map((o) => ` <button type="button" class="chip" data-apply="${h.id}" data-key="loan" data-val="${esc(o.apply.loan)}" data-testid="sf-apply-${x.id}-${esc(o.apply.loan)}">Use ${esc(o.label)}</button>`).join('')}</li>`).join('')}</ol>` : '<p class="note" data-testid="sf-changes">Nothing in the numbers is short. The note above says what is tight.</p>'}
         <p class="note">Worked out from your live plan each time.</p></section>`;
     }
     const cs = A.criteria.filter((x) => !HIDE_CHK[x.id]),
@@ -11953,7 +12354,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       )
       .join(
         '',
-      )}</div>${userNotesBtn()}${userNotesSheet()}${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
+      )}</div>${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid="example-note"><b>Built-in example plan, not your data.</b> Every device starts with this same plan. Change anything and it becomes your own plan, kept only on this device.</p>' : ''}${userNotesBtn()}${userNotesSheet()}${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
     /* the quiet group at the bottom of Planned: the actions that are not the plan itself */
     const manage =
       page === 'planned'
@@ -11999,7 +12400,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           .reduce((a, x) => a + x.income, 0),
         y28ds = y28inc - y28.cf,
         y28dscr =
-          y28ds > 0.5 ? y28inc / y28ds : null; /* year-28 amounts in future dollars (the small lines) */
+          y28ds > 0.5 && E.dscrBasisOf(S) === 'noi' ? y28inc / y28ds : null; /* year-28 amounts in future dollars (the small lines) */
       const signR = tdR.cf < -0.5 ? 'Negative income' : 'Positive total income',
         fut = ' (future dollars)';
       const badOwn = ownedAll.filter((h) => (h.type || 'house') === 'house' && pl.V[h.id].cf < 0);
@@ -12015,6 +12416,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         ${kpi('kpi-monthly', 'Total monthly payments', $f(tdR.payment), signR, '', 0, `${$f(y28.pay)}/mo at year ${endYr}${fut}`)}
         ${kpi('kpi-cashflow', 'Cash flow / mo', $s(tdR.cf), signR, cfc(tdR.cf), 1, `${$s(y28.cf)}/mo at year ${endYr}${fut}`)}
         ${kpi('kpi-dscr', 'DSCR', tdR.dscr !== null ? r(tdR.dscr, 2) : '—', tdR.dscr !== null ? signR : 'no loan left', tdR.dscr !== null && tdR.dscr < 1 ? 'bad' : '', 1, y28dscr !== null ? `${r(y28dscr, 2)} at year ${endYr}${fut}` : '')}</div>
+       <p class="note" data-testid="dscr-basis">${esc(dscrBasisLine())}${infoBtn('dscr')}</p>
         <p class="plan-line" data-testid="real-loans">Loans due today <b data-testid="real-due">${$f(dueTot)}</b> · credit line <b data-testid="real-line">${$f(lineTot)}</b>${infoBtn('creditline')} · ${payTxt}.</p><p class="note unitnote" data-testid="unit-note">${isToday() ? "2026*: net worth is in today's dollars (no inflation); payments, cash flow and DSCR are today's." + (isSub() ? ' The small lines are the year-' + endYr + ' amounts.' : '') : "Net worth is in the dollars of year " + FY(S) + "; payments, cash flow and DSCR are today's."}</p></section>
       <section class="card" id="ledger" style="margin-top:10px" data-testid="ledger"><div class="row totrow" data-testid="ledger-total"><div class="r1"><span class="nm"><span class="addr">Bought total</span><div class="pay">${$f(tdR.payment)}/mo payments<br><span data-testid="total-extra" data-k="tot">${$f(xOwn)}/mo extra now</span></div></span><span class="cfl ${tdR.cf < 0 ? 'bad' : 'ok'}"><b data-testid="total-cf">${$s(tdR.cf)}/mo</b><small>${tdR.cf < -0.5 ? 'Negative income' : 'Positive income'}</small></span></div></div></section>
       ${badOwn.length ? `<div class="warnbox" data-testid="home-warning">⚠ Homes must cash flow positive. Losing money each month at today's terms: ${badOwn.map((h) => esc(h.addr)).join(', ')}.</div>` : ''}
@@ -12037,8 +12439,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         pl,
         restSn.map((x) => x.id),
       ),
-      bt = (tp) => {
-        const rs2 = restSn.filter((x) => x.type === tp),
+      bt = (ids) => {
+        const rs2 = restSn.filter((x) => ids.includes(x.id)),
           o = rs2.reduce((a, x) => ({ n: a.n + 1, value: a.value + x.value, equity: a.equity + x.equity }), {
             n: 0,
             value: 0,
@@ -12051,14 +12453,14 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         ).cf;
         return o;
       }; /* value and equity are at the plan end (2026* dollars); cash flow is today's (2026*) */
-    const bRow = (label, o, cls) =>
-      `<tr class="${cls || ''}"><td>${label}</td><td>${$c(o.value)}</td><td>${$c(o.equity)}</td><td><span class="${cfc(o.cf)}">${$cs(o.cf)}</span></td></tr>`;
+    const bRow = (label, o, cls, attrs) =>
+      `<tr class="${cls || ''}"${attrs || ''}><td>${label}</td><td>${$c(o.value)}</td><td>${$c(o.equity)}</td><td><span class="${cfc(o.cf)}">${$cs(o.cf)}</span></td></tr>`;
     const breakdown = `<table class="cmp" data-testid="breakdown"><thead><tr><th></th><th>Value</th><th><span class="nw">Equity${infoBtn('equity')}</span></th><th><span class="nw">Cash flow/mo</span></th></tr></thead><tbody>
-      ${['house', 'commercial', 'business']
-        .map((tp) => {
-          const o = bt(tp);
-          return o.n ? bRow(TPL[tp] + ' (' + o.n + ')', o) : '';
-        })
+      ${E.kindGroups(
+        S,
+        restSn.filter((x) => x.type !== 'cash').map((x) => x.id),
+      )
+        .map((g) => bRow(g.label + ' (' + g.n + ')', bt(g.ids), '', ` data-testid="bd-kind-${g.key}" data-n="${g.n}"`))
         .join('')}
       ${Math.abs(sn.sav || 0) > 0.5 ? bRow('Your savings', { value: sn.sav, equity: sn.sav, cf: 0 }) : ''}
       ${sn.cash > 0.5 ? bRow('Trust cash', { value: sn.cash, equity: sn.cash, cf: 0 }) : ''}
@@ -12156,7 +12558,9 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             )}<p class="note">Equity = value − loans − credit lines drawn. A sample like this leans on a few fast-growing businesses; check the growth rate on each.</p></div>`
         : ''
     }`;
-    const bar = `<div class="bar"><i class="${sn.cltv > g.cap ? 'over' : ''}" style="width:${Math.min(100, (sn.cltv / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">Debt ${r(sn.cltv)}% of value</span><span>cap ${g.cap}%</span></div>`;
+    const dM = nPl > 0 && isFinite(pl.lastBuy) && pl.unfunded.length < nPl ? Math.min(pl.lastBuy, pl.T == null ? pl.lastBuy : pl.T) : 0,
+      dPct = (pl.at ? pl.at(dM) : sn).cltv; /* the debt the Debt vs value check measures: all debt / all value when the last planned asset is bought (today when nothing is planned); the plan end is years later, when loans are mostly paid */
+    const bar = `<div class="bar"><i class="${dPct > g.cap ? 'over' : ''}" style="width:${Math.min(100, (dPct / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">Debt ${r(dPct, 0)}% of value ${dM > 0 ? 'when the last asset is bought (' + dtm(dM) + ')' : 'today'}</span><span>cap ${g.cap}%</span></div>`;
     const nwNow = E.todayTotals(
       S,
       pl,
@@ -12174,6 +12578,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       <div class="kg herokg">
       ${kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
       ${kpi('kpi-cashflow', 'Cash flow / mo', $s(td.cf), td.cf < -0.5 ? 'Negative income' : 'Positive total income', cfc(td.cf), 1, '')}</div>
+      <p class="note" data-testid="nw-note">${n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' : 'Net worth today is your savings only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>
       ${fin ? `<div class="vrow big ${affS}" data-go="finances" data-testid="afford-line" role="link"><span class="vq"><b>Can I afford this?</b><span class="note">${esc(affS !== fin.status ? 'Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : fin.headline.replace(/^(Yes|Tight|Not yet)\.\s*/, ''))}</span></span><span class="vgo"><span class="vchip ${affS}" data-testid="afford-chip" data-lvl="${affS === 'yes' ? 'ok' : affS === 'tight' ? 'warn' : 'bad'}">${VL[affS]}</span> ›</span></div>` : ''}
       ${(() => {
         CDEF.afford = true;
@@ -12193,6 +12598,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       })()}<div class="kg">
       ${kpi('kpi-monthly', 'Total monthly payments', $f(td.payment), td.cf < -0.5 ? 'Negative income' : 'Positive total income', '', 0, '')}
       ${kpi('kpi-dscr', 'DSCR', td.dscr !== null ? r(td.dscr, 2) : '—', td.cf < -0.5 ? 'Negative income' : 'Positive total income', td.dscr !== null && td.dscr < 1 ? 'bad' : '', 1)}</div>
+      <p class="note" data-testid="dscr-basis">${esc(dscrBasisLine())}${infoBtn('dscr')}</p>
       ${(() => {
         const pp = S.p || {},
           inf = +pp.inflation || 0,
@@ -12346,6 +12752,24 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   }
   /* ---------- Saved page: portfolios kept on this device ---------- */
   const savedMemo = new Map();
+  /* D1: the green Saved / Duplicated / Renamed banner leaves by itself (same idea as the 'Kept $3,600' note) */
+  let savedMsgT = null,
+    savedMsgSeen = '';
+  const armSavedMsg = () => {
+    if (!savedMsg) {
+      savedMsgSeen = '';
+      return;
+    }
+    if (savedMsgSeen === savedMsg && savedMsgT) return;
+    savedMsgSeen = savedMsg;
+    clearTimeout(savedMsgT);
+    savedMsgT = setTimeout(() => {
+      savedMsgT = null;
+      savedMsg = '';
+      savedMsgSeen = '';
+      document.querySelectorAll('[data-testid=saved-msg]').forEach((n) => n.remove());
+    }, 4000);
+  };
   const statsOf = (rec) => {
     const k = rec.id + ':' + rec.ts + ':' + UI.unit + ':' + FY(rec.state);
     let m = savedMemo.get(k);
@@ -12395,7 +12819,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         ${m ? `<div class="sstat"><span data-testid="saved-assets"><b>${m.n}</b> asset${m.n === 1 ? '' : 's'}</span><span data-testid="saved-nw">Net worth <b>${$f(m.nw)}</b></span><span data-testid="saved-cf">Cash flow <b class="${cfc(m.cf)}">${$s(m.cf)}/mo</b></span></div><div class="smeta" data-testid="saved-alt">${$f(m.nwA)} and ${$s(m.cfA)}/mo ${altLbl()}</div><div class="smeta" data-testid="saved-scope">whole portfolio (planned and bought) · numbers at year ${m.yrs}, in ${UNIT()}</div>` : '<p class="note">This saved portfolio could not be read.</p>'}
         ${ask === 'load:' + id ? confirmBox('Replace your working portfolio with “' + esc(rec.name) + '”? Tap Undo afterwards to get your current one back.', 'data-load-yes="' + id + '" data-testid="load-confirm"', 'Yes, open it') : ask === 'sdel:' + id ? confirmBox('Delete “' + esc(rec.name) + '”? This cannot be undone.', 'data-sdel-yes="' + id + '" data-testid="delete-confirm"', 'Yes, delete') : `<div class="sact"><button class="btn" data-load="${id}" data-testid="saved-open">Open</button><button class="pbtn" data-rename="${id}" data-testid="saved-rename">Rename</button><button class="pbtn" data-sdup="${id}" data-testid="saved-duplicate">Duplicate</button><button class="pbtn" data-sdel="${id}" data-testid="saved-delete">Delete</button></div>`}</section>`;
     }).join('');
-    return `<div class="sec">Saved portfolios${infoBtn('saved')}</div><section class="card" data-testid="save-card"><p class="note" style="margin:4px 0 8px" data-testid="save-now">Working portfolio now (whole portfolio, planned and bought): ${S.houses.length} asset${S.houses.length === 1 ? '' : 's'} · net worth ${$f(th.nw)} · cash flow ${$s(th.cf)}/mo in year ${yrs} (${UNIT()}). The Planned and Real pages each show their own part of this.</p>${savedMsg ? `<div class="warnbox okbox" data-testid="saved-msg">${esc(savedMsg)}</div>` : ''}${form}</section>
+    return `<div class="sec">Saved portfolios${infoBtn('saved')}</div><section class="card" data-testid="save-card"><p class="note" style="margin:4px 0 8px" data-testid="save-now">${isExample() ? 'Built-in example plan, not your data. ' : ''}Working portfolio now (whole portfolio, planned and bought): ${S.houses.length} asset${S.houses.length === 1 ? '' : 's'} · net worth ${$f(th.nw)} · cash flow ${$s(th.cf)}/mo in year ${yrs} (${UNIT()}). The Planned and Real pages each show their own part of this.</p>${savedMsg ? `<div class="warnbox okbox" data-testid="saved-msg">${esc(savedMsg)}</div>` : ''}${form}</section>
       ${SAVED.length ? cards : '<p class="note" style="margin:8px 4px" data-testid="saved-empty">Nothing saved yet.</p>'}
       ${SAVED.length ? '<p class="note" style="margin:0 4px">Stays on this device and in your backup. Opening one replaces your portfolio; Undo brings it back.</p>' : ''}<section class="card" data-testid="clear-card"><b class="sn">Planned portfolio</b><p class="note" style="margin:4px 0 8px">${planCount()} planned asset${planCount() === 1 ? '' : 's'} in the working portfolio.</p>${ask === 'clearplan' ? clearBox() : `<button class="btn danger-o" data-clear-ask data-testid="saved-clear-plan">Remove every planned asset</button>`}</section>`; /* the saved list comes before the destructive clear-the-plan card */
   }
@@ -12417,7 +12841,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       nxSooner = nx && isFinite(nxOpen) ? nxOpen - monthWith(h, v.X + 100, nx.id) : 0,
       tr = pl.trust[h.id],
       debt = v.debtNow;
-    const LB = {
+    const LB0 = {
       house: { rent: 'Monthly rent', sec: 'Rent & expenses', growth: 'Appreciation / yr', price: 'Price' },
       commercial: {
         rent: 'Monthly rent (all tenants)',
@@ -12432,11 +12856,10 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         price: 'Purchase price',
       },
     }[type];
+    const LB = E.isMulti(h) ? Object.assign({}, LB0, { sec: 'Operating costs', growth: 'Value growth / yr', price: 'Purchase price', rent: 'Total rent / mo' }) : LB0;
     const capN = v.capNow,
-      dscrH =
-        v.P > 0
-          ? v.noi / v.P
-          : NaN; /* cap rate = a year of income after costs (NOI) / value, on every asset type */
+      dd = E.dscrOf(S, h) /* A3: the ONE DSCR (rent / full payment for a home; income / loan payment otherwise): E.dscrOf */,
+      dscrH = dd.value === null ? NaN : dd.value; /* cap rate = a year of income after costs (NOI) / value, on every asset type */
     const clLo = E.loanById(h.loanId),
       clSrc =
         h.closingPct == null
@@ -12448,6 +12871,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       multi = E.isMulti(h),
       mf = multi ? E.mfInfo(S, h) : null,
       mfFits = multi ? E.mfLoans(mf.units, !!h.pack) : null;
+    const stateSel = `<div class="f stack"><span class="lb">State</span><select class="loansel" data-state="${h.id}" aria-label="State" data-testid="state-sel"><option value="">Not set</option>${Object.keys(E.STATE_NAMES).map((k) => `<option value="${k}"${h.state === k ? ' selected' : ''}>${esc(E.STATE_NAMES[k])}</option>`).join('')}</select></div><p class="note" data-testid="state-note">${E.stateDefaults(h.state, h.price) ? (h.taxAuto || h.insAuto ? 'Property tax' + (E.stateDefaults(h.state, h.price).ins === null ? '' : ' and insurance') + ' follow the ' + esc(E.STATE_NAMES[h.state]) + ' average and the price until you type your own.' + (E.stateDefaults(h.state, h.price).ins === null ? ' No published insurance average was found for this state, so insurance stays as typed.' : '') : 'You typed your own tax or insurance; the ' + esc(E.STATE_NAMES[h.state]) + ' average is not applied.') : 'Pick a state to start property tax from its published average (Tax Foundation); you can type your own.'}</p>`;
     const loanSel = `<div class="f stack"><span class="lb">Loan option${infoBtn('loanoption')}</span><select class="loansel" data-loan="${h.id}" aria-label="Loan option">${
       multi
         ? mfFits
@@ -12615,15 +13039,15 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
               : 'A large building: agency, HUD or CMBS debt, an on-site manager and a maintenance tech.'
       : '';
     const mgmtNow = mf ? E.mgmtOf(S, h) : 0,
-      dscrNeed = lo && lo.dscr > 0 ? lo.dscr : 0;
+      dscrNeed = dd.tested ? dd.min : 0;
     const unitsSec = mf
       ? colSec(
           'units',
-          'Units',
-          mf.units + ' units · ' + $f(mf.rentUnit) + ' each',
+          'Units & rent',
+          mf.units + ' units · ' + $f(mf.rentUnit) + ' each · ' + $f(h.rent) + '/mo',
           `<section class="card" data-testid="units-section">
       <div class="f head"><span class="lb">Building or pack${infoBtn('mfpack')}</span></div><div class="seg" role="tablist" data-testid="pack-seg"><button data-pack="0" class="${h.pack ? '' : 'on'}" aria-pressed="${!h.pack}">Building</button><button data-pack="1" class="${h.pack ? 'on' : ''}" aria-pressed="${!!h.pack}">Pack of houses</button></div>
-      ${field('Number of units', P + 'units', mf.units)}${field('Rent per unit / mo', P + 'rentUnit', grp(mf.rentUnit), { pre: '$' })}${field('Total rent / mo', P + 'rent', grp(h.rent), { pre: '$', calc: 1 })}
+      ${field('Number of units', P + 'units', mf.units)}${field('Rent per unit / mo', P + 'rentUnit', grp(mf.rentUnit), { pre: '$' })}${field('Total rent, all units / mo', P + 'rent', grp(h.rent), { pre: '$', calc: 1 })}
       <p class="note" data-testid="units-note">${h.pack ? 'Pack of ' + mf.units + ' houses' : mf.units + ' units'}. Changing the count keeps every per-unit amount and scales the totals.</p></section>`,
           false,
         )
@@ -12652,7 +13076,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     const income =
       type === 'business'
         ? `${field('Total revenue', P + 'revenue', grp(Math.round(E.revOf(h) * 100) / 100), { pre: '$', suf: '/mo', per: 1 })}${field('Profit margin', P + 'margin', r(E.marginOf(h), 2), { suf: '%' })}${field(LB.rent, P + 'profit', grp(h.rent), { pre: '$', calc: 1, ro: 1, info: 'ownerprofit' })}${field('Owner profit / year', P + 'profityr', grp(h.rent * 12), { pre: '$', calc: 1, ro: 1, info: 'ownerprofit' })}<p class="note" data-testid="rev-note">Revenue is what the business takes in each month. You keep the margin of it as owner profit, before this loan. Price ÷ yearly profit is ${r(v.multiple, 1)}×. Type revenue per month or per year, like 1,200,000/yr or 100k/mo.${infoBtn('calc')}</p><p class="note" data-testid="mgmt-note-biz">No property manager: the profit above is already after the people who run it. A manager you pay when you do not run it is a percent of this business's revenue, set below; until you set it, the flat Finances pay (${$f(pp0.gmMonthly)}/mo) is used.</p>${field('Manager pay (of revenue)', P + 'managerPct', h.managerPct == null ? '' : r(h.managerPct, 2), { suf: '%' })}${mfCard(h)}`
-        : `${multi ? '' : field(LB.rent, P + 'rent', grp(h.rent), { pre: '$' })}${field('Property tax / mo', P + 'tax', grp(h.tax), { pre: '$' })}${field('Insurance / mo', P + 'ins', grp(h.ins), { pre: '$' })}${field(type === 'commercial' ? 'CAM & operating / mo' : 'HOA / mo', P + 'hoa', grp(h.hoa), { pre: '$' })}${type === 'commercial' ? field('Tenants pay costs (NNN)', P + 'nnn', r(h.nnn, 0), { suf: '%' }) + `<p class="note" data-testid="nnn-note">Tenants repay ${r(h.nnn, 0)}% of tax, insurance and CAM (${$f(v.reimb)}/mo) on top of rent. Homes use 0%.</p>` : ''}
+        : `${multi ? '' : field(LB.rent, P + 'rent', grp(h.rent), { pre: '$' })}${type === 'house' ? stateSel : ''}${field('Property tax / mo', P + 'tax', grp(h.tax), { pre: '$' })}${field('Insurance / mo', P + 'ins', grp(h.ins), { pre: '$' })}${field(type === 'commercial' ? 'CAM & operating / mo' : 'HOA / mo', P + 'hoa', grp(h.hoa), { pre: '$' })}${type === 'commercial' ? field('Tenants pay costs (NNN)', P + 'nnn', r(h.nnn, 0), { suf: '%' }) + `<p class="note" data-testid="nnn-note">Tenants repay ${r(h.nnn, 0)}% of tax, insurance and CAM (${$f(v.reimb)}/mo) on top of rent. Homes use 0%.</p>` : ''}
       ${multi ? mfCosts + mfCard(h) : `${field('Property manager (of rent)', P + 'mgmtPct', r(E.mgmtOf(S, h), 2), { suf: '%', info: 'mgmt' })}${mgrAmt}${mfCard(h)}<button class="chip link" data-go="settings">Vacancy ${g.vac}%</button><button class="chip link" data-go="settings">Mgmt ${r(E.mgmtOf(S, h), 2)}%</button><button class="chip link" data-go="settings">Repairs ${g.maint}%/yr</button>`}
       <p class="note">Net operating income ${$f(v.noi)}/mo: rent${v.reimb > 0 ? ' plus tenant repayments' : ''} minus operating costs, before the loan.${infoBtn('noi')}</p>
       <p class="note" data-testid="dep-note">${depNote}</p>`;
@@ -12801,7 +13225,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         })()
       : '';
     const NUMB = E.numbering(S, pl);
-    return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2><input class="t" data-p="${P}addr" type="text" autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" value="${esc(h.addr)}" aria-label="Name or address"></h2><span class="tag" style="margin:0" data-testid="asset-buy-no" data-no="${NUMB.num[h.id]}" data-nview="${NUMB.view[h.id]}" aria-label="${NUMB.view[h.id] === 'owned' ? 'Bought' : 'Planned'} asset number ${NUMB.num[h.id]}">#${NUMB.num[h.id]} ${NUMB.view[h.id] === 'owned' ? 'bought' : 'planned'} · ${TL[type]}${multi ? ' · ' + (h.pack ? 'pack of ' + mf.units : mf.units + ' units') : ''}</span></div>${String(h.addr).length > 19 ? `<p class="fulladdr" data-testid="full-addr">${esc(h.addr)}</p>` : ''}
+    return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2><input class="t" data-p="${P}addr" type="text" autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" value="${esc(h.addr)}" aria-label="Name or address"></h2><span class="tag" style="margin:0" data-testid="asset-buy-no" data-no="${NUMB.num[h.id]}" data-nview="${NUMB.view[h.id]}" aria-label="${NUMB.view[h.id] === 'owned' ? 'Bought' : 'Planned'} asset number ${NUMB.num[h.id]}">#${NUMB.num[h.id]} ${NUMB.view[h.id] === 'owned' ? 'bought' : 'planned'} · ${multi ? 'Multi-family' : TL[type]}${multi ? ' · ' + (h.pack ? 'pack of ' + mf.units : mf.units + ' units') : ''}</span></div>${String(h.addr).length > 19 ? `<p class="fulladdr" data-testid="full-addr">${esc(h.addr)}</p>` : ''}
     ${saleCard}
     ${homeLoses}
     ${assetNotesHtml(h)}
@@ -12819,7 +13243,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         return parts.length > 1 ? (v.escrow > 0 ? 'includes ' : '') + parts.join(' + ') : '';
       })(),
     )}${kpi('h-cf', exS ? 'Cash flow while held' : 'Cash flow now', $s(v.cf), v.X > 0.5 ? `${$s(v.cf - v.X)} after extra` : '', cfc(v.cf))}
-      ${kpi('h-dscr', exS ? 'DSCR while held' : 'DSCR now', r(dscrH, 2), isFinite(dscrH) ? (dscrH >= 1.2 ? 'income covers the loan' : dscrH >= 1 ? 'thin cushion' : 'below 1.0') : 'no loan payment', isFinite(dscrH) && dscrH < 1 ? 'bad' : '', 1)}${kpi('h-cap', exS ? 'Cap rate while held' : 'Cap rate now', isFinite(capN) ? r(capN, 1) + '%' : '—', capChip(h, capN) + (type === 'business' ? 'yearly owner profit ÷ value' : 'yearly income after costs ÷ value'), capN < 0 ? 'bad' : '', 1)}</div>
+      ${kpi('h-dscr', exS ? 'DSCR while held' : 'DSCR now', r(dscrH, 2), isFinite(dscrH) ? (!dd.tested ? (h.ownerOcc ? 'not tested: you live here' : 'no lender minimum') : dscrH >= dd.min ? 'meets the lender minimum ' + r(dd.min, 2) : 'below the lender minimum ' + r(dd.min, 2)) : 'no loan payment', isFinite(dscrH) && dd.tested && dscrH < dd.min ? 'bad' : '', 1)}${kpi('h-cap', exS ? 'Cap rate while held' : 'Cap rate now', isFinite(capN) ? r(capN, 1) + '%' : '—', capChip(h, capN) + (type === 'business' ? 'yearly owner profit ÷ value' : 'yearly income after costs ÷ value'), capN < 0 ? 'bad' : '', 1)}</div>${isFinite(dscrH) ? `<p class="note" data-testid="dscr-line">${esc(dd.line)}${infoBtn('dscr')}</p>` : ''}
       ${h.capex > 0 ? `<p class="note" data-testid="reno-note">Renovation ${$f(h.capex)}${h.finCapex ? ' (financed in the loan)' : ', paid in cash'}, done ${h.capexMonths} month${h.capexMonths === 1 ? '' : 's'} after it is bought${h.arv > 0 ? ': new appraisal ' + $f(h.arv) : ''}${h.liftIncome ? ', rent +' + r(h.liftIncome, 1) + '%' : ''}.</p>` : ''}
       <p class="note share" data-testid="asset-share">${(() => {
         const sp = pl.snap.find((x) => x.id === h.id),
@@ -12847,11 +13271,27 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           'Price ' +
           $c(h.price).replace(/\.0M$/, 'M') +
           '. Portfolio row: ' +
-          (sp.payment > 0.5 ? $f(sp.payment) + '/mo' : 'no loan') +
+          (v.payment > 0.5 ? $f(v.payment) + '/mo now' : 'no loan now') +
+          (sp.payment > 0.5
+            ? ', ' + $f(sp.payment) + '/mo at plan end (year ' + yr + ')'
+            : v.payment > 0.5
+              ? ', paid off by plan end (year ' + yr + ')'
+              : '') +
           '.'
         );
       })()}</p>
       <div class="f" style="border-top:0;min-height:36px"><span class="lb">Plan for this asset${infoBtn('exit')}</span></div><div class="seg" style="margin-top:0" role="tablist"><button data-exit="hold" class="${h.exit === 'hold' ? 'on' : ''}">Hold</button><button data-exit="sell" class="${h.exit === 'sell' ? 'on' : ''}" data-testid="exit-sell">Sell</button><button data-exit="merge" class="${h.exit === 'merge' ? 'on' : ''}">Merge</button></div>
+      <p class="note" data-testid="exit-explain">${(() => {
+        const sa = pl.sellAt[h.id],
+          ma = pl.mergeAt[h.id];
+        if (h.exit === 'sell')
+          return '<b>Sell:</b> ' + (isFinite(sa) ? 'sold ' + mond(sa) + ' (' + mm(sa) + ' from now)' : 'sold once you own it and the month you set below arrives') + '. The loan is paid off and the selling costs come out; what is left goes to your cash and counts in net worth, and later purchases use that cash first. Set the month and the selling costs under Value-add &amp; exit below.';
+        if (h.exit === 'merge') {
+          const t2 = H(h.mergeInto);
+          return '<b>Merge:</b> ' + (isFinite(ma) ? 'in ' + mond(ma) : 'in the month you set below') + ' this asset is folded into ' + (t2 ? '<b>' + esc(t2.addr) + '</b>' : 'the asset you choose below') + ': it stops being a separate asset and its value and income get the synergy lift (' + r(h.exitLift, 1) + '%). ' + (t2 ? '' : 'Nothing is chosen yet, so pick one under Value-add &amp; exit below.');
+        }
+        return '<b>Hold:</b> you keep this asset. It earns its rent and pays its loan as planned. Choose Sell or Merge to plan an exit.';
+      })()}</p>
       ${exS ? `<div class="f" style="border-top:0;min-height:30px" data-testid="sold-status"><span class="lb">Status</span><b>Sold in ${mond(pl.sellAt[h.id])}</b></div><div class="f" style="border-top:0;min-height:30px"><span class="lb">Until the sale it is</span></div>` : `<div class="f" style="border-top:0;min-height:30px"><span class="lb">Status</span></div>`}<div class="seg" style="margin-top:0"><button class="${h.status === 'owned' ? 'on' : ''}" data-status="owned">Owned</button><button class="${h.status === 'planned' ? 'on' : ''}" data-status="planned">Planned</button></div>${h.status === 'planned' ? field('Buy position', P + 'pos', NUMB.num[h.id], { info: 'buypos' }) : ''}${timing}</section>
     ${h.status !== 'owned' && !exSold ? buyPanel(pl, h) : ''}
     ${h.listingUrl ? `<p class="note" style="margin:10px 4px 0">Imported from a listing${h.info && h.info.beds ? ' · ' + h.info.beds + ' bd / ' + h.info.baths + ' ba · ' + (h.info.sqft || '?') + ' sqft' : ''}.</p>` : ''}
@@ -12869,10 +13309,10 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         r(h.term / 12, 0) +
         ' yr' +
         (lo ? '' : ' · tap to pick a loan'),
-      `<section class="card">${loanSel}${lo || h.io ? `<p class="note">${lo ? esc(lo.note) + ' ' : ''}${h.io ? 'Interest-only: extra payments reduce the balance. At maturity the balance is refinanced (see below).' : ''}</p>` : '<p class="note">Custom terms. Pick a loan option to auto-fill them.</p>'}${multi && lo && lo.info ? `<p class="note" data-testid="loan-info-only">Info only. Modelled as ${esc(lo.modelledAs)}. See the (i) for what is left out.${infoBtn(GL.LOAN[lo.id])}</p>` : ''}${multi && lo && lo.multi && !E.mfFit(lo, mf.units, !!h.pack).ok ? `<div class="warnbox" data-testid="loan-nofit">⚠ ${esc(lo.name)} is not for ${mf.units} units: ${esc(lo.only.charAt(0).toLowerCase() + lo.only.slice(1))}. Pick another loan option.</div>` : ''}${multi && dscrNeed > 0 && v.P > 0 ? `<p class="note" data-testid="mf-dscr">Lenders usually want a DSCR of ${r(dscrNeed, 2)} or more for this loan. Yours is <b class="${dscrH >= dscrNeed ? '' : 'warn'}">${r(dscrH, 2)}</b>${dscrH >= dscrNeed ? '' : ': too low, so a lender may ask for a bigger down payment'}.${infoBtn('dscr')}</p>` : ''}${h.ownerOcc ? '<span class="chip warnchip" data-testid="owner-occ">You must live here (owner-occupied)</span>' + infoBtn('ownerocc') : ''}${h.loanId === 'k203' && h.capex > 75000 ? '<p class="note" data-testid="k203-cap">⚠ Over the $75,000 Limited 203(k) cap. This rehab needs a Standard 203(k) with a HUD consultant.</p>' : ''}
+      `<section class="card">${loanSel}${lo || h.io ? `<p class="note">${lo ? esc(lo.note) + ' ' : ''}${h.io ? 'Interest-only: extra payments reduce the balance. At maturity the balance is refinanced (see below).' : ''}</p>` : '<p class="note">Custom terms. Pick a loan option to auto-fill them.</p>'}${multi && lo && lo.info ? `<p class="note" data-testid="loan-info-only">Info only. Modelled as ${esc(lo.modelledAs)}. See the (i) for what is left out.${infoBtn(GL.LOAN[lo.id])}</p>` : ''}${multi && lo && lo.multi && !E.mfFit(lo, mf.units, !!h.pack).ok ? `<div class="warnbox" data-testid="loan-nofit">⚠ ${esc(lo.name)} is not for ${mf.units} units: ${esc(lo.only.charAt(0).toLowerCase() + lo.only.slice(1))}. Pick another loan option.</div>` : ''}${multi && dd.tested && v.P > 0 ? `<p class="note" data-testid="mf-dscr">Lenders usually want a DSCR of ${r(dd.min, 2)} or more for this loan. Yours is <b class="${dscrH >= dd.min ? '' : 'warn'}">${r(dscrH, 2)}</b>${dscrH >= dd.min ? '' : ': too low, so a lender may ask for a bigger down payment'}.${infoBtn('dscr')}</p>` : ''}${h.ownerOcc ? '<span class="chip warnchip" data-testid="owner-occ">You must live here (owner-occupied)</span>' + infoBtn('ownerocc') : ''}${h.ownerOcc && multi ? field('Units you live in', P + 'liveUnits', h.liveUnits === null || h.liveUnits === undefined ? '' : r(E.liveUnitsOf(h), 0), { info: 'ownerocc', ph: 'how many?' }) + (h.liveUnits === null || h.liveUnits === undefined ? '<div class="warnbox" data-testid="live-ask">⚠ How many of the ' + mf.units + ' units will you live in? Type a number (0 if none). Until you do, no rent is left out of income.</div>' : '<p class="note" data-testid="live-note">The rent of the unit(s) you live in (' + $f(E.liveRentOf(h)) + '/mo) is left out of income. Lenders do not test DSCR on a loan you live in.</p>') : ''}${h.loanId === 'k203' && h.capex > 75000 ? '<p class="note" data-testid="k203-cap">⚠ Over the $75,000 Limited 203(k) cap. This rehab needs a Standard 203(k) with a HUD consultant.</p>' : ''}
       ${field('Interest rate', P + 'rate', r(h.rate, 3), { suf: '%' })}${field('Term (years)', P + 'termY', r(h.term / 12, 2))}${field('Closing costs', P + 'closingPct', r(h.closingPct == null ? g.closing : h.closingPct, 2), { suf: '%', calc: clSrc.k === 'auto' ? 1 : 0 })}<p class="note" data-testid="closing-note" data-src="${clSrc.k}">${clSrc.k === 'loan' ? 'From the loan: ' + r(h.closingPct, 2) + '% (' + clSrc.name + ')' : clSrc.k === 'auto' ? 'Portfolio setting: ' + r(g.closing, 2) + '%' : 'You set this: ' + r(h.closingPct, 2) + '%'}${clSrc.k === 'own' ? '. Assumptions does not change it.' : '.'}</p>${clSrc.reset ? `<button class="btn plain" data-closing-auto="${h.id}" data-testid="closing-reset">Reset to auto</button>` : ''}${field('Extra / month', P + 'extra', grp(v.X), { pre: '$' })}${extraBreak}${field('Paid off in (months)', P + 'payoff', isFinite(v.payoff) ? v.payoff : '', { calc: 1 })}${field('Other liens', P + 'liens', grp(h.liens), { pre: '$' })}
       ${field('Loan comes due in (months)', P + 'mat', E.matOf(h) || '', { ph: 'never', info: 'refi' })}${E.matOf(h) > 0 ? field('Refinance rate', P + 'refiRate', h.refiRate == null ? '' : r(h.refiRate, 2), { suf: '%', ph: 'auto ' + r(g.refiRate, 2), info: 'refi' }) + field('Refinance term (years)', P + 'refiTermY', h.refiTerm == null ? '' : r(h.refiTerm / 12, 1), { ph: 'auto ' + r(g.refiTerm / 12, 1), info: 'refi' }) : ''}
-      ${v.refi ? `<p class="note" data-testid="refi-note">Comes due in ${v.refi.month} month${v.refi.month === 1 ? '' : 's'} with ${$f(v.refi.balance)} left. That balance is refinanced at ${r(v.refi.rate, 2)}% over ${r(v.refi.termMonths / 12, 1)} year${r(v.refi.termMonths / 12, 1) === '1' ? '' : 's'}, so the payment becomes ${$f(v.refi.payment)}/mo (DSCR then ${r(v.noi / Math.max(1, v.refi.payment + v.mip), 2)}). Cash flow now is shown before this change.</p>` : ''}
+      ${v.refi ? `<p class="note" data-testid="refi-note">Comes due in ${v.refi.month} month${v.refi.month === 1 ? '' : 's'} with ${$f(v.refi.balance)} left. That balance is refinanced at ${r(v.refi.rate, 2)}% over ${r(v.refi.termMonths / 12, 1)} year${r(v.refi.termMonths / 12, 1) === '1' ? '' : 's'}, so the payment becomes ${$f(v.refi.payment)}/mo (DSCR then ${r(dd.num / Math.max(1, dd.den - dd.pay + v.refi.payment + v.mip), 2)}). Cash flow now is shown before this change.</p>` : ''}
       <p class="note">${isFinite(v.payoff) ? `Paid off in ${mo(v.payoff)} with your scheduled payment and extra` : h.io ? 'Not paid off until you refinance or sell' : 'Payment does not cover interest'}${v.L > 0 && isFinite(life) && Math.abs(life - v.payoff) > 0.5 ? `; ${ym(life)} with the automatic extra from its own profit and your job` : ''}. ${v.mip > 0 ? 'Includes ' + $f(v.mip) + '/mo mortgage insurance' + infoBtn('mip') + '. ' : ''}${h.io ? 'Interest-only' + infoBtn('interestonly') + '. ' : ''}Debt now: ${$f(debt)} (${r((debt / (v.valueNow || h.price)) * 100)}% of today's value).${tr && tr.pooled && tr.draw > 0.5 && h.status !== 'owned' ? ' Its down payment includes ' + $f(tr.draw) + " drawn on the trust's line of credit; that counts in the portfolio debt, not in this loan." : ''}</p></section>`,
       true,
     )}
@@ -13028,11 +13468,11 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
               ? 'It stays in your cash for now: it builds up toward the first purchase, which is paid from your savings above the cushion plus this money. It is split across the trust and the loans once nothing is waiting on it.' +
                 tail
               : waiting
-                ? `It is split across ${nPool} asset${nPool === 1 ? '' : 's'} (the trust's pool): first it pays down the trust's line of credit, then it builds cash for the next planned purchase. After the last purchase it is split equally across the loans of ${nLoans || 'your'} asset${nLoans === 1 ? '' : 's'}.` +
+                ? `It goes to the trust's pool, which holds ${nPool} of your ${SF.houses.length} asset${SF.houses.length === 1 ? '' : 's'} today (it grows as each planned asset is bought): first it pays down the trust's line of credit, then it builds cash for the next planned purchase. After the last purchase it is split equally across the loans of ${nLoans || 'your'} asset${nLoans === 1 ? '' : 's'}.` +
                   tail
                 : `It is split equally across ${nLoans} asset${nLoans === 1 ? '' : 's'} with a loan, as extra payments.` +
                   tail;
-      return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Of your job income, <b>${$f(js)}/mo</b> is left after living costs. ${body}</p>`;
+      return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Of your job income, <b>${$f(js)}/mo</b> is left after living costs, other debts and extra payments. With the portfolio's after-tax cash flow (less managers) that is the <b>${$s(k.net0)}</b> left over each month in the table above. ${body}</p>`;
     })();
     const taxEff = R.taxable[0] > 0 ? (R.portTax[0] / R.taxable[0]) * 100 : 0;
     const calls = f.calls
@@ -13043,7 +13483,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       )
       .join('');
     /* CO1 hook: the "never bought" note under the chart belongs to the Planned view only; show it when !real */
-    return `${topbar}${finToggle}
+    return `${topbar}${finToggle}${issuesBox()}
     <section class="card vcard ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-card"><div class="vrow" style="cursor:default"><span class="vchip ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-chip">${f.feas && f.feas.none ? (real ? 'Owned only' : 'Nothing planned') : VL[vS]}</span><b data-testid="verdict-headline">${esc(f.feas && f.feas.none ? (real ? 'Only what you own is counted here.' : 'Nothing planned yet. Add an asset to see whether you can afford it.') : vS !== f.status ? 'Not yet. Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : f.headline)}</b></div>
       ${
         f.feas && f.feas.none
@@ -13392,9 +13832,21 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         : tp === 'commercial'
           ? 'Add a commercial property'
           : 'Add a business';
-    const job = UI.addOwned
-      ? ''
-      : `<div class="moreb"><button type="button" class="rowbtn" data-addmore aria-expanded="${moreOpen}" data-testid="add-more-toggle"><span>More details</span><span class="chev" aria-hidden="true">›</span></button>${moreOpen ? `<div class="moreg" data-testid="add-more"><div class="subh"><h3>Your job money in the trust</h3>${infoBtn('jobmoney')}</div>${ef('Job money to this loan / month', 'a.add.job', AF.job, 'Plan decides', '$', null, 'add-job-money')}<p class="note">Leave blank and the plan decides how much of your pay left after living costs goes to this loan. Type an amount to fix it. Everything else (tax, insurance, vacancy, loan terms) is on the next screen.</p></div>` : ''}</div>`;
+    const closePh = Math.round(
+        (phP * (dfl.closingPct == null || !isFinite(+dfl.closingPct) ? S.g.closing : +dfl.closingPct)) / 100,
+      ),
+      moreFields = `${ef('Down payment (%)', 'a.add.dp', AF.dp, grp(dfl.dp), '', null, 'add-down')}${ef('Closing cost', 'a.add.closing', AF.closing, grp(closePh), '$', null, 'add-closing')}${ef('Rehab budget', 'a.add.rehab', AF.rehab, '0', '$', null, 'add-rehab')}<p class="note">Blank down payment and closing cost = what the loan you picked uses. Blank rehab = none.</p>`,
+      moveIn = UI.addOwned
+        ? `<label class="f lf"><span class="lb">Bought / move-in date</span><span class="iw"><input type="date" data-addmovein max="${isoToday()}" value="${esc(AF.movein || '')}" aria-label="Bought or move-in date" data-testid="add-movein"></span></label>`
+        : '',
+      jobBox = UI.addOwned
+        ? ''
+        : `<div class="subh"><h3>Your job money in the trust</h3>${infoBtn('jobmoney')}</div>${ef('Job money to this loan / month', 'a.add.job', AF.job, 'Plan decides', '$', null, 'add-job-money')}<p class="note">Leave blank and the plan decides how much of your pay left after living costs goes to this loan. Type an amount to fix it. Everything else (tax, insurance, vacancy, loan terms) is on the next screen.</p>`,
+      job = `<div class="moreb"><button type="button" class="rowbtn" data-addmore aria-expanded="${moreOpen}" data-testid="add-more-toggle"><span>More details</span><span class="chev" aria-hidden="true">›</span></button>${moreOpen ? `<div class="moreg" data-testid="add-more">${moreFields}${moveIn}${jobBox}</div>` : ''}</div>`;
+    const miss = UI.addTried ? E.addMissing(tp, AF, !UI.addOwned && !!exSel) : [],
+      missBox = miss.length
+        ? `<div class="warnbox" role="alert" data-testid="add-missing">Still needed before this can be added: <b>${miss.map(esc).join(', ')}</b>. Type them in the boxes above (the grey numbers are only examples).</div>`
+        : '';
     return `<div class="mast"><button class="ic back" data-go="" aria-label="Cancel and go back">‹</button><span class="kick">New entry</span></div>
     <h1 class="disp" data-testid="add-title">${title}</h1><p class="dek">${UI.addOwned ? 'It goes on the Real page. Next you set the loan and how many months you have already paid.' : 'Four facts are enough to begin.'}</p>${UI.addOwned ? '<span data-testid="add-owned-note" hidden></span>' : ''}
     <div class="seg pill" role="tablist">${['house', 'commercial', 'business'].map((x) => `<button data-addtype="${x}" class="${x === tp ? 'on' : ''}">${TL[x]}</button>`).join('')}</div>${typeCard}${multiCard}
@@ -13414,7 +13866,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       <button type="button" class="rowbtn lrowb" data-loanopen aria-expanded="${loanOpen}" data-testid="loan-row"><span class="k">Loan</span><span class="v">${esc(selLoan.name.replace(/\s*\(you live there\)/i, ''))}</span><span class="chev" aria-hidden="true">›</span></button></section>
     ${loanOpen ? `<div class="sec">Pick a loan option</div><section class="card" data-testid="loan-options">${loanHtml}</section>` : ''}
     ${job}${exHtml}
-    <button class="btn lgbtn" data-confirm-add="${tp}|${sel}" data-testid="confirm-add">Add ${multi ? esc(mfName(un, pack)) : TL[tp].toLowerCase()}</button>${tp === 'house' && !multi ? '<button class="linkbtn quiet" data-go="import/new">Have a Zillow listing? Import it</button>' : ''}`;
+    ${missBox}<button class="btn lgbtn" data-confirm-add="${tp}|${sel}" data-testid="confirm-add">Add ${multi ? esc(mfName(un, pack)) : TL[tp].toLowerCase()}</button>${tp === 'house' && !multi ? '<button class="linkbtn quiet" data-go="import/new">Have a Zillow listing? Import it</button>' : ''}`;
   }
 
   /* ---------- sample portfolios: loading one never loses the current plan ---------- */
@@ -13619,11 +14071,11 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     const g = S.g,
       F = (l, k, o) => field(l, 'g.' + k, o && o.pre === '$' ? grp(g[k]) : g[k], o);
     return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2>Assumptions</h2></div>
-    <p class="note" style="margin:0 4px 6px">Defaults work for most people. Change them when you know your lender. You can type simple math in any number box, like 650*3.${infoBtn('calc')} Keyboard shortcuts${infoBtn('shortcuts')}</p>
+    <p class="note" style="margin:0 4px 6px">Defaults work for most people. Change them when you know your lender. You can type simple math in any number box, like 650*3.${infoBtn('calc')} Keyboard shortcuts${infoBtn('shortcuts')}</p>${issuesBox()}
     <div class="sec">Borrowing</div><section class="card">${F('Max loan vs value', 'cap', { suf: '%' })}${F('Max loan vs value (business)', 'capBiz', { suf: '%' })}${F('Appraisal cut', 'haircut', { suf: '%' })}${F('Closing costs', 'closing', { suf: '%' })}<p class="note" data-testid="closing-g-note">Used by homes with no loan picked (${S.houses.filter((x) => x.closingPct == null).length} use it). A home with a loan uses that loan's own closing %.</p>${F('Line of credit rate', 'hrate', { suf: '%' })}${F('Refinance rate', 'refiRate', { suf: '%' })}${field('Refinance term (years)', 'g.refiTermY', r(g.refiTerm / 12, 1), { info: 'refi' })}<p class="note">Appraisal cut: what lenders subtract from a home's value. Rent counted: the share of rent lenders accept as income.</p></section>
     ${colSec('set-pay', 'Paying loans down', g.autoPay === false ? 'off' : 'on', `<section class="card" data-testid="autopay-card"><div class="subh"><h3>Paying loans down</h3>${infoBtn('autopay')}</div><div class="f" style="border-top:0;min-height:36px"><span class="lb">Send profit and job money to loans</span></div><div class="seg" style="margin-top:0" role="tablist" aria-label="Send profit and job money to loans"><button data-autopay="on" class="${g.autoPay !== false ? 'on' : ''}" data-testid="autopay-on">On</button><button data-autopay="off" class="${g.autoPay === false ? 'on' : ''}" data-testid="autopay-off">Off</button></div>${jobAllocUI(g)}</section>`, true)}
     ${colSec('set-qual', 'Who helps you qualify', 'DTI limit ' + g.dti + '%', `<section class="card"><div class="subh"><h3>Who helps you qualify</h3>${infoBtn('qualifying')}</div>${F('Co-signer 1 / yr', 'p1', { pre: '$' })}${F('Co-signer 2 / yr', 'p2', { pre: '$' })}${F('Debt-to-income limit', 'dti', { suf: '%' })}${F('Rent counted', 'rentCount', { suf: '%' })}${F('Other monthly debts', 'otherDebt', { pre: '$' })}</section>`, true)}
-    ${colSec('set-ops', 'Operating costs', 'vacancy ' + g.vac + '%', `<section class="card">${F('Vacancy', 'vac', { suf: '%' })}${F('Management (of rent)', 'mgmt', { suf: '%' })}${F('Repairs / yr', 'maint', { suf: '%' })}${F('Growth / yr', 'appr', { suf: '%' })}${F('Projection length (years)', 'planYears', {})}</section>`, true)}
+    ${colSec('set-ops', 'Operating costs', 'vacancy ' + g.vac + '%', `<section class="card">${F('Vacancy', 'vac', { suf: '%' })}${F('Management (of rent)', 'mgmt', { suf: '%' })}${F('Repairs / yr', 'maint', { suf: '%' })}${F('Growth / yr', 'appr', { suf: '%' })}${F('Projection length (years)', 'planYears', {})}<div class="f stack"><span class="lb">DSCR basis${infoBtn('dscr')}</span><select class="loansel" data-dscrbasis aria-label="DSCR basis" data-testid="dscr-basis-sel"><option value="lender"${E.dscrBasisOf(S) === 'lender' ? ' selected' : ''}>Lender: rent / full payment (homes)</option><option value="noi"${E.dscrBasisOf(S) === 'noi' ? ' selected' : ''}>Income after costs / loan payment</option></select></div></section>`, true)}
     <div class="sec">Money view${infoBtn('units')}</div><section class="card" data-testid="unit-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Money view">${[
       ['today', "Today's money only"],
       ['future', 'Future money only'],
@@ -13674,7 +14126,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       <button class="btn plain" data-export data-testid="export">${exportOpen ? 'Hide backup' : 'Show backup to copy'}</button>
       ${exportOpen ? `<textarea readonly rows="5" id="bkout" aria-label="Backup data" data-testid="backup-text">${esc(backupJson())}</textarea><button class="btn plain" data-copybackup>Copy backup</button><p class="note" id="cbm">Save this text somewhere safe, such as a note or file. Paste it below to restore.</p>` : ''}
       <label class="btn plain filebtn">Restore from backup file<input type="file" accept="application/json,.json,text/plain" hidden id="imp" aria-label="Choose backup file" data-testid="import-file"></label>
-      <textarea rows="2" id="bkin" aria-label="Or paste backup text" placeholder="…or paste backup text here"></textarea><button class="btn plain" data-restore-text>Restore from pasted text</button>
+      <textarea rows="2" id="bkin" aria-label="Or paste backup text" placeholder="…or paste backup text here">${esc(bkText)}</textarea><button class="btn plain" data-restore-text>Restore from pasted text</button>
       ${pendingImport ? confirmBox('Replace all current data with this backup?', 'data-import-yes', 'Yes, replace') : ''}
       <p class="note">${(() => {
         try {
@@ -13722,6 +14174,119 @@ Reply with JSON only, in exactly this format:
 }
 
 Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR; rentMonthly and hoaMonthly are per MONTH. Do not include interest rate or down payment.`;
+  /* D4: the pasted text is kept (a failed read never clears it) and the error says where the text is wrong */
+  let impText = '',
+    bkText = '';
+  /* where does JSON.parse stop? (the engine message does not always carry a position, so the text is scanned the same way) */
+  const jsonErrPos = (t) => {
+    let i = 0;
+    const n = t.length,
+      ws = () => {
+        while (i < n && ' \t\r\n'.indexOf(t[i]) >= 0) i++;
+      },
+      fail = (p) => {
+        throw p;
+      },
+      str = () => {
+        i++;
+        while (i < n && t[i] !== '"') {
+          if (t[i] === '\\') i++;
+          if (t[i] === '\n') fail(i);
+          i++;
+        }
+        if (i >= n) fail(n);
+        i++;
+      },
+      val = () => {
+        ws();
+        const c = t[i];
+        if (c === '{') {
+          i++;
+          ws();
+          if (t[i] === '}') {
+            i++;
+            return;
+          }
+          for (;;) {
+            ws();
+            if (t[i] !== '"') fail(i);
+            str();
+            ws();
+            if (t[i] !== ':') fail(i);
+            i++;
+            val();
+            ws();
+            if (t[i] === ',') {
+              i++;
+              continue;
+            }
+            if (t[i] === '}') {
+              i++;
+              return;
+            }
+            fail(i);
+          }
+        }
+        if (c === '[') {
+          i++;
+          ws();
+          if (t[i] === ']') {
+            i++;
+            return;
+          }
+          for (;;) {
+            val();
+            ws();
+            if (t[i] === ',') {
+              i++;
+              continue;
+            }
+            if (t[i] === ']') {
+              i++;
+              return;
+            }
+            fail(i);
+          }
+        }
+        if (c === '"') return str();
+        const m = /^(-?\d+(\.\d+)?([eE][+-]?\d+)?|true|false|null)/.exec(t.slice(i, i + 40));
+        if (!m) fail(i);
+        i += m[0].length;
+      };
+    try {
+      val();
+      ws();
+      return i < n ? i : -1;
+    } catch (p) {
+      return typeof p === 'number' ? p : -1;
+    }
+  };
+  const jsonWhere = (text, err) => {
+    const m = String((err && err.message) || ''),
+      lc = /line (\d+) column (\d+)/.exec(m),
+      ps = /position (\d+)/.exec(m),
+      lines = text.split('\n');
+    let pos = jsonErrPos(text);
+    if (pos < 0) {
+      pos = text.length;
+      if (lc) pos = lines.slice(0, +lc[1] - 1).reduce((a, l) => a + l.length + 1, 0) + (+lc[2] - 1);
+      else if (ps) pos = +ps[1];
+    }
+    pos = Math.max(0, Math.min(pos, text.length));
+    const head = text.slice(0, pos).split('\n'),
+      line = head.length,
+      col = head[head.length - 1].length + 1,
+      snip = (lines[line - 1] || '').trim().slice(0, 60),
+      end = pos >= text.length && text.trim() !== '';
+    return {
+      pos,
+      msg: end
+        ? 'The text ends too early (line ' + line + ', column ' + col + '): a closing } or ] or quote is missing.'
+        : 'Line ' + line + ', column ' + col + (snip ? ', near “' + snip + '”' : '') + ': a quote, comma or bracket is wrong or missing here.',
+    };
+  };
+  const listingWhere = (m) =>
+    /schema/i.test(m) ? ' (look at the "schema" line)' : /price/i.test(m) ? ' (look at "price" and its "value")' : '';
   function importPage(id) {
     const target = id === 'new' ? null : H(id),
       res = imp && imp.res;
@@ -13734,26 +14299,64 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       <button class="btn" style="width:100%;margin-top:8px" data-apply-listing="${id}" data-testid="import-apply">${target ? 'Fill this house' : 'Add it, then review'}</button></section>`
         : `<div class="warnbox" data-testid="import-error">⚠ ${esc(res.error)}</div>`;
     return `<div class="top"><button class="ic" data-go="${target ? 'h/' + id : ''}" aria-label="Back">‹</button><h2>Import from listing</h2></div>
-    <section class="card"><p class="note" style="margin:0 0 6px">Takes about a minute.</p><ol class="steps"><li>Copy the prompt.</li><li>Paste it into a Claude chat with your Zillow link. If Claude cannot open the page, paste the listing text or screenshots instead.</li><li>Save Claude's reply as a <code>.json</code> file and choose it below.</li></ol>
+    <section class="card"><p class="note" style="margin:0 0 6px">Takes about a minute.</p><ol class="steps"><li>Copy the prompt.</li><li>Paste it into a Claude chat with your Zillow link. If Claude cannot open the page, paste the listing text or screenshots instead.</li><li>Paste Claude's reply into the box below, or drop the <code>.json</code> file on this page. It is read as soon as it lands.</li></ol>
       <button class="btn plain" data-copyprompt data-testid="copy-prompt">Copy Claude prompt</button><p class="note" id="cpm"></p>
       <details><summary class="note" style="font-size:14px;padding:8px 0">Show the prompt</summary><pre class="pre">${esc(PROMPT)}</pre></details>
       <label class="btn ${res && res.ok ? 'plain ' : ''}filebtn" style="margin-top:8px">${res && res.ok ? 'Choose a different file' : 'Choose listing file'}<input type="file" accept=".json,application/json,text/plain" hidden data-listing-file data-testid="import-listing-file" aria-label="Choose listing file"></label>
-      <button class="linkbtn" data-togglepaste>${UI.paste ? 'Hide pasted text' : 'Or paste the file contents'}</button>
-      ${UI.paste ? `<textarea data-listing-text id="lt" rows="4" aria-label="Paste the listing file contents" placeholder="Paste the JSON Claude gave you"></textarea><button class="btn plain" data-read-listing>Read pasted text</button>` : ''}</section>${preview}`;
+      <textarea data-listing-text id="lt" rows="5" aria-label="Paste the listing file contents" ${res && !res.ok ? 'aria-invalid="true"' : ''} placeholder="Paste listing JSON here">${esc(impText)}</textarea><button class="btn plain" data-read-listing>Read pasted text</button></section>${preview}`;
   }
   function readListing(text) {
-    let o = null;
+    let o = null,
+      w = null;
+    impText = text;
     try {
       o = JSON.parse(text);
     } catch (e) {
       o = null;
+      w = jsonWhere(text, e);
     }
-    imp = {
-      name: impName,
-      res: o === null ? { ok: false, error: 'That text is not valid JSON.' } : E.fromListing(o),
-    };
+    const r0 = o === null ? { ok: false, error: 'That text is not valid JSON. ' + w.msg } : E.fromListing(o);
+    if (!r0.ok && o !== null) r0.error += listingWhere(r0.error);
+    imp = { name: impName, res: r0 };
     render();
+    const ta = document.querySelector('[data-listing-text]');
+    if (ta && w) {
+      try {
+        ta.setSelectionRange(w.pos, Math.min(ta.value.length, w.pos + 1));
+      } catch (e) {}
+    }
   }
+  /* D4: paste or drop a listing straight onto the page: no copy-prompt / save-file / upload round trip needed */
+  document.getElementById('app').addEventListener('paste', (e) => {
+    const t = e.target;
+    if (!(t && t.dataset && t.dataset.listingText !== undefined)) return;
+    const txt = e.clipboardData && e.clipboardData.getData('text');
+    if (!txt) return;
+    e.preventDefault();
+    readListing(txt);
+  });
+  document.getElementById('app').addEventListener('input', (e) => {
+    const t = e.target;
+    if (t && t.dataset && t.dataset.listingText !== undefined) impText = t.value;
+    else if (t && t.id === 'bkin') bkText = t.value;
+  });
+  document.addEventListener('dragover', (e) => {
+    if (routeOf().startsWith('import/')) e.preventDefault();
+  });
+  document.addEventListener('drop', (e) => {
+    if (!routeOf().startsWith('import/')) return;
+    e.preventDefault();
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) {
+      impName = f.name;
+      const rd = new FileReader();
+      rd.onload = () => readListing(String(rd.result));
+      rd.readAsText(f);
+    } else {
+      const txt = e.dataTransfer && e.dataTransfer.getData('text');
+      if (txt) readListing(txt);
+    }
+  });
   function applyListing(id) {
     if (!imp || !imp.res || !imp.res.ok) return;
     const x = imp.res,
@@ -13766,6 +14369,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       S.houses.push(h);
     }
     imp = null;
+    impText = '';
     save();
     goto('h/' + h.id);
   }
@@ -13778,8 +14382,16 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       notice = '';
     } catch (x) {
       pendingImport = null;
-      notice = 'That is not a valid backup. Nothing was changed.';
+      let wh = '';
+      try {
+        JSON.parse(text);
+        wh = ' The text is JSON but is not a backup (it needs "houses" and "g").';
+      } catch (e2) {
+        wh = ' ' + jsonWhere(text, e2).msg;
+      }
+      notice = 'That is not a valid backup. Nothing was changed.' + wh;
     }
+    bkText = text; /* D4: the pasted text stays in the box */
     render();
   }
   /* ---------- TL1: the Timeline page (#timeline). Boxes by year, three lines per box, labels, a year column with cash flow and net worth, a pane for the picked asset with what-if controls. Every figure comes from the plan the engine built; the pure model is data/timeline.js (RepTimeline). Selection, what-ifs and the Lines/Details switch are never saved. A what-if changes a COPY of the portfolio, never the real one. Moving a box (drag, or Alt + arrow) sets the asset's real "Not before (months)" like typing it. ---------- */
@@ -13798,11 +14410,23 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     return C;
   };
   const tlWhatIf = () => Object.keys(TLS.wi).some((id) => Object.keys(TLS.wi[id]).length);
-  const tlModel = () => {
-    const C = tlWhatIf() ? tlClone(TLS.wi) : S;
-    return RepTimeline.model(C, tlWhatIf() ? E.planIn(C, UI.unit, FY(S) * 12) : PLAN(S), TODAY0);
+  /* A5: the Timeline never schedules a planned asset the Plan marks 'no' (Not possible / lender rule not met): they are listed as not scheduled */
+  const tlBlocked = (Sx, plx) => {
+    const o = {};
+    try {
+      const F = Sx === S && plx === PLAN(S) ? feasFor(plx).fe : E.feasible(Sx, plx.raw || plx, null);
+      Object.keys(F.assets).forEach((id) => {
+        if (F.assets[id].verdict === 'no') o[id] = 1;
+      });
+    } catch (e) {}
+    return o;
   };
-  const tlBase = () => RepTimeline.model(S, PLAN(S), TODAY0);
+  const tlModel = () => {
+    const C = tlWhatIf() ? tlClone(TLS.wi) : S,
+      pl = tlWhatIf() ? E.planIn(C, UI.unit, FY(S) * 12) : PLAN(S);
+    return RepTimeline.model(C, pl, TODAY0, tlBlocked(C, pl));
+  };
+  const tlBase = () => RepTimeline.model(S, PLAN(S), TODAY0, tlBlocked(S, PLAN(S)));
   const tlName = (r) => esc(r.name);
   const tlWhen = (r) => (r.owned ? 'Owned' : r.buyMo === null ? '' : MON[r.buyMo] + ' ' + r.buyYear);
   const tlTip = (t, x) => {
@@ -13816,7 +14440,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     const c = RepTimeline.clock(TODAY0),
       n = Math.max(0, c.indexOf(y, 0)),
       C = tlClone(Object.assign({}, TLS.wi, { [id]: Object.assign({}, TLS.wi[id] || {}, { buyIn: n }) })),
-      M = RepTimeline.model(C, E.planIn(C, UI.unit, FY(S) * 12), TODAY0),
+      pl2 = E.planIn(C, UI.unit, FY(S) * 12),
+      M = RepTimeline.model(C, pl2, TODAY0, tlBlocked(C, pl2)),
       r = M.assets[id];
     return { ok: !!r && r.buyYear === y, got: r ? r.buyYear : null, n };
   }
@@ -14025,9 +14650,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         h += `<i class="ln ${l.cls}${dimc}${l.off ? ' off' : ' en'}" style="left:${lx}px;top:${y1}px;height:${y2 - y1 + (l.off ? rowH / 2 : 0)}px"></i>`;
       });
       const name = many ? u.ids.length + ' assets' : tlName(r0),
-        tag = many ? (isSel ? tlName(M.assets[sel]) : '') : r0.owned ? '✔ Owned' : '◷ ' + tlWhen(r0),
+        tag = many ? (isSel ? tlName(M.assets[sel]) : '') : r0.owned ? '✔ Owned' : (r0.blocked ? '⚠ ' : '◷ ') + tlWhen(r0), /* A5: ⚠ = the Plan marks it Not possible */
         drg = !many && !r0.owned ? ' data-tl-drag="1"' : '';
-      h += `</div><button class="box${isSel ? ' on' : ''}" data-tl-sel="${esc(bid)}"${drg} data-testid="tl-box" aria-pressed="${isSel}" style="left:${p.x}px;top:${top(u.year) + (ph ? 0 : 3)}px;width:${boxW}px;height:${ph ? rowH : rowH - 6}px" title="${esc(r0.name)}${drg ? '. Hold and drag up or down to change the buy year, or press Alt with the up or down arrow.' : ''}">${drg ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="tbn">${name}</span><span class="tbt">${tag}</span></button>`;
+      h += `</div><button class="box${isSel ? ' on' : ''}" data-tl-sel="${esc(bid)}"${drg} data-testid="tl-box"${!many && r0.blocked ? ' data-blocked="1"' : ''} aria-pressed="${isSel}" style="left:${p.x}px;top:${top(u.year) + (ph ? 0 : 3)}px;width:${boxW}px;height:${ph ? rowH : rowH - 6}px" title="${esc(r0.name)}${drg ? '. Hold and drag up or down to change the buy year, or press Alt with the up or down arrow.' : ''}">${drg ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="tbn">${name}</span><span class="tbt">${tag}</span></button>`;
     });
     h += tlLabels(M, pos, U, sel, { top, rowH, boxW, off, lim });
     h += `</div><div class="ycol${ph ? ' sm' : ''}">`;
@@ -14092,7 +14717,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       tr = PLAN(S).trust[sel];
     const row = (k, v, i, c) => `<div class="tlrow"><span>${k}${i ? ' ' + infoBtn(i) : ''}</span><b class="num${c ? ' ' + c : ''}">${v}</b></div>`;
     const cf = r.cfM[M.show] || 0;
-    let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.held ? ' (held to your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf), '', cfc(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
+    let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${r.blocked ? '<div class="warnbox" data-testid="tl-blocked">⚠ The Plan marks this asset Not possible (see Can I buy this? on its page). It is shown here, not dropped.</div>' : ''}${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.held ? ' (held to your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf), '', cfc(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
     if (!r.owned)
       h += `<details class="tlwi" data-testid="tl-whatif"><summary class="chip">What if? (does not change your portfolio)</summary>${TL_WI.map((w) => tlSlider(r, w)).join('')}<button type="button" class="chip" data-tl-reset data-testid="tl-reset2">Reset what-ifs</button></details>`;
     if (!r.owned) h += tlWhenPicker(r);
@@ -14288,13 +14913,18 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   /* ---------- router + render ---------- */
   let prev = {};
   let inRender = false; /* a box removed by a re-render fires focusout: that is not the user leaving it */
+  let keepScrollY = null; /* D3: set by Duplicate on an asset page: the copy opens at the same scroll position */
   function render() {
+    /* D3: a redraw of the same page never moves the scroll position (the page shrinks for a moment while it is rebuilt, and a click-away commit or Duplicate used to land somewhere else) */
+    const y = window.scrollY,
+      k0 = routeOf() + '|' + page;
     inRender = true;
     try {
       render0();
     } finally {
       inRender = false;
     }
+    if (y > 0 && k0 === routeOf() + '|' + page && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   }
   /* A number or text box that has the focus is NEVER replaced: replacing it dismisses the phone keyboard and brings back the letter layer, even when the new box is given the focus again. So while a box in the page is focused (typing, or tapping from one box to the next) the page is redrawn "softly": the new page is built off-screen and the live page is patched to match it, node by node, leaving the focused box (and the box you just tapped) exactly as it is. A full redraw only happens when no box is focused or when the screen itself changes. */
   const syncAttrs = (a, b) => {
@@ -14392,6 +15022,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       RN++;
       app.innerHTML = '';
     }
+    if (route !== 'add') UI.addTried = false; /* the 'still needed' list of the Add screen shows only after a tap on Add */
     host.innerHTML =
       route === 'finances'
         ? finances()
@@ -14442,6 +15073,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         .forEach((el) => el.classList.add('cur'));
     placeHint();
     placeInfo();
+    armSavedMsg();
     const cur = {};
     app.querySelectorAll('[data-k]').forEach((el) => {
       const k = el.dataset.k,
@@ -14973,6 +15605,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       ${bugShown ? `<textarea readonly rows="6" id="bugout" aria-label="Bug report" data-testid="bug-text">${esc(bugText)}</textarea><p class="note" id="bugmsg" data-testid="bug-msg">${esc(bugMsg)}</p>` : ''}</section>`;
   }
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') nwHide();
     if (e.key === 'Escape' && infoKey) {
       closeInfo();
     } else if (e.key === 'Escape' && exEdit && routeOf() === 'add' && !UI.addOwned) {
@@ -15038,7 +15671,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     pendingImport = null;
     exportOpen = false;
     notice = '';
-    window.scrollTo(0, 0);
+    window.scrollTo(0, keepScrollY == null ? 0 : keepScrollY);
+    keepScrollY = null;
     render();
   });
 
@@ -15065,7 +15699,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       UI.addF.addr = String(s).slice(0, 80);
       return true;
     } /* the Add screen's name / address draft */
-    if (t === 'a' && (k === 'price' || k === 'rent' || k === 'job' || k === 'mgr')) {
+    if (t === 'a' && (k === 'price' || k === 'rent' || k === 'job' || k === 'mgr' || k === 'dp' || k === 'closing' || k === 'rehab')) {
       UI.addF = UI.addF || {};
       if (String(s).trim() === '') {
         delete UI.addF[k];
@@ -15116,6 +15750,12 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (t === 'p' && (x === 'portfolioTaxPct' || x === 'salesTaxPct') && String(s).trim() === '') {
       S.p[x] = null;
       S.p = E.normalizePersonal(S.p);
+      return true;
+    }
+    if (t === 'h' && k === 'liveUnits' && String(s).trim() === '') {
+      const hl = H(x);
+      if (!hl) return false;
+      hl.liveUnits = null; /* blank = not answered: asked again, nothing is left out */
       return true;
     }
     if (t === 'h' && k === 'mgmtPct' && String(s).trim() === '') {
@@ -15231,6 +15871,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       h.mgmtSrc = 'typed';
     } else if (k === 'maintPct') {
       h.maintPct = Math.min(10, Math.max(0, n));
+    } else if (k === 'liveUnits') {
+      if (!E.isMulti(h) || n !== Math.round(n) || n < 0 || n > E.unitsOf(h)) return false;
+      h.liveUnits = n; /* A4: the units you live in; their rent is not income */
     } else if (k === 'extra') {
       h.extra = Math.max(0, n);
       h.driver = 'extra';
@@ -15326,10 +15969,13 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         0,
         Math.round(h.price + (h.capex || 0) + h.gain),
       ); /* a typed gain keeps the appraisal in step */
+    if (k === 'tax') h.taxAuto = false; /* A7: a typed tax / insurance stops following the state */
+    if (k === 'ins') h.insAuto = false;
+    if (k === 'price' && (h.taxAuto || h.insAuto)) E.applyStateDefaults(h);
     if (['dp', 'down', 'rate', 'termY'].indexOf(k) >= 0) {
-      /* A1: only a figure that really differs from the named loan's own turns it into Custom (retyping the same number changes nothing) */
+      /* A1: only a figure that really differs from the named loan's own turns it into Custom (retyping the same number changes nothing); A3: custom terms, no program: no mortgage insurance */
       const lo = h.loanId && h.loanId !== 'custom' ? E.loanById(h.loanId) : null;
-      if (!(lo && Math.abs(h.dp - lo.dp) < 0.005 && Math.abs(h.rate - lo.rate) < 0.005 && h.term === lo.term)) h.loanId = 'custom';
+      if (!(lo && Math.abs(h.dp - lo.dp) < 0.005 && Math.abs(h.rate - lo.rate) < 0.005 && h.term === lo.term)) E.applyLoan(h, 'custom');
     }
     return true;
   }
@@ -15467,6 +16113,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         q = sh && E.exCheck(sh.cat, el.dataset.p.slice(2), v);
       if (q && !q.ok) return { live: q.msg, end: q.msg + ', kept' };
     } /* the example editor's own ranges */
+    const rg = isFinite(v) ? E.rangeCheck(S, el.dataset.p, v) : null;
+    if (rg) return { live: rg, end: rg + ', kept' }; /* the allowed ranges (percent boxes 0-100, rates not negative, a job ends after it starts) live in E.rangeCheck */
     if (v < 0 && !NEGOK(el.dataset.p)) return { live: "Can't be negative", end: "Can't be negative, kept" };
     /* A1: a down payment can never be more than the price (or more than 100%): the box says so while you type and keeps the old value */
     const mDp = /^h\.([^.]+)\.(down|dp)$/.exec(el.dataset.p || '');
@@ -15494,7 +16142,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     /^j\.[^.]+\.(end|tax)$/.test(p) ||
     /^p\.(portfolioTaxPct|salesTaxPct)$/.test(p) ||
     /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
-    /^a\.add\.(price|rent|job|mgr)$/.test(p);
+    /^a\.add\.(price|rent|job|mgr|dp|closing|rehab)$/.test(p);
   /* whole-month boxes (dates counted in months from today, months already paid, ...): rounded to a whole number and capped at 600 months (or the plan length + 10 years when that is longer), with a 'Rounded / Capped' note */
   const MONTHSBOX = (p) =>
     /^h\.[^.]+\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth)$/.test(p) ||
@@ -15713,7 +16361,14 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   });
   app.addEventListener('pointermove', nwHover);
   app.addEventListener('pointerdown', nwHover);
-  app.addEventListener('pointerleave', nwLeave, true);
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const tp = document.getElementById('nwtip');
+      if (tp && !tp.hidden && !(e.target.closest && e.target.closest('svg.nw'))) nwHide();
+    },
+    true,
+  ); /* D1: a tap or click anywhere else dismisses the chart readout */
   app.addEventListener('pointerup', (e) => {
     if (e.pointerType === 'mouse') return;
   });
@@ -15858,15 +16513,41 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       render();
       return;
     }
+    if (e.target.dataset.dscrbasis !== undefined) {
+      S.g.dscrBasis = e.target.value === 'noi' ? 'noi' : 'lender';
+      save();
+      render();
+      return;
+    }
+    const stt = e.target.dataset.state;
+    if (stt) {
+      const h = H(stt);
+      if (h) {
+        h.state = String(e.target.value || '').toUpperCase().slice(0, 2);
+        h.taxAuto = !!h.state; /* A7: picking a state makes tax and insurance follow it until you type your own */
+        h.insAuto = !!h.state;
+        E.applyStateDefaults(h);
+      }
+      save();
+      render();
+      return;
+    }
     const ln = e.target.dataset.loan;
     if (ln) {
       const h = H(ln);
-      if (e.target.value === 'custom') h.loanId = 'custom';
+      if (e.target.value === 'custom') E.applyLoan(h, 'custom');
       else E.applyLoan(h, e.target.value);
       save();
       render();
       return;
     }
+    if (e.target.dataset.addmovein !== undefined) {
+      const v0 = String(e.target.value || '');
+      UI.addF = UI.addF || {};
+      if (v0 === '') delete UI.addF.movein;
+      else if (/^\d{4}-\d{2}-\d{2}$/.test(v0) && isFinite(Date.parse(v0)) && v0 <= isoToday()) UI.addF.movein = v0;
+      return;
+    } /* the Add screen's bought / move-in date draft (something you own) */
     const bo = e.target.dataset.bought;
     if (bo) {
       const hh = H(bo),
@@ -16113,8 +16794,20 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       const hh = H(routeOf().slice(2));
       if (hh) {
         hh.exit = ex.dataset.exit;
+        if (hh.exit !== 'hold') UI.coll.exit = false; /* D4: the section with the month and the details opens */
         save();
         render();
+        tlToast(
+          hh.exit === 'sell'
+            ? 'Sell chosen: set the month and the selling costs in Value-add & exit below.'
+            : hh.exit === 'merge'
+              ? 'Merge chosen: pick what it joins and the month in Value-add & exit below.'
+              : 'Hold chosen: this asset stays in your plan.',
+        );
+        if (hh.exit !== 'hold') {
+          const sx = document.querySelector('[data-testid=exit-section]');
+          if (sx) sx.scrollIntoView({ block: 'nearest' });
+        }
       }
       return;
     }
@@ -16337,6 +17030,22 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       }
       return;
     }
+    const apl = t.closest('[data-apply]');
+    if (apl) {
+      /* A6: one-click Apply for a 'What needs to change' suggestion (rent, price, down payment, or another loan) */
+      const ha = H(apl.dataset.apply),
+        key = apl.dataset.key,
+        val = apl.dataset.val;
+      if (ha) {
+        if (key === 'loan') E.applyLoan(ha, val);
+        else if (key === 'dp') ha.dp = Math.min(100, Math.max(0, +val));
+        else setField('h.' + ha.id + '.' + key, String(val));
+        logEv('apply-change', 'applied a suggested change: ' + key);
+        save();
+        render();
+      }
+      return;
+    }
     const lo2 = t.closest('[data-loanopen]');
     if (lo2) {
       UI.addLoanOpen = !UI.addLoanOpen;
@@ -16454,6 +17163,20 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     }
     if (t.dataset.confirmAdd) {
       const [tp, lid] = t.dataset.confirmAdd.split('|');
+      {
+        /* B3: nothing is made from the grey placeholder numbers: Address, Price and Rent / profit must be typed (a picked example supplies them) */
+        const ex0 = !UI.addOwned && UI.addEx ? E.exampleById(UI.addEx) : null,
+          mf0 = tp === 'house' && UI.addKind === 'multi',
+          useEx0 = !!(ex0 && ex0.type === tp && ex0.cat === E.exCat(tp, mf0));
+        if (E.addMissing(tp, UI.addF || {}, useEx0).length) {
+          UI.addTried = true;
+          render();
+          const n0 = app.querySelector('[data-testid=add-missing]');
+          if (n0) n0.scrollIntoView({ block: 'center' });
+          return;
+        }
+      }
+      UI.addTried = false;
       const own = !!UI.addOwned,
         mf = tp === 'house' && UI.addKind === 'multi',
         mu = Math.min(500, Math.max(2, Math.round(+UI.addUnits) || 2)),
@@ -16487,6 +17210,10 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
             'h.' + h.id + '.' + (tp === 'business' ? 'revenue' : 'rent'),
             String(tp === 'business' ? Math.round((AF.rent * 100) / Math.max(1, E.marginOf(h))) : AF.rent),
           );
+        if (AF.dp !== undefined) setField('h.' + h.id + '.dp', String(AF.dp));
+        if (AF.rehab > 0) setField('h.' + h.id + '.capex', String(AF.rehab));
+        if (AF.closing !== undefined && +h.price > 0) h.closingPct = Math.round(((AF.closing * 100) / h.price) * 1e4) / 1e4;
+        if (AF.movein && own) h.boughtOn = AF.movein;
         if (AF.job !== undefined && !own) h.jobPay = Math.max(0, +AF.job || 0);
         if (AF.mgr !== undefined) {
           h[tp === 'business' ? 'managerPct' : 'mgmtPct'] = Math.min(tp === 'business' ? 100 : 30, AF.mgr);
@@ -16575,11 +17302,6 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (t.dataset.hidelegend !== undefined) {
       UI.hideLegend = true;
       save();
-      render();
-      return;
-    }
-    if (t.dataset.togglepaste !== undefined) {
-      UI.paste = !UI.paste;
       render();
       return;
     }
@@ -16751,6 +17473,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       if (PAGES.indexOf(bk.openOn) >= 0) UI.openOn = bk.openOn;
       page = UI.openOn;
       pendingImport = null;
+      bkText = ''; /* the pasted text was used: do not leave the old backup in the box (a failed read still keeps it, D4) */
       notice = '';
       save();
       goto('');
@@ -16829,6 +17552,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         save();
         if (routeOf().startsWith('h/')) {
           selId = null;
+          keepScrollY = window.scrollY; /* D3: the copy is the same page: same scroll position, sections stay open */
+          window.__dc1Route = 'h/' + c.id + '|' + UI.view;
           goto('h/' + c.id);
         } else {
           selId = c.id;

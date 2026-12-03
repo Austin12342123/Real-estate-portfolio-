@@ -20,6 +20,8 @@
         q = sh && E.exCheck(sh.cat, el.dataset.p.slice(2), v);
       if (q && !q.ok) return { live: q.msg, end: q.msg + ', kept' };
     } /* the example editor's own ranges */
+    const rg = isFinite(v) ? E.rangeCheck(S, el.dataset.p, v) : null;
+    if (rg) return { live: rg, end: rg + ', kept' }; /* the allowed ranges (percent boxes 0-100, rates not negative, a job ends after it starts) live in E.rangeCheck */
     if (v < 0 && !NEGOK(el.dataset.p)) return { live: "Can't be negative", end: "Can't be negative, kept" };
     /* A1: a down payment can never be more than the price (or more than 100%): the box says so while you type and keeps the old value */
     const mDp = /^h\.([^.]+)\.(down|dp)$/.exec(el.dataset.p || '');
@@ -47,7 +49,7 @@
     /^j\.[^.]+\.(end|tax)$/.test(p) ||
     /^p\.(portfolioTaxPct|salesTaxPct)$/.test(p) ||
     /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
-    /^a\.add\.(price|rent|job|mgr)$/.test(p);
+    /^a\.add\.(price|rent|job|mgr|dp|closing|rehab)$/.test(p);
   /* whole-month boxes (dates counted in months from today, months already paid, ...): rounded to a whole number and capped at 600 months (or the plan length + 10 years when that is longer), with a 'Rounded / Capped' note */
   const MONTHSBOX = (p) =>
     /^h\.[^.]+\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth)$/.test(p) ||
@@ -266,7 +268,14 @@
   });
   app.addEventListener('pointermove', nwHover);
   app.addEventListener('pointerdown', nwHover);
-  app.addEventListener('pointerleave', nwLeave, true);
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const tp = document.getElementById('nwtip');
+      if (tp && !tp.hidden && !(e.target.closest && e.target.closest('svg.nw'))) nwHide();
+    },
+    true,
+  ); /* D1: a tap or click anywhere else dismisses the chart readout */
   app.addEventListener('pointerup', (e) => {
     if (e.pointerType === 'mouse') return;
   });
@@ -411,15 +420,41 @@
       render();
       return;
     }
+    if (e.target.dataset.dscrbasis !== undefined) {
+      S.g.dscrBasis = e.target.value === 'noi' ? 'noi' : 'lender';
+      save();
+      render();
+      return;
+    }
+    const stt = e.target.dataset.state;
+    if (stt) {
+      const h = H(stt);
+      if (h) {
+        h.state = String(e.target.value || '').toUpperCase().slice(0, 2);
+        h.taxAuto = !!h.state; /* A7: picking a state makes tax and insurance follow it until you type your own */
+        h.insAuto = !!h.state;
+        E.applyStateDefaults(h);
+      }
+      save();
+      render();
+      return;
+    }
     const ln = e.target.dataset.loan;
     if (ln) {
       const h = H(ln);
-      if (e.target.value === 'custom') h.loanId = 'custom';
+      if (e.target.value === 'custom') E.applyLoan(h, 'custom');
       else E.applyLoan(h, e.target.value);
       save();
       render();
       return;
     }
+    if (e.target.dataset.addmovein !== undefined) {
+      const v0 = String(e.target.value || '');
+      UI.addF = UI.addF || {};
+      if (v0 === '') delete UI.addF.movein;
+      else if (/^\d{4}-\d{2}-\d{2}$/.test(v0) && isFinite(Date.parse(v0)) && v0 <= isoToday()) UI.addF.movein = v0;
+      return;
+    } /* the Add screen's bought / move-in date draft (something you own) */
     const bo = e.target.dataset.bought;
     if (bo) {
       const hh = H(bo),
