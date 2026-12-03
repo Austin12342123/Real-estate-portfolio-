@@ -2,6 +2,7 @@
    JD4 the scroll position survives a click-away commit and Duplicate, JD5 the built-in example plan says it is an example (and nothing leaves the device), JD6 Merge / Sell explain themselves and give feedback,
    JD7 an invalid pasted JSON keeps its text and shows where it is wrong; a listing can be pasted or dropped straight in, JD8 multi-unit assets use their own labels.
    Plugged in from ux-grade.js (require('./uifeel-checks.js').run(H)); standalone: J_ONLY=JD1,JD2 UX_ONLY=1 node grade.js (via tools/run-grader.sh --slice ux). Never modifies the app. */
+const ADDFILL = require('./addfill.js');
 exports.run = async function run(H) {
   const { jcheck, Parts, mkCtx, mkPage, base, E, DATA_V, KEY, BOOT, withV, clone } = H;
   const SKEY = 'rep-v4-saved';
@@ -133,7 +134,7 @@ exports.run = async function run(H) {
   await jcheck('JD8', 'Multi-unit assets use their own labels (building / pack, units, rent per unit), not the single-family ones', 6, 'add a multi-family asset and read the asset page', async () => {
     const P = new Parts();
     await withCtx({}, async (pg) => {
-      await boot(pg, withV(E.seedPlan()), '#add'); await pg.click('[data-kind=multi]'); await pg.waitForTimeout(150); await pg.click('[data-confirm-add]'); await pg.waitForTimeout(700); await open(pg);
+      await boot(pg, withV(E.seedPlan()), '#add'); await pg.click('[data-kind=multi]'); await pg.waitForTimeout(150); await ADDFILL.fill(pg) /* B3: Add needs typed Address, Price and Rent; fill types what the placeholders showed */; await pg.click('[data-confirm-add]'); await pg.waitForTimeout(700); await open(pg);
       const t = await pg.evaluate(() => ({ tag: ((document.querySelector('.top .tag') || {}).textContent || '') + ' ' + ((document.querySelector('.top .kick, .top') || {}).textContent || ''), secs: [...document.querySelectorAll('#app .sec')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()), labels: [...document.querySelectorAll('#app .f .lb')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()) }));
       P.t(!/\bHome\b/.test(t.tag) && /multi|apartment|building|units/i.test(t.tag), 'the header names it as multi-family, not "Home"', 1.5, t.tag.slice(0, 80));
       P.t(t.secs.some((s) => /^Units (and|&) rent/i.test(s)), 'the section that holds the rent is called "Units & rent" (not just "Units")', 1.5, t.secs.filter((s) => /unit/i.test(s)).join(' | '));
