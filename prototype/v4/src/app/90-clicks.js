@@ -592,12 +592,11 @@
           h[tp === 'business' ? 'managerPct' : 'mgmtPct'] = Math.min(tp === 'business' ? 100 : 30, AF.mgr);
           h.mgmtSrc = 'typed';
         } else {
-          const sg = E.managerFeeSuggest(h);
-          if (tp !== 'business' && h.mgmtPct == null && sg.pct != null) {
-            h.mgmtPct = sg.pct;
-            h.mgmtSrc = 'area';
+          if (tp !== 'business' && h.mgmtPct == null) {
+            h.mgmtPct = 0;
+            h.mgmtSrc = 'blank';
           }
-        } /* MF1: skipped = the area average with its source label; a business has none, so its card asks */
+        } /* MF1: left blank = 0% (never a guess), flagged 'blank' so the asset page asks the user to fill it in; an example or building default that carries its own fee keeps it; a business has none, so its card asks */
         mfRearm();
         UI.addF = {};
         UI.addMore = false;
