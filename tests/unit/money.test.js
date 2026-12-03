@@ -5,9 +5,9 @@ const close = (a, b, d = 0.005) => expect(Math.abs(a - b)).toBeLessThan(d);
 
 describe('T1 one asset, month-0 money', () => {
   const S = t1(), h = S.houses[0], pl = E.plan(S), td = E.todayTotals(S, pl);
-  it('EGI 2232, management 178.56, NOI 1383.44, cash flow 183.44, DSCR 1.15', () => {
+  it('EGI 2232, management 178.56, NOI 1383.44, cash flow 183.44, DSCR 1.44 (lender basis: rent 2400 / PITI 1670)', () => {
     close(E.view(S, h).egi, 2232); close(E.mgmtAmt(S, h), 178.56); close(td.noi, 1383.44); close(td.cf, 183.44);
-    expect(td.dscr.toFixed(2)).toBe('1.15');
+    expect(td.dscr.toFixed(2)).toBe('1.44'); // was 1.15 (NOI 1383.44 / loan payment 1200) before the one-DSCR decision (A3): lender basis = gross rent / full PITI
   });
   it('cushion 6900 = 3 months x 2300', () => expect(S.p.emergencyMonths * (S.p.living + S.g.otherDebt)).toBe(6900));
   it('net worth today = equity 100000 + savings 50000 + trust 0', () => {

@@ -7,8 +7,10 @@ module.exports = function (E) {
   /* TODAY'S TERMS (2026*), worked out here from the engine's per-asset month-0 numbers (pl.V), not from E.todayTotals: cash flow, payments, income, debt service and DSCR of a list of assets.
      The main-page KPIs show these; the plan-end (year 28) figures stay under .y28 */
   function todayOf(S, pl, ids) {
-    const o = { cf: 0, monthly: 0, noi: 0, ds: 0 }; ids.forEach((id) => { const v = pl.V[id]; if (!v) return; o.cf += v.noi - v.P - v.mip; o.monthly += v.P + v.X + v.escrow + v.mip; o.noi += v.noi; o.ds += v.P + v.mip; });
-    o.cfx = o.cf; o.dscr = o.ds > 0.5 ? o.noi / o.ds : 0; return o;
+    const o = { cf: 0, monthly: 0, noi: 0, ds: 0 }; let dn = 0, dm = 0; ids.forEach((id) => { const v = pl.V[id], h = S.houses.find((q) => q.id === id); if (!v) return; o.cf += v.noi - v.P - v.mip; o.monthly += v.P + v.X + v.escrow + v.mip; o.noi += v.noi; o.ds += v.P + v.mip;
+      /* A3 (was noi / ds for every asset): ONE DSCR basis: a home counts rent / full payment (loan, mortgage insurance, tax, insurance, HOA); commercial and business income / loan payment */
+      if (h && (h.type || 'house') === 'house' && E.dscrBasisOf(S) === 'lender') { dn += h.rent - E.liveRentOf(h) + (v.reimb || 0); dm += v.P + v.mip + (+h.tax || 0) + (+h.ins || 0) + (+h.hoa || 0); } else { dn += v.noi; dm += v.P + v.mip; } });
+    o.cfx = o.cf; o.dscr = o.ds > 0.5 ? dn / dm : 0; return o;
   }
   /* planned-only horizon (all fields the Planned KPIs show): net worth, value, debt at the plan end; cash flow, payments, DSCR in today's terms */
   function plannedHz(S, pl) {

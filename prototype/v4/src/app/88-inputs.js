@@ -420,10 +420,29 @@
       render();
       return;
     }
+    if (e.target.dataset.dscrbasis !== undefined) {
+      S.g.dscrBasis = e.target.value === 'noi' ? 'noi' : 'lender';
+      save();
+      render();
+      return;
+    }
+    const stt = e.target.dataset.state;
+    if (stt) {
+      const h = H(stt);
+      if (h) {
+        h.state = String(e.target.value || '').toUpperCase().slice(0, 2);
+        h.taxAuto = !!h.state; /* A7: picking a state makes tax and insurance follow it until you type your own */
+        h.insAuto = !!h.state;
+        E.applyStateDefaults(h);
+      }
+      save();
+      render();
+      return;
+    }
     const ln = e.target.dataset.loan;
     if (ln) {
       const h = H(ln);
-      if (e.target.value === 'custom') h.loanId = 'custom';
+      if (e.target.value === 'custom') E.applyLoan(h, 'custom');
       else E.applyLoan(h, e.target.value);
       save();
       render();

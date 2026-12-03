@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'24563daa'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'8fb0893f'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -583,6 +583,92 @@
   };
   const mfLoans = (units, pack) => MFLOANS.map((l) => Object.assign({ loan: l }, mfFit(l, units, pack)));
   const mfFirst = (units, pack) => (mfLoans(units, pack).find((x) => x.ok) || { loan: MFLOANS[0] }).loan.id;
+  /* A7: default property tax and insurance from the state and the price.
+     SOURCES (fetched 2026-12-03):
+       taxPct = effective property tax rate on owner-occupied housing, percent of home value per year, all 50 states + DC. Tax Foundation, "Facts & Figures 2026: How Does Your State Compare?", Table 33 "Property Taxes Paid as a Percentage of Owner-Occupied Housing Value, Calendar Year 2024" (US Census Bureau, American Community Survey; Tax Foundation calculations; US 0.90 percent).
+         https://taxfoundation.org/wp-content/uploads/2026/05/TaxFoundation_FactsFigures26-5-28.pdf
+       insYear = average annual homeowners insurance premium for $300,000 of dwelling coverage (STATE_REF_PRICE), excluding flood. Bankrate, "National Average Cost of Home Insurance in the United States is $2,470" (True Cost of Home Insurance report, Quadrant Information Services data, 2025-08-25), the ten states that release publishes:
+         https://www.bankrate.com/press-releases/national-average-cost-of-home-insurance-in-the-united-states-is-2470/
+         Bankrate's full 50-state table is rendered by script and could not be read here, and the NAIC site is not reachable from this environment, so every other state is null: null = no published figure was read, the flat default ($110 a month) stays. Do not fill a null from memory; add the figure with its source.
+     Entry: { taxPct, insYear } (insYear null = keep the flat insurance default). stateDefaults() returns null for a state with no entry. */
+  const STATE_DEFAULTS = {
+    AK: { taxPct: 0.94, insYear: 942 },
+    AL: { taxPct: 0.37, insYear: null },
+    AR: { taxPct: 0.56, insYear: null },
+    AZ: { taxPct: 0.48, insYear: null },
+    CA: { taxPct: 0.7, insYear: null },
+    CO: { taxPct: 0.5, insYear: null },
+    CT: { taxPct: 1.54, insYear: null },
+    DC: { taxPct: 0.6, insYear: null },
+    DE: { taxPct: 0.54, insYear: 964 },
+    FL: { taxPct: 0.78, insYear: 5735 },
+    GA: { taxPct: 0.79, insYear: null },
+    HI: { taxPct: 0.29, insYear: null },
+    IA: { taxPct: 1.33, insYear: null },
+    ID: { taxPct: 0.5, insYear: null },
+    IL: { taxPct: 1.88, insYear: null },
+    IN: { taxPct: 0.76, insYear: null },
+    KS: { taxPct: 1.21, insYear: null },
+    KY: { taxPct: 0.74, insYear: null },
+    LA: { taxPct: 0.55, insYear: 6274 },
+    MA: { taxPct: 1.0, insYear: null },
+    MD: { taxPct: 0.92, insYear: null },
+    ME: { taxPct: 0.98, insYear: null },
+    MI: { taxPct: 1.19, insYear: null },
+    MN: { taxPct: 1.0, insYear: null },
+    MO: { taxPct: 0.89, insYear: null },
+    MS: { taxPct: 0.58, insYear: 3468 },
+    MT: { taxPct: 0.61, insYear: null },
+    NC: { taxPct: 0.66, insYear: null },
+    ND: { taxPct: 0.92, insYear: null },
+    NE: { taxPct: 1.44, insYear: 6425 },
+    NH: { taxPct: 1.5, insYear: 1036 },
+    NJ: { taxPct: 1.88, insYear: 1206 },
+    NM: { taxPct: 0.63, insYear: null },
+    NV: { taxPct: 0.5, insYear: null },
+    NY: { taxPct: 1.3, insYear: null },
+    OH: { taxPct: 1.36, insYear: null },
+    OK: { taxPct: 0.79, insYear: 4623 },
+    OR: { taxPct: 0.81, insYear: null },
+    PA: { taxPct: 1.26, insYear: null },
+    RI: { taxPct: 1.12, insYear: null },
+    SC: { taxPct: 0.49, insYear: null },
+    SD: { taxPct: 1.0, insYear: null },
+    TN: { taxPct: 0.52, insYear: null },
+    TX: { taxPct: 1.4, insYear: null },
+    UT: { taxPct: 0.48, insYear: null },
+    VA: { taxPct: 0.78, insYear: null },
+    VT: { taxPct: 1.51, insYear: 834 },
+    WA: { taxPct: 0.75, insYear: null },
+    WI: { taxPct: 1.32, insYear: null },
+    WV: { taxPct: 0.51, insYear: null },
+    WY: { taxPct: 0.53, insYear: null },
+  };
+  const STATE_REF_PRICE = 300000; /* the home value the average premium is quoted for; the premium is scaled by price / this, within 0.5x to 3x */
+  const STATE_NAMES = {
+    AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
+  };
+  /* monthly { tax, ins } for a home in a state at a price, or null when the table has no entry (then nothing changes) */
+  function stateDefaults(state, price) {
+    const d = STATE_DEFAULTS[String(state || '').toUpperCase()];
+    if (!d || !(+price > 0)) return null;
+    return {
+      tax: Math.round(((+price * d.taxPct) / 100 / 12) / 5) * 5,
+      ins:
+        d.insYear == null
+          ? null
+          : Math.round(((d.insYear / 12) * Math.min(3, Math.max(0.5, +price / STATE_REF_PRICE))) / 5) * 5,
+    };
+  }
+  /* put the state's tax and insurance on a home. Only the parts still on 'auto' (taxAuto / insAuto, set when the state is picked) follow the state and the price; a typed tax or insurance is never overwritten. */
+  function applyStateDefaults(h) {
+    if ((h.type || 'house') !== 'house') return h;
+    const d = stateDefaults(h.state, h.price);
+    if (!d) return h;
+    if (h.taxAuto) h.tax = d.tax;
+    if (h.insAuto && d.ins !== null) h.ins = d.ins; /* no published premium for the state: the flat default stays */
+    return h;
+  }
   /* typical starting numbers by size (the research brief, typical not a quote): price, rent, tax and insurance per unit, management %, repairs %, reserve per unit per year, other owner-paid costs per month (utilities, payroll).
      Packs: single houses bought together (10% management, older houses so 1.2% repairs). 5-19 units: 8%. 20-49: 6% plus a part-time maintenance tech. 50+: 5% plus an on-site manager. All editable. */
   function mfDefaults(units, pack) {
@@ -665,6 +751,10 @@
     const lo = loanById(id);
     if (!lo) {
       h.loanId = 'custom';
+      h.mipUp = 0; /* A3: a custom loan has no mortgage insurance and is not an owner-occupied program */
+      h.mipAnn = 0;
+      h.ownerOcc = false;
+      h.liveUnits = 0;
       return h;
     }
     const wasAuto =
@@ -686,6 +776,7 @@
     h.mipUp = lo.upfrontMip || 0;
     h.mipAnn = lo.annualMip || 0;
     h.ownerOcc = !!lo.ownerOcc;
+    h.liveUnits = lo.ownerOcc && h.kind === 'multi' ? null : 0; /* A4: picking a loan you live in does NOT guess: null = the user is asked how many units they live in (nothing is left out until they answer) */
     if (wasAuto) {
       h.arv = autoArv(h);
       h.arvAuto = true;
@@ -738,6 +829,10 @@
         mipUp: 0,
         mipAnn: 0,
         ownerOcc: false,
+        liveUnits: null,
+        state: '',
+        taxAuto: false,
+        insAuto: false,
         kind: 'single',
         units: 1,
         pack: false,
@@ -757,6 +852,12 @@
       loanId || (o && o.kind === 'multi' ? mfFirst(+o.units || 2, !!o.pack) : loansFor(type)[0].id),
     );
     Object.assign(h, o || {});
+    if (h.ownerOcc && h.kind === 'multi' && !(o && o.liveUnits !== undefined)) h.liveUnits = null; /* A4: asked, never guessed */
+    if (type === 'house' && h.state && !(o && (o.tax !== undefined || o.ins !== undefined))) {
+      h.taxAuto = true;
+      h.insAuto = true;
+      applyStateDefaults(h); /* A7: a home made with a state starts from that state's tax and insurance (when the table has it) */
+    }
     if (type === 'business' && o && o.rent !== undefined) {
       if (o.revenue === undefined) h.revenue = null;
       if (o.margin === undefined) h.margin = null;
@@ -853,6 +954,14 @@
     return t ? downAmt(t) + (t.price * clPct(S, t)) / 100 : 0;
   };
   /* operating income per month (rent or owner profit minus operating costs), before any loan payment */
+  /* A4: the rent of the unit(s) the owner lives in is not income. h.liveUnits = how many units you live in (null or 0 = none counted, never guessed; the FHA / owner-occupied multi-family options set 1 when they are picked); that share of the rent (units you live in / units) is left out of every income figure. */
+  const liveUnitsOf = (h) =>
+    h && h.ownerOcc && (h.type || 'house') === 'house' && h.kind === 'multi'
+      ? Math.max(0, Math.min(Math.round(+h.liveUnits || 0), Math.max(2, Math.round(+h.units || 2)) ))
+      : 0;
+  const liveRentOf = (h) =>
+    liveUnitsOf(h) > 0 ? ((+h.rent || 0) * liveUnitsOf(h)) / Math.max(2, Math.round(+h.units || 2)) : 0;
+  const rentIn = (h) => (+h.rent || 0) - liveRentOf(h); /* the rent that counts as income */
   const reimbOf = (h) =>
     (h.type || 'house') === 'business'
       ? 0
@@ -872,14 +981,14 @@
     (h.type || 'house') === 'business'
       ? 0
       : (mgmtOf(S, h) / 100) *
-        (h.rent + reimbOf(h)) *
+        (rentIn(h) + reimbOf(h)) *
         (1 - S.g.vac / 100); /* the property manager per month in dollars */
   const maintOf = (S, h) =>
     isMulti(h) && h.maintPct != null && h.maintPct !== '' && isFinite(+h.maintPct) ? +h.maintPct : S.g.maint;
   const noiOf = (S, h) => {
     const g = S.g;
     if ((h.type || 'house') === 'business') return h.rent;
-    const egi = (h.rent + reimbOf(h)) * (1 - g.vac / 100);
+    const egi = (rentIn(h) + reimbOf(h)) * (1 - g.vac / 100);
     return (
       egi -
       (h.tax +
@@ -895,8 +1004,8 @@
   function mfInfo(S, h) {
     const g = S.g,
       n = unitsOf(h),
-      egi = (h.rent + reimbOf(h)) * (1 - g.vac / 100),
-      gross = h.rent + reimbOf(h);
+      egi = (rentIn(h) + reimbOf(h)) * (1 - g.vac / 100),
+      gross = rentIn(h) + reimbOf(h);
     const L = {
       vac: gross - egi,
       tax: h.tax,
@@ -1064,7 +1173,7 @@
       egi = h.rent;
       escrow = 0;
     } else {
-      egi = (h.rent + reimb) * (1 - g.vac / 100);
+      egi = (rentIn(h) + reimb) * (1 - g.vac / 100);
       escrow = h.tax + h.ins + h.hoa;
     }
     const pth = loanPath(S, h, X),
@@ -2047,7 +2156,7 @@
           hi = (a.heloc * hel) / 1200,
           sched = a.live ? PAY[h.id][t] + mipNow(h, a) : 0,
           ex = a.live ? v.X : 0,
-          rentG = h.rent * a.gfi,
+          rentG = rentIn(h) * a.gfi,
           reimbG = v.reimb * a.gfi;
         const intr = (a.live ? a.B * RAT[h.id][t] : 0) + hi,
           dep = depCum(S, h, a.depAge + 1) - depCum(S, h, a.depAge),
@@ -3040,10 +3149,40 @@
     return '$' + (a >= 1e6 ? String(+(a / 1e6).toFixed(2)) + 'M' : Math.round(a).toLocaleString('en-US'));
   };
   const sgn = (n) => (n < -0.5 ? '−' : '') + fm(n);
+  /* A3: ONE minimum DSCR per loan (a custom loan with no program uses FEAS.dscrDefault 1.25). A4: a loan you live in (FHA, VA, owner-occupied conventional) has no DSCR test at all (min 0). */
+  const isFhaLoan = (id) => id === 'fha' || id === 'k203' || id === 'mfFha' || id === 'mfK203';
   const dscrMinOf = (h) => {
+    if (h && h.ownerOcc) return 0;
     const l = loanById(h.loanId);
     return l || MINDSCR[h.loanId] != null ? minDscrOf(h.loanId) : FEAS.dscrDefault;
   };
+  /* A3: ONE DSCR for every screen. Basis 'lender' (the default, S.g.dscrBasis): for a home or building, what a DSCR lender uses = gross monthly rent / the full payment (loan principal + interest + mortgage insurance + tax + insurance + HOA). Commercial and business assets, and basis 'noi', use income after costs / loan payment (P&I + mortgage insurance). Returns the value, the two parts, the minimum, whether it is tested, the basis and a one-line explanation. */
+  const dscrBasisOf = (S) => (S && S.g && S.g.dscrBasis === 'noi' ? 'noi' : 'lender');
+  function dscrOf(S, h) {
+    const type = h.type || 'house',
+      pay = payment(h) + mipMonthly(h),
+      lender = dscrBasisOf(S) === 'lender' && type === 'house',
+      carry = (+h.tax || 0) + (+h.ins || 0) + (+h.hoa || 0),
+      num = lender ? rentIn(h) + reimbOf(h) : noiOf(S, h),
+      den = lender ? pay + carry : pay,
+      has = pay > 0.5,
+      min = dscrMinOf(h);
+    const value = has ? num / den : null;
+    return {
+      value,
+      num,
+      den,
+      pay,
+      min,
+      tested: has && min > 0,
+      basis: lender ? 'lender' : 'noi',
+      line: !has
+        ? 'No loan payment, so no DSCR.'
+        : lender
+          ? 'DSCR ' + value.toFixed(2) + ' = rent ' + fm(num) + ' / full payment ' + fm(den) + ' (loan ' + fm(payment(h)) + (mipMonthly(h) > 0.5 ? ' + mortgage insurance ' + fm(mipMonthly(h)) : '') + ' + tax, insurance, HOA ' + fm(carry) + ').'
+          : 'DSCR ' + value.toFixed(2) + ' = income after costs ' + fm(num) + ' / loan payment ' + fm(den) + '.',
+    };
+  }
   const mkC = (id, label, status, measured, limit, how, o) =>
     Object.assign(
       { id, label, status, measured, limit, how, hard: false, kind: '', text: '', short: '' },
@@ -3176,11 +3315,25 @@
       );
     else add(mkC('funding', 'Cash to close', 'ok', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1));
     /* 2) lender tests */
-    const dmin = dscrMinOf(h),
+    const ds = dscrOf(S, h),
+      dmin = ds.min,
       hasLoan = L > 0.5 && pay > 0.5,
-      dscr = hasLoan ? noi / pay : Infinity;
+      dscr = hasLoan && ds.value !== null ? ds.value : Infinity;
     if (!hasLoan)
       add(mkC('dscr', 'Loan DSCR', 'ok', 'no loan', '', 'No loan on this asset, so no lender test.'));
+    else if (!ds.tested)
+      add(
+        mkC(
+          'dscr',
+          'Loan DSCR',
+          'ok',
+          dscr.toFixed(2),
+          h.ownerOcc ? 'not tested' : 'none',
+          (h.ownerOcc
+            ? 'You live here, so the lender qualifies you on your own income (debt-to-income), not on this asset\'s DSCR. '
+            : 'This loan has no DSCR minimum. ') + ds.line,
+        ),
+      );
     else
       add(
         mkC(
@@ -3189,27 +3342,19 @@
           dscr < dmin - FEAS.dscrNear ? 'fail' : dscr < dmin + FEAS.dscrNear ? 'caution' : 'ok',
           dscr.toFixed(2),
           'min ' + dmin,
-          'income ' +
-            fm(noi) +
-            '/mo / loan payment ' +
-            fm(pay) +
-            '/mo = ' +
-            dscr.toFixed(2) +
-            ' vs the ' +
-            dmin +
-            ' this loan wants',
+          ds.line + ' The ' + dmin + ' is what this loan wants.',
           {
             hard: dscr < dmin - FEAS.dscrNear,
             kind: 'nolender',
             text:
-              (dscr < dmin - FEAS.dscrNear ? 'Not possible: ' : '') +
+              (dscr < dmin - FEAS.dscrNear ? 'Lender rule: ' : '') +
               "the loan's DSCR is " +
               dscr.toFixed(2) +
               (dscr < dmin ? ', under the ' : ', close to the ') +
               dmin +
               ' the lender wants',
             short:
-              (dscr < dmin - FEAS.dscrNear ? 'Not possible - ' : 'Tight - ') +
+              (dscr < dmin - FEAS.dscrNear ? 'Lender rule - ' : 'Tight - ') +
               'DSCR ' +
               dscr.toFixed(2) +
               ' vs ' +
@@ -3254,15 +3399,54 @@
             hard: ltv > ltvMax + 0.01,
             kind: 'nolender',
             text:
-              'Not possible: the loan is ' +
+              'Lender rule: the loan is ' +
               ltv.toFixed(1) +
               '% of the price, over the ' +
               ltvMax +
               '% this loan lends',
-            short: 'Not possible - LTV ' + ltv.toFixed(1) + '% over ' + ltvMax + '%',
+            short: 'Lender rule - LTV ' + ltv.toFixed(1) + '% over ' + ltvMax + '%',
           },
         ),
       );
+    if (h.ownerOcc && isMulti(h) && (h.liveUnits === null || h.liveUnits === undefined))
+      add(
+        mkC('live-units', 'Units you live in', 'caution', 'not set', 'tell us', 'An owner-occupied loan needs to know how many units you live in; the rent of those units is not income. Nothing is left out until you say.', {
+          kind: '',
+          text: 'Say how many units you live in: their rent is left out of income',
+          short: 'Tight - say how many units you live in',
+        }),
+      );
+    /* A4: FHA is for ONE home you live in at a time (HUD 4000.1: a borrower may generally hold only one FHA-insured owner-occupied loan). A warning, never a block. */
+    if (isFhaLoan(h.loanId)) {
+      const span = (q) => {
+          const st = q.status === 'owned' ? 0 : pl.purchase[q.id];
+          return isFinite(st) ? [st, q.exit === 'sell' && +q.exitMonth > 0 ? st + Math.round(+q.exitMonth) : Infinity] : null;
+        },
+        me = span(h),
+        other = me
+          ? S.houses.filter((q) => {
+              if (q.id === h.id || !isFhaLoan(q.loanId)) return false;
+              const o = span(q);
+              return o && o[0] < me[1] && me[0] < o[1];
+            })
+          : [];
+      if (other.length)
+        add(
+          mkC(
+            'fha-one',
+            'One FHA loan at a time',
+            'caution',
+            other.length + 1 + ' at once',
+            'one',
+            'FHA lends for one home you live in at a time; you would hold ' + (other.length + 1) + ' FHA loans together (' + other.map((q) => q.addr || 'another asset').join(', ') + ').',
+            {
+              kind: 'nolender',
+              text: 'Warning: FHA allows one owner-occupied loan at a time and you would hold ' + (other.length + 1) + ' together',
+              short: 'Tight - more than one FHA loan at once',
+            },
+          ),
+        );
+    }
     const cap = FEAS.loanMax[h.loanId];
     add(
       cap
@@ -3276,8 +3460,8 @@
             {
               hard: L > cap,
               kind: 'nolender',
-              text: 'Not possible: the loan is ' + fm(L) + ', over the ' + fm(cap) + ' limit of this program',
-              short: 'Not possible - loan over ' + fm(cap),
+              text: 'Lender rule: the loan is ' + fm(L) + ', over the ' + fm(cap) + ' limit of this program',
+              short: 'Lender rule - loan over ' + fm(cap),
             },
           )
         : mkC(
@@ -3310,8 +3494,8 @@
           kind: 'nolender',
           text:
             dti >= 999
-              ? 'Not possible: no qualifying income is set'
-              : (dti > dl ? 'Not possible: ' : '') +
+              ? 'Lender rule: no qualifying income is set'
+              : (dti > dl ? 'Lender rule: ' : '') +
                 'debt-to-income reaches ' +
                 dti.toFixed(0) +
                 '% with this loan (limit ' +
@@ -3319,8 +3503,8 @@
                 '%)',
           short:
             dti >= 999
-              ? 'Not possible - no income set'
-              : (dti > dl ? 'Not possible - ' : 'Tight - ') + 'debt-to-income ' + dti.toFixed(0) + '%',
+              ? 'Lender rule - no income set'
+              : (dti > dl ? 'Lender rule - ' : 'Tight - ') + 'debt-to-income ' + dti.toFixed(0) + '%',
         },
       ),
     );
@@ -3409,7 +3593,23 @@
     /* 5) deal quality */
     const lose = v.cf < -0.5,
       absorbed = -v.cf <= absorb + 0.5;
-    if (type === 'house' && lose)
+    if (type === 'house' && lose && h.ownerOcc)
+      add(
+        mkC(
+          'cashflow',
+          'Cash flow after the loan',
+          'caution',
+          sgn(v.cf) + '/mo',
+          'a warning, not a block',
+          'income ' + fm(noi) + ' - payment ' + fm(pay) + ' = ' + sgn(v.cf) + '/mo. You live here, so this is your housing cost.',
+          {
+            kind: 'nocashflow',
+            text: 'Warning: you live here and it costs ' + fm(-v.cf) + '/mo after the loan (your housing cost, not a block)',
+            short: 'Tight - you pay ' + fm(-v.cf) + '/mo to live here',
+          },
+        ),
+      );
+    else if (type === 'house' && lose)
       add(
         mkC(
           'cashflow',
@@ -3422,10 +3622,10 @@
             hard: true,
             kind: 'nocashflow',
             text:
-              'Not possible: a home must never lose money, and this one is ' +
+              'Plan rule: a home must never lose money, and this one is ' +
               sgn(v.cf) +
               '/mo after the loan',
-            short: 'Not possible - loses ' + fm(-v.cf) + '/mo',
+            short: 'Plan rule - loses ' + fm(-v.cf) + '/mo',
           },
         ),
       );
@@ -3520,7 +3720,7 @@
     );
     /* 6) stress tests */
     const lossV =
-        type === 'business' ? 0 : (FEAS.vacPts / 100) * (h.rent + reimbOf(h)) * (1 - mgmtOf(S, h) / 100),
+        type === 'business' ? 0 : (FEAS.vacPts / 100) * (rentIn(h) + reimbOf(h)) * (1 - mgmtOf(S, h) / 100),
       cfV = v.cf - lossV,
       okV = cfV >= -0.5 || -cfV <= absorb + 0.5;
     add(
@@ -3978,6 +4178,8 @@
     if (pl && pl.raw) pl = pl.raw;
     pl = pl || plan(S);
     const o = { n: 0, cf: 0, payment: 0, noi: 0, ds: 0, price: 0, rent: 0, dscr: null };
+    let dn = 0,
+      dm = 0;
     (ids || S.houses.map((h) => h.id)).forEach((id) => {
       const v = pl.V[id],
         h = H(S, id);
@@ -3987,6 +4189,10 @@
       o.payment += v.payment;
       o.noi += v.noi;
       o.ds += v.P + v.mip;
+      const dd = dscrOf(S, h); /* A3: the same DSCR basis as the asset page: totals of the numerators and denominators, so the portfolio figure matches its assets */
+      const lend = dd.basis === 'lender';
+      dn += lend ? rentIn(h) + reimbOf(h) : v.noi;
+      dm += lend ? v.P + v.mip + (+h.tax || 0) + (+h.ins || 0) + (+h.hoa || 0) : v.P + v.mip;
       o.price += +h.price || 0;
       o.rent += +h.rent || 0;
     });
@@ -4004,10 +4210,8 @@
     o.cash = S.p ? Math.max(0, +S.p.cash || 0) : 0;
     o.trust = Math.max(0, (pl.series && pl.series.cash && pl.series.cash[0]) || 0);
     o.nw = netWorth(o.eq, o.cash, o.trust); /* NET WORTH TODAY = bought assets (value - loan - liens - credit line) + your savings + the cash the trust holds today (the engine's month-0 trust cash, separate from your savings, so nothing is counted twice) */
-    o.dscr =
-      o.ds > 0.5
-        ? o.noi / o.ds
-        : null; /* DSCR = income before the loan / loan payment (principal + interest + mortgage insurance), the same ratio the asset page shows */
+    o.dscr = o.ds > 0.5 ? dn / dm : null; /* DSCR on the one basis the app uses everywhere (E.dscrOf): rent / full payment for homes, income / loan payment for commercial and business */
+    o.dscrBasis = dscrBasisOf(S);
     return o;
   }
 
@@ -4351,6 +4555,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             id: 'price',
             text: 'Lower the price to ' + fm(P) + ' or less (now ' + fm(h.price) + ')',
             price: P,
+            apply: { key: 'price', value: P },
           });
       }
       const fits = loansFor(type, h)
@@ -4381,6 +4586,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
               .map((l) => l.name + ' (' + fm(l.need) + ' to close)')
               .join('; '),
           loans: ok2.slice(0, 3),
+          options: ok2.slice(0, 3).map((l) => ({ label: l.name, apply: { loan: l.id } })),
         });
       else if (fits.length && fits[0].need < c.need - 0.5)
         ch.push({
@@ -4405,9 +4611,10 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     if (tr && tr.ok && fund.status !== 'ok' && fund.status !== 'fail')
       ch.push({ id: 'wait', text: 'Wait: the plan funds it ' + inM(tr.month), month: tr.month });
     if (dsc && dsc.status === 'fail') {
-      const min = dscrMinOf(h),
-        want = min * mo.payment - v.noi,
-        k = type === 'business' ? 1 : (1 - g.vac / 100) * (1 - mgmtOf(S, h) / 100);
+      const dd = dscrOf(S, h),
+        min = dd.min,
+        k = type === 'business' ? 1 : (1 - g.vac / 100) * (1 - mgmtOf(S, h) / 100),
+        want = dd.basis === 'lender' ? min * dd.den - dd.num : (min * dd.den - dd.num) / k;
       if (want > 0)
         ch.push({
           id: 'rent',
@@ -4415,10 +4622,48 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             'Raise ' +
             (type === 'business' ? 'profit' : 'rent') +
             ' by ' +
-            fm(want / k) +
+            fm(want) +
             '/mo so the loan reaches DSCR ' +
             min,
-          amount: want / k,
+          amount: want,
+          apply: { key: 'rent', value: Math.ceil((+h.rent || 0) + want) },
+        });
+      /* A6 alternatives: a bigger down payment, or another loan that this asset passes */
+      const loanL = loan(h);
+      if (loanL > 0 && dd.pay > 0.5) {
+        const target = dd.basis === 'lender' ? dd.num / min - ((+h.tax || 0) + (+h.ins || 0) + (+h.hoa || 0)) : dd.num / min;
+        if (target > 0) {
+          const dp2 = Math.min(100, Math.ceil((100 - (100 - h.dp) * (target / dd.pay)) * 10) / 10);
+          if (dp2 > h.dp && dp2 < 100)
+            ch.push({
+              id: 'dp',
+              text: 'Raise the down payment to ' + dp2 + '% (now ' + h.dp + '%) so the loan reaches DSCR ' + min,
+              dp: dp2,
+              apply: { key: 'dp', value: dp2 },
+            });
+        }
+      }
+      const alt = loansFor(type, h)
+        .filter(
+          (l) =>
+            l.id !== h.loanId &&
+            !l.finRehab &&
+            !l.info &&
+            (type !== 'house' || !h.kind || h.kind !== 'multi' || mfFit(l, unitsOf(h), !!h.pack).ok) &&
+            (!FEAS.loanMax[l.id] || (h.price * (100 - l.dp)) / 100 <= FEAS.loanMax[l.id]),
+        )
+        .map((l) => {
+          const h2 = applyLoan(Object.assign({}, h), l.id),
+            d2 = dscrOf(S, h2);
+          return { id: l.id, name: l.name, dscr: d2.value, min: d2.min, ok: d2.value === null || d2.value >= d2.min - 1e-9 };
+        })
+        .filter((x) => x.ok && x.dscr !== null);
+      if (alt.length)
+        ch.push({
+          id: 'switchloan',
+          text: 'Switch to a loan this asset passes: ' + alt.slice(0, 3).map((x) => x.name + ' (DSCR ' + x.dscr.toFixed(2) + ')').join('; '),
+          loans: alt.slice(0, 3),
+          options: alt.slice(0, 3).map((x) => ({ label: x.name, apply: { loan: x.id } })),
         });
     } else if (!mo.covered) {
       const k = type === 'business' ? 1 : (1 - g.vac / 100) * (1 - mgmtOf(S, h) / 100);
@@ -4426,6 +4671,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         id: 'rent',
         text: 'Raise ' + (type === 'business' ? 'profit' : 'rent') + ' by ' + fm(-mo.short / k) + '/mo',
         amount: -mo.short / k,
+        apply: { key: 'rent', value: Math.ceil((+h.rent || 0) + -mo.short / k) },
       });
     }
     const after = S.houses
@@ -4714,6 +4960,15 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       });
       h.finCapex = !!h.finCapex;
       h.ownerOcc = !!h.ownerOcc;
+      if (h.loanId === 'custom') {
+        h.mipUp = 0; /* A3: a custom loan carries no mortgage insurance (an older save may still hold the last program's) */
+        h.mipAnn = 0;
+        h.ownerOcc = false;
+      }
+      h.liveUnits = h.liveUnits === null || h.liveUnits === '' || h.liveUnits === undefined || !isFinite(+h.liveUnits) ? null : Math.max(0, Math.round(+h.liveUnits)); /* null = not answered yet (asked on the asset page; counts as none) */
+      h.state = typeof h.state === 'string' ? h.state.toUpperCase().slice(0, 2) : '';
+      h.taxAuto = !!h.taxAuto;
+      h.insAuto = !!h.insAuto;
       if (h.term < 12 && !h.io) h.term = 360;
       h.io = !!h.io;
       if (h.growth != null && !isFinite(+h.growth)) h.growth = null;
@@ -6598,7 +6853,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       loanId: 'mfFha',
       units: 4,
       pack: false,
-      f: { price: 520000, rent: 6200 },
+      f: { price: 520000, rent: 6200, },
       why: (m, x) => [
         TYP +
           "A fourplex where you live in one unit and rent the other three. FHA allows 3.5% down on 2-4 units you live in (580+ score, move in within about 60 days, stay a year) and adds mortgage insurance. The unit you live in is counted at market rent, because it replaces the rent you would pay elsewhere. Tax, insurance, management, repairs and reserves are the app's per-unit multi-family defaults.",
@@ -7562,9 +7817,9 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       noiAfter: noi2,
       cf: noi - pay,
       cfAfter: noi2 - pay,
-      dscr: pay > 0.5 ? noi / pay : Infinity,
-      dscrAfter: pay > 0.5 ? noi2 / pay : Infinity,
-      minDscr: minDscrOf(h.loanId),
+      dscr: pay > 0.5 ? dscrOf(S, h).value : Infinity /* A3: the one DSCR (E.dscrOf) */,
+      dscrAfter: pay > 0.5 ? dscrOf(S, h2).value : Infinity,
+      minDscr: dscrMinOf(h),
       cash: needFor(S, h),
       cap: ((noi * 12) / h.price) * 100,
       mult: h.rent > 0 ? h.price / (h.rent * 12) : 0,
@@ -8317,6 +8572,17 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     exampleShipped,
     MINDSCR,
     minDscrOf,
+    dscrOf,
+    STATE_DEFAULTS,
+    STATE_NAMES,
+    stateDefaults,
+    applyStateDefaults,
+    dscrMinOf,
+    dscrBasisOf,
+    rentIn,
+    liveRentOf,
+    liveUnitsOf,
+    isFhaLoan,
     exCat,
     examplesFor,
     exampleById,
