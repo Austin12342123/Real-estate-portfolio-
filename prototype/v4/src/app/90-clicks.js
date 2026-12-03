@@ -846,6 +846,7 @@
       if (PAGES.indexOf(bk.openOn) >= 0) UI.openOn = bk.openOn;
       page = UI.openOn;
       pendingImport = null;
+      bkText = ''; /* the pasted text was used: do not leave the old backup in the box (a failed read still keeps it, D4) */
       notice = '';
       save();
       goto('');
