@@ -1,67 +1,67 @@
 {
- "run": "2026-12-03T15:38:36.889Z",
+ "run": "2026-12-02T00:48:10.614Z",
  "total": 100,
  "max": 100,
  "categories": {
   "L1": {
    "name": "Loan / amortization / payoff math",
-   "earned": 7.88,
-   "max": 7.88
+   "earned": 8.2,
+   "max": 8.2
   },
   "L2": {
    "name": "Income, expense and NOI model",
-   "earned": 4.92,
-   "max": 4.92
+   "earned": 5.13,
+   "max": 5.13
   },
   "L3": {
    "name": "Leverage, LTV/CLTV and credit-line rules",
-   "earned": 9.6,
-   "max": 9.6
+   "earned": 10,
+   "max": 10
   },
   "L4": {
    "name": "Lender qualification (DTI / DSCR / rental haircut)",
-   "earned": 5.42,
-   "max": 5.42
+   "earned": 5.64,
+   "max": 5.64
   },
   "L5": {
    "name": "Loan-product terms vs sources (every LOANS preset)",
-   "earned": 4.22,
-   "max": 4.22
+   "earned": 4.39,
+   "max": 4.39
   },
   "L6": {
    "name": "Appreciation, rent growth, inflation and time basis",
-   "earned": 7.39,
-   "max": 7.39
+   "earned": 7.69,
+   "max": 7.69
   },
   "L7": {
    "name": "Taxes, selling costs and depreciation",
-   "earned": 7.14,
-   "max": 7.14
+   "earned": 7.43,
+   "max": 7.43
   },
   "L8": {
    "name": "Business valuation, growth and operating model",
-   "earned": 7.88,
-   "max": 7.88
+   "earned": 8.2,
+   "max": 8.2
   },
   "L9": {
    "name": "Plan integrity (ordering, trust funding, cash recycling, stress test)",
-   "earned": 13.54,
-   "max": 13.54
+   "earned": 12.56,
+   "max": 12.56
   },
   "L10": {
    "name": "Disclosure, labels, units and glossary accuracy",
-   "earned": 4.92,
-   "max": 4.92
+   "earned": 3.08,
+   "max": 3.08
   },
   "L12": {
    "name": "Can-I-buy-this feasibility, shortfall and buy order (engine)",
-   "earned": 18.71,
-   "max": 18.71
+   "earned": 18.97,
+   "max": 18.97
   },
   "L11": {
    "name": "Purchase examples (16 typical purchases)",
-   "earned": 8.37,
-   "max": 8.37
+   "earned": 8.71,
+   "max": 8.71
   }
  },
  "checks": [
@@ -424,7 +424,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "peak DTI 10.0% at month 116 vs limit 43",
+   "detail": "peak DTI 9.9% at month 116 vs limit 43",
    "source": "",
    "disclosedOnly": false
   },
@@ -798,7 +798,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "NW (today's dollars) 25y $88.3M, 28y $138.1M (future $316.0M); step ratios 1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23; assets 36; business growth 4",
+   "detail": "NW (today's dollars) 25y $88.9M, 28y $138.7M (future $317.4M); step ratios 1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23; assets 36; business growth 4",
    "source": "",
    "disclosedOnly": false
   },
@@ -809,7 +809,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "after-tax cash flow today's dollars $1386600/mo (before tax $1961191, tax $574591), NW $138.1M, verdict yes",
+   "detail": "after-tax cash flow today's dollars $1388032/mo (before tax $1963469, tax $575437), NW $138.7M, verdict yes",
    "source": "",
    "disclosedOnly": false
   },
@@ -820,7 +820,7 @@
    "pts": 1.5,
    "earned": 1.5,
    "pass": true,
-   "detail": "today's dollars NW $138.12M, cash flow $1.961M/mo; future dollars NW $316.01M, cash flow $4.487M/mo (rows $4.487M), income before loans $4.487M, loan payments $0.000M",
+   "detail": "today's dollars NW $138.73M, cash flow $1.963M/mo; future dollars NW $317.41M, cash flow $4.492M/mo (rows $4.492M), income before loans $4.492M, loan payments $0.000M",
    "source": "",
    "disclosedOnly": false
   },
@@ -842,7 +842,7 @@
    "pts": 1.5,
    "earned": 1.5,
    "pass": true,
-   "detail": "6,11,14,18,18,21,21,29,39,45,53,65,84,93,101,116,125,125,127,132,147,150,160,171,189,189,199,208,221,224,235,244,255,260,269,269; verdict yes, lowest liquid cash $24844",
+   "detail": "6,11,14,18,18,21,21,29,39,45,53,64,84,93,101,116,125,125,127,132,147,150,160,171,188,189,198,207,221,224,234,244,255,259,269,269; verdict yes, lowest liquid cash $24844",
    "source": "",
    "disclosedOnly": false
   },
@@ -1007,18 +1007,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "owned false first pooled false no-job unfunded 36 NW on/off 316.0/56.9",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L9",
-   "id": "L9.13",
-   "name": "AL1 job money: each owned home gets an Auto box that takes it to +$50/mo cash flow; the part of the box that covers the home's negative cash flow is counted once (it is not also paid to that loan as a box payment), only the rest of the box pays the loan; what is left after the boxes goes to the loans split equally once nothing is left to buy, or to the trust line and cash while a planned asset waits (month 0, independent arithmetic)",
-   "pts": 3,
-   "earned": 3,
-   "pass": true,
-   "detail": "box 159 (covers 109), leftover 1625 to each loan",
+   "detail": "owned false first pooled false no-job unfunded 36 NW on/off 317.4/56.9",
    "source": "",
    "disclosedOnly": false
   },
@@ -1095,7 +1084,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "default NW $316.0M, cf $4.49M, DTI 10%, last buy month 269; weak profile (job money $580/mo): NW $35.3M, verdict no, last buy month 378",
+   "detail": "default NW $317.4M, cf $4.49M, DTI 10%, last buy month 269; weak profile (job money $580/mo): NW $35.4M, verdict no, last buy month 378",
    "source": "",
    "disclosedOnly": false
   },
@@ -1117,7 +1106,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "bought in month 169 (plan 240), verdict no, NW end $551M, cash flow after $1884535 vs carry $287500/mo",
+   "detail": "bought in month 169 (plan 240), verdict no, NW end $551M, cash flow after $1884551 vs carry $287500/mo",
    "source": "",
    "disclosedOnly": false
   },
@@ -1326,25 +1315,14 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "yes  138119087",
+   "detail": "yes  138733896",
    "source": "",
    "disclosedOnly": false
   },
   {
    "cat": "L12",
    "id": "L12.11",
-   "name": "Nothing planned: one bought asset at 98% debt and no planned asset gives no plan-only rows (no 'last 0 mo', no check-buy, no outside-cash); the default plan and an owned + planned plan keep their Health rows and verdicts, verdict is never 'no', feasible.none is set; the default plan and an owned + planned plan keep their rows and verdicts",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L12",
-   "id": "L12.13",
-   "name": "HP1: Health lists exactly 4 rows (cash, paycheck stops, debt-to-income, debt vs value) on the default plan; with a financed rehab (203(k)) the debt-vs-value test counts the finished appraised value from the purchase day (not the as-is price), shows its dollars, and an appraisal below the price is flagged 'Check the appraised value' instead of a verdict",
+   "name": "Nothing planned: one bought asset at 98% debt and no planned asset gives no plan-only rows (no 'last 0 mo', no check-buy, no outside-cash), verdict is never 'no', feasible.none is set; the default plan and an owned + planned plan keep their rows and verdicts",
    "pts": 1,
    "earned": 1,
    "pass": true,
@@ -1458,7 +1436,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "[[1436,207784,43319852,234677,100],[10818,1049970,316006481,3172440,269],[3220,451709,550693692,1091789,169]]",
+   "detail": "[[1436,207784,43319824,234677,100],[10846,1053074,317413120,3175717,269],[3220,451709,550692506,1091789,169]]",
    "source": "",
    "disclosedOnly": false
   },
@@ -1469,7 +1447,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "at5 506.1961619615092 want 506.1961619615092 end 120->88 default {\"amount\":0,\"from\":-1} low-rent default {\"amount\":1443.7717414362555,\"from\":0}",
+   "detail": "at5 506.1961619615092 want 506.1961619615092 end 120->88 default {\"amount\":128.69676450099058,\"from\":100}",
    "source": "",
    "disclosedOnly": false
   },
@@ -1480,7 +1458,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "{\"surplus0\":1030,\"assigned\":15000,\"count\":3,\"over\":true,\"shortMonths\":241,\"firstShort\":0,\"short0\":13970} worst 7.275957614183426e-12",
+   "detail": "{\"surplus0\":1030,\"assigned\":15000,\"count\":3,\"over\":true,\"shortMonths\":102,\"firstShort\":0,\"short0\":13970} worst 7.275957614183426e-12",
    "source": "",
    "disclosedOnly": false
   },
@@ -1492,50 +1470,6 @@
    "earned": 1,
    "pass": true,
    "detail": "[null,0,250,null] maple 0",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L10",
-   "id": "L10.61",
-   "name": "Summaries count the real kinds: E.kindGroups splits single-family homes, multi-family buildings (duplex, fourplex ...), packs of houses, commercial and businesses; a fourplex, two duplexes and a 5-house pack are never \"single-family homes\"",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "[[\"single\",1,\"Single-family homes\"],[\"multi\",3,\"Multi-family buildings\"],[\"pack\",1,\"Packs of houses\"],[\"commercial\",1,\"Commercial properties\"],[\"business\",1,\"Businesses\"]]",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L10",
-   "id": "L10.62",
-   "name": "Ranges: E.rangeCheck refuses Max loan vs value (and the business one) outside 0-100%, down payment / LTV outside 0-100%, negative rates, and returns null for good values",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L10",
-   "id": "L10.63",
-   "name": "A job must end after it starts: E.rangeCheck refuses an end before the start and a start after the end (start 6, end 3); ending in the very month it starts is still allowed (the existing ends-in-0-months rule), and E.assumptionIssues flags a stored job that ends before it starts or a Max loan vs value above 100% (nothing is silently $0 or clamped)",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L10",
-   "id": "L10.64",
-   "name": "Add screen: E.addMissing lists what is missing (name, price, rent / profit) and never fills a silent default; a picked example needs nothing typed; a typed price + rent + name is complete",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "",
    "source": "",
    "disclosedOnly": false
   }
