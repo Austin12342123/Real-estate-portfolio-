@@ -269,9 +269,21 @@
         : tp === 'commercial'
           ? 'Add a commercial property'
           : 'Add a business';
-    const job = UI.addOwned
-      ? ''
-      : `<div class="moreb"><button type="button" class="rowbtn" data-addmore aria-expanded="${moreOpen}" data-testid="add-more-toggle"><span>More details</span><span class="chev" aria-hidden="true">›</span></button>${moreOpen ? `<div class="moreg" data-testid="add-more"><div class="subh"><h3>Your job money in the trust</h3>${infoBtn('jobmoney')}</div>${ef('Job money to this loan / month', 'a.add.job', AF.job, 'Plan decides', '$', null, 'add-job-money')}<p class="note">Leave blank and the plan decides how much of your pay left after living costs goes to this loan. Type an amount to fix it. Everything else (tax, insurance, vacancy, loan terms) is on the next screen.</p></div>` : ''}</div>`;
+    const closePh = Math.round(
+        (phP * (dfl.closingPct == null || !isFinite(+dfl.closingPct) ? S.g.closing : +dfl.closingPct)) / 100,
+      ),
+      moreFields = `${ef('Down payment (%)', 'a.add.dp', AF.dp, grp(dfl.dp), '', null, 'add-down')}${ef('Closing cost', 'a.add.closing', AF.closing, grp(closePh), '$', null, 'add-closing')}${ef('Rehab budget', 'a.add.rehab', AF.rehab, '0', '$', null, 'add-rehab')}<p class="note">Blank down payment and closing cost = what the loan you picked uses. Blank rehab = none.</p>`,
+      moveIn = UI.addOwned
+        ? `<label class="f lf"><span class="lb">Bought / move-in date</span><span class="iw"><input type="date" data-addmovein max="${isoToday()}" value="${esc(AF.movein || '')}" aria-label="Bought or move-in date" data-testid="add-movein"></span></label>`
+        : '',
+      jobBox = UI.addOwned
+        ? ''
+        : `<div class="subh"><h3>Your job money in the trust</h3>${infoBtn('jobmoney')}</div>${ef('Job money to this loan / month', 'a.add.job', AF.job, 'Plan decides', '$', null, 'add-job-money')}<p class="note">Leave blank and the plan decides how much of your pay left after living costs goes to this loan. Type an amount to fix it. Everything else (tax, insurance, vacancy, loan terms) is on the next screen.</p>`,
+      job = `<div class="moreb"><button type="button" class="rowbtn" data-addmore aria-expanded="${moreOpen}" data-testid="add-more-toggle"><span>More details</span><span class="chev" aria-hidden="true">›</span></button>${moreOpen ? `<div class="moreg" data-testid="add-more">${moreFields}${moveIn}${jobBox}</div>` : ''}</div>`;
+    const miss = UI.addTried ? E.addMissing(tp, AF, !UI.addOwned && !!exSel) : [],
+      missBox = miss.length
+        ? `<div class="warnbox" role="alert" data-testid="add-missing">Still needed before this can be added: <b>${miss.map(esc).join(', ')}</b>. Type them in the boxes above (the grey numbers are only examples).</div>`
+        : '';
     return `<div class="mast"><button class="ic back" data-go="" aria-label="Cancel and go back">‹</button><span class="kick">New entry</span></div>
     <h1 class="disp" data-testid="add-title">${title}</h1><p class="dek">${UI.addOwned ? 'It goes on the Real page. Next you set the loan and how many months you have already paid.' : 'Four facts are enough to begin.'}</p>${UI.addOwned ? '<span data-testid="add-owned-note" hidden></span>' : ''}
     <div class="seg pill" role="tablist">${['house', 'commercial', 'business'].map((x) => `<button data-addtype="${x}" class="${x === tp ? 'on' : ''}">${TL[x]}</button>`).join('')}</div>${typeCard}${multiCard}
@@ -291,6 +303,6 @@
       <button type="button" class="rowbtn lrowb" data-loanopen aria-expanded="${loanOpen}" data-testid="loan-row"><span class="k">Loan</span><span class="v">${esc(selLoan.name.replace(/\s*\(you live there\)/i, ''))}</span><span class="chev" aria-hidden="true">›</span></button></section>
     ${loanOpen ? `<div class="sec">Pick a loan option</div><section class="card" data-testid="loan-options">${loanHtml}</section>` : ''}
     ${job}${exHtml}
-    <button class="btn lgbtn" data-confirm-add="${tp}|${sel}" data-testid="confirm-add">Add ${multi ? esc(mfName(un, pack)) : TL[tp].toLowerCase()}</button>${tp === 'house' && !multi ? '<button class="linkbtn quiet" data-go="import/new">Have a Zillow listing? Import it</button>' : ''}`;
+    ${missBox}<button class="btn lgbtn" data-confirm-add="${tp}|${sel}" data-testid="confirm-add">Add ${multi ? esc(mfName(un, pack)) : TL[tp].toLowerCase()}</button>${tp === 'house' && !multi ? '<button class="linkbtn quiet" data-go="import/new">Have a Zillow listing? Import it</button>' : ''}`;
   }
 

@@ -5,6 +5,7 @@
    100 points on their own scale. Plugged in from grade.js: require('./design-grade.js').run(X) -> { earned, max, checks }.  Standalone: DESIGN_ONLY=1 node grade.js  (K_ONLY=K1,K3 for single checks). Never modifies the app. */
 const fs = require('fs'), path = require('path');
 const BOOT = require('./boot.js');
+const ADDFILL = require('./addfill.js'); /* B3: Add needs typed Address, Price and Rent */
 const V4 = path.resolve(__dirname, '../v4'), SHOTS = path.join(__dirname, 'screens');
 
 exports.run = async function run(X) {
@@ -164,10 +165,10 @@ exports.run = async function run(X) {
   /* ---------- K9 flow ---------- */
   await kcheck('K9', 'First-time flow: from the Add screen a multi-family asset is 3 taps away (Multi-family, a preset, Add); from the portfolio 3 taps with the default duplex; Back returns without adding anything; presets are one tap; the unit box has the numeric keyboard settings of the other boxes; the result opens on the asset page', 10, 'tap through the flow and count', async () => {
     const P = new Parts(); await page.setViewportSize({ width: 390, height: 844 }); await load(withV(E.seedPlan()), ''); const n0 = ((await BOOT.stored(page)).houses.length); let taps = 0;
-    await clickAdd('[data-testid=add-house]'); taps++; await page.click('[data-kind=multi]'); taps++; await page.click('[data-testid=confirm-add]'); taps++; await page.waitForSelector('[data-testid=asset-buy-no]');
+    await clickAdd('[data-testid=add-house]'); taps++; await page.click('[data-kind=multi]'); taps++; await ADDFILL.click(page); taps++; await page.waitForSelector('[data-testid=asset-buy-no]');
     const st1 = await BOOT.stored(page), a1 = st1.houses.slice(-1)[0];
     P.t(taps === 3 && st1.houses.length === n0 + 1 && a1.kind === 'multi' && a1.units === 2 && /^#house-/.test(await page.evaluate(() => location.hash)), 'portfolio -> Add home -> Multi-family -> Add = ' + taps + ' taps to the asset page of a duplex', 3);
-    await goto('add-multi'); let t2 = 0; await page.click('[data-preset="50"]'); t2++; await page.click('[data-testid=confirm-add]'); t2++; await page.waitForSelector('[data-testid=asset-buy-no]'); const a2 = (await BOOT.stored(page)).houses.slice(-1)[0];
+    await goto('add-multi'); let t2 = 0; await page.click('[data-preset="50"]'); t2++; await ADDFILL.click(page); t2++; await page.waitForSelector('[data-testid=asset-buy-no]'); const a2 = (await BOOT.stored(page)).houses.slice(-1)[0];
     P.t(t2 + 1 <= 3 && a2.units === 50 && a2.kind === 'multi', 'on the Add screen: Multi-family + preset + Add = 3 taps to a 50-unit building (' + a2.units + ' units)', 3);
     await load(withV(E.seedPlan()), '#add'); await page.click('[data-kind=multi]'); await page.click('[data-preset="20"]'); await page.click('[aria-label="Cancel and go back"]'); await page.waitForTimeout(80); const st3 = (await BOOT.stored(page)).houses.length;
     P.t(st3 === 36 && !/add/.test(await page.evaluate(() => location.hash)) && (await page.locator('[data-testid=summary]').count()) === 1, 'Back (‹) leaves the Add screen without adding anything', 1.5);

@@ -458,8 +458,8 @@
         pl,
         restSn.map((x) => x.id),
       ),
-      bt = (tp) => {
-        const rs2 = restSn.filter((x) => x.type === tp),
+      bt = (ids) => {
+        const rs2 = restSn.filter((x) => ids.includes(x.id)),
           o = rs2.reduce((a, x) => ({ n: a.n + 1, value: a.value + x.value, equity: a.equity + x.equity }), {
             n: 0,
             value: 0,
@@ -472,14 +472,14 @@
         ).cf;
         return o;
       }; /* value and equity are at the plan end (2026* dollars); cash flow is today's (2026*) */
-    const bRow = (label, o, cls) =>
-      `<tr class="${cls || ''}"><td>${label}</td><td>${$c(o.value)}</td><td>${$c(o.equity)}</td><td class="${o.cf < 0 ? 'bad' : ''}">${$cs(o.cf)}</td></tr>`;
+    const bRow = (label, o, cls, attrs) =>
+      `<tr class="${cls || ''}"${attrs || ''}><td>${label}</td><td>${$c(o.value)}</td><td>${$c(o.equity)}</td><td class="${o.cf < 0 ? 'bad' : ''}">${$cs(o.cf)}</td></tr>`;
     const breakdown = `<table class="cmp" data-testid="breakdown"><thead><tr><th></th><th>Value</th><th><span class="nw">Equity${infoBtn('equity')}</span></th><th><span class="nw">Cash flow/mo</span></th></tr></thead><tbody>
-      ${['house', 'commercial', 'business']
-        .map((tp) => {
-          const o = bt(tp);
-          return o.n ? bRow(TPL[tp] + ' (' + o.n + ')', o) : '';
-        })
+      ${E.kindGroups(
+        S,
+        restSn.filter((x) => x.type !== 'cash').map((x) => x.id),
+      )
+        .map((g) => bRow(g.label + ' (' + g.n + ')', bt(g.ids), '', ` data-testid="bd-kind-${g.key}" data-n="${g.n}"`))
         .join('')}
       ${Math.abs(sn.sav || 0) > 0.5 ? bRow('Your savings', { value: sn.sav, equity: sn.sav, cf: 0 }) : ''}
       ${sn.cash > 0.5 ? bRow('Trust cash', { value: sn.cash, equity: sn.cash, cf: 0 }) : ''}
@@ -577,7 +577,9 @@
             )}<p class="note">Equity = value − loans − credit lines drawn. A sample like this leans on a few fast-growing businesses; check the growth rate on each.</p></div>`
         : ''
     }`;
-    const bar = `<div class="bar"><i class="${sn.cltv > g.cap ? 'over' : ''}" style="width:${Math.min(100, (sn.cltv / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">Debt ${r(sn.cltv)}% of value</span><span>cap ${g.cap}%</span></div>`;
+    const dM = nPl > 0 && isFinite(pl.lastBuy) && pl.unfunded.length < nPl ? Math.min(pl.lastBuy, pl.T == null ? pl.lastBuy : pl.T) : 0,
+      dPct = (pl.at ? pl.at(dM) : sn).cltv; /* the debt the Debt vs value check measures: all debt / all value when the last planned asset is bought (today when nothing is planned); the plan end is years later, when loans are mostly paid */
+    const bar = `<div class="bar"><i class="${dPct > g.cap ? 'over' : ''}" style="width:${Math.min(100, (dPct / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">Debt ${r(dPct, 0)}% of value ${dM > 0 ? 'when the last asset is bought (' + dtm(dM) + ')' : 'today'}</span><span>cap ${g.cap}%</span></div>`;
     const nwNow = E.todayTotals(
       S,
       pl,
@@ -595,6 +597,7 @@
       <div class="kg herokg">
       ${kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
       ${kpi('kpi-cashflow', 'Cash flow / mo', $s(td.cf), td.cf < -0.5 ? 'Negative income' : 'Positive total income', td.cf < -0.5 ? 'bad' : '', 1, '')}</div>
+      <p class="note" data-testid="nw-note">${n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' : 'Net worth today is your savings only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>
       ${fin ? `<div class="vrow big ${affS}" data-go="finances" data-testid="afford-line" role="link"><span class="vq"><b>Can I afford this?</b><span class="note">${esc(affS !== fin.status ? 'Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : fin.headline.replace(/^(Yes|Tight|Not yet)\.\s*/, ''))}</span></span><span class="vgo"><span class="vchip ${affS}" data-testid="afford-chip" data-lvl="${affS === 'yes' ? 'ok' : affS === 'tight' ? 'warn' : 'bad'}">${VL[affS]}</span> ›</span></div>` : ''}
       ${(() => {
         CDEF.afford = true;

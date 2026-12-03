@@ -437,7 +437,12 @@
           'Price ' +
           $c(h.price).replace(/\.0M$/, 'M') +
           '. Portfolio row: ' +
-          (sp.payment > 0.5 ? $f(sp.payment) + '/mo' : 'no loan') +
+          (v.payment > 0.5 ? $f(v.payment) + '/mo now' : 'no loan now') +
+          (sp.payment > 0.5
+            ? ', ' + $f(sp.payment) + '/mo at plan end (year ' + yr + ')'
+            : v.payment > 0.5
+              ? ', paid off by plan end (year ' + yr + ')'
+              : '') +
           '.'
         );
       })()}</p>

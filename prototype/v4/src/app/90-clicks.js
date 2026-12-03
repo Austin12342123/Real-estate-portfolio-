@@ -509,6 +509,20 @@
     }
     if (t.dataset.confirmAdd) {
       const [tp, lid] = t.dataset.confirmAdd.split('|');
+      {
+        /* B3: nothing is made from the grey placeholder numbers: Address, Price and Rent / profit must be typed (a picked example supplies them) */
+        const ex0 = !UI.addOwned && UI.addEx ? E.exampleById(UI.addEx) : null,
+          mf0 = tp === 'house' && UI.addKind === 'multi',
+          useEx0 = !!(ex0 && ex0.type === tp && ex0.cat === E.exCat(tp, mf0));
+        if (E.addMissing(tp, UI.addF || {}, useEx0).length) {
+          UI.addTried = true;
+          render();
+          const n0 = app.querySelector('[data-testid=add-missing]');
+          if (n0) n0.scrollIntoView({ block: 'center' });
+          return;
+        }
+      }
+      UI.addTried = false;
       const own = !!UI.addOwned,
         mf = tp === 'house' && UI.addKind === 'multi',
         mu = Math.min(500, Math.max(2, Math.round(+UI.addUnits) || 2)),
@@ -542,6 +556,10 @@
             'h.' + h.id + '.' + (tp === 'business' ? 'revenue' : 'rent'),
             String(tp === 'business' ? Math.round((AF.rent * 100) / Math.max(1, E.marginOf(h))) : AF.rent),
           );
+        if (AF.dp !== undefined) setField('h.' + h.id + '.dp', String(AF.dp));
+        if (AF.rehab > 0) setField('h.' + h.id + '.capex', String(AF.rehab));
+        if (AF.closing !== undefined && +h.price > 0) h.closingPct = Math.round(((AF.closing * 100) / h.price) * 1e4) / 1e4;
+        if (AF.movein && own) h.boughtOn = AF.movein;
         if (AF.job !== undefined && !own) h.jobPay = Math.max(0, +AF.job || 0);
         UI.addF = {};
         UI.addMore = false;

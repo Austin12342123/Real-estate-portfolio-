@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'0af1a2f9'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'bf61c71a'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -1998,6 +1998,13 @@
     return { cls: 'ok', word: 'Possible', why: '' };
   }
   /* the shortfall panel (planned assets that are not 'yes') and the 'Can I buy this?' scorecard (every planned asset): both read E.feasible / E.shortfall for the live plan */
+  /* stored values that break the allowed ranges (an old or imported portfolio): shown, never silently clamped or turned into $0 */
+  const issuesBox = () => {
+    const l = E.assumptionIssues(S);
+    return l.length
+      ? `<div class="warnbox" role="status" data-testid="assumption-issues">${l.map((x) => esc(x.msg)).join('<br>')}</div>`
+      : '';
+  };
   const LVC = { ok: 'ok', caution: 'warn', fail: 'bad' };
   /* BC2: these checks still run in E.feasible (they drive the verdict, the tag and the why line) but are not listed as rows in Details */
   const HIDE_CHK = { ltv: 1, loanmax: 1, dti: 1, carry: 1, cap: 1, balloon: 1, 'stress-vac': 1, 'stress-rate': 1, concentration: 1 };
@@ -2019,7 +2026,7 @@
       const c = sf.cash,
         mo = sf.monthly,
         top = A.top;
-      panel = `<section class="card sfp" data-vd="${vd.cls}" data-testid="shortfall-panel" data-verdict="${A.verdict}" data-kind="${A.kind}"><div class="f head"><span class="lb"><b>Can I buy this?</b>${infoBtn('buyscore')}</span><span class="vchip ${vd.cls}" data-testid="sf-verdict">${vd.word}</span></div>
+      panel = `<section class="card sfp" data-vd="${vd.cls}" data-testid="shortfall-panel" data-verdict="${A.verdict}" data-kind="${A.kind}"><div class="f head"><span class="lb"><b>What it takes to buy this</b>${infoBtn('buyscore')}</span><span class="vchip ${vd.cls}" data-testid="sf-verdict">${vd.word}</span></div>
         <p class="note sfwhy" data-testid="sf-why">${esc(top ? top.text || top.short || top.how : '')}</p>
         <div class="sfh">Cash to close${c.month > 0 || !isFinite(c.month) ? ' · ' + mondH(c.month) : ''}${c.closest ? ' (closest the plan gets)' : ''}</div>
         ${ln('cashNeeded', '')}${ln('savings', '')}${ln('trustCash', '')}${c.short > 0.5 ? ln('downShort', 'bad', 'sf-downShort') : ''}
@@ -2538,8 +2545,8 @@
         pl,
         restSn.map((x) => x.id),
       ),
-      bt = (tp) => {
-        const rs2 = restSn.filter((x) => x.type === tp),
+      bt = (ids) => {
+        const rs2 = restSn.filter((x) => ids.includes(x.id)),
           o = rs2.reduce((a, x) => ({ n: a.n + 1, value: a.value + x.value, equity: a.equity + x.equity }), {
             n: 0,
             value: 0,
@@ -2552,14 +2559,14 @@
         ).cf;
         return o;
       }; /* value and equity are at the plan end (2026* dollars); cash flow is today's (2026*) */
-    const bRow = (label, o, cls) =>
-      `<tr class="${cls || ''}"><td>${label}</td><td>${$c(o.value)}</td><td>${$c(o.equity)}</td><td class="${o.cf < 0 ? 'bad' : ''}">${$cs(o.cf)}</td></tr>`;
+    const bRow = (label, o, cls, attrs) =>
+      `<tr class="${cls || ''}"${attrs || ''}><td>${label}</td><td>${$c(o.value)}</td><td>${$c(o.equity)}</td><td class="${o.cf < 0 ? 'bad' : ''}">${$cs(o.cf)}</td></tr>`;
     const breakdown = `<table class="cmp" data-testid="breakdown"><thead><tr><th></th><th>Value</th><th><span class="nw">Equity${infoBtn('equity')}</span></th><th><span class="nw">Cash flow/mo</span></th></tr></thead><tbody>
-      ${['house', 'commercial', 'business']
-        .map((tp) => {
-          const o = bt(tp);
-          return o.n ? bRow(TPL[tp] + ' (' + o.n + ')', o) : '';
-        })
+      ${E.kindGroups(
+        S,
+        restSn.filter((x) => x.type !== 'cash').map((x) => x.id),
+      )
+        .map((g) => bRow(g.label + ' (' + g.n + ')', bt(g.ids), '', ` data-testid="bd-kind-${g.key}" data-n="${g.n}"`))
         .join('')}
       ${Math.abs(sn.sav || 0) > 0.5 ? bRow('Your savings', { value: sn.sav, equity: sn.sav, cf: 0 }) : ''}
       ${sn.cash > 0.5 ? bRow('Trust cash', { value: sn.cash, equity: sn.cash, cf: 0 }) : ''}
@@ -2657,7 +2664,9 @@
             )}<p class="note">Equity = value − loans − credit lines drawn. A sample like this leans on a few fast-growing businesses; check the growth rate on each.</p></div>`
         : ''
     }`;
-    const bar = `<div class="bar"><i class="${sn.cltv > g.cap ? 'over' : ''}" style="width:${Math.min(100, (sn.cltv / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">Debt ${r(sn.cltv)}% of value</span><span>cap ${g.cap}%</span></div>`;
+    const dM = nPl > 0 && isFinite(pl.lastBuy) && pl.unfunded.length < nPl ? Math.min(pl.lastBuy, pl.T == null ? pl.lastBuy : pl.T) : 0,
+      dPct = (pl.at ? pl.at(dM) : sn).cltv; /* the debt the Debt vs value check measures: all debt / all value when the last planned asset is bought (today when nothing is planned); the plan end is years later, when loans are mostly paid */
+    const bar = `<div class="bar"><i class="${dPct > g.cap ? 'over' : ''}" style="width:${Math.min(100, (dPct / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">Debt ${r(dPct, 0)}% of value ${dM > 0 ? 'when the last asset is bought (' + dtm(dM) + ')' : 'today'}</span><span>cap ${g.cap}%</span></div>`;
     const nwNow = E.todayTotals(
       S,
       pl,
@@ -2675,6 +2684,7 @@
       <div class="kg herokg">
       ${kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
       ${kpi('kpi-cashflow', 'Cash flow / mo', $s(td.cf), td.cf < -0.5 ? 'Negative income' : 'Positive total income', td.cf < -0.5 ? 'bad' : '', 1, '')}</div>
+      <p class="note" data-testid="nw-note">${n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' : 'Net worth today is your savings only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>
       ${fin ? `<div class="vrow big ${affS}" data-go="finances" data-testid="afford-line" role="link"><span class="vq"><b>Can I afford this?</b><span class="note">${esc(affS !== fin.status ? 'Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : fin.headline.replace(/^(Yes|Tight|Not yet)\.\s*/, ''))}</span></span><span class="vgo"><span class="vchip ${affS}" data-testid="afford-chip" data-lvl="${affS === 'yes' ? 'ok' : affS === 'tight' ? 'warn' : 'bad'}">${VL[affS]}</span> ›</span></div>` : ''}
       ${(() => {
         CDEF.afford = true;
@@ -3340,7 +3350,12 @@
           'Price ' +
           $c(h.price).replace(/\.0M$/, 'M') +
           '. Portfolio row: ' +
-          (sp.payment > 0.5 ? $f(sp.payment) + '/mo' : 'no loan') +
+          (v.payment > 0.5 ? $f(v.payment) + '/mo now' : 'no loan now') +
+          (sp.payment > 0.5
+            ? ', ' + $f(sp.payment) + '/mo at plan end (year ' + yr + ')'
+            : v.payment > 0.5
+              ? ', paid off by plan end (year ' + yr + ')'
+              : '') +
           '.'
         );
       })()}</p>
@@ -3521,11 +3536,11 @@
               ? 'It stays in your cash for now: it builds up toward the first purchase, which is paid from your savings above the cushion plus this money. It is split across the trust and the loans once nothing is waiting on it.' +
                 tail
               : waiting
-                ? `It is split across ${nPool} asset${nPool === 1 ? '' : 's'} (the trust's pool): first it pays down the trust's line of credit, then it builds cash for the next planned purchase. After the last purchase it is split equally across the loans of ${nLoans || 'your'} asset${nLoans === 1 ? '' : 's'}.` +
+                ? `It goes to the trust's pool, which holds ${nPool} of your ${SF.houses.length} asset${SF.houses.length === 1 ? '' : 's'} today (it grows as each planned asset is bought): first it pays down the trust's line of credit, then it builds cash for the next planned purchase. After the last purchase it is split equally across the loans of ${nLoans || 'your'} asset${nLoans === 1 ? '' : 's'}.` +
                   tail
                 : `It is split equally across ${nLoans} asset${nLoans === 1 ? '' : 's'} with a loan, as extra payments.` +
                   tail;
-      return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Of your job income, <b>${$f(js)}/mo</b> is left after living costs. ${body}</p>`;
+      return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Of your job income, <b>${$f(js)}/mo</b> is left after living costs, other debts and extra payments. With the portfolio's after-tax cash flow (less managers) that is the <b>${$s(k.net0)}</b> left over each month in the table above. ${body}</p>`;
     })();
     const taxEff = R.taxable[0] > 0 ? (R.portTax[0] / R.taxable[0]) * 100 : 0;
     const calls = f.calls
@@ -3536,7 +3551,7 @@
       )
       .join('');
     /* CO1 hook: the "never bought" note under the chart belongs to the Planned view only; show it when !real */
-    return `${topbar}${finToggle}
+    return `${topbar}${finToggle}${issuesBox()}
     <section class="card vcard ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-card"><div class="vrow" style="cursor:default"><span class="vchip ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-chip">${f.feas && f.feas.none ? (real ? 'Owned only' : 'Nothing planned') : VL[vS]}</span><b data-testid="verdict-headline">${esc(f.feas && f.feas.none ? (real ? 'Only what you own is counted here.' : 'Nothing planned yet. Add an asset to see whether you can afford it.') : vS !== f.status ? 'Not yet. Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : f.headline)}</b></div>
       ${
         f.feas && f.feas.none
@@ -3885,9 +3900,21 @@
         : tp === 'commercial'
           ? 'Add a commercial property'
           : 'Add a business';
-    const job = UI.addOwned
-      ? ''
-      : `<div class="moreb"><button type="button" class="rowbtn" data-addmore aria-expanded="${moreOpen}" data-testid="add-more-toggle"><span>More details</span><span class="chev" aria-hidden="true">›</span></button>${moreOpen ? `<div class="moreg" data-testid="add-more"><div class="subh"><h3>Your job money in the trust</h3>${infoBtn('jobmoney')}</div>${ef('Job money to this loan / month', 'a.add.job', AF.job, 'Plan decides', '$', null, 'add-job-money')}<p class="note">Leave blank and the plan decides how much of your pay left after living costs goes to this loan. Type an amount to fix it. Everything else (tax, insurance, vacancy, loan terms) is on the next screen.</p></div>` : ''}</div>`;
+    const closePh = Math.round(
+        (phP * (dfl.closingPct == null || !isFinite(+dfl.closingPct) ? S.g.closing : +dfl.closingPct)) / 100,
+      ),
+      moreFields = `${ef('Down payment (%)', 'a.add.dp', AF.dp, grp(dfl.dp), '', null, 'add-down')}${ef('Closing cost', 'a.add.closing', AF.closing, grp(closePh), '$', null, 'add-closing')}${ef('Rehab budget', 'a.add.rehab', AF.rehab, '0', '$', null, 'add-rehab')}<p class="note">Blank down payment and closing cost = what the loan you picked uses. Blank rehab = none.</p>`,
+      moveIn = UI.addOwned
+        ? `<label class="f lf"><span class="lb">Bought / move-in date</span><span class="iw"><input type="date" data-addmovein max="${isoToday()}" value="${esc(AF.movein || '')}" aria-label="Bought or move-in date" data-testid="add-movein"></span></label>`
+        : '',
+      jobBox = UI.addOwned
+        ? ''
+        : `<div class="subh"><h3>Your job money in the trust</h3>${infoBtn('jobmoney')}</div>${ef('Job money to this loan / month', 'a.add.job', AF.job, 'Plan decides', '$', null, 'add-job-money')}<p class="note">Leave blank and the plan decides how much of your pay left after living costs goes to this loan. Type an amount to fix it. Everything else (tax, insurance, vacancy, loan terms) is on the next screen.</p>`,
+      job = `<div class="moreb"><button type="button" class="rowbtn" data-addmore aria-expanded="${moreOpen}" data-testid="add-more-toggle"><span>More details</span><span class="chev" aria-hidden="true">›</span></button>${moreOpen ? `<div class="moreg" data-testid="add-more">${moreFields}${moveIn}${jobBox}</div>` : ''}</div>`;
+    const miss = UI.addTried ? E.addMissing(tp, AF, !UI.addOwned && !!exSel) : [],
+      missBox = miss.length
+        ? `<div class="warnbox" role="alert" data-testid="add-missing">Still needed before this can be added: <b>${miss.map(esc).join(', ')}</b>. Type them in the boxes above (the grey numbers are only examples).</div>`
+        : '';
     return `<div class="mast"><button class="ic back" data-go="" aria-label="Cancel and go back">‹</button><span class="kick">New entry</span></div>
     <h1 class="disp" data-testid="add-title">${title}</h1><p class="dek">${UI.addOwned ? 'It goes on the Real page. Next you set the loan and how many months you have already paid.' : 'Four facts are enough to begin.'}</p>${UI.addOwned ? '<span data-testid="add-owned-note" hidden></span>' : ''}
     <div class="seg pill" role="tablist">${['house', 'commercial', 'business'].map((x) => `<button data-addtype="${x}" class="${x === tp ? 'on' : ''}">${TL[x]}</button>`).join('')}</div>${typeCard}${multiCard}
@@ -3907,7 +3934,7 @@
       <button type="button" class="rowbtn lrowb" data-loanopen aria-expanded="${loanOpen}" data-testid="loan-row"><span class="k">Loan</span><span class="v">${esc(selLoan.name.replace(/\s*\(you live there\)/i, ''))}</span><span class="chev" aria-hidden="true">›</span></button></section>
     ${loanOpen ? `<div class="sec">Pick a loan option</div><section class="card" data-testid="loan-options">${loanHtml}</section>` : ''}
     ${job}${exHtml}
-    <button class="btn lgbtn" data-confirm-add="${tp}|${sel}" data-testid="confirm-add">Add ${multi ? esc(mfName(un, pack)) : TL[tp].toLowerCase()}</button>${tp === 'house' && !multi ? '<button class="linkbtn quiet" data-go="import/new">Have a Zillow listing? Import it</button>' : ''}`;
+    ${missBox}<button class="btn lgbtn" data-confirm-add="${tp}|${sel}" data-testid="confirm-add">Add ${multi ? esc(mfName(un, pack)) : TL[tp].toLowerCase()}</button>${tp === 'house' && !multi ? '<button class="linkbtn quiet" data-go="import/new">Have a Zillow listing? Import it</button>' : ''}`;
   }
 
   /* ---------- sample portfolios: loading one never loses the current plan ---------- */
@@ -4112,7 +4139,7 @@
     const g = S.g,
       F = (l, k, o) => field(l, 'g.' + k, o && o.pre === '$' ? grp(g[k]) : g[k], o);
     return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2>Assumptions</h2></div>
-    <p class="note" style="margin:0 4px 6px">Defaults work for most people. Change them when you know your lender. You can type simple math in any number box, like 650*3.${infoBtn('calc')} Keyboard shortcuts${infoBtn('shortcuts')}</p>
+    <p class="note" style="margin:0 4px 6px">Defaults work for most people. Change them when you know your lender. You can type simple math in any number box, like 650*3.${infoBtn('calc')} Keyboard shortcuts${infoBtn('shortcuts')}</p>${issuesBox()}
     <div class="sec">Borrowing</div><section class="card">${F('Max loan vs value', 'cap', { suf: '%' })}${F('Max loan vs value (business)', 'capBiz', { suf: '%' })}${F('Appraisal cut', 'haircut', { suf: '%' })}${F('Closing costs', 'closing', { suf: '%' })}<p class="note" data-testid="closing-g-note">Used by homes with no loan picked (${S.houses.filter((x) => x.closingPct == null).length} use it). A home with a loan uses that loan's own closing %.</p>${F('Line of credit rate', 'hrate', { suf: '%' })}${F('Refinance rate', 'refiRate', { suf: '%' })}${field('Refinance term (years)', 'g.refiTermY', r(g.refiTerm / 12, 1), { info: 'refi' })}<p class="note">Appraisal cut: what lenders subtract from a home's value. Rent counted: the share of rent lenders accept as income.</p></section>
     ${colSec('set-pay', 'Paying loans down', g.autoPay === false ? 'off' : 'on', `<section class="card" data-testid="autopay-card"><div class="subh"><h3>Paying loans down</h3>${infoBtn('autopay')}</div><div class="f" style="border-top:0;min-height:36px"><span class="lb">Send profit and job money to loans</span></div><div class="seg" style="margin-top:0" role="tablist" aria-label="Send profit and job money to loans"><button data-autopay="on" class="${g.autoPay !== false ? 'on' : ''}" data-testid="autopay-on">On</button><button data-autopay="off" class="${g.autoPay === false ? 'on' : ''}" data-testid="autopay-off">Off</button></div>${jobAllocUI(g)}</section>`, true)}
     ${colSec('set-qual', 'Who helps you qualify', 'DTI limit ' + g.dti + '%', `<section class="card"><div class="subh"><h3>Who helps you qualify</h3>${infoBtn('qualifying')}</div>${F('Co-signer 1 / yr', 'p1', { pre: '$' })}${F('Co-signer 2 / yr', 'p2', { pre: '$' })}${F('Debt-to-income limit', 'dti', { suf: '%' })}${F('Rent counted', 'rentCount', { suf: '%' })}${F('Other monthly debts', 'otherDebt', { pre: '$' })}</section>`, true)}
@@ -4881,6 +4908,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       RN++;
       app.innerHTML = '';
     }
+    if (route !== 'add') UI.addTried = false; /* the 'still needed' list of the Add screen shows only after a tap on Add */
     host.innerHTML =
       route === 'finances'
         ? finances()
@@ -5554,7 +5582,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       UI.addF.addr = String(s).slice(0, 80);
       return true;
     } /* the Add screen's name / address draft */
-    if (t === 'a' && (k === 'price' || k === 'rent' || k === 'job')) {
+    if (t === 'a' && (k === 'price' || k === 'rent' || k === 'job' || k === 'dp' || k === 'closing' || k === 'rehab')) {
       UI.addF = UI.addF || {};
       if (String(s).trim() === '') {
         delete UI.addF[k];
@@ -5938,6 +5966,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         q = sh && E.exCheck(sh.cat, el.dataset.p.slice(2), v);
       if (q && !q.ok) return { live: q.msg, end: q.msg + ', kept' };
     } /* the example editor's own ranges */
+    const rg = isFinite(v) ? E.rangeCheck(S, el.dataset.p, v) : null;
+    if (rg) return { live: rg, end: rg + ', kept' }; /* the allowed ranges (percent boxes 0-100, rates not negative, a job ends after it starts) live in E.rangeCheck */
     if (v < 0 && !NEGOK(el.dataset.p)) return { live: "Can't be negative", end: "Can't be negative, kept" };
     return null;
   }
@@ -5946,7 +5976,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     /^j\.[^.]+\.(end|tax)$/.test(p) ||
     /^p\.(portfolioTaxPct|salesTaxPct)$/.test(p) ||
     /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
-    /^a\.add\.(price|rent|job)$/.test(p);
+    /^a\.add\.(price|rent|job|dp|closing|rehab)$/.test(p);
   /* whole-month boxes (dates counted in months from today, months already paid, ...): rounded to a whole number and capped at 600 months (or the plan length + 10 years when that is longer), with a 'Rounded / Capped' note */
   const MONTHSBOX = (p) =>
     /^h\.[^.]+\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth)$/.test(p) ||
@@ -6285,6 +6315,13 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       render();
       return;
     }
+    if (e.target.dataset.addmovein !== undefined) {
+      const v0 = String(e.target.value || '');
+      UI.addF = UI.addF || {};
+      if (v0 === '') delete UI.addF.movein;
+      else if (/^\d{4}-\d{2}-\d{2}$/.test(v0) && isFinite(Date.parse(v0)) && v0 <= isoToday()) UI.addF.movein = v0;
+      return;
+    } /* the Add screen's bought / move-in date draft (something you own) */
     const bo = e.target.dataset.bought;
     if (bo) {
       const hh = H(bo),
@@ -6831,6 +6868,20 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     }
     if (t.dataset.confirmAdd) {
       const [tp, lid] = t.dataset.confirmAdd.split('|');
+      {
+        /* B3: nothing is made from the grey placeholder numbers: Address, Price and Rent / profit must be typed (a picked example supplies them) */
+        const ex0 = !UI.addOwned && UI.addEx ? E.exampleById(UI.addEx) : null,
+          mf0 = tp === 'house' && UI.addKind === 'multi',
+          useEx0 = !!(ex0 && ex0.type === tp && ex0.cat === E.exCat(tp, mf0));
+        if (E.addMissing(tp, UI.addF || {}, useEx0).length) {
+          UI.addTried = true;
+          render();
+          const n0 = app.querySelector('[data-testid=add-missing]');
+          if (n0) n0.scrollIntoView({ block: 'center' });
+          return;
+        }
+      }
+      UI.addTried = false;
       const own = !!UI.addOwned,
         mf = tp === 'house' && UI.addKind === 'multi',
         mu = Math.min(500, Math.max(2, Math.round(+UI.addUnits) || 2)),
@@ -6864,6 +6915,10 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
             'h.' + h.id + '.' + (tp === 'business' ? 'revenue' : 'rent'),
             String(tp === 'business' ? Math.round((AF.rent * 100) / Math.max(1, E.marginOf(h))) : AF.rent),
           );
+        if (AF.dp !== undefined) setField('h.' + h.id + '.dp', String(AF.dp));
+        if (AF.rehab > 0) setField('h.' + h.id + '.capex', String(AF.rehab));
+        if (AF.closing !== undefined && +h.price > 0) h.closingPct = Math.round(((AF.closing * 100) / h.price) * 1e4) / 1e4;
+        if (AF.movein && own) h.boughtOn = AF.movein;
         if (AF.job !== undefined && !own) h.jobPay = Math.max(0, +AF.job || 0);
         UI.addF = {};
         UI.addMore = false;

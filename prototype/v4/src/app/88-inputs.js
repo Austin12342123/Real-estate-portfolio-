@@ -20,6 +20,8 @@
         q = sh && E.exCheck(sh.cat, el.dataset.p.slice(2), v);
       if (q && !q.ok) return { live: q.msg, end: q.msg + ', kept' };
     } /* the example editor's own ranges */
+    const rg = isFinite(v) ? E.rangeCheck(S, el.dataset.p, v) : null;
+    if (rg) return { live: rg, end: rg + ', kept' }; /* the allowed ranges (percent boxes 0-100, rates not negative, a job ends after it starts) live in E.rangeCheck */
     if (v < 0 && !NEGOK(el.dataset.p)) return { live: "Can't be negative", end: "Can't be negative, kept" };
     return null;
   }
@@ -28,7 +30,7 @@
     /^j\.[^.]+\.(end|tax)$/.test(p) ||
     /^p\.(portfolioTaxPct|salesTaxPct)$/.test(p) ||
     /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
-    /^a\.add\.(price|rent|job)$/.test(p);
+    /^a\.add\.(price|rent|job|dp|closing|rehab)$/.test(p);
   /* whole-month boxes (dates counted in months from today, months already paid, ...): rounded to a whole number and capped at 600 months (or the plan length + 10 years when that is longer), with a 'Rounded / Capped' note */
   const MONTHSBOX = (p) =>
     /^h\.[^.]+\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth)$/.test(p) ||
@@ -367,6 +369,13 @@
       render();
       return;
     }
+    if (e.target.dataset.addmovein !== undefined) {
+      const v0 = String(e.target.value || '');
+      UI.addF = UI.addF || {};
+      if (v0 === '') delete UI.addF.movein;
+      else if (/^\d{4}-\d{2}-\d{2}$/.test(v0) && isFinite(Date.parse(v0)) && v0 <= isoToday()) UI.addF.movein = v0;
+      return;
+    } /* the Add screen's bought / move-in date draft (something you own) */
     const bo = e.target.dataset.bought;
     if (bo) {
       const hh = H(bo),

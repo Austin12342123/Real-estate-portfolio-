@@ -105,6 +105,7 @@
       RN++;
       app.innerHTML = '';
     }
+    if (route !== 'add') UI.addTried = false; /* the 'still needed' list of the Add screen shows only after a tap on Add */
     host.innerHTML =
       route === 'finances'
         ? finances()

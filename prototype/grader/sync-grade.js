@@ -4,6 +4,7 @@
    G5 add page <-> asset, G6 navigation / persistence, G7 shared settings, G8 stale / duplicate / contradictory numbers. Never modifies the app. */
 const fs = require('fs');
 const BOOT = require('./boot.js');
+const ADDFILL = require('./addfill.js'); /* B3: Add needs typed Address, Price and Rent */
 const PLH = (E) => require('./plannedhz.js')(E);
 
 exports.run = async function run(X) {
@@ -208,8 +209,9 @@ exports.run = async function run(X) {
       T('breakdown Portfolio value = sum of snapshot values', eq(port[1], restSn.reduce((a, x) => a + x.value, 0)), 0.5, port[1] + ' vs ' + $f(restSn.reduce((a, x) => a + x.value, 0)));
       const parts = bd.filter((r) => r !== port);
       T('breakdown rows add up to the Portfolio row (net worth and cash flow)', Math.abs(parts.reduce((a, r) => a + money(r[2]), 0) - money(port[2])) <= sumTol(parts.map((r) => r[2])) + dispTol(port[2]) + 1 && Math.abs(parts.reduce((a, r) => a + money(r[3]), 0) - money(port[3])) <= sumTol(parts.map((r) => r[3])) + dispTol(port[3]) + 1, 1, JSON.stringify(parts.map((r) => r[2])) + ' vs ' + port[2]);
-      const types = { house: /^Single-family homes \((\d+)\)/, commercial: /^Commercial properties \((\d+)\)/, business: /^Businesses \((\d+)\)/ };
-      let okc = true, info = ''; for (const tpn in types) { const row = find(types[tpn]), n = restSn.filter((x) => x.type === tpn).length; if ((row ? +types[tpn].exec(row[0])[1] : 0) !== n) { okc = false; info = tpn + ' ' + (row ? row[0] : 'missing') + ' vs ' + n; } }
+      /* EXPECTATION CHANGE (bug report part 2, C1): 'Single-family homes (N)' counts single-family homes only; buildings and packs have their own rows (before: every type 'house') */
+      const types = { single: /^Single-family homes \((\d+)\)/, multi: /^Multi-family buildings \((\d+)\)/, pack: /^Packs of houses \((\d+)\)/, commercial: /^Commercial properties \((\d+)\)/, business: /^Businesses \((\d+)\)/ };
+      let okc = true, info = ''; for (const tpn in types) { const row = find(types[tpn]), n = restSn.filter((x) => x.type !== 'cash' && E.kindOf(S.houses.find((q) => q.id === x.id) || { type: x.type }) === tpn).length; if ((row ? +types[tpn].exec(row[0])[1] : 0) !== n) { okc = false; info = tpn + ' ' + (row ? row[0] : 'missing') + ' vs ' + n; } }
       T('breakdown type counts match the assets held at the snapshot', okc, 0.5, info);
       const cashRow = find(/^Trust cash$/); T('breakdown "Trust cash" row = cash the trust holds (sale proceeds and reinvested cash flow not yet spent; shown only when > 0)', sn.cash > 0.5 ? !!cashRow && eq(cashRow[2], sn.cash) : !cashRow, 0.5, JSON.stringify(cashRow) + ' vs ' + $f(sn.cash));
     }
@@ -285,7 +287,8 @@ exports.run = async function run(X) {
       T('unbought asset: row does not count it (cash flow "—", "not counted", no data-pay) as the total excludes it', /sold|unfunded|not in the totals/.test(row.pay) || (row.cf === '—' && (row.payAttr === '' || row.payAttr == null)), 1, 'row says "' + row.pay + '" / "' + row.cf + '" but the asset is not in the portfolio total (share line: ' + share + ')');
     } else {
       /* EXPECTATION CHANGE (user: shorten the note): the line is now "Price $X. Portfolio row: $P/mo." (or "no loan"); it no longer prints the year-28 cash flow or equity, so those two engine comparisons move to the row's own data attributes */
-      const m = /Portfolio row: (?:(−?\$[\d,.]+[MB]?)\/mo|no loan)\./.exec(share);
+      /* EXPECTATION CHANGE (bug report part 2, C1): the line says the payment NOW and, separately, the plan-end payment: "Portfolio row: $P/mo now, $Q/mo at plan end (year 28)." / ", paid off by plan end (year 28)." / "no loan now."; before it printed only the plan-end figure and said "no loan" for a loan that is paid off by then */
+      const m = /Portfolio row: (?:−?\$[\d,.]+[MB]?\/mo now|no loan now)(?:, (?:(−?\$[\d,.]+[MB]?)\/mo at plan end \(year \d+\)|paid off by plan end \(year \d+\)))?\./.exec(share);
       T('asset-share line is parseable', !!m, 1, share);
       if (m) {
         T('row data-equity = engine plan-horizon equity (was: share equity = row data-equity)', eq($c(+row.eqAttr), sp.equity), 2, $c(+row.eqAttr) + ' vs ' + $f(sp.equity));
@@ -548,7 +551,7 @@ exports.run = async function run(X) {
           const card = await page.evaluate((id) => { const b = document.querySelector(`[data-pickloan="${id}"]`); return b ? b.textContent.replace(/\s+/g, ' ') : null; }, lo.id);
           const m = lo.dp >= 100 ? (card && /No loan · pay the full price/.test(card) ? [null, String(lo.dp), String(lo.rate), '', String(lo.term / 12)] : null) /* cash card: no loan terms to show */ : card && /(\d+(?:\.\d+)?)% down · (\d+(?:\.\d+)?)% · (interest-only, )?(\d+(?:\.\d+)?) yr/.exec(card);
           A.t('add-page card shows down / rate / term of the option', !!m && +m[1] === lo.dp && +m[2] === lo.rate && Math.abs(+m[4] - lo.term / 12) <= 0.051 && !!m[3] === !!lo.io, 1, lo.id + ': ' + card);
-          await clickSel(page, `[data-pickloan="${lo.id}"]`); await clickSel(page, '[data-testid=confirm-add]'); await page.waitForTimeout(40);
+          await clickSel(page, `[data-pickloan="${lo.id}"]`); await ADDFILL.click(page); await page.waitForTimeout(40);
           const g = await page.evaluate(GRAB), h = g.state.houses[g.state.houses.length - 1], id = h.id;
           if (m) A.t('created asset fields = card numbers (down %, rate, term years)', Math.abs(fnum(fld(g, 'h.' + id + '.dp')) - +m[1]) < 0.006 && Math.abs(fnum(fld(g, 'h.' + id + '.rate')) - +m[2]) < 0.0006 && Math.abs(fnum(fld(g, 'h.' + id + '.termY')) - lo.term / 12) < 0.006, 1.5, lo.id + ': fields ' + fld(g, 'h.' + id + '.dp') + '/' + fld(g, 'h.' + id + '.rate') + '/' + fld(g, 'h.' + id + '.termY') + ' vs card ' + (m && m.slice(1, 5).join(',')));
           A.t('created asset stores the option (closing %, interest-only, insurance, loan id)', h.loanId === lo.id && h.closingPct === lo.closing && !!h.io === !!lo.io && (h.mipUp || 0) === (lo.upfrontMip || 0) && (h.mipAnn || 0) === (lo.annualMip || 0) && !!h.finCapex === !!lo.finRehab, 1, lo.id + ': ' + JSON.stringify({ l: h.loanId, c: h.closingPct, io: h.io, mu: h.mipUp, ma: h.mipAnn }));
@@ -561,7 +564,7 @@ exports.run = async function run(X) {
         }
       }
       /* 203(k) defaults */
-      await nav(page, '#add'); await clickSel(page, '[data-addtype="house"]'); await openLoansS(page); await clickSel(page, '[data-pickloan="k203"]'); await clickSel(page, '[data-testid=confirm-add]'); await page.waitForTimeout(40);
+      await nav(page, '#add'); await clickSel(page, '[data-addtype="house"]'); await openLoansS(page); await clickSel(page, '[data-pickloan="k203"]'); await ADDFILL.click(page); await page.waitForTimeout(40);
       let g = await page.evaluate(GRAB), h = g.state.houses[g.state.houses.length - 1]; const id = h.id, auto = (x) => Math.round((x.price + x.capex) * 1.15 / 1000) * 1000;
       A.t('203(k): rehab default is set and appraisal = (price + rehab) x 1.15', h.capex > 0 && h.arv === auto(h) && h.finCapex, 1.5, 'capex ' + h.capex + ' arv ' + h.arv);
       A.t('203(k): down$ and loan include the financed rehab', close(fnum(fld(g, 'h.' + id + '.down')), (h.price + h.capex) * h.dp / 100) && close(fnum(fld(g, 'h.' + id + '.loan')), (h.price + h.capex) * (1 - h.dp / 100) * (1 + h.mipUp / 100)), 1, fld(g, 'h.' + id + '.down') + ' / ' + fld(g, 'h.' + id + '.loan'));

@@ -915,6 +915,8 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
 
 /* ---------------- L9.J: your job money in the trust, per home (grader/logic/jobmoney.js) ---------------- */
 { const JM = require('./logic/jobmoney.js').checks(E); Object.keys(JM).forEach((id) => chk('L9', id, JM[id].name, 1, JM[id].fn)); }
+/* ---------------- L10.C: consistency and validation (bug report part 2, group C + B3; grader/logic/consistency.js) ---------------- */
+{ const CC = require('./logic/consistency.js').checks(E); Object.keys(CC).forEach((id) => chk('L10', id, CC[id].name, 1, CC[id].fn)); }
 
 /* ---------------- score ---------------- */
 const score = {}; let total = 0;
