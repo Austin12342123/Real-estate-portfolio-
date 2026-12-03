@@ -1,0 +1,450 @@
+{
+ "note": "Inputs for the 30 Best available templates (BA2b). Monthly tax, ins and hoa (hoa holds other monthly costs for the short-term and mid-term rentals), dp in percent, rate only where it differs from the Nov 2026 catalog. Figures in the plan table come from these at the new catalog. managerPayPctOfRevenue is the starting manager pay, a percent of total revenue, which the user changes per asset (the original four: vending 20, laundromat 10, HVAC 4, established company 1).",
+ "templates": [
+  {
+   "id": "home-condo",
+   "cat": "house",
+   "tier": 1,
+   "name": "Starter condo, 2 bed",
+   "loanId": "conv30",
+   "f": {
+    "price": 160000,
+    "rent": 1700,
+    "tax": 140,
+    "ins": 60,
+    "hoa": 220,
+    "dp": 25
+   }
+  },
+  {
+   "id": "home-town",
+   "cat": "house",
+   "tier": 2,
+   "name": "Townhome, 3 bed",
+   "loanId": "dscr",
+   "f": {
+    "price": 240000,
+    "rent": 2400,
+    "tax": 230,
+    "ins": 90,
+    "hoa": 140
+   }
+  },
+  {
+   "id": "home-rooms",
+   "cat": "house",
+   "tier": 1,
+   "name": "House hack, rent the rooms",
+   "loanId": "fha",
+   "f": {
+    "price": 265000,
+    "rent": 2900,
+    "tax": 250,
+    "ins": 130,
+    "hoa": 0
+   }
+  },
+  {
+   "id": "home-brrrr4",
+   "cat": "house",
+   "tier": 2,
+   "name": "4-bed fixer to refinance",
+   "loanId": "dscr",
+   "f": {
+    "price": 210000,
+    "rent": 2600,
+    "tax": 230,
+    "ins": 140,
+    "hoa": 0,
+    "capex": 45000,
+    "capexMonths": 5,
+    "arv": 330000
+   }
+  },
+  {
+   "id": "home-mtr",
+   "cat": "house",
+   "tier": 3,
+   "name": "Furnished mid-term rental",
+   "loanId": "dscr",
+   "f": {
+    "price": 300000,
+    "rent": 3700,
+    "tax": 280,
+    "ins": 150,
+    "hoa": 450,
+    "mgmtPct": 12
+   }
+  },
+  {
+   "id": "home-str",
+   "cat": "house",
+   "tier": 4,
+   "name": "Short-term rental cabin",
+   "loanId": "dscr",
+   "f": {
+    "price": 425000,
+    "rent": 5600,
+    "tax": 300,
+    "ins": 220,
+    "hoa": 800,
+    "mgmtPct": 20
+   }
+  },
+  {
+   "id": "home-new",
+   "cat": "house",
+   "tier": 3,
+   "name": "New-build rental, 3 bed",
+   "loanId": "conv30",
+   "f": {
+    "price": 285000,
+    "rent": 2520,
+    "tax": 275,
+    "ins": 110,
+    "hoa": 60,
+    "dp": 30
+   }
+  },
+  {
+   "id": "home-adu",
+   "cat": "house",
+   "tier": 3,
+   "name": "Home with a basement apartment",
+   "loanId": "conv30",
+   "f": {
+    "price": 350000,
+    "rent": 3150,
+    "tax": 320,
+    "ins": 150,
+    "hoa": 0,
+    "dp": 30
+   }
+  },
+  {
+   "id": "multi-duplex-oo",
+   "cat": "multi",
+   "tier": 1,
+   "name": "Duplex, live in one unit",
+   "loanId": "mfFha",
+   "units": 2,
+   "pack": false,
+   "f": {
+    "price": 300000,
+    "rent": 3400
+   }
+  },
+  {
+   "id": "multi-duplex",
+   "cat": "multi",
+   "tier": 2,
+   "name": "Investor duplex",
+   "loanId": "mfConvInv",
+   "units": 2,
+   "pack": false,
+   "f": {
+    "price": 360000,
+    "rent": 3400
+   }
+  },
+  {
+   "id": "multi-triplex",
+   "cat": "multi",
+   "tier": 2,
+   "name": "Triplex fixer, live in one",
+   "loanId": "mfK203",
+   "units": 3,
+   "pack": false,
+   "f": {
+    "price": 340000,
+    "rent": 4600
+   }
+  },
+  {
+   "id": "multi-4dscr",
+   "cat": "multi",
+   "tier": 3,
+   "name": "Fourplex rental",
+   "loanId": "mfDscr",
+   "units": 4,
+   "pack": false,
+   "f": {
+    "price": 600000,
+    "rent": 6400
+   }
+  },
+  {
+   "id": "multi-pack4",
+   "cat": "multi",
+   "tier": 2,
+   "name": "Pack of 4 houses",
+   "loanId": "mfBlanket",
+   "units": 4,
+   "pack": true,
+   "f": {
+    "price": 680000,
+    "rent": 7600
+   }
+  },
+  {
+   "id": "multi-10",
+   "cat": "multi",
+   "tier": 3,
+   "name": "10-unit building",
+   "loanId": "mfBank5",
+   "units": 10,
+   "pack": false,
+   "f": {
+    "price": 1000000,
+    "rent": 11800
+   }
+  },
+  {
+   "id": "multi-100",
+   "cat": "multi",
+   "tier": 4,
+   "name": "100-unit garden complex",
+   "loanId": "mfAgency",
+   "units": 100,
+   "pack": false,
+   "f": {
+    "price": 13500000,
+    "rent": 135000
+   }
+  },
+  {
+   "id": "comm-qsr",
+   "cat": "commercial",
+   "tier": 2,
+   "name": "Single-tenant restaurant (net lease)",
+   "loanId": "comm25",
+   "f": {
+    "price": 1900000,
+    "rent": 11800,
+    "tax": 0,
+    "ins": 0,
+    "hoa": 0,
+    "nnn": 100,
+    "dp": 52
+   }
+  },
+  {
+   "id": "comm-storage",
+   "cat": "commercial",
+   "tier": 3,
+   "name": "Self-storage facility",
+   "loanId": "comm25",
+   "f": {
+    "price": 2400000,
+    "rent": 30000,
+    "tax": 2200,
+    "ins": 600,
+    "hoa": 6500,
+    "nnn": 0,
+    "dp": 35
+   }
+  },
+  {
+   "id": "comm-med",
+   "cat": "commercial",
+   "tier": 2,
+   "name": "Medical office condo",
+   "loanId": "comm25",
+   "f": {
+    "price": 950000,
+    "rent": 7600,
+    "tax": 0,
+    "ins": 0,
+    "hoa": 0,
+    "nnn": 100,
+    "dp": 38
+   }
+  },
+  {
+   "id": "comm-retail2",
+   "cat": "commercial",
+   "tier": 2,
+   "name": "Two-tenant retail building",
+   "loanId": "comm25",
+   "f": {
+    "price": 1100000,
+    "rent": 10200,
+    "tax": 0,
+    "ins": 0,
+    "hoa": 0,
+    "nnn": 100
+   }
+  },
+  {
+   "id": "comm-mixed",
+   "cat": "commercial",
+   "tier": 2,
+   "name": "Mixed-use, shops below apartments",
+   "loanId": "comm25",
+   "f": {
+    "price": 1200000,
+    "rent": 11500,
+    "tax": 900,
+    "ins": 350,
+    "hoa": 1100,
+    "nnn": 0,
+    "dp": 42
+   }
+  },
+  {
+   "id": "comm-whse",
+   "cat": "commercial",
+   "tier": 1,
+   "name": "Small warehouse",
+   "loanId": "comm25",
+   "f": {
+    "price": 1500000,
+    "rent": 10500,
+    "tax": 0,
+    "ins": 0,
+    "hoa": 0,
+    "nnn": 100,
+    "dp": 45
+   }
+  },
+  {
+   "id": "comm-mhp",
+   "cat": "commercial",
+   "tier": 3,
+   "name": "Mobile home park, 40 lots",
+   "loanId": "comm25",
+   "f": {
+    "price": 1500000,
+    "rent": 18000,
+    "tax": 900,
+    "ins": 400,
+    "hoa": 4300,
+    "nnn": 0,
+    "dp": 40
+   }
+  },
+  {
+   "id": "biz-wash",
+   "cat": "business",
+   "tier": 4,
+   "name": "Express car wash",
+   "loanId": "sba504",
+   "f": {
+    "price": 2400000,
+    "revenue": 95000,
+    "margin": 38,
+    "rent": 36100,
+    "dp": 15,
+    "rate": 6.85
+   },
+   "hoursPerWeek": 30,
+   "managerPayPctOfRevenue": 4
+  },
+  {
+   "id": "biz-clean",
+   "cat": "business",
+   "tier": 2,
+   "name": "Commercial cleaning company",
+   "loanId": "sba7a",
+   "f": {
+    "price": 450000,
+    "revenue": 60000,
+    "margin": 20,
+    "rent": 12000
+   },
+   "hoursPerWeek": 30,
+   "managerPayPctOfRevenue": 6.5
+  },
+  {
+   "id": "biz-coffee",
+   "cat": "business",
+   "tier": 1,
+   "name": "Coffee shop",
+   "loanId": "sba7a",
+   "f": {
+    "price": 190000,
+    "revenue": 42000,
+    "margin": 16,
+    "rent": 6720
+   },
+   "hoursPerWeek": 30,
+   "managerPayPctOfRevenue": 9
+  },
+  {
+   "id": "biz-plumb",
+   "cat": "business",
+   "tier": 3,
+   "name": "Plumbing company",
+   "loanId": "sba7a",
+   "f": {
+    "price": 1600000,
+    "revenue": 200000,
+    "margin": 17,
+    "rent": 34000
+   },
+   "hoursPerWeek": 40,
+   "managerPayPctOfRevenue": 2.5
+  },
+  {
+   "id": "biz-ecom",
+   "cat": "business",
+   "tier": 2,
+   "name": "Online store",
+   "loanId": "sba7a",
+   "f": {
+    "price": 600000,
+    "revenue": 70000,
+    "margin": 22,
+    "rent": 15400
+   },
+   "hoursPerWeek": 30,
+   "managerPayPctOfRevenue": 5.5
+  },
+  {
+   "id": "biz-wash2",
+   "cat": "business",
+   "tier": 1,
+   "name": "Pressure washing service",
+   "loanId": "sellerb",
+   "f": {
+    "price": 90000,
+    "revenue": 15000,
+    "margin": 35,
+    "rent": 5250,
+    "dp": 50
+   },
+   "hoursPerWeek": 25,
+   "managerPayPctOfRevenue": 20
+  },
+  {
+   "id": "biz-qsr",
+   "cat": "business",
+   "tier": 3,
+   "name": "Fast-food franchise",
+   "loanId": "sba7a",
+   "f": {
+    "price": 560000,
+    "revenue": 140000,
+    "margin": 11,
+    "rent": 15400
+   },
+   "hoursPerWeek": 45,
+   "managerPayPctOfRevenue": 4
+  },
+  {
+   "id": "biz-daycare",
+   "cat": "business",
+   "tier": 3,
+   "name": "Childcare center",
+   "loanId": "sba7a",
+   "f": {
+    "price": 800000,
+    "revenue": 110000,
+    "margin": 17,
+    "rent": 18700
+   },
+   "hoursPerWeek": 45,
+   "managerPayPctOfRevenue": 5
+  }
+ ]
+}
