@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'851cd6a0'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'d4f32d93'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2083,6 +2083,10 @@
     const id = h.id,
       biz = (h.type || 'house') === 'business',
       chosen = biz ? h.managerPct : h.mgmtPct;
+    if (chosen != null && !biz && h.mgmtSrc === 'blank') {
+      const sg0 = E.managerFeeSuggest(h);
+      return `<div class="note" data-testid="mf-blank"><p>Manager fee is 0% because you left it blank. Please fill in what you pay your manager (percent of rent)${sg0.pct != null ? `, or use the area average of <b>${r(sg0.pct, 2)}%</b> (${esc(sg0.label)})` : ''}.</p>${sg0.pct != null ? `<button type="button" class="btn" data-mf-accept="${id}" data-testid="mf-accept">Use ${r(sg0.pct, 2)}%</button>` : ''}</div>`;
+    }
     if (chosen != null) {
       return `<p class="note" data-testid="mf-src" data-src="${h.mgmtSrc || 'typed'}">Manager pay: ${r(chosen, 2)}% of ${biz ? 'revenue' : 'rent'} (${h.mgmtSrc === 'area' ? 'area average, accepted by you' : 'set by you'}). <button type="button" class="btn plain" data-mf-reset="${id}" data-testid="mf-reset">Reset to auto</button></p>`;
     }
@@ -6953,12 +6957,11 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
           h[tp === 'business' ? 'managerPct' : 'mgmtPct'] = Math.min(tp === 'business' ? 100 : 30, AF.mgr);
           h.mgmtSrc = 'typed';
         } else {
-          const sg = E.managerFeeSuggest(h);
-          if (tp !== 'business' && h.mgmtPct == null && sg.pct != null) {
-            h.mgmtPct = sg.pct;
-            h.mgmtSrc = 'area';
+          if (tp !== 'business' && h.mgmtPct == null) {
+            h.mgmtPct = 0;
+            h.mgmtSrc = 'blank';
           }
-        } /* MF1: skipped = the area average with its source label; a business has none, so its card asks */
+        } /* MF1: left blank = 0% (never a guess), flagged 'blank' so the asset page asks the user to fill it in; an example or building default that carries its own fee keeps it; a business has none, so its card asks */
         mfRearm();
         UI.addF = {};
         UI.addMore = false;
