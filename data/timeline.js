@@ -46,7 +46,7 @@
     hs.forEach((h) => {
       const owned = h.status === 'owned',
         p = owned ? 0 : pl.purchase[h.id],
-        ok = isFinite(p) && !(blocked && blocked[h.id] && !owned), /* A5: a planned asset the Plan marks Not possible is not scheduled */
+        ok = isFinite(p),
         le = pl.loanEnd[h.id],
         tr = pl.trust && pl.trust[h.id],
         r = {
@@ -67,6 +67,7 @@
           readyMonth: tr && isFinite(tr.ready) ? tr.ready : null,
           held: !!(tr && tr.held),
           funded: ok,
+          blocked: !!(blocked && blocked[h.id] && !owned), /* A5: the Plan marks this planned asset Not possible / lender rule not met: it stays on the Timeline, flagged */
           cfM: {},
         };
       assets[h.id] = r;

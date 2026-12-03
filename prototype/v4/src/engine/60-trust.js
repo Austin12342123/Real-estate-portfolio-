@@ -23,7 +23,7 @@
     capMin: 4,
     vacPts: 10,
     ratePts: 2,
-    dscrDefault: 1,
+    dscrDefault: 1.25,
     dscrNear: 0.05,
     runCaution: 3,
     runFail: 1,
@@ -38,9 +38,13 @@
     return '$' + (a >= 1e6 ? String(+(a / 1e6).toFixed(2)) + 'M' : Math.round(a).toLocaleString('en-US'));
   };
   const sgn = (n) => (n < -0.5 ? '−' : '') + fm(n);
-  /* A3: ONE minimum DSCR per loan (FEAS.dscrDefault 1.0 for a custom loan: income just covers the payment). A4: a loan you live in (FHA, VA, owner-occupied conventional) has no DSCR test at all (min 0). */
+  /* A3: ONE minimum DSCR per loan (a custom loan with no program uses FEAS.dscrDefault 1.25). A4: a loan you live in (FHA, VA, owner-occupied conventional) has no DSCR test at all (min 0). */
   const isFhaLoan = (id) => id === 'fha' || id === 'k203' || id === 'mfFha' || id === 'mfK203';
-  const dscrMinOf = (h) => (h && h.ownerOcc ? 0 : minDscrOf(h.loanId));
+  const dscrMinOf = (h) => {
+    if (h && h.ownerOcc) return 0;
+    const l = loanById(h.loanId);
+    return l || MINDSCR[h.loanId] != null ? minDscrOf(h.loanId) : FEAS.dscrDefault;
+  };
   /* A3: ONE DSCR for every screen. Basis 'lender' (the default, S.g.dscrBasis): for a home or building, what a DSCR lender uses = gross monthly rent / the full payment (loan principal + interest + mortgage insurance + tax + insurance + HOA). Commercial and business assets, and basis 'noi', use income after costs / loan payment (P&I + mortgage insurance). Returns the value, the two parts, the minimum, whether it is tested, the basis and a one-line explanation. */
   const dscrBasisOf = (S) => (S && S.g && S.g.dscrBasis === 'noi' ? 'noi' : 'lender');
   function dscrOf(S, h) {
@@ -292,6 +296,14 @@
             short: 'Lender rule - LTV ' + ltv.toFixed(1) + '% over ' + ltvMax + '%',
           },
         ),
+      );
+    if (h.ownerOcc && isMulti(h) && (h.liveUnits === null || h.liveUnits === undefined))
+      add(
+        mkC('live-units', 'Units you live in', 'caution', 'not set', 'tell us', 'An owner-occupied loan needs to know how many units you live in; the rent of those units is not income. Nothing is left out until you say.', {
+          kind: '',
+          text: 'Say how many units you live in: their rent is left out of income',
+          short: 'Tight - say how many units you live in',
+        }),
       );
     /* A4: FHA is for ONE home you live in at a time (HUD 4000.1: a borrower may generally hold only one FHA-insured owner-occupied loan). A warning, never a block. */
     if (isFhaLoan(h.loanId)) {

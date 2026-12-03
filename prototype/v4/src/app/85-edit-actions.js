@@ -74,6 +74,12 @@
       S.p = E.normalizePersonal(S.p);
       return true;
     }
+    if (t === 'h' && k === 'liveUnits' && String(s).trim() === '') {
+      const hl = H(x);
+      if (!hl) return false;
+      hl.liveUnits = null; /* blank = not answered: asked again, nothing is left out */
+      return true;
+    }
     if (t === 'h' && k === 'mgmtPct' && String(s).trim() === '') {
       const hm = H(x);
       if (!hm || (hm.type || 'house') === 'business') return false;

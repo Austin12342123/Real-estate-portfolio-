@@ -105,7 +105,7 @@
     h.mipUp = lo.upfrontMip || 0;
     h.mipAnn = lo.annualMip || 0;
     h.ownerOcc = !!lo.ownerOcc;
-    h.liveUnits = lo.ownerOcc && h.kind === 'multi' ? 1 : 0; /* A4: picking a loan you live in marks one unit as yours (its rent is left out); change it on the asset page */
+    h.liveUnits = lo.ownerOcc && h.kind === 'multi' ? null : 0; /* A4: picking a loan you live in does NOT guess: null = the user is asked how many units they live in (nothing is left out until they answer) */
     if (wasAuto) {
       h.arv = autoArv(h);
       h.arvAuto = true;
@@ -158,7 +158,7 @@
         mipUp: 0,
         mipAnn: 0,
         ownerOcc: false,
-        liveUnits: 0,
+        liveUnits: null,
         state: '',
         taxAuto: false,
         insAuto: false,
@@ -181,7 +181,7 @@
       loanId || (o && o.kind === 'multi' ? mfFirst(+o.units || 2, !!o.pack) : loansFor(type)[0].id),
     );
     Object.assign(h, o || {});
-    if (h.ownerOcc && h.kind === 'multi' && !(o && o.liveUnits !== undefined)) h.liveUnits = 1; /* A4: a new owner-occupied building starts with one unit you live in */
+    if (h.ownerOcc && h.kind === 'multi' && !(o && o.liveUnits !== undefined)) h.liveUnits = null; /* A4: asked, never guessed */
     if (type === 'house' && h.state && !(o && (o.tax !== undefined || o.ins !== undefined))) {
       h.taxAuto = true;
       h.insAuto = true;

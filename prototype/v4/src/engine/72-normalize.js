@@ -119,7 +119,7 @@
         h.mipAnn = 0;
         h.ownerOcc = false;
       }
-      h.liveUnits = Math.max(0, Math.round(+h.liveUnits || 0));
+      h.liveUnits = h.liveUnits === null || h.liveUnits === '' || h.liveUnits === undefined || !isFinite(+h.liveUnits) ? null : Math.max(0, Math.round(+h.liveUnits)); /* null = not answered yet (asked on the asset page; counts as none) */
       h.state = typeof h.state === 'string' ? h.state.toUpperCase().slice(0, 2) : '';
       h.taxAuto = !!h.taxAuto;
       h.insAuto = !!h.insAuto;
