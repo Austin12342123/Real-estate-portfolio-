@@ -3,6 +3,8 @@
     if (pl && pl.raw) pl = pl.raw;
     pl = pl || plan(S);
     const o = { n: 0, cf: 0, payment: 0, noi: 0, ds: 0, price: 0, rent: 0, dscr: null };
+    let dn = 0,
+      dm = 0;
     (ids || S.houses.map((h) => h.id)).forEach((id) => {
       const v = pl.V[id],
         h = H(S, id);
@@ -12,6 +14,10 @@
       o.payment += v.payment;
       o.noi += v.noi;
       o.ds += v.P + v.mip;
+      const dd = dscrOf(S, h); /* A3: the same DSCR basis as the asset page: totals of the numerators and denominators, so the portfolio figure matches its assets */
+      const lend = dd.basis === 'lender';
+      dn += lend ? rentIn(h) + reimbOf(h) : v.noi;
+      dm += lend ? v.P + v.mip + (+h.tax || 0) + (+h.ins || 0) + (+h.hoa || 0) : v.P + v.mip;
       o.price += +h.price || 0;
       o.rent += +h.rent || 0;
     });
@@ -29,10 +35,8 @@
     o.cash = S.p ? Math.max(0, +S.p.cash || 0) : 0;
     o.trust = Math.max(0, (pl.series && pl.series.cash && pl.series.cash[0]) || 0);
     o.nw = netWorth(o.eq, o.cash, o.trust); /* NET WORTH TODAY = bought assets (value - loan - liens - credit line) + your savings + the cash the trust holds today (the engine's month-0 trust cash, separate from your savings, so nothing is counted twice) */
-    o.dscr =
-      o.ds > 0.5
-        ? o.noi / o.ds
-        : null; /* DSCR = income before the loan / loan payment (principal + interest + mortgage insurance), the same ratio the asset page shows */
+    o.dscr = o.ds > 0.5 ? dn / dm : null; /* DSCR on the one basis the app uses everywhere (E.dscrOf): rent / full payment for homes, income / loan payment for commercial and business */
+    o.dscrBasis = dscrBasisOf(S);
     return o;
   }
 

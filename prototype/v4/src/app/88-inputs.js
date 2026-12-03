@@ -20,15 +20,36 @@
         q = sh && E.exCheck(sh.cat, el.dataset.p.slice(2), v);
       if (q && !q.ok) return { live: q.msg, end: q.msg + ', kept' };
     } /* the example editor's own ranges */
+    const rg = isFinite(v) ? E.rangeCheck(S, el.dataset.p, v) : null;
+    if (rg) return { live: rg, end: rg + ', kept' }; /* the allowed ranges (percent boxes 0-100, rates not negative, a job ends after it starts) live in E.rangeCheck */
     if (v < 0 && !NEGOK(el.dataset.p)) return { live: "Can't be negative", end: "Can't be negative, kept" };
+    /* A1: a down payment can never be more than the price (or more than 100%): the box says so while you type and keeps the old value */
+    const mDp = /^h\.([^.]+)\.(down|dp)$/.exec(el.dataset.p || '');
+    if (mDp && isFinite(v)) {
+      const hd = H(mDp[1]);
+      if (mDp[2] === 'down' && hd && v > (+hd.price || 0) + 0.5)
+        return { live: "Can't be more than the price", end: "Can't be more than the price, kept" };
+      if (mDp[2] === 'dp' && v > 100) return { live: "Can't be more than 100%", end: "Can't be more than 100%, kept" };
+    }
     return null;
   }
+  /* A1: would this number turn a named loan option (FHA, Conventional ...) into Custom? Returns the loan, or null. Same figures as the loan's own = no change. */
+  const loanFlip = (p, v) => {
+    const m = /^h\.([^.]+)\.(dp|down|rate|termY)$/.exec(p || '');
+    if (!m || !isFinite(v)) return null;
+    const h = H(m[1]),
+      lo = h && h.loanId && h.loanId !== 'custom' ? E.loanById(h.loanId) : null;
+    if (!lo) return null;
+    const nv = m[2] === 'down' ? ((+h.price || 0) > 0 ? (v / h.price) * 100 : NaN) : m[2] === 'termY' ? v * 12 : v,
+      cur = m[2] === 'termY' ? lo.term : m[2] === 'rate' ? lo.rate : lo.dp;
+    return !isFinite(nv) || Math.abs(nv - cur) < 0.005 ? null : lo;
+  };
   /* a box where blank is a real answer (no end date, estimate the tax): everywhere else a blank box is not a value */
   const EMPTYOK = (p) =>
     /^j\.[^.]+\.(end|tax)$/.test(p) ||
     /^p\.(portfolioTaxPct|salesTaxPct)$/.test(p) ||
-    /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
-    /^a\.add\.(price|rent|job)$/.test(p);
+    /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
+    /^a\.add\.(price|rent|job|mgr|dp|closing|rehab)$/.test(p);
   /* whole-month boxes (dates counted in months from today, months already paid, ...): rounded to a whole number and capped at 600 months (or the plan length + 10 years when that is longer), with a 'Rounded / Capped' note */
   const MONTHSBOX = (p) =>
     /^h\.[^.]+\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth)$/.test(p) ||
@@ -48,8 +69,9 @@
   };
   /* what a box shows when it is at rest: the number without %, $ or typed math; thousands grouped in dollar-style boxes */
   const fmtBox = (el, v, was) => {
-    const t = (Math.round(v * 1e4) / 1e4).toLocaleString('en-US', {
-      maximumFractionDigits: 4,
+    const dd = /\.dp$/.test(el.dataset.p || '') ? 2 : 4; /* A1: the down payment % shows at most 2 decimals (the exact value stays stored) */
+    const t = (Math.round(v * Math.pow(10, dd)) / Math.pow(10, dd)).toLocaleString('en-US', {
+      maximumFractionDigits: dd,
       useGrouping: el.dataset.suf !== '%' && (el.dataset.pre === '$' || /,/.test(was || '')),
     });
     return t;
@@ -102,10 +124,12 @@
         placeHint();
         return;
       }
+      const flip = loanFlip(p, boxNum(e.target, c)),
+        base = c.kind === 'plain' ? '' : c.hint || '= ' + c.v.toLocaleString('en-US', { maximumFractionDigits: 4 });
       calcHint =
-        c.kind === 'plain'
-          ? null
-          : { p, text: c.hint || '= ' + c.v.toLocaleString('en-US', { maximumFractionDigits: 4 }) };
+        base || flip
+          ? { p, text: base + (base && flip ? ' · ' : '') + (flip ? 'Loan becomes Custom' : '') }
+          : null; /* A1: a change that would turn the named loan into Custom says so before it lands */
       const dh = e.target.closest('label') && e.target.closest('label').querySelector('.dh');
       if (dh) {
         const tv = boxNum(e.target, c);
@@ -119,7 +143,8 @@
         !dh &&
         !POSBOX(p) &&
         String(e.target.value).trim() !== '' &&
-        isFinite(boxNum(e.target, c))
+        isFinite(boxNum(e.target, c)) &&
+        !flip
       ) {
         const el = e.target;
         pendT = setTimeout(() => {
@@ -243,11 +268,46 @@
   });
   app.addEventListener('pointermove', nwHover);
   app.addEventListener('pointerdown', nwHover);
-  app.addEventListener('pointerleave', nwLeave, true);
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const tp = document.getElementById('nwtip');
+      if (tp && !tp.hidden && !(e.target.closest && e.target.closest('svg.nw'))) nwHide();
+    },
+    true,
+  ); /* D1: a tap or click anywhere else dismisses the chart readout */
   app.addEventListener('pointerup', (e) => {
     if (e.pointerType === 'mouse') return;
   });
   /* leaving a number box that holds math: the box shows the answer. A half-typed or invalid expression goes back to the last valid value and says so for a moment ("Kept $3,600"). */
+  /* A1: tapping or tabbing into a number box selects its whole value, so typing REPLACES it (never appends to the old digits). The mouse-up that ends the tap would drop the selection, so it is cancelled once; a second tap places the cursor as usual. */
+  app.addEventListener('focusin', (e) => {
+    const el = e.target;
+    if (!(el.tagName === 'INPUT' && el.dataset && el.dataset.num !== undefined && !el.readOnly)) return;
+    el._selUp = true;
+    try {
+      el.select();
+    } catch (x) {}
+    setTimeout(() => {
+      if (el._selUp && document.activeElement === el)
+        try {
+          el.setSelectionRange(0, el.value.length);
+        } catch (x) {}
+    }, 0);
+  });
+  app.addEventListener(
+    'mouseup',
+    (e) => {
+      if (e.target && e.target._selUp) {
+        e.preventDefault();
+        e.target._selUp = false;
+      }
+    },
+    true,
+  );
+  app.addEventListener('keydown', (e) => {
+    if (e.target && e.target._selUp) e.target._selUp = false;
+  });
   app.addEventListener('focusin', (e) => {
     const el = e.target;
     if (el.dataset && el.dataset.num !== undefined && el.tagName === 'INPUT') {
@@ -324,11 +384,13 @@
         el.value = String(n2);
       }
     }
-    const had = !!calcHint || !!document.querySelector('#app .chint');
+    const had = !!calcHint || !!document.querySelector('#app .chint'),
+      flipLo = blank ? null : loanFlip(p, n2);
     clearHintDom();
     const changed = liveCommit(el, true),
       txt = blank ? '' : fmtBox(el, n2, editGood && editGood.p === p ? editGood.text : '');
     if (mnote) showNote(p, mnote);
+    if (changed && flipLo) showNote(p, 'Loan is now Custom');
     if (el.value !== txt) el.value = txt;
     if (nxtP) {
       if (changed || had) setTimeout(render, 0);
@@ -358,15 +420,41 @@
       render();
       return;
     }
+    if (e.target.dataset.dscrbasis !== undefined) {
+      S.g.dscrBasis = e.target.value === 'noi' ? 'noi' : 'lender';
+      save();
+      render();
+      return;
+    }
+    const stt = e.target.dataset.state;
+    if (stt) {
+      const h = H(stt);
+      if (h) {
+        h.state = String(e.target.value || '').toUpperCase().slice(0, 2);
+        h.taxAuto = !!h.state; /* A7: picking a state makes tax and insurance follow it until you type your own */
+        h.insAuto = !!h.state;
+        E.applyStateDefaults(h);
+      }
+      save();
+      render();
+      return;
+    }
     const ln = e.target.dataset.loan;
     if (ln) {
       const h = H(ln);
-      if (e.target.value === 'custom') h.loanId = 'custom';
+      if (e.target.value === 'custom') E.applyLoan(h, 'custom');
       else E.applyLoan(h, e.target.value);
       save();
       render();
       return;
     }
+    if (e.target.dataset.addmovein !== undefined) {
+      const v0 = String(e.target.value || '');
+      UI.addF = UI.addF || {};
+      if (v0 === '') delete UI.addF.movein;
+      else if (/^\d{4}-\d{2}-\d{2}$/.test(v0) && isFinite(Date.parse(v0)) && v0 <= isoToday()) UI.addF.movein = v0;
+      return;
+    } /* the Add screen's bought / move-in date draft (something you own) */
     const bo = e.target.dataset.bought;
     if (bo) {
       const hh = H(bo),

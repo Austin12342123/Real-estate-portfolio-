@@ -109,11 +109,26 @@
               +h.jobPay,
             ); /* your job money sent to this home's loan each month; null = the plan's own split (default) */
       if (h.type === 'business') h.mgmtPct = null;
+      h.managerPct =
+        h.type === 'business' && h.managerPct !== null && h.managerPct !== '' && isFinite(+h.managerPct)
+          ? Math.min(100, Math.max(0, +h.managerPct))
+          : null; /* MF1: a business's manager pay as a % of its revenue; null = the flat Finances manager pay (unchanged until the user accepts a percent) */
+      h.mgmtSrc = h.mgmtSrc === 'area' || h.mgmtSrc === 'typed' || h.mgmtSrc === 'blank' ? h.mgmtSrc : null; /* where the chosen manager % came from */
+      h.mgmtDismissed = !!h.mgmtDismissed; /* the inline manager-fee card was dismissed for this asset */
       ['mipUp', 'mipAnn'].forEach((k) => {
         h[k] = isFinite(+h[k]) ? Math.max(0, +h[k]) : 0;
       });
       h.finCapex = !!h.finCapex;
       h.ownerOcc = !!h.ownerOcc;
+      if (h.loanId === 'custom') {
+        h.mipUp = 0; /* A3: a custom loan carries no mortgage insurance (an older save may still hold the last program's) */
+        h.mipAnn = 0;
+        h.ownerOcc = false;
+      }
+      h.liveUnits = h.liveUnits === null || h.liveUnits === '' || h.liveUnits === undefined || !isFinite(+h.liveUnits) ? null : Math.max(0, Math.round(+h.liveUnits)); /* null = not answered yet (asked on the asset page; counts as none) */
+      h.state = typeof h.state === 'string' ? h.state.toUpperCase().slice(0, 2) : '';
+      h.taxAuto = !!h.taxAuto;
+      h.insAuto = !!h.insAuto;
       if (h.term < 12 && !h.io) h.term = 360;
       h.io = !!h.io;
       if (h.growth != null && !isFinite(+h.growth)) h.growth = null;

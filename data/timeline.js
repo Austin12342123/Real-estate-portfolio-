@@ -29,7 +29,7 @@
       indexOf: (y, mo) => (y - ty) * 12 + mo - tm /* months from today of month mo (0-11) of year y */,
     };
   };
-  function model(S, pl, today) {
+  function model(S, pl, today, blocked) {
     const c = clock(today),
       hs = S.houses || [],
       last = Math.max(0, Math.min(pl.T, pl.planM)),
@@ -67,6 +67,7 @@
           readyMonth: tr && isFinite(tr.ready) ? tr.ready : null,
           held: !!(tr && tr.held),
           funded: ok,
+          blocked: !!(blocked && blocked[h.id] && !owned), /* A5: the Plan marks this planned asset Not possible / lender rule not met: it stays on the Timeline, flagged */
           cfM: {},
         };
       assets[h.id] = r;

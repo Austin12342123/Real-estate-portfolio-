@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'6c7e8771'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'7a6610c6'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -177,7 +177,7 @@
     'DSCR': 'dscr', 'DSCR now': 'dscr', 'DSCR while held': 'dscr', 'Cash flow while held': 'cashflow', 'Cap rate now': 'caprate', 'Cap rate while held': 'caprate', 'Net proceeds before tax': 'proceeds', 'Net worth': 'networth', 'Cash flow / mo': 'cashflow', 'Cash flow now': 'cashflow', 'Loan option': 'loanoption',
     'Max loan vs value (business)': 'debtcapbiz', 'Refinance rate': 'refi', 'Refinance term (years)': 'refi', 'Loan comes due in (months)': 'refi', 'Your own rent or mortgage / month': 'housing', 'Tenants pay costs (NNN)': 'nnn',
     'Tax on portfolio income (blank = worked out)': 'portfoliotax', 'Tax on gains when you sell (blank = worked out)': 'salestax', 'State income tax': 'statetax', 'Land share of a property purchase': 'landshare', 'Goodwill share of a business price': 'goodwillshare',
-    'Home type': 'hometype', 'Number of units': 'unitcount', 'Building or pack': 'mfpack', 'Rent per unit / mo': 'rentunit', 'Total rent / mo': 'rentunit', 'Replacement reserve / unit / yr': 'mfreserve', 'Other owner-paid costs / mo': 'mfother'
+    'Home type': 'hometype', 'Number of units': 'unitcount', 'Building or pack': 'mfpack', 'Rent per unit / mo': 'rentunit', 'Total rent / mo': 'rentunit', 'Total rent, all units / mo': 'rentunit', 'Replacement reserve / unit / yr': 'mfreserve', 'Other owner-paid costs / mo': 'mfother'
   };
   const LOAN = { conv30: 'conv', conv15: 'conv', fha: 'fha', k203: 'k203', dscr: 'dscrloan', cashh: 'cashbuy', cashb: 'cashbuy', comm25: 'bankloan', sba504: 'sba', bridge: 'bridge', sellerc: 'sellerfin', sba7a: 'sba', bankbiz: 'bankloan', sellerb: 'sellerfin', va: 'va', sellerh: 'sellerfin', hardm: 'hardm', heloc: 'heloc', iohome: 'iohome', subto: 'subto', private: 'privatem', conv40: 'long40',
     mfFha: 'mfFha', mfVa: 'mfVa', mfConvOO: 'mfConvOO', mfK203: 'mfK203', mfConvInv: 'mfConvInv', mfBlanket: 'mfBlanket', mfDscr: 'mfDscr', mfSbl: 'mfSbl', mfAgency: 'mfAgency', mfHud: 'mfHud', mfBank5: 'mfBank5', mfBank10: 'mfBank10', mfCmbs: 'mfCmbs', mfSba504: 'mfSba504', mfBridge: 'mfBridge', mfSeller: 'mfSeller', mfSellerIO: 'mfSellerIO', mfAssume: 'mfAssume', mfLease: 'mfLease', mfSubTo: 'mfSubTo', mfJv: 'mfJv', mfCash: 'cashbuy' };

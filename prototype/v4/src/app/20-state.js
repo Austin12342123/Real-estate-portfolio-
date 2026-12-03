@@ -221,6 +221,26 @@
     return s;
   }; /* list order = buy order, sorted once; after that the saved order is the truth */
   fixOrder(S);
+  /* D5: a device with nothing stored starts on the built-in example plan (36 assets). It is the same on every device and says so; once any asset is changed it is the user's own plan and the note is gone. */
+  const exSig = (s) => JSON.stringify(s, (k, v) => (k === 'created' || k === 'seq' ? undefined : v));
+  let EXDEF = null;
+  const isExample = () => {
+    try {
+      if (EXDEF === null) {
+        const d = E.seedPlan();
+        E.normalize(d);
+        if (!d.p) d.p = E.samplePersonal();
+        d.p = E.normalizePersonal(d.p);
+        d.v = DATA_V;
+        E.applyAdditions(d);
+        fixOrder(d);
+        EXDEF = exSig(d);
+      }
+      return exSig(S) === EXDEF;
+    } catch (e) {
+      return false;
+    }
+  };
   try {
     UI = Object.assign(UI, JSON.parse(localStorage.getItem(UIKEY)) || {});
     OPENKEYS.forEach((k) => delete UI[k]);

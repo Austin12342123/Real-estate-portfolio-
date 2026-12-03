@@ -150,10 +150,14 @@
     tip.style.left = left + 'px';
     tip.style.top = Math.max(cy * sc - tip.offsetHeight - 12, 0) + 'px';
   }
-  function nwLeave(e) {
-    const svg = e.target && e.target.closest && e.target.closest('svg.nw');
-    if (!svg) return;
-    ['#nwx', '#nwd'].forEach((q) => svg.querySelector(q).setAttribute('visibility', 'hidden'));
+  /* D1: the readout stays open when the pointer leaves the chart or the page scrolls; it closes on a tap or click outside the chart, on Escape, or when the page is redrawn */
+  function nwHide() {
+    document.querySelectorAll('svg.nw').forEach((svg) =>
+      ['#nwx', '#nwd'].forEach((q) => {
+        const n = svg.querySelector(q);
+        if (n) n.setAttribute('visibility', 'hidden');
+      }),
+    );
     const tip = document.getElementById('nwtip');
     if (tip) tip.hidden = true;
   }
