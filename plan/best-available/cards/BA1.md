@@ -1,0 +1,9 @@
+Card BA1 Newest rates (Best available plan, Austin approved for the build Nov 25 2026)
+Card BA1 Newest rates (Best available plan, Austin approved for the build Nov 25 2026)
+Spec: the plan doc "Best available: plan for picking your next asset" (Claude Doc, graded 84 by an outside grader; weights 40 goal / 30 safety / 20 cash return / 10 timing, newest lender rules everywhere, no switch). Template inputs: portfolio-plan/best-available-templates.json.
+What it does: Every rate, down payment and fee in the Numbers that change table and the every-catalog-row table, used by every page, including the new one-unit VA loan; "Rules as of Nov 2026" with sources in each loan's (i); PMI on the 5% live-in loan, ending when the loan falls to 78% of the price; the 504 blended rate; the SBA check on both DSCR lines; the same figures in the add flow's loan choices and every popup
+Files: engine/10-catalog.js, 30-loans.js (PMI), 90-examples-data.js (MINDSCR), 92-examples-api.js, prototype/v4/info.js (every rate, down payment and DSCR in its text), app/71-asset-cards.js (the loan choices' "20% down · about 7.5%" lines, built from the catalog instead of written in), tests/unit/lender-rates.test.js
+Done when: A test per rate, plus a test that finds no rate, down payment or DSCR written as a literal in app/ or info.js outside the catalog; its expected-changes file is written from this spec before the run, and the handback lists every verdict and plan-end figure that changed on your exported portfolio, the 5 samples and the 40 test portfolios. It says what the SBA check found
+Waits on: BA0, AF1 merged; publishes with BA1s
+Budget: 50k
+Every card: run T1-T5 money tests, the grader and engine-diff; if a needed change falls outside its files, stop and hand back. Push rule applies (cards/AUTOPUSH.md).
