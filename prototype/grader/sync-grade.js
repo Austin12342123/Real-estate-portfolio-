@@ -443,9 +443,11 @@ exports.run = async function run(X) {
   /* ================================================================ G4 */
   function expectEffect(S0, h0, k, n) {
     const e = {}, cl = (v, a, b) => Math.min(b, Math.max(a, v));
+    /* A1 (main): Custom only when a typed figure really differs from the named loan's own dp / rate / term; retyping a figure the loan already has keeps the loan (EXPECTATION CHANGE: was always 'custom') */
+    const lid = (dp, rate, term) => { const lo = h0.loanId && h0.loanId !== 'custom' ? E.loanById(h0.loanId) : null; return lo && Math.abs(dp - lo.dp) < 0.005 && Math.abs(rate - lo.rate) < 0.005 && term === lo.term ? h0.loanId : 'custom'; };
     if (k === 'extra') { e.extra = Math.max(0, n); e.driver = 'extra'; } else if (k === 'wait') { e.wait = Math.max(0, Math.round(n)); e.driver = 'months'; }
-    else if (k === 'down') { e.dp = cl(n / h0.price * 100, 0, 100); e.loanId = 'custom'; } else if (k === 'dp') { e.dp = cl(n, 0, 100); e.loanId = 'custom'; }
-    else if (k === 'termY') { e.term = Math.max(12, Math.round(n * 12)); e.loanId = 'custom'; } else if (k === 'rate') { e.rate = cl(n, 0, 30); e.loanId = 'custom'; }
+    else if (k === 'down') { e.dp = cl(n / h0.price * 100, 0, 100); e.loanId = lid(e.dp, h0.rate, h0.term); } else if (k === 'dp') { e.dp = cl(n, 0, 100); e.loanId = lid(e.dp, h0.rate, h0.term); }
+    else if (k === 'termY') { e.term = Math.max(12, Math.round(n * 12)); e.loanId = lid(h0.dp, h0.rate, e.term); } else if (k === 'rate') { e.rate = cl(n, 0, 30); e.loanId = lid(h0.dp, e.rate, h0.term); }
     else if (k === 'price') { e.price = Math.max(0, n); } else if (k === 'growth') { e.growth = cl(n, -50, 100); } else if (k === 'closingPct') { e.closingPct = cl(n, 0, 20); }
     else if (k === 'arv') { e.arv = Math.max(0, n); e.gain = null; e.arvAuto = false; } else if (k === 'gain') { e.gain = n; e.arvAuto = false; e.arv = Math.max(0, Math.round(h0.price + (h0.capex || 0) + n)); }
     else if (k !== 'payoff') e[k] = Math.max(0, n);

@@ -59,7 +59,7 @@
     {
       id: 'iohome',
       types: ['house'],
-      name: 'Interest-only investor loan, 10 years',
+      name: 'Investor loan, 10 years of interest only',
       dp: 25,
       rate: 8.0,
       term: 120,
