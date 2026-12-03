@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'08a6e435'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'24563daa'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -1096,6 +1096,26 @@
     return s;
   }; /* list order = buy order, sorted once; after that the saved order is the truth */
   fixOrder(S);
+  /* D5: a device with nothing stored starts on the built-in example plan (36 assets). It is the same on every device and says so; once any asset is changed it is the user's own plan and the note is gone. */
+  const exSig = (s) => JSON.stringify(s, (k, v) => (k === 'created' || k === 'seq' ? undefined : v));
+  let EXDEF = null;
+  const isExample = () => {
+    try {
+      if (EXDEF === null) {
+        const d = E.seedPlan();
+        E.normalize(d);
+        if (!d.p) d.p = E.samplePersonal();
+        d.p = E.normalizePersonal(d.p);
+        d.v = DATA_V;
+        E.applyAdditions(d);
+        fixOrder(d);
+        EXDEF = exSig(d);
+      }
+      return exSig(S) === EXDEF;
+    } catch (e) {
+      return false;
+    }
+  };
   try {
     UI = Object.assign(UI, JSON.parse(localStorage.getItem(UIKEY)) || {});
     OPENKEYS.forEach((k) => delete UI[k]);
@@ -1946,10 +1966,14 @@
     tip.style.left = left + 'px';
     tip.style.top = Math.max(cy * sc - tip.offsetHeight - 12, 0) + 'px';
   }
-  function nwLeave(e) {
-    const svg = e.target && e.target.closest && e.target.closest('svg.nw');
-    if (!svg) return;
-    ['#nwx', '#nwd'].forEach((q) => svg.querySelector(q).setAttribute('visibility', 'hidden'));
+  /* D1: the readout stays open when the pointer leaves the chart or the page scrolls; it closes on a tap or click outside the chart, on Escape, or when the page is redrawn */
+  function nwHide() {
+    document.querySelectorAll('svg.nw').forEach((svg) =>
+      ['#nwx', '#nwd'].forEach((q) => {
+        const n = svg.querySelector(q);
+        if (n) n.setAttribute('visibility', 'hidden');
+      }),
+    );
     const tip = document.getElementById('nwtip');
     if (tip) tip.hidden = true;
   }
@@ -2504,7 +2528,7 @@
       )
       .join(
         '',
-      )}</div>${userNotesBtn()}${userNotesSheet()}${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
+      )}</div>${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid="example-note"><b>Built-in example plan, not your data.</b> Every device starts with this same plan. Change anything and it becomes your own plan, kept only on this device.</p>' : ''}${userNotesBtn()}${userNotesSheet()}${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
     /* the quiet group at the bottom of Planned: the actions that are not the plan itself */
     const manage =
       page === 'planned'
@@ -2900,6 +2924,24 @@
   }
   /* ---------- Saved page: portfolios kept on this device ---------- */
   const savedMemo = new Map();
+  /* D1: the green Saved / Duplicated / Renamed banner leaves by itself (same idea as the 'Kept $3,600' note) */
+  let savedMsgT = null,
+    savedMsgSeen = '';
+  const armSavedMsg = () => {
+    if (!savedMsg) {
+      savedMsgSeen = '';
+      return;
+    }
+    if (savedMsgSeen === savedMsg && savedMsgT) return;
+    savedMsgSeen = savedMsg;
+    clearTimeout(savedMsgT);
+    savedMsgT = setTimeout(() => {
+      savedMsgT = null;
+      savedMsg = '';
+      savedMsgSeen = '';
+      document.querySelectorAll('[data-testid=saved-msg]').forEach((n) => n.remove());
+    }, 4000);
+  };
   const statsOf = (rec) => {
     const k = rec.id + ':' + rec.ts + ':' + UI.unit + ':' + FY(rec.state);
     let m = savedMemo.get(k);
@@ -2949,7 +2991,7 @@
         ${m ? `<div class="sstat"><span data-testid="saved-assets"><b>${m.n}</b> asset${m.n === 1 ? '' : 's'}</span><span data-testid="saved-nw">Net worth <b>${$f(m.nw)}</b></span><span data-testid="saved-cf">Cash flow <b class="${cfc(m.cf)}">${$s(m.cf)}/mo</b></span></div><div class="smeta" data-testid="saved-alt">${$f(m.nwA)} and ${$s(m.cfA)}/mo ${altLbl()}</div><div class="smeta" data-testid="saved-scope">whole portfolio (planned and bought) · numbers at year ${m.yrs}, in ${UNIT()}</div>` : '<p class="note">This saved portfolio could not be read.</p>'}
         ${ask === 'load:' + id ? confirmBox('Replace your working portfolio with “' + esc(rec.name) + '”? Tap Undo afterwards to get your current one back.', 'data-load-yes="' + id + '" data-testid="load-confirm"', 'Yes, open it') : ask === 'sdel:' + id ? confirmBox('Delete “' + esc(rec.name) + '”? This cannot be undone.', 'data-sdel-yes="' + id + '" data-testid="delete-confirm"', 'Yes, delete') : `<div class="sact"><button class="btn" data-load="${id}" data-testid="saved-open">Open</button><button class="pbtn" data-rename="${id}" data-testid="saved-rename">Rename</button><button class="pbtn" data-sdup="${id}" data-testid="saved-duplicate">Duplicate</button><button class="pbtn" data-sdel="${id}" data-testid="saved-delete">Delete</button></div>`}</section>`;
     }).join('');
-    return `<div class="sec">Saved portfolios${infoBtn('saved')}</div><section class="card" data-testid="save-card"><p class="note" style="margin:4px 0 8px" data-testid="save-now">Working portfolio now (whole portfolio, planned and bought): ${S.houses.length} asset${S.houses.length === 1 ? '' : 's'} · net worth ${$f(th.nw)} · cash flow ${$s(th.cf)}/mo in year ${yrs} (${UNIT()}). The Planned and Real pages each show their own part of this.</p>${savedMsg ? `<div class="warnbox okbox" data-testid="saved-msg">${esc(savedMsg)}</div>` : ''}${form}</section>
+    return `<div class="sec">Saved portfolios${infoBtn('saved')}</div><section class="card" data-testid="save-card"><p class="note" style="margin:4px 0 8px" data-testid="save-now">${isExample() ? 'Built-in example plan, not your data. ' : ''}Working portfolio now (whole portfolio, planned and bought): ${S.houses.length} asset${S.houses.length === 1 ? '' : 's'} · net worth ${$f(th.nw)} · cash flow ${$s(th.cf)}/mo in year ${yrs} (${UNIT()}). The Planned and Real pages each show their own part of this.</p>${savedMsg ? `<div class="warnbox okbox" data-testid="saved-msg">${esc(savedMsg)}</div>` : ''}${form}</section>
       ${SAVED.length ? cards : '<p class="note" style="margin:8px 4px" data-testid="saved-empty">Nothing saved yet.</p>'}
       ${SAVED.length ? '<p class="note" style="margin:0 4px">Stays on this device and in your backup. Opening one replaces your portfolio; Undo brings it back.</p>' : ''}<section class="card" data-testid="clear-card"><b class="sn">Planned portfolio</b><p class="note" style="margin:4px 0 8px">${planCount()} planned asset${planCount() === 1 ? '' : 's'} in the working portfolio.</p>${ask === 'clearplan' ? clearBox() : `<button class="btn danger-o" data-clear-ask data-testid="saved-clear-plan">Remove every planned asset</button>`}</section>`; /* the saved list comes before the destructive clear-the-plan card */
   }
@@ -2971,7 +3013,7 @@
       nxSooner = nx && isFinite(nxOpen) ? nxOpen - monthWith(h, v.X + 100, nx.id) : 0,
       tr = pl.trust[h.id],
       debt = v.debtNow;
-    const LB = {
+    const LB0 = {
       house: { rent: 'Monthly rent', sec: 'Rent & expenses', growth: 'Appreciation / yr', price: 'Price' },
       commercial: {
         rent: 'Monthly rent (all tenants)',
@@ -2986,6 +3028,7 @@
         price: 'Purchase price',
       },
     }[type];
+    const LB = E.isMulti(h) ? Object.assign({}, LB0, { sec: 'Operating costs', growth: 'Value growth / yr', price: 'Purchase price', rent: 'Total rent / mo' }) : LB0;
     const capN = v.capNow,
       dscrH =
         v.P > 0
@@ -3173,11 +3216,11 @@
     const unitsSec = mf
       ? colSec(
           'units',
-          'Units',
-          mf.units + ' units · ' + $f(mf.rentUnit) + ' each',
+          'Units & rent',
+          mf.units + ' units · ' + $f(mf.rentUnit) + ' each · ' + $f(h.rent) + '/mo',
           `<section class="card" data-testid="units-section">
       <div class="f head"><span class="lb">Building or pack${infoBtn('mfpack')}</span></div><div class="seg" role="tablist" data-testid="pack-seg"><button data-pack="0" class="${h.pack ? '' : 'on'}" aria-pressed="${!h.pack}">Building</button><button data-pack="1" class="${h.pack ? 'on' : ''}" aria-pressed="${!!h.pack}">Pack of houses</button></div>
-      ${field('Number of units', P + 'units', mf.units)}${field('Rent per unit / mo', P + 'rentUnit', grp(mf.rentUnit), { pre: '$' })}${field('Total rent / mo', P + 'rent', grp(h.rent), { pre: '$', calc: 1 })}
+      ${field('Number of units', P + 'units', mf.units)}${field('Rent per unit / mo', P + 'rentUnit', grp(mf.rentUnit), { pre: '$' })}${field('Total rent, all units / mo', P + 'rent', grp(h.rent), { pre: '$', calc: 1 })}
       <p class="note" data-testid="units-note">${h.pack ? 'Pack of ' + mf.units + ' houses' : mf.units + ' units'}. Changing the count keeps every per-unit amount and scales the totals.</p></section>`,
           false,
         )
@@ -3355,7 +3398,7 @@
         })()
       : '';
     const NUMB = E.numbering(S, pl);
-    return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2><input class="t" data-p="${P}addr" type="text" autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" value="${esc(h.addr)}" aria-label="Name or address"></h2><span class="tag" style="margin:0" data-testid="asset-buy-no" data-no="${NUMB.num[h.id]}" data-nview="${NUMB.view[h.id]}" aria-label="${NUMB.view[h.id] === 'owned' ? 'Bought' : 'Planned'} asset number ${NUMB.num[h.id]}">#${NUMB.num[h.id]} ${NUMB.view[h.id] === 'owned' ? 'bought' : 'planned'} · ${TL[type]}${multi ? ' · ' + (h.pack ? 'pack of ' + mf.units : mf.units + ' units') : ''}</span></div>${String(h.addr).length > 19 ? `<p class="fulladdr" data-testid="full-addr">${esc(h.addr)}</p>` : ''}
+    return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2><input class="t" data-p="${P}addr" type="text" autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" value="${esc(h.addr)}" aria-label="Name or address"></h2><span class="tag" style="margin:0" data-testid="asset-buy-no" data-no="${NUMB.num[h.id]}" data-nview="${NUMB.view[h.id]}" aria-label="${NUMB.view[h.id] === 'owned' ? 'Bought' : 'Planned'} asset number ${NUMB.num[h.id]}">#${NUMB.num[h.id]} ${NUMB.view[h.id] === 'owned' ? 'bought' : 'planned'} · ${multi ? 'Multi-family' : TL[type]}${multi ? ' · ' + (h.pack ? 'pack of ' + mf.units : mf.units + ' units') : ''}</span></div>${String(h.addr).length > 19 ? `<p class="fulladdr" data-testid="full-addr">${esc(h.addr)}</p>` : ''}
     ${saleCard}
     ${homeLoses}
     ${assetNotesHtml(h)}
@@ -3411,6 +3454,17 @@
         );
       })()}</p>
       <div class="f" style="border-top:0;min-height:36px"><span class="lb">Plan for this asset${infoBtn('exit')}</span></div><div class="seg" style="margin-top:0" role="tablist"><button data-exit="hold" class="${h.exit === 'hold' ? 'on' : ''}">Hold</button><button data-exit="sell" class="${h.exit === 'sell' ? 'on' : ''}" data-testid="exit-sell">Sell</button><button data-exit="merge" class="${h.exit === 'merge' ? 'on' : ''}">Merge</button></div>
+      <p class="note" data-testid="exit-explain">${(() => {
+        const sa = pl.sellAt[h.id],
+          ma = pl.mergeAt[h.id];
+        if (h.exit === 'sell')
+          return '<b>Sell:</b> ' + (isFinite(sa) ? 'sold ' + mond(sa) + ' (' + mm(sa) + ' from now)' : 'sold once you own it and the month you set below arrives') + '. The loan is paid off and the selling costs come out; what is left goes to your cash and counts in net worth, and later purchases use that cash first. Set the month and the selling costs under Value-add &amp; exit below.';
+        if (h.exit === 'merge') {
+          const t2 = H(h.mergeInto);
+          return '<b>Merge:</b> ' + (isFinite(ma) ? 'in ' + mond(ma) : 'in the month you set below') + ' this asset is folded into ' + (t2 ? '<b>' + esc(t2.addr) + '</b>' : 'the asset you choose below') + ': it stops being a separate asset and its value and income get the synergy lift (' + r(h.exitLift, 1) + '%). ' + (t2 ? '' : 'Nothing is chosen yet, so pick one under Value-add &amp; exit below.');
+        }
+        return '<b>Hold:</b> you keep this asset. It earns its rent and pays its loan as planned. Choose Sell or Merge to plan an exit.';
+      })()}</p>
       ${exS ? `<div class="f" style="border-top:0;min-height:30px" data-testid="sold-status"><span class="lb">Status</span><b>Sold in ${mond(pl.sellAt[h.id])}</b></div><div class="f" style="border-top:0;min-height:30px"><span class="lb">Until the sale it is</span></div>` : `<div class="f" style="border-top:0;min-height:30px"><span class="lb">Status</span></div>`}<div class="seg" style="margin-top:0"><button class="${h.status === 'owned' ? 'on' : ''}" data-status="owned">Owned</button><button class="${h.status === 'planned' ? 'on' : ''}" data-status="planned">Planned</button></div>${h.status === 'planned' ? field('Buy position', P + 'pos', NUMB.num[h.id], { info: 'buypos' }) : ''}${timing}</section>
     ${h.status !== 'owned' && !exSold ? buyPanel(pl, h) : ''}
     ${h.listingUrl ? `<p class="note" style="margin:10px 4px 0">Imported from a listing${h.info && h.info.beds ? ' · ' + h.info.beds + ' bd / ' + h.info.baths + ' ba · ' + (h.info.sqft || '?') + ' sqft' : ''}.</p>` : ''}
@@ -4241,7 +4295,7 @@
       <button class="btn plain" data-export data-testid="export">${exportOpen ? 'Hide backup' : 'Show backup to copy'}</button>
       ${exportOpen ? `<textarea readonly rows="5" id="bkout" aria-label="Backup data" data-testid="backup-text">${esc(backupJson())}</textarea><button class="btn plain" data-copybackup>Copy backup</button><p class="note" id="cbm">Save this text somewhere safe, such as a note or file. Paste it below to restore.</p>` : ''}
       <label class="btn plain filebtn">Restore from backup file<input type="file" accept="application/json,.json,text/plain" hidden id="imp" aria-label="Choose backup file" data-testid="import-file"></label>
-      <textarea rows="2" id="bkin" aria-label="Or paste backup text" placeholder="…or paste backup text here"></textarea><button class="btn plain" data-restore-text>Restore from pasted text</button>
+      <textarea rows="2" id="bkin" aria-label="Or paste backup text" placeholder="…or paste backup text here">${esc(bkText)}</textarea><button class="btn plain" data-restore-text>Restore from pasted text</button>
       ${pendingImport ? confirmBox('Replace all current data with this backup?', 'data-import-yes', 'Yes, replace') : ''}
       <p class="note">${(() => {
         try {
@@ -4289,6 +4343,119 @@ Reply with JSON only, in exactly this format:
 }
 
 Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR; rentMonthly and hoaMonthly are per MONTH. Do not include interest rate or down payment.`;
+  /* D4: the pasted text is kept (a failed read never clears it) and the error says where the text is wrong */
+  let impText = '',
+    bkText = '';
+  /* where does JSON.parse stop? (the engine message does not always carry a position, so the text is scanned the same way) */
+  const jsonErrPos = (t) => {
+    let i = 0;
+    const n = t.length,
+      ws = () => {
+        while (i < n && ' \t\r\n'.indexOf(t[i]) >= 0) i++;
+      },
+      fail = (p) => {
+        throw p;
+      },
+      str = () => {
+        i++;
+        while (i < n && t[i] !== '"') {
+          if (t[i] === '\\') i++;
+          if (t[i] === '\n') fail(i);
+          i++;
+        }
+        if (i >= n) fail(n);
+        i++;
+      },
+      val = () => {
+        ws();
+        const c = t[i];
+        if (c === '{') {
+          i++;
+          ws();
+          if (t[i] === '}') {
+            i++;
+            return;
+          }
+          for (;;) {
+            ws();
+            if (t[i] !== '"') fail(i);
+            str();
+            ws();
+            if (t[i] !== ':') fail(i);
+            i++;
+            val();
+            ws();
+            if (t[i] === ',') {
+              i++;
+              continue;
+            }
+            if (t[i] === '}') {
+              i++;
+              return;
+            }
+            fail(i);
+          }
+        }
+        if (c === '[') {
+          i++;
+          ws();
+          if (t[i] === ']') {
+            i++;
+            return;
+          }
+          for (;;) {
+            val();
+            ws();
+            if (t[i] === ',') {
+              i++;
+              continue;
+            }
+            if (t[i] === ']') {
+              i++;
+              return;
+            }
+            fail(i);
+          }
+        }
+        if (c === '"') return str();
+        const m = /^(-?\d+(\.\d+)?([eE][+-]?\d+)?|true|false|null)/.exec(t.slice(i, i + 40));
+        if (!m) fail(i);
+        i += m[0].length;
+      };
+    try {
+      val();
+      ws();
+      return i < n ? i : -1;
+    } catch (p) {
+      return typeof p === 'number' ? p : -1;
+    }
+  };
+  const jsonWhere = (text, err) => {
+    const m = String((err && err.message) || ''),
+      lc = /line (\d+) column (\d+)/.exec(m),
+      ps = /position (\d+)/.exec(m),
+      lines = text.split('\n');
+    let pos = jsonErrPos(text);
+    if (pos < 0) {
+      pos = text.length;
+      if (lc) pos = lines.slice(0, +lc[1] - 1).reduce((a, l) => a + l.length + 1, 0) + (+lc[2] - 1);
+      else if (ps) pos = +ps[1];
+    }
+    pos = Math.max(0, Math.min(pos, text.length));
+    const head = text.slice(0, pos).split('\n'),
+      line = head.length,
+      col = head[head.length - 1].length + 1,
+      snip = (lines[line - 1] || '').trim().slice(0, 60),
+      end = pos >= text.length && text.trim() !== '';
+    return {
+      pos,
+      msg: end
+        ? 'The text ends too early (line ' + line + ', column ' + col + '): a closing } or ] or quote is missing.'
+        : 'Line ' + line + ', column ' + col + (snip ? ', near “' + snip + '”' : '') + ': a quote, comma or bracket is wrong or missing here.',
+    };
+  };
+  const listingWhere = (m) =>
+    /schema/i.test(m) ? ' (look at the "schema" line)' : /price/i.test(m) ? ' (look at "price" and its "value")' : '';
   function importPage(id) {
     const target = id === 'new' ? null : H(id),
       res = imp && imp.res;
@@ -4301,26 +4468,64 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       <button class="btn" style="width:100%;margin-top:8px" data-apply-listing="${id}" data-testid="import-apply">${target ? 'Fill this house' : 'Add it, then review'}</button></section>`
         : `<div class="warnbox" data-testid="import-error">⚠ ${esc(res.error)}</div>`;
     return `<div class="top"><button class="ic" data-go="${target ? 'h/' + id : ''}" aria-label="Back">‹</button><h2>Import from listing</h2></div>
-    <section class="card"><p class="note" style="margin:0 0 6px">Takes about a minute.</p><ol class="steps"><li>Copy the prompt.</li><li>Paste it into a Claude chat with your Zillow link. If Claude cannot open the page, paste the listing text or screenshots instead.</li><li>Save Claude's reply as a <code>.json</code> file and choose it below.</li></ol>
+    <section class="card"><p class="note" style="margin:0 0 6px">Takes about a minute.</p><ol class="steps"><li>Copy the prompt.</li><li>Paste it into a Claude chat with your Zillow link. If Claude cannot open the page, paste the listing text or screenshots instead.</li><li>Paste Claude's reply into the box below, or drop the <code>.json</code> file on this page. It is read as soon as it lands.</li></ol>
       <button class="btn plain" data-copyprompt data-testid="copy-prompt">Copy Claude prompt</button><p class="note" id="cpm"></p>
       <details><summary class="note" style="font-size:14px;padding:8px 0">Show the prompt</summary><pre class="pre">${esc(PROMPT)}</pre></details>
       <label class="btn ${res && res.ok ? 'plain ' : ''}filebtn" style="margin-top:8px">${res && res.ok ? 'Choose a different file' : 'Choose listing file'}<input type="file" accept=".json,application/json,text/plain" hidden data-listing-file data-testid="import-listing-file" aria-label="Choose listing file"></label>
-      <button class="linkbtn" data-togglepaste>${UI.paste ? 'Hide pasted text' : 'Or paste the file contents'}</button>
-      ${UI.paste ? `<textarea data-listing-text id="lt" rows="4" aria-label="Paste the listing file contents" placeholder="Paste the JSON Claude gave you"></textarea><button class="btn plain" data-read-listing>Read pasted text</button>` : ''}</section>${preview}`;
+      <textarea data-listing-text id="lt" rows="5" aria-label="Paste the listing file contents" ${res && !res.ok ? 'aria-invalid="true"' : ''} placeholder="Paste listing JSON here">${esc(impText)}</textarea><button class="btn plain" data-read-listing>Read pasted text</button></section>${preview}`;
   }
   function readListing(text) {
-    let o = null;
+    let o = null,
+      w = null;
+    impText = text;
     try {
       o = JSON.parse(text);
     } catch (e) {
       o = null;
+      w = jsonWhere(text, e);
     }
-    imp = {
-      name: impName,
-      res: o === null ? { ok: false, error: 'That text is not valid JSON.' } : E.fromListing(o),
-    };
+    const r0 = o === null ? { ok: false, error: 'That text is not valid JSON. ' + w.msg } : E.fromListing(o);
+    if (!r0.ok && o !== null) r0.error += listingWhere(r0.error);
+    imp = { name: impName, res: r0 };
     render();
+    const ta = document.querySelector('[data-listing-text]');
+    if (ta && w) {
+      try {
+        ta.setSelectionRange(w.pos, Math.min(ta.value.length, w.pos + 1));
+      } catch (e) {}
+    }
   }
+  /* D4: paste or drop a listing straight onto the page: no copy-prompt / save-file / upload round trip needed */
+  document.getElementById('app').addEventListener('paste', (e) => {
+    const t = e.target;
+    if (!(t && t.dataset && t.dataset.listingText !== undefined)) return;
+    const txt = e.clipboardData && e.clipboardData.getData('text');
+    if (!txt) return;
+    e.preventDefault();
+    readListing(txt);
+  });
+  document.getElementById('app').addEventListener('input', (e) => {
+    const t = e.target;
+    if (t && t.dataset && t.dataset.listingText !== undefined) impText = t.value;
+    else if (t && t.id === 'bkin') bkText = t.value;
+  });
+  document.addEventListener('dragover', (e) => {
+    if (routeOf().startsWith('import/')) e.preventDefault();
+  });
+  document.addEventListener('drop', (e) => {
+    if (!routeOf().startsWith('import/')) return;
+    e.preventDefault();
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) {
+      impName = f.name;
+      const rd = new FileReader();
+      rd.onload = () => readListing(String(rd.result));
+      rd.readAsText(f);
+    } else {
+      const txt = e.dataTransfer && e.dataTransfer.getData('text');
+      if (txt) readListing(txt);
+    }
+  });
   function applyListing(id) {
     if (!imp || !imp.res || !imp.res.ok) return;
     const x = imp.res,
@@ -4333,6 +4538,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       S.houses.push(h);
     }
     imp = null;
+    impText = '';
     save();
     goto('h/' + h.id);
   }
@@ -4345,8 +4551,16 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       notice = '';
     } catch (x) {
       pendingImport = null;
-      notice = 'That is not a valid backup. Nothing was changed.';
+      let wh = '';
+      try {
+        JSON.parse(text);
+        wh = ' The text is JSON but is not a backup (it needs "houses" and "g").';
+      } catch (e2) {
+        wh = ' ' + jsonWhere(text, e2).msg;
+      }
+      notice = 'That is not a valid backup. Nothing was changed.' + wh;
     }
+    bkText = text; /* D4: the pasted text stays in the box */
     render();
   }
   /* ---------- TL1: the Timeline page (#timeline). Boxes by year, three lines per box, labels, a year column with cash flow and net worth, a pane for the picked asset with what-if controls. Every figure comes from the plan the engine built; the pure model is data/timeline.js (RepTimeline). Selection, what-ifs and the Lines/Details switch are never saved. A what-if changes a COPY of the portfolio, never the real one. Moving a box (drag, or Alt + arrow) sets the asset's real "Not before (months)" like typing it. ---------- */
@@ -4855,13 +5069,18 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   /* ---------- router + render ---------- */
   let prev = {};
   let inRender = false; /* a box removed by a re-render fires focusout: that is not the user leaving it */
+  let keepScrollY = null; /* D3: set by Duplicate on an asset page: the copy opens at the same scroll position */
   function render() {
+    /* D3: a redraw of the same page never moves the scroll position (the page shrinks for a moment while it is rebuilt, and a click-away commit or Duplicate used to land somewhere else) */
+    const y = window.scrollY,
+      k0 = routeOf() + '|' + page;
     inRender = true;
     try {
       render0();
     } finally {
       inRender = false;
     }
+    if (y > 0 && k0 === routeOf() + '|' + page && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   }
   /* A number or text box that has the focus is NEVER replaced: replacing it dismisses the phone keyboard and brings back the letter layer, even when the new box is given the focus again. So while a box in the page is focused (typing, or tapping from one box to the next) the page is redrawn "softly": the new page is built off-screen and the live page is patched to match it, node by node, leaving the focused box (and the box you just tapped) exactly as it is. A full redraw only happens when no box is focused or when the screen itself changes. */
   const syncAttrs = (a, b) => {
@@ -5010,6 +5229,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         .forEach((el) => el.classList.add('cur'));
     placeHint();
     placeInfo();
+    armSavedMsg();
     const cur = {};
     app.querySelectorAll('[data-k]').forEach((el) => {
       const k = el.dataset.k,
@@ -5541,6 +5761,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       ${bugShown ? `<textarea readonly rows="6" id="bugout" aria-label="Bug report" data-testid="bug-text">${esc(bugText)}</textarea><p class="note" id="bugmsg" data-testid="bug-msg">${esc(bugMsg)}</p>` : ''}</section>`;
   }
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') nwHide();
     if (e.key === 'Escape' && infoKey) {
       closeInfo();
     } else if (e.key === 'Escape' && exEdit && routeOf() === 'add' && !UI.addOwned) {
@@ -5606,7 +5827,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     pendingImport = null;
     exportOpen = false;
     notice = '';
-    window.scrollTo(0, 0);
+    window.scrollTo(0, keepScrollY == null ? 0 : keepScrollY);
+    keepScrollY = null;
     render();
   });
 
@@ -6283,7 +6505,14 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   });
   app.addEventListener('pointermove', nwHover);
   app.addEventListener('pointerdown', nwHover);
-  app.addEventListener('pointerleave', nwLeave, true);
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const tp = document.getElementById('nwtip');
+      if (tp && !tp.hidden && !(e.target.closest && e.target.closest('svg.nw'))) nwHide();
+    },
+    true,
+  ); /* D1: a tap or click anywhere else dismisses the chart readout */
   app.addEventListener('pointerup', (e) => {
     if (e.pointerType === 'mouse') return;
   });
@@ -6682,8 +6911,20 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       const hh = H(routeOf().slice(2));
       if (hh) {
         hh.exit = ex.dataset.exit;
+        if (hh.exit !== 'hold') UI.coll.exit = false; /* D4: the section with the month and the details opens */
         save();
         render();
+        tlToast(
+          hh.exit === 'sell'
+            ? 'Sell chosen: set the month and the selling costs in Value-add & exit below.'
+            : hh.exit === 'merge'
+              ? 'Merge chosen: pick what it joins and the month in Value-add & exit below.'
+              : 'Hold chosen: this asset stays in your plan.',
+        );
+        if (hh.exit !== 'hold') {
+          const sx = document.querySelector('[data-testid=exit-section]');
+          if (sx) sx.scrollIntoView({ block: 'nearest' });
+        }
       }
       return;
     }
@@ -7165,11 +7406,6 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       render();
       return;
     }
-    if (t.dataset.togglepaste !== undefined) {
-      UI.paste = !UI.paste;
-      render();
-      return;
-    }
     if (D) {
       /* safety copies, the anomaly notices and the bug report */
       const sr = t.closest('[data-safe-restore]');
@@ -7338,6 +7574,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       if (PAGES.indexOf(bk.openOn) >= 0) UI.openOn = bk.openOn;
       page = UI.openOn;
       pendingImport = null;
+      bkText = ''; /* the pasted text was used: do not leave the old backup in the box (a failed read still keeps it, D4) */
       notice = '';
       save();
       goto('');
@@ -7416,6 +7653,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         save();
         if (routeOf().startsWith('h/')) {
           selId = null;
+          keepScrollY = window.scrollY; /* D3: the copy is the same page: same scroll position, sections stay open */
+          window.__dc1Route = 'h/' + c.id + '|' + UI.view;
           goto('h/' + c.id);
         } else {
           selId = c.id;

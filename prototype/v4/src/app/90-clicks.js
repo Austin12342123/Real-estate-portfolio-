@@ -201,8 +201,20 @@
       const hh = H(routeOf().slice(2));
       if (hh) {
         hh.exit = ex.dataset.exit;
+        if (hh.exit !== 'hold') UI.coll.exit = false; /* D4: the section with the month and the details opens */
         save();
         render();
+        tlToast(
+          hh.exit === 'sell'
+            ? 'Sell chosen: set the month and the selling costs in Value-add & exit below.'
+            : hh.exit === 'merge'
+              ? 'Merge chosen: pick what it joins and the month in Value-add & exit below.'
+              : 'Hold chosen: this asset stays in your plan.',
+        );
+        if (hh.exit !== 'hold') {
+          const sx = document.querySelector('[data-testid=exit-section]');
+          if (sx) sx.scrollIntoView({ block: 'nearest' });
+        }
       }
       return;
     }
@@ -684,11 +696,6 @@
       render();
       return;
     }
-    if (t.dataset.togglepaste !== undefined) {
-      UI.paste = !UI.paste;
-      render();
-      return;
-    }
     if (D) {
       /* safety copies, the anomaly notices and the bug report */
       const sr = t.closest('[data-safe-restore]');
@@ -857,6 +864,7 @@
       if (PAGES.indexOf(bk.openOn) >= 0) UI.openOn = bk.openOn;
       page = UI.openOn;
       pendingImport = null;
+      bkText = ''; /* the pasted text was used: do not leave the old backup in the box (a failed read still keeps it, D4) */
       notice = '';
       save();
       goto('');
@@ -935,6 +943,8 @@
         save();
         if (routeOf().startsWith('h/')) {
           selId = null;
+          keepScrollY = window.scrollY; /* D3: the copy is the same page: same scroll position, sections stay open */
+          window.__dc1Route = 'h/' + c.id + '|' + UI.view;
           goto('h/' + c.id);
         } else {
           selId = c.id;

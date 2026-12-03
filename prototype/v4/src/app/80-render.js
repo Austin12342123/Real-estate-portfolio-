@@ -1,13 +1,18 @@
   /* ---------- router + render ---------- */
   let prev = {};
   let inRender = false; /* a box removed by a re-render fires focusout: that is not the user leaving it */
+  let keepScrollY = null; /* D3: set by Duplicate on an asset page: the copy opens at the same scroll position */
   function render() {
+    /* D3: a redraw of the same page never moves the scroll position (the page shrinks for a moment while it is rebuilt, and a click-away commit or Duplicate used to land somewhere else) */
+    const y = window.scrollY,
+      k0 = routeOf() + '|' + page;
     inRender = true;
     try {
       render0();
     } finally {
       inRender = false;
     }
+    if (y > 0 && k0 === routeOf() + '|' + page && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   }
   /* A number or text box that has the focus is NEVER replaced: replacing it dismisses the phone keyboard and brings back the letter layer, even when the new box is given the focus again. So while a box in the page is focused (typing, or tapping from one box to the next) the page is redrawn "softly": the new page is built off-screen and the live page is patched to match it, node by node, leaving the focused box (and the box you just tapped) exactly as it is. A full redraw only happens when no box is focused or when the screen itself changes. */
   const syncAttrs = (a, b) => {
@@ -156,6 +161,7 @@
         .forEach((el) => el.classList.add('cur'));
     placeHint();
     placeInfo();
+    armSavedMsg();
     const cur = {};
     app.querySelectorAll('[data-k]').forEach((el) => {
       const k = el.dataset.k,

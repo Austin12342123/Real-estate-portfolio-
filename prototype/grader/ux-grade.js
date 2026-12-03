@@ -1232,6 +1232,7 @@ exports.run = async function run(X) {
     } finally { await c2.close(); }
     return P; });
 
+  await require('./uifeel-checks.js').run({ jcheck, Parts, mkCtx, mkPage, base, E, DATA_V, KEY, BOOT, withV, clone }); /* group D: how the app feels (tooltips, Saved banner, tabs, scroll, example plan, Merge / Sell, import, multi-unit labels) */
   /* ---------- BUG REPORT (Austin, 12-02): number boxes, down payment, sold-home dollars, cash flow colours ---------- */
   const val = (sel) => page.locator(sel).first().inputValue();
   const stH = async (id) => (await store()).houses.find((x) => x.id === id);
@@ -1267,12 +1268,12 @@ exports.run = async function run(X) {
   await jcheck('J62', 'Down payment: it can never be more than the price (live message, and the old value is kept), the down payment % shows at most 2 decimals, and a change that would silently turn the named loan into Custom says so first (while typing, never lands by itself) and again after it lands', 9, 'price 190,000, down $20,000 -> % rounded; down $400,000 on a 330,000 price kept; a new down payment on a named loan shows "Custom" before it lands', async () => {
     const P = new Parts(); const S = withV(E.seedPlan()); await load(S, '#house-maple'); await openAllColl();
     const hint = async () => (await page.locator('[data-testid=calc-hint]').first().textContent().catch(() => '')) || '';
-    await realKey('h.maple.price', '190000'); await realKey('h.maple.down', '20000');
+    await realKey('h.maple.price', '190000'); for (let i = 0; i < 40 && (await stH('maple')).price !== 190000; i++) await page.waitForTimeout(100); await realKey('h.maple.down', '20000'); for (let i = 0; i < 40 && Math.abs((await stH('maple')).down - 20000) > 1; i++) await page.waitForTimeout(100);
     const dpv = await val('#app input[data-p="h.maple.dp"]'), dv = await val('#app input[data-p="h.maple.down"]');
     P.t(/^\d+(\.\d{1,2})?$/.test(dpv) && dpv === '10.53' && dv === '20,000', 'down $20,000 on a 190,000 price shows 10.53 % (not 10.526315789473683): ' + dpv, 3, dpv);
     await realKey('h.maple.dp', '10.526315789473683'); const dpv2 = await val('#app input[data-p="h.maple.dp"]');
     P.t(/^\d+(\.\d{1,2})?$/.test(dpv2), 'a long % typed into the % box is shown with at most 2 decimals: ' + dpv2, 1, dpv2);
-    await realKey('h.maple.price', '330000'); const before = await stH('maple');
+    await realKey('h.maple.price', '330000'); for (let i = 0; i < 40 && (await stH('maple')).price !== 330000; i++) await page.waitForTimeout(100); /* wait for the price to land (loaded machine) before reading the baseline */ const before = await stH('maple');
     await page.locator('#app input[data-p="h.maple.down"]').click(); await page.keyboard.type('400000', { delay: 20 }); const live = await hint();
     await page.keyboard.press('Tab'); await page.waitForTimeout(250); const after = await stH('maple'), dv2 = await val('#app input[data-p="h.maple.down"]');
     P.t(/more than the price/i.test(live), 'typing a down payment above the price shows "can\'t be more than the price" live: ' + live, 2, live);

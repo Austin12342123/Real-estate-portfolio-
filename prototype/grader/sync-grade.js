@@ -603,6 +603,7 @@ exports.run = async function run(X) {
             const Dm = await digests(page, S); A.t('sanity: the edits changed the numbers', diffD(D0, Dm).length >= 3, 0.2, diffD(D0, Dm).join(','));
             await nav(page, '#assumptions'); await page.evaluate((t) => { const ta = document.getElementById('bkin'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(ta, t); }, bk);
             await clickSel(page, '[data-restore-text]'); await clickSel(page, '[data-import-yes]');
+            await nav(page, '#'); await nav(page, '#assumptions'); A.t('after a successful restore the paste box is empty again (the used backup text is not left behind)', (await page.evaluate(() => (document.getElementById('bkin') || {}).value)) === '', 0.2, 'bkin still holds text');
             d = diffD(D0, await digests(page, S)); A.t('backup restore brings every number back exactly', !d.length, 3, 'changed after restore: ' + d.join(','));
             /* second tab */
             const p2 = await mkPage(ctx, 'g6b'); await p2.goto(base() + '/index.html?g=' + seq++ + '#'); await p2.waitForSelector('#app > *');

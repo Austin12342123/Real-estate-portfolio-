@@ -268,7 +268,14 @@
   });
   app.addEventListener('pointermove', nwHover);
   app.addEventListener('pointerdown', nwHover);
-  app.addEventListener('pointerleave', nwLeave, true);
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const tp = document.getElementById('nwtip');
+      if (tp && !tp.hidden && !(e.target.closest && e.target.closest('svg.nw'))) nwHide();
+    },
+    true,
+  ); /* D1: a tap or click anywhere else dismisses the chart readout */
   app.addEventListener('pointerup', (e) => {
     if (e.pointerType === 'mouse') return;
   });

@@ -517,6 +517,7 @@
       ${bugShown ? `<textarea readonly rows="6" id="bugout" aria-label="Bug report" data-testid="bug-text">${esc(bugText)}</textarea><p class="note" id="bugmsg" data-testid="bug-msg">${esc(bugMsg)}</p>` : ''}</section>`;
   }
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') nwHide();
     if (e.key === 'Escape' && infoKey) {
       closeInfo();
     } else if (e.key === 'Escape' && exEdit && routeOf() === 'add' && !UI.addOwned) {
@@ -582,7 +583,8 @@
     pendingImport = null;
     exportOpen = false;
     notice = '';
-    window.scrollTo(0, 0);
+    window.scrollTo(0, keepScrollY == null ? 0 : keepScrollY);
+    keepScrollY = null;
     render();
   });
 
