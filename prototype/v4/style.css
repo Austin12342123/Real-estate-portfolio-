@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"8f7f4230"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"a9d90530"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -880,6 +880,7 @@ h1,h2,h3,th,.addr,.btn{font-weight:var(--th-weight-heading)}
 .warnbox small,.confirm small,.okbox small,.chk[class*=lv-] small,.psum .vrow small,.vchip small{color:var(--ink)}
 .cs .cx{max-width:none;flex:none;overflow:visible;text-overflow:clip;white-space:nowrap}.sec.cs[aria-expanded=true] .cx{max-width:none;flex:none;overflow:visible;text-overflow:clip}.cs>:first-child{min-width:0}
 /* TH1: wider number faces (Tech Noir) need a little more room in the big-figure boxes, and a turned chevron keeps 8px from the card edge */
+table.cmp[data-testid=breakdown] th:not(:first-child){letter-spacing:-.03em} /* TH1: the wider serif faces keep 4px between the breakdown headings at 320 */
 label.f .iw{width:124px}.rowbtn .chev,.cath .chev{margin-right:var(--gxs)}
 /* one ring on focus: the resting inset border of a standalone select or text area gives way to its outline */
 select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box-shadow:none}
