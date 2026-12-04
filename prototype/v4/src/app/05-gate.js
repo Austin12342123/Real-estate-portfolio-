@@ -84,9 +84,8 @@
         const r = await client.setPassword(val('g-pw'), pending); if (!r.ok) return fail(r.message); return afterFull();
       }
       if (a === 'claim-yes') {
-        const uid = ACCT.acc.uid, ls = AC.claimLocalStorage(rawLS, uid);
-        let ids = { ok: true }; try { ids = await RepData.claimStore({ uid }); } catch (x) { ids = { ok: false, error: String(x && x.message || x) }; }
-        if (!ls.ok || !ids.ok) return fail('Could not copy the portfolio (' + (ls.error || ids.error) + '). Nothing was changed; the original is still here.');
+        const r = await AC.claimDevice(rawLS, ACCT.acc.uid, RepData.claimStore);
+        if (!r.ok) return fail('Could not copy the portfolio (' + r.error + '). Nothing was changed; the original is still here. Try again.');
         return finishAfterClaim();
       }
       if (a === 'claim-no') { try { rawLS.setItem(AC.prefixOf(ACCT.acc.uid) + '__declined', '1'); } catch (x) {} return finishAfterClaim(); }

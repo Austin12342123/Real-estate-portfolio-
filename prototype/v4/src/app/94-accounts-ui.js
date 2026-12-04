@@ -59,15 +59,23 @@
       <label class="gl" for="a-name">Your name</label><input id="a-name" value="${aEsc(me.display_name)}" data-testid="a-name" maxlength="60" autocomplete="off"><button class="btn plain" data-ac="rename" data-testid="a-rename">Save name</button>
       ${ACCT.ui.pk === undefined ? '' : `<p class="note" data-testid="pk-state">${ACCT.ui.pk ? 'A passkey can be used on this device.' : 'Passkeys are not available in this browser.'}</p>`}
       <button class="btn plain" data-ac="signout" data-testid="a-signout">Sign out</button>
-      <button class="btn ghost" data-ac="wipe-ask" data-testid="a-wipe">Sign out and remove my data from this device</button>${confirmIt('wipe', 'This removes this account\'s portfolio from this device (a backup file is offered first). It stays in any backup you saved.', 'wipe')}</section>
+      <button class="btn ghost" data-ac="wipe-ask" data-testid="a-wipe">Sign out and remove my data from this device</button>${confirmIt('wipe', 'This saves a backup file, then removes this account\'s portfolio from this device. It stays in any backup you saved.', 'wipe')}</section>
       <div class="sec">Backups</div><section class="card" data-testid="acct-backups"><p class="note">Backup and restore are under Assumptions > Backup and restore. Your data is kept for this account only.</p>${claimable ? '<button class="btn plain" data-ac="claim-later" data-testid="a-claim">Make this device\'s old portfolio mine</button>' : ''}<button class="btn plain" data-go="settings">Open backup and restore</button></section>
-      ${isOwnerNow() ? '<div class="sec">Accounts</div><section class="card"><button class="btn plain" data-go="owner" data-testid="a-owner">Owner screen: accounts and notices</button></section>' : `<section class="card"><button class="btn ghost" data-ac="del-ask" data-testid="a-delete">Delete my account</button>${confirmIt('del', 'This deletes your sign-in and account online. Your data on this device is offered as a backup first.', 'del')}</section>`}`;
+      ${isOwnerNow() ? '<div class="sec">Accounts</div><section class="card"><button class="btn plain" data-go="owner" data-testid="a-owner">Owner screen: accounts and notices</button></section>' : `<section class="card"><button class="btn ghost" data-ac="del-ask" data-testid="a-delete">Delete my account</button>${confirmIt('del', 'This saves a backup file of your portfolio, then deletes your sign-in and account online. Your data on this device stays here.', 'del')}</section>`}`;
+  }
+  /* a backup file of the open portfolio (the app's own backup text) before anything is wiped or deleted */
+  function acctBackupFile() {
+    try {
+      const blob = new Blob([backupJson()], { type: 'application/json' }), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'portfolio-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000); return true;
+    } catch (e) { return false; }
   }
   function acctDetail(a) {
     const u = ACCT.ui, own = a.role === 'owner';
     return `<div data-testid="acct-detail">${a.created_at ? `<p class="note">Joined ${aEsc(new Date(a.created_at).toLocaleDateString())}</p>` : ''}
       ${own ? '' : AC.PERMS.map((k) => `<label class="chk"><input type="checkbox" data-perm="${k}" ${a.perms && a.perms[k] === false ? '' : 'checked'}> ${({ assets: 'Add and edit assets', settings: 'Edit Settings and Finances', importExport: 'Import and export', saved: 'Saved portfolios', learn: 'Learn' })[k]}</label>`).join('')}
-      ${own ? '' : `<button class="btn plain" data-ac="${a.status === 'active' ? 'suspend' : 'restore'}" data-id="${a.uid}" data-testid="acct-suspend">${a.status === 'active' ? 'Suspend' : 'Restore'}</button>
+      ${own ? '' : `<p class="note">Suspending stops new sign-ins and refreshes at once. A person already signed in is signed out when their current sign-in runs out, up to an hour.</p><button class="btn plain" data-ac="${a.status === 'active' ? 'suspend' : 'restore'}" data-id="${a.uid}" data-testid="acct-suspend">${a.status === 'active' ? 'Suspend' : 'Restore'}</button>
       <button class="btn plain" data-ac="redo" data-id="${a.uid}">Ask to redo setup: ${a.require_setup ? 'on' : 'off'}</button>
       ${a.provider === 'google' ? '' : `<button class="btn plain" data-ac="temp" data-id="${a.uid}" data-testid="acct-temp">Email a temporary password</button>`}
       <button class="btn ghost" data-ac="remove-ask" data-id="${a.uid}" data-testid="acct-remove">Remove account</button>${confirmIt('rm', 'Remove ' + a.email + '? Their device data is theirs.', 'remove')}`}
@@ -108,10 +116,22 @@
     if (a === 'rename') { const r = await c.renameMe(document.getElementById('a-name').value); u.msg = r.ok ? 'Saved.' : 'Could not save the name.'; ACCT.acc = (await c.me()) || ACCT.acc; return render(); }
     if (a === 'signout') { await c.signOut(); location.hash = ''; return location.reload(); }
     if (a === 'wipe-ask') { u.confirm = 'wipe'; return render(); }
-    if (a === 'wipe') { try { const pre = AC.prefixOf(ACCT.acc.uid); const dead = []; for (let i = 0; i < rawLS.length; i++) { const k = rawLS.key(i); if (k && k.indexOf(pre) === 0) dead.push(k); } dead.forEach((k) => rawLS.removeItem(k)); try { indexedDB.deleteDatabase(RepData.DB_NAME + '-' + ACCT.acc.uid); } catch (x) {} } catch (x) {} await c.signOut(); location.hash = ''; return location.reload(); }
+    if (a === 'wipe') {
+      acctBackupFile(); const uid = ACCT.acc.uid, pre = AC.prefixOf(uid);
+      const r = await new Promise((ok) => { /* delete this account's IndexedDB first; a blocked delete (another tab holds it) is reported, not ignored */
+        if (typeof indexedDB === 'undefined') return ok('ok');
+        let q; try { q = indexedDB.deleteDatabase(RepData.DB_NAME + '-' + uid); } catch (x) { return ok('error'); }
+        const t = setTimeout(() => ok('blocked'), 4000);
+        q.onsuccess = () => { clearTimeout(t); ok('ok'); }; q.onerror = () => { clearTimeout(t); ok('error'); }; q.onblocked = () => { clearTimeout(t); ok('blocked'); };
+      });
+      if (r !== 'ok') { u.confirm = null; u.msg = r === 'blocked' ? 'Close the other tabs of this app, then try again. Nothing was removed, and a backup file was saved.' : 'Could not remove the saved portfolio from this device. Nothing was signed out; a backup file was saved.'; return render(); }
+      try { const m = new Map(); Object.defineProperty(window, 'localStorage', { configurable: true, get: () => ({ getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), key: (i) => [...m.keys()][i] || null, get length() { return m.size; } }) }); } catch (x) {} /* anything the page writes while it closes goes nowhere, not back into the removed account */
+      try { const dead = []; for (let i = 0; i < rawLS.length; i++) { const k = rawLS.key(i); if (k && k.indexOf(pre) === 0) dead.push(k); } dead.forEach((k) => rawLS.removeItem(k)); } catch (x) {}
+      await c.signOut(); location.hash = ''; return location.reload();
+    }
     if (a === 'del-ask') { u.confirm = 'del'; return render(); }
-    if (a === 'del') { const r = await c.deleteMe(); if (!r.ok) { u.msg = 'Could not delete the account.'; u.confirm = null; return render(); } location.hash = ''; return location.reload(); }
-    if (a === 'claim-later') { const ls = AC.claimLocalStorage(rawLS, ACCT.acc.uid); u.msg = ls.ok ? 'Copied. Reload the app to use it.' : 'Could not copy: ' + ls.error; return render(); }
+    if (a === 'del') { acctBackupFile(); const r = await c.deleteMe(); if (!r.ok) { u.msg = 'Could not delete the account.'; u.confirm = null; return render(); } location.hash = ''; return location.reload(); }
+    if (a === 'claim-later') { const r = await AC.claimDevice(rawLS, ACCT.acc.uid, RepData.claimStore); u.msg = r.ok ? 'Copied your old portfolio (settings and the saved portfolio). Reload the app to use it.' : 'Could not copy (' + r.error + '). Nothing was changed; try again.'; return render(); }
   }
   if (ACCT.on) {
     document.getElementById('app').addEventListener('click', acctClick);

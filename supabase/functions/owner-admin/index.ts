@@ -24,6 +24,7 @@ Deno.serve(async (req) => {
   if (!row) return out(404, { error: "no such account" });
   if (row.role === "owner") return out(403, { error: "The Owner account cannot be changed here" });
   if (action === "suspend" || action === "restore") {
+    /* NOTE: the ban blocks new sign-ins and token refresh, but a JWT already issued stays valid until it expires (Supabase default 1 hour). The Owner screen says so. */
     const ban = action === "suspend" ? "876000h" : "none";
     const r = await svc(`/auth/v1/admin/users/${uid}`, { method: "PUT", body: JSON.stringify({ ban_duration: ban }) }); if (!r.ok) return out(502, { error: "ban failed" });
     const s = await svc(`/rest/v1/app_accounts?uid=eq.${uid}`, { method: "PATCH", body: JSON.stringify({ status: action === "suspend" ? "suspended" : "active" }) });

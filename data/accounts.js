@@ -50,7 +50,7 @@
   const legacyKeys = (ls) => { const o = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (isAppKey(k)) o.push(k); } return o; };
   const legacyAssets = (ls) => { try { const o = JSON.parse(ls.getItem('rep-v4')); return o && Array.isArray(o.houses) ? o.houses.length : 0; } catch (e) { return 0; } };
   /* copy every legacy localStorage key into the account's namespace. Never touches the old keys. Returns { ok, copied } and verifies each value after writing. */
-  function claimLocalStorage(ls, uid) {
+  function claimLocalStorage(ls, uid, opt) {
     const pre = prefixOf(uid), keys = legacyKeys(ls);
     if (ls.getItem(pre + '__claimed')) return { ok: true, copied: 0, already: true };
     let n = 0;
@@ -60,8 +60,20 @@
       if (ls.getItem(pre + k) !== v) return { ok: false, error: 'verify failed for ' + k };
       n++;
     }
-    ls.setItem(pre + '__claimed', String(Date.now()));
+    if (!(opt && opt.noMark)) ls.setItem(pre + '__claimed', String(Date.now()));
     return { ok: true, copied: n };
+  }
+  /* claim BOTH stores of the device (localStorage keys and the IndexedDB portfolio). The __claimed marker is written only after both copies verified, so a failed
+     or interrupted claim is offered again and the legacy data is never touched. claimStoreFn is RepData.claimStore (injected so it can be tested). */
+  async function claimDevice(ls, uid, claimStoreFn) {
+    const pre = prefixOf(uid);
+    if (ls.getItem(pre + '__claimed')) return { ok: true, already: true };
+    let a; try { a = claimLocalStorage(ls, uid, { noMark: true }); } catch (e) { a = { ok: false, error: String(e && e.message || e) }; }
+    if (!a.ok) return { ok: false, error: a.error, step: 'localStorage' };
+    let b; try { b = await claimStoreFn({ uid }); } catch (e) { b = { ok: false, error: String(e && e.message || e) }; }
+    if (!b || !b.ok) return { ok: false, error: (b && b.error) || 'the saved portfolio did not copy', step: 'indexedDB' };
+    try { ls.setItem(pre + '__claimed', String(Date.now())); } catch (e) { return { ok: false, error: 'could not save the claim marker', step: 'marker' }; }
+    return { ok: true, copied: a.copied, assets: b.assets };
   }
 
   /* ---------- passkeys (WebAuthn) behind feature detection. The browser prompts are NOT testable without a device. ---------- */
@@ -195,5 +207,5 @@
     };
     return c;
   }
-  return { createClient, passkey, isGmail, emailOk, passwordProblem, fullSignin, ownerFresh, needsFullSignin, shouldLock, triesAfterFail, cleanName, cleanPerms, prefixOf, isAppKey, storageShim, legacyKeys, legacyAssets, claimLocalStorage, FRESH_MS, LOCK_MS, FULL_MS, PERMS };
+  return { createClient, passkey, isGmail, emailOk, passwordProblem, fullSignin, ownerFresh, needsFullSignin, shouldLock, triesAfterFail, cleanName, cleanPerms, prefixOf, isAppKey, storageShim, legacyKeys, legacyAssets, claimLocalStorage, claimDevice, FRESH_MS, LOCK_MS, FULL_MS, PERMS };
 });

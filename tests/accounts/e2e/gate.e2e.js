@@ -101,6 +101,13 @@ const portfolio = () => ({ v: 21, g: Object.assign({}, E.GDEF), p: E.samplePerso
     t(true, 'Delete my account: confirmed, then back at the sign-in gate');
     await signIn(dp, 'dee@example.com', 'delete me please 1'); await dp.waitForSelector('[data-testid=gate-err]'); t(!(await dp.$('[data-testid=bell]')), 'a deleted account cannot sign in again'); }
 
+  /* 6c. Sign out and remove my data: a backup file is saved first, then the account's data is gone from the device */
+  { const { page: wp } = await mkPage(true); await wp.goto(base + '/index.html'); await wp.waitForSelector('[data-testid=gate]'); await signUp(wp, 'Wes', 'wes@example.com', 'wipe my data please 1');
+    await wp.waitForSelector('[data-testid=bell]', { timeout: 8000 }); await wp.evaluate(() => { location.hash = '#account'; }); await wp.waitForSelector('[data-testid=a-wipe]');
+    await tid(wp, 'a-wipe').click(); await wp.waitForSelector('[data-testid=acct-confirm]'); const dl = wp.waitForEvent('download', { timeout: 8000 }); await tid(wp, 'acct-confirm-yes').click();
+    t(/portfolio-backup.*\.json$/.test((await dl).suggestedFilename()), 'Sign out and remove my data saves a backup file first');
+    await wp.waitForSelector('[data-testid=gate]', { timeout: 8000 }); t(!(await lsAll(wp)).some((x) => /^rep-[0-9a-f-]{8,}:/.test(x.name)), 'the account\'s keys are gone from the device after removing my data'); }
+
   /* 7. 320 px */
   const nar = await mkPage(true, 320); await nar.page.goto(base + '/index.html'); await nar.page.waitForSelector('[data-testid=gate]');
   t(await nar.page.evaluate(() => document.documentElement.scrollWidth <= 320), 'gate has no horizontal scroll at 320 px');

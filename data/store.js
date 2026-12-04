@@ -203,7 +203,10 @@
       tx.objectStore('kv').put({ key: 'claimedFrom', value: { legacy: DB_NAME, at: Date.now() } });
       await done(tx);
       const back = await dst.load(), n = SCH.countAssets(cur.portfolio);
-      if (!back || SCH.countAssets(back.portfolio) !== n || SCH.hashOf(back.portfolio) !== SCH.hashOf(cur.portfolio)) return { ok: false, error: 'claimed copy does not match' };
+      if (!back || SCH.countAssets(back.portfolio) !== n || SCH.hashOf(back.portfolio) !== SCH.hashOf(cur.portfolio)) {
+        try { const t2 = dst._db().transaction(['portfolio', 'kv'], 'readwrite'); t2.objectStore('portfolio').delete('current'); t2.objectStore('kv').delete('claimedFrom'); await done(t2); } catch (e) {} /* a bad copy is removed so a retry is not mistaken for 'already claimed' */
+        return { ok: false, error: 'claimed copy does not match' };
+      }
       await src.kvSet('claimedBy', uid);
       return { ok: true, assets: n };
     } finally { src.close(); dst.close(); }

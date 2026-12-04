@@ -105,3 +105,21 @@ describe('client against the stand-in', () => {
   });
   it('passkeys are off where the browser cannot do them (feature detection)', async () => { expect(await A.passkey.supported({})).toBe(false); expect(await A.passkey.supported({ PublicKeyCredential: { isUserVerifyingPlatformAuthenticatorAvailable: async () => false }, crypto: { subtle: {} } })).toBe(false); });
 });
+
+describe('claim of both stores (ACC1a review fix)', () => {
+  const mk = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } }; };
+  it('claimStore rejects: marker NOT set, legacy intact, a retry then works and sets it', async () => {
+    const ls = mk(); ls.setItem('rep-v4', JSON.stringify({ houses: [{ id: 'a' }] })); ls.setItem('rep-v4-ui', 'ui');
+    const bad = await A.claimDevice(ls, 'u1', async () => { throw new Error('idb boom'); });
+    expect(bad.ok).toBe(false); expect(bad.step).toBe('indexedDB'); expect(bad.error).toMatch(/idb boom/);
+    expect(ls.getItem('rep-u1:__claimed')).toBeNull(); expect(ls.getItem('rep-v4')).toBe(JSON.stringify({ houses: [{ id: 'a' }] })); expect(ls.getItem('rep-v4-ui')).toBe('ui');
+    expect(A.legacyAssets(ls)).toBe(1); /* the claim screen would be offered again */
+    const bad2 = await A.claimDevice(ls, 'u1', async () => ({ ok: false, error: 'claimed copy does not match' })); expect(bad2.ok).toBe(false); expect(ls.getItem('rep-u1:__claimed')).toBeNull();
+    const good = await A.claimDevice(ls, 'u1', async () => ({ ok: true, assets: 1 })); expect(good.ok).toBe(true); expect(ls.getItem('rep-u1:__claimed')).not.toBeNull(); expect(ls.getItem('rep-u1:rep-v4-ui')).toBe('ui');
+    expect((await A.claimDevice(ls, 'u1', async () => { throw new Error('not called'); })).already).toBe(true);
+  });
+  it('real claimStore through claimDevice sets the marker only on success', async () => {
+    const ls = mk(); ls.setItem('rep-v4', JSON.stringify({ houses: [] }));
+    const r = await A.claimDevice(ls, 'owner-real-1', STORE.claimStore); expect(r.ok).toBe(true); expect(ls.getItem('rep-owner-real-1:__claimed')).not.toBeNull();
+  });
+});

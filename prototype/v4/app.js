@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'eb6f1560'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'01e70d26'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -388,7 +388,10 @@
       tx.objectStore('kv').put({ key: 'claimedFrom', value: { legacy: DB_NAME, at: Date.now() } });
       await done(tx);
       const back = await dst.load(), n = SCH.countAssets(cur.portfolio);
-      if (!back || SCH.countAssets(back.portfolio) !== n || SCH.hashOf(back.portfolio) !== SCH.hashOf(cur.portfolio)) return { ok: false, error: 'claimed copy does not match' };
+      if (!back || SCH.countAssets(back.portfolio) !== n || SCH.hashOf(back.portfolio) !== SCH.hashOf(cur.portfolio)) {
+        try { const t2 = dst._db().transaction(['portfolio', 'kv'], 'readwrite'); t2.objectStore('portfolio').delete('current'); t2.objectStore('kv').delete('claimedFrom'); await done(t2); } catch (e) {} /* a bad copy is removed so a retry is not mistaken for 'already claimed' */
+        return { ok: false, error: 'claimed copy does not match' };
+      }
       await src.kvSet('claimedBy', uid);
       return { ok: true, assets: n };
     } finally { src.close(); dst.close(); }
@@ -662,7 +665,7 @@
   const legacyKeys = (ls) => { const o = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (isAppKey(k)) o.push(k); } return o; };
   const legacyAssets = (ls) => { try { const o = JSON.parse(ls.getItem('rep-v4')); return o && Array.isArray(o.houses) ? o.houses.length : 0; } catch (e) { return 0; } };
   /* copy every legacy localStorage key into the account's namespace. Never touches the old keys. Returns { ok, copied } and verifies each value after writing. */
-  function claimLocalStorage(ls, uid) {
+  function claimLocalStorage(ls, uid, opt) {
     const pre = prefixOf(uid), keys = legacyKeys(ls);
     if (ls.getItem(pre + '__claimed')) return { ok: true, copied: 0, already: true };
     let n = 0;
@@ -672,8 +675,20 @@
       if (ls.getItem(pre + k) !== v) return { ok: false, error: 'verify failed for ' + k };
       n++;
     }
-    ls.setItem(pre + '__claimed', String(Date.now()));
+    if (!(opt && opt.noMark)) ls.setItem(pre + '__claimed', String(Date.now()));
     return { ok: true, copied: n };
+  }
+  /* claim BOTH stores of the device (localStorage keys and the IndexedDB portfolio). The __claimed marker is written only after both copies verified, so a failed
+     or interrupted claim is offered again and the legacy data is never touched. claimStoreFn is RepData.claimStore (injected so it can be tested). */
+  async function claimDevice(ls, uid, claimStoreFn) {
+    const pre = prefixOf(uid);
+    if (ls.getItem(pre + '__claimed')) return { ok: true, already: true };
+    let a; try { a = claimLocalStorage(ls, uid, { noMark: true }); } catch (e) { a = { ok: false, error: String(e && e.message || e) }; }
+    if (!a.ok) return { ok: false, error: a.error, step: 'localStorage' };
+    let b; try { b = await claimStoreFn({ uid }); } catch (e) { b = { ok: false, error: String(e && e.message || e) }; }
+    if (!b || !b.ok) return { ok: false, error: (b && b.error) || 'the saved portfolio did not copy', step: 'indexedDB' };
+    try { ls.setItem(pre + '__claimed', String(Date.now())); } catch (e) { return { ok: false, error: 'could not save the claim marker', step: 'marker' }; }
+    return { ok: true, copied: a.copied, assets: b.assets };
   }
 
   /* ---------- passkeys (WebAuthn) behind feature detection. The browser prompts are NOT testable without a device. ---------- */
@@ -807,7 +822,7 @@
     };
     return c;
   }
-  return { createClient, passkey, isGmail, emailOk, passwordProblem, fullSignin, ownerFresh, needsFullSignin, shouldLock, triesAfterFail, cleanName, cleanPerms, prefixOf, isAppKey, storageShim, legacyKeys, legacyAssets, claimLocalStorage, FRESH_MS, LOCK_MS, FULL_MS, PERMS };
+  return { createClient, passkey, isGmail, emailOk, passwordProblem, fullSignin, ownerFresh, needsFullSignin, shouldLock, triesAfterFail, cleanName, cleanPerms, prefixOf, isAppKey, storageShim, legacyKeys, legacyAssets, claimLocalStorage, claimDevice, FRESH_MS, LOCK_MS, FULL_MS, PERMS };
 });
 /* Learn content: load + validate data/learn.json. Pure, no DOM, never throws on bad data.
    validate(data) -> { ok, errors:[string], data }.  Browser global RepLearn.content; node require. */
@@ -1015,9 +1030,8 @@
         const r = await client.setPassword(val('g-pw'), pending); if (!r.ok) return fail(r.message); return afterFull();
       }
       if (a === 'claim-yes') {
-        const uid = ACCT.acc.uid, ls = AC.claimLocalStorage(rawLS, uid);
-        let ids = { ok: true }; try { ids = await RepData.claimStore({ uid }); } catch (x) { ids = { ok: false, error: String(x && x.message || x) }; }
-        if (!ls.ok || !ids.ok) return fail('Could not copy the portfolio (' + (ls.error || ids.error) + '). Nothing was changed; the original is still here.');
+        const r = await AC.claimDevice(rawLS, ACCT.acc.uid, RepData.claimStore);
+        if (!r.ok) return fail('Could not copy the portfolio (' + r.error + '). Nothing was changed; the original is still here. Try again.');
         return finishAfterClaim();
       }
       if (a === 'claim-no') { try { rawLS.setItem(AC.prefixOf(ACCT.acc.uid) + '__declined', '1'); } catch (x) {} return finishAfterClaim(); }
@@ -8622,15 +8636,23 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       <label class="gl" for="a-name">Your name</label><input id="a-name" value="${aEsc(me.display_name)}" data-testid="a-name" maxlength="60" autocomplete="off"><button class="btn plain" data-ac="rename" data-testid="a-rename">Save name</button>
       ${ACCT.ui.pk === undefined ? '' : `<p class="note" data-testid="pk-state">${ACCT.ui.pk ? 'A passkey can be used on this device.' : 'Passkeys are not available in this browser.'}</p>`}
       <button class="btn plain" data-ac="signout" data-testid="a-signout">Sign out</button>
-      <button class="btn ghost" data-ac="wipe-ask" data-testid="a-wipe">Sign out and remove my data from this device</button>${confirmIt('wipe', 'This removes this account\'s portfolio from this device (a backup file is offered first). It stays in any backup you saved.', 'wipe')}</section>
+      <button class="btn ghost" data-ac="wipe-ask" data-testid="a-wipe">Sign out and remove my data from this device</button>${confirmIt('wipe', 'This saves a backup file, then removes this account\'s portfolio from this device. It stays in any backup you saved.', 'wipe')}</section>
       <div class="sec">Backups</div><section class="card" data-testid="acct-backups"><p class="note">Backup and restore are under Assumptions > Backup and restore. Your data is kept for this account only.</p>${claimable ? '<button class="btn plain" data-ac="claim-later" data-testid="a-claim">Make this device\'s old portfolio mine</button>' : ''}<button class="btn plain" data-go="settings">Open backup and restore</button></section>
-      ${isOwnerNow() ? '<div class="sec">Accounts</div><section class="card"><button class="btn plain" data-go="owner" data-testid="a-owner">Owner screen: accounts and notices</button></section>' : `<section class="card"><button class="btn ghost" data-ac="del-ask" data-testid="a-delete">Delete my account</button>${confirmIt('del', 'This deletes your sign-in and account online. Your data on this device is offered as a backup first.', 'del')}</section>`}`;
+      ${isOwnerNow() ? '<div class="sec">Accounts</div><section class="card"><button class="btn plain" data-go="owner" data-testid="a-owner">Owner screen: accounts and notices</button></section>' : `<section class="card"><button class="btn ghost" data-ac="del-ask" data-testid="a-delete">Delete my account</button>${confirmIt('del', 'This saves a backup file of your portfolio, then deletes your sign-in and account online. Your data on this device stays here.', 'del')}</section>`}`;
+  }
+  /* a backup file of the open portfolio (the app's own backup text) before anything is wiped or deleted */
+  function acctBackupFile() {
+    try {
+      const blob = new Blob([backupJson()], { type: 'application/json' }), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'portfolio-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000); return true;
+    } catch (e) { return false; }
   }
   function acctDetail(a) {
     const u = ACCT.ui, own = a.role === 'owner';
     return `<div data-testid="acct-detail">${a.created_at ? `<p class="note">Joined ${aEsc(new Date(a.created_at).toLocaleDateString())}</p>` : ''}
       ${own ? '' : AC.PERMS.map((k) => `<label class="chk"><input type="checkbox" data-perm="${k}" ${a.perms && a.perms[k] === false ? '' : 'checked'}> ${({ assets: 'Add and edit assets', settings: 'Edit Settings and Finances', importExport: 'Import and export', saved: 'Saved portfolios', learn: 'Learn' })[k]}</label>`).join('')}
-      ${own ? '' : `<button class="btn plain" data-ac="${a.status === 'active' ? 'suspend' : 'restore'}" data-id="${a.uid}" data-testid="acct-suspend">${a.status === 'active' ? 'Suspend' : 'Restore'}</button>
+      ${own ? '' : `<p class="note">Suspending stops new sign-ins and refreshes at once. A person already signed in is signed out when their current sign-in runs out, up to an hour.</p><button class="btn plain" data-ac="${a.status === 'active' ? 'suspend' : 'restore'}" data-id="${a.uid}" data-testid="acct-suspend">${a.status === 'active' ? 'Suspend' : 'Restore'}</button>
       <button class="btn plain" data-ac="redo" data-id="${a.uid}">Ask to redo setup: ${a.require_setup ? 'on' : 'off'}</button>
       ${a.provider === 'google' ? '' : `<button class="btn plain" data-ac="temp" data-id="${a.uid}" data-testid="acct-temp">Email a temporary password</button>`}
       <button class="btn ghost" data-ac="remove-ask" data-id="${a.uid}" data-testid="acct-remove">Remove account</button>${confirmIt('rm', 'Remove ' + a.email + '? Their device data is theirs.', 'remove')}`}
@@ -8671,10 +8693,22 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (a === 'rename') { const r = await c.renameMe(document.getElementById('a-name').value); u.msg = r.ok ? 'Saved.' : 'Could not save the name.'; ACCT.acc = (await c.me()) || ACCT.acc; return render(); }
     if (a === 'signout') { await c.signOut(); location.hash = ''; return location.reload(); }
     if (a === 'wipe-ask') { u.confirm = 'wipe'; return render(); }
-    if (a === 'wipe') { try { const pre = AC.prefixOf(ACCT.acc.uid); const dead = []; for (let i = 0; i < rawLS.length; i++) { const k = rawLS.key(i); if (k && k.indexOf(pre) === 0) dead.push(k); } dead.forEach((k) => rawLS.removeItem(k)); try { indexedDB.deleteDatabase(RepData.DB_NAME + '-' + ACCT.acc.uid); } catch (x) {} } catch (x) {} await c.signOut(); location.hash = ''; return location.reload(); }
+    if (a === 'wipe') {
+      acctBackupFile(); const uid = ACCT.acc.uid, pre = AC.prefixOf(uid);
+      const r = await new Promise((ok) => { /* delete this account's IndexedDB first; a blocked delete (another tab holds it) is reported, not ignored */
+        if (typeof indexedDB === 'undefined') return ok('ok');
+        let q; try { q = indexedDB.deleteDatabase(RepData.DB_NAME + '-' + uid); } catch (x) { return ok('error'); }
+        const t = setTimeout(() => ok('blocked'), 4000);
+        q.onsuccess = () => { clearTimeout(t); ok('ok'); }; q.onerror = () => { clearTimeout(t); ok('error'); }; q.onblocked = () => { clearTimeout(t); ok('blocked'); };
+      });
+      if (r !== 'ok') { u.confirm = null; u.msg = r === 'blocked' ? 'Close the other tabs of this app, then try again. Nothing was removed, and a backup file was saved.' : 'Could not remove the saved portfolio from this device. Nothing was signed out; a backup file was saved.'; return render(); }
+      try { const m = new Map(); Object.defineProperty(window, 'localStorage', { configurable: true, get: () => ({ getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), key: (i) => [...m.keys()][i] || null, get length() { return m.size; } }) }); } catch (x) {} /* anything the page writes while it closes goes nowhere, not back into the removed account */
+      try { const dead = []; for (let i = 0; i < rawLS.length; i++) { const k = rawLS.key(i); if (k && k.indexOf(pre) === 0) dead.push(k); } dead.forEach((k) => rawLS.removeItem(k)); } catch (x) {}
+      await c.signOut(); location.hash = ''; return location.reload();
+    }
     if (a === 'del-ask') { u.confirm = 'del'; return render(); }
-    if (a === 'del') { const r = await c.deleteMe(); if (!r.ok) { u.msg = 'Could not delete the account.'; u.confirm = null; return render(); } location.hash = ''; return location.reload(); }
-    if (a === 'claim-later') { const ls = AC.claimLocalStorage(rawLS, ACCT.acc.uid); u.msg = ls.ok ? 'Copied. Reload the app to use it.' : 'Could not copy: ' + ls.error; return render(); }
+    if (a === 'del') { acctBackupFile(); const r = await c.deleteMe(); if (!r.ok) { u.msg = 'Could not delete the account.'; u.confirm = null; return render(); } location.hash = ''; return location.reload(); }
+    if (a === 'claim-later') { const r = await AC.claimDevice(rawLS, ACCT.acc.uid, RepData.claimStore); u.msg = r.ok ? 'Copied your old portfolio (settings and the saved portfolio). Reload the app to use it.' : 'Could not copy (' + r.error + '). Nothing was changed; try again.'; return render(); }
   }
   if (ACCT.on) {
     document.getElementById('app').addEventListener('click', acctClick);
