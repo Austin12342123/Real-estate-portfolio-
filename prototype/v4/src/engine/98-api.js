@@ -193,6 +193,7 @@
     view,
     plan,
     afford,
+    priceRange,
     without,
     extraFor,
     locMonths,

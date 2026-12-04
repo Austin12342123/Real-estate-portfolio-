@@ -1017,6 +1017,17 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
     if (E.normalize(JSON.parse(JSON.stringify(S0))).houses.some((h) => 'cashOut' in h)) bad.push('new field on every asset');
     return { pass: !bad.length, detail: bad.join('; ') };
   });
+  chk('L13', 'L13.11', 'AFF1a affordable price range (engine only): the plan is not touched, the golden 203(k) deal gives $200k on $18.4k saved, and for every house loan (the new loan types too) the lender max holds the one DSCR (E.dscrOf) and the minimum, or says honestly that no price qualifies', 1, () => {
+    const bad = [], snap0 = JSON.stringify(S0), nw0 = P0.series.nw[P0.planM]; if (typeof E.priceRange !== 'function') return { pass: false, detail: 'E.priceRange missing' };
+    const R = JSON.parse(JSON.stringify(S0)); R.houses = []; R.p.jobs[0].gross = 600000;
+    const g = E.priceRange(R, { type: 'house', loanId: 'k203', saved: 18400, months: 0, monthly: 0 }); if (Math.abs(g.high - 200000) > 1000) bad.push('golden ' + g.high);
+    const ratios = { rho: 0.0095, tau: 0.0009, iota: 0.00045, hoa: 0 };
+    E.loansFor('house').forEach((l) => { const r = E.priceRange(R, { type: 'house', loanId: l.id, saved: 21600, ratios }); if (!(r.high >= r.low && r.low >= 0) || !r.how) { bad.push(l.id + ' shape'); return; }
+      if (r.high > 0 && !l.ownerOcc && ['conv30', 'conv15'].indexOf(l.id) < 0) { const h = E.newAsset('house', l.id, { fresh: true, price: r.high, rent: ratios.rho * r.high, tax: ratios.tau * r.high, ins: ratios.iota * r.high, hoa: 0 }), d = E.dscrOf(R, h); if (d.value != null && d.min > 0 && d.value < d.min - 1e-6) bad.push(l.id + ' dscr ' + d.value.toFixed(2) + ' < ' + d.min); } });
+    if (JSON.stringify(S0) !== snap0 || P0.series.nw[P0.planM] !== nw0 || S0.houses.length !== 36) bad.push('plan changed');
+    if (!P0.series.dtiInc || !P0.series.dtiDebt || P0.series.dtiInc.length !== P0.series.dti.length) bad.push('dti parts');
+    return { pass: !bad.length, detail: bad.slice(0, 6).join('; ') };
+  });
 }
 
 /* ---------------- score ---------------- */

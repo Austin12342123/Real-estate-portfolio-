@@ -646,6 +646,8 @@
       'rent',
       'dsti',
       'dti',
+      'dtiInc',
+      'dtiDebt',
       'count',
       'outside',
       'sav',
@@ -712,6 +714,8 @@
       s.cfx[t] = s.cf[t] - s.extra[t];
       const inc = (g.p1 + g.p2) / 12 + jobsGross(S, t) + incAdd,
         debts = g.otherDebt + housingAt(S, t) + debtAdd;
+      s.dtiInc[t] = inc;
+      s.dtiDebt[t] = debts;
       s.dti[t] = inc > 0 ? Math.min(999, (debts / inc) * 100) : debts > 0 ? 999 : 0;
     }
     const at = (t) => {
