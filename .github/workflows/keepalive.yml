@@ -1,0 +1,57 @@
+# Keeps the Free Supabase sign-in project from being paused for inactivity,
+# and keeps GitHub from disabling this schedule after 60 days without repo activity.
+name: keepalive
+on:
+  schedule:
+    - cron: '17 12 * * *'   # 7:17 AM Eastern (winter)
+  workflow_dispatch:
+    inputs:
+      dry_run_monthly:
+        description: 'Run the monthly keepalive-branch step now, in dry-run mode (prints what it would write, pushes nothing)'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase (publishable key only)
+        run: |
+          set -u
+          HOST=https://pygozujcllzjayjamxnl.supabase.co
+          KEY=sb_publishable_ljRkkU8YubXJd5_wKDAhsw_dnZcZ2cJ
+          # 1) Auth service (always 200 with the publishable key)
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $KEY" "$HOST/auth/v1/settings")
+          echo "auth/v1/settings -> $code"
+          [ "$code" = 200 ] || { echo "FAIL: auth settings returned $code"; exit 1; }
+          # 2) Database via REST. 200 is the goal. Until the accounts gate grants anon SELECT on
+          #    app_settings, Postgres itself answers 42501 (permission denied); that still reached the DB, so it is accepted.
+          body=$(mktemp)
+          code=$(curl -s -o "$body" -w '%{http_code}' -H "apikey: $KEY" "$HOST/rest/v1/app_settings?select=allow_new_accounts&limit=1")
+          echo "rest/v1/app_settings -> $code"
+          if [ "$code" = 200 ]; then :; elif grep -q '"code":"42501"' "$body"; then echo "(accepted: table exists, anon SELECT not granted yet)"; else cat "$body"; echo "FAIL: unexpected $code"; exit 1; fi
+      - name: Monthly keepalive commit (1st of the month, or dry run)
+        if: ${{ github.event.inputs.dry_run_monthly == 'true' || github.event_name == 'schedule' }}
+        env:
+          DRY: ${{ github.event.inputs.dry_run_monthly }}
+        run: |
+          set -eu
+          day=$(date -u +%d)
+          if [ "${DRY:-}" != "true" ] && [ "$day" != "01" ]; then echo "not the 1st; skipping"; exit 0; fi
+          REPO="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git ls-remote --exit-code --heads "$REPO" keepalive >/dev/null 2>&1; then
+            git clone -q --branch keepalive --depth 1 "$REPO" ka
+          else
+            mkdir ka && cd ka && git init -q -b keepalive && git remote add origin "$REPO" && cd ..
+          fi
+          cd ka
+          git config user.name "keepalive"; git config user.email "keepalive@users.noreply.github.com"
+          echo "keepalive $(date -u +%Y-%m-%d)" >> keepalive.txt
+          git add keepalive.txt
+          git commit -q -m "keepalive $(date -u +%Y-%m-%d)"
+          if [ "${DRY:-}" = "true" ]; then
+            echo "DRY RUN: would push branch keepalive (never main) with:"; git show --stat --format=%s HEAD; git branch --show-current
+          else
+            git push -q origin HEAD:refs/heads/keepalive
+          fi

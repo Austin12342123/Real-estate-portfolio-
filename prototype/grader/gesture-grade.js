@@ -4,6 +4,7 @@
    Touch gestures are sent as real touch events through the Chrome DevTools protocol (Input.dispatchTouchEvent); the long-press drag is also tried with the mouse. Never modifies the app. */
 const path = require('path');
 const BOOT = require('./boot.js');
+const ADDFILL = require('./addfill.js'); /* B3: Add needs typed Address, Price and Rent */
 
 exports.run = async function run(X) {
   const { E, Parts, mkS, DATA_V, KEY, money, mkCtx, mkPage, base, collect } = X;
@@ -25,6 +26,8 @@ exports.run = async function run(X) {
   async function load(S, hash, ui) {
     await BOOT.boot(page, { base: base(), tag: 'i', S, DATA_V, hash, write: [([k, s, uk, u]) => { try { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); if (u) localStorage.setItem(uk, JSON.stringify(u)); } catch (e) {} }, [KEY, S || null, UIKEY, ui || null]] });
   }
+  /* DC1: every section starts collapsed, so the category that holds the Add button is opened first */
+  const clickAdd = async (sel) => { if (!(await page.$(sel))) { for (let i = 0; i < 6; i++) { const b = await page.$('#app [data-testid^=cat-header][aria-expanded=false]'); if (!b) break; await b.click(); await page.waitForTimeout(40); if (await page.$(sel)) break; } } await page.click(sel); };
   const store = () => BOOT.stored(page); /* B1: the portfolio is read from IndexedDB (was localStorage rep-v4) */
   const hash = () => page.evaluate(() => location.hash);
   /* the main screen has three pages: Planned | Real | Saved. Planned rows and categories live on Planned, bought ones (owned-*) on Real. */
@@ -66,7 +69,7 @@ exports.run = async function run(X) {
 
   /* ---------------------------------------------------------------- I2 long-press drag */
   await icheck('I2', 'Press-and-hold then drag reorders a row inside its category (mouse and touch); list order is saved; a plain tap still opens the panel', 14, 'Hold 600 ms, drag, release; check saved order', async () => {
-    const P = new Parts(); await load(sample()); const before = await ids('house');
+    const P = new Parts(); await load(sample()); await openCat('house'); /* DC1: categories start collapsed */ const before = await ids('house');
     P.t(before.join() === 'birch,willow,linden', 'the planned Homes list shows the saved (buy) order, sold homes live under Sold, bought homes in the Bought section', 0.4, before.join());
     await page.evaluate(() => document.querySelector('[data-rw=birch]').scrollIntoView({ block: 'center' })); await page.waitForTimeout(60); const m = await box('[data-rw=birch]'), c = await box('[data-rw=willow]');
     await page.mouse.move(m.x + 40, m.y + 18); await page.mouse.down(); await page.waitForTimeout(150);
@@ -87,11 +90,11 @@ exports.run = async function run(X) {
     await touch([{ x: lake.x + 60, y: lake.y + 20, wait: 650 }].concat(line(lake.x + 60, lake.y + 20, lake.x + 60, harb.y - 4, 8).slice(1))); await page.waitForTimeout(150);
     const cb1 = await ids('commercial'); P.t(cb1.join() === cb0.slice().reverse().join(), 'touch long-press and drag up swaps the two commercial rows', 2.5, cb0.join() + ' -> ' + cb1.join());
     P.t(nz(await ids('house')) === nz(after), 'dragging stays inside its category (homes unchanged)', 0.5);
-    { await tab('real'); await page.evaluate(() => document.querySelector('[data-rw=cedar]').scrollIntoView({ block: 'center' })); await page.waitForTimeout(60); const ob = await box('[data-rw=cedar]'); await page.mouse.move(ob.x + 40, ob.y + 18); await page.mouse.down(); await page.waitForTimeout(700); P.t((await page.locator('.rw.lift').count()) === 0, 'bought rows are ordered by age and cannot be dragged', 0.5); await page.mouse.move(5, 5); await page.mouse.up(); await page.waitForTimeout(100); if (await hash()) { await page.evaluate(() => { location.hash = ''; }); await page.waitForTimeout(100); } await tab('planned'); }
+    { await openCat('owned-house'); /* DC1: the Real list starts collapsed */ await page.evaluate(() => document.querySelector('[data-rw=cedar]').scrollIntoView({ block: 'center' })); await page.waitForTimeout(60); const ob = await box('[data-rw=cedar]'); await page.mouse.move(ob.x + 40, ob.y + 18); await page.mouse.down(); await page.waitForTimeout(700); P.t((await page.locator('.rw.lift').count()) === 0, 'bought rows are ordered by age and cannot be dragged', 0.5); await page.mouse.move(5, 5); await page.mouse.up(); await page.waitForTimeout(100); if (await hash()) { await page.evaluate(() => { location.hash = ''; }); await page.waitForTimeout(100); } await tab('planned'); }
         /* a quick swipe is a scroll, not a drag */
     await openCat('house'); const b0 = (await ids('house')).join(); await page.evaluate(() => { const e = document.querySelector('[data-catbody=house] [data-rw]'); if (e) e.scrollIntoView({ block: 'center' }); }); await page.waitForTimeout(60); const hb = await box('[data-catbody=house] [data-rw]'); await touch(line(hb.x + 60, hb.y + 20, hb.x + 60, hb.y + 80, 4)); await page.waitForTimeout(100); P.t((await ids('house')).join() === b0 && (await page.locator('.rw.lift').count()) === 0, 'a quick touch-and-move (scroll) does not start a drag', 0.8);
     /* auto-scroll near the screen edge while dragging */
-    await load(sample(), null, { coll: { drivers: true } }); await page.evaluate(() => window.scrollTo(0, 0));
+    await load(sample(), null, { coll: { drivers: true } }); await openCat('house'); /* DC1: the list starts collapsed */ await page.evaluate(() => window.scrollTo(0, 0));
     const w = await box('[data-rw=linden]'); await page.evaluate((y) => window.scrollTo(0, y - 500), w.y + 0);
     const lb = await box('[data-rw=linden]'); const y0 = lb.y + 20, sc0 = await page.evaluate(() => window.scrollY);
     await touch([{ x: lb.x + 60, y: y0, wait: 650 }, { x: lb.x + 60, y: y0 - 40 }, { x: lb.x + 60, y: 40, wait: 700 }, { x: lb.x + 60, y: 40, wait: 300 }]); await page.waitForTimeout(100);
@@ -127,6 +130,7 @@ exports.run = async function run(X) {
     P.t((await ids('house')).join() === 'h3,h2' && Object.values(t).every((v) => v === ''), 'order 1,3,2 after moving house 3 up; still no stored links', 2, JSON.stringify(t));
     P.t(mon(l3) === pl.purchase.h3 && pl.trust.h3.n === 1 && l3.includes('needs $' + n0(pl.trust.h3.need)) && mon(l2) === pl.purchase.h2 && pl.trust.h2.n === 2 && l2.includes('needs $' + n0(pl.trust.h2.need)) && pl.purchase.h3 <= pl.purchase.h2, 'house 3 is now funded by the pool of house 1 alone and house 2 by houses 1 and 3 (waits and months re-worked at once)', 3, l3 + ' | ' + l2);
     await page.evaluate(() => { location.hash = '#house-h2'; }); await page.waitForTimeout(100);
+    { const b = await page.$('[data-coll=loc][aria-expanded=false]'); if (b) { await b.click(); await page.waitForTimeout(40); } } /* DC1: Funded by the trust starts collapsed */
     P.t((await page.locator('[data-sel]').count()) === 0 && (await page.locator('[data-testid=trust-section]').count()) === 1 && (await page.locator('[data-testid=trust-pool]').count()) === 1, 'the asset page has no Funds picker; it explains how the trust funds the asset', 1.5);
     const biz = E.newAsset('business', 'sba7a', { id: 'b1', addr: 'Biz One', price: 400000, rent: 9000, buyIn: 20 });
     const S1 = mk([home('x1', { status: 'owned', paid: 24 }), home('x2', { buyIn: 30 }), home('x4', { buyIn: 35 }), home('x3', { status: 'owned', paid: 10 }), biz]);
@@ -158,22 +162,24 @@ exports.run = async function run(X) {
     const hp = await heads(); await tab('real'); const hr = await heads(); await tab('planned'); const hd = hr.concat(hp); /* Real page first (Homes, Businesses), then the Planned page (Homes, Commercial, Businesses, Sold) */
     P.t(hr.map((h) => h.t).join() === 'owned-house,owned-business' && hp.map((h) => h.t).join() === 'sold,house,commercial,business' /* EXPECTATION CHANGE (Sold card moved under More figures): was house,commercial,business,sold */ && hd.slice(0, 5).map((h) => h.name).join() === 'Homes,Businesses,Sold,Homes,Commercial' /* was Homes,Businesses,Homes,Commercial,Businesses */, 'the Real page has the categories that hold something bought; the Planned page has its three categories, plus Sold when something is sold', 1.5, hd.map((h) => h.name).join());
     P.t(hd.every((h) => h.chev && h.cx > h.x + 150 && h.sy >= -2 && h.sy < 14), 'name on the left, chevron on the right, subtitle directly below the name', 1, JSON.stringify(hd.map((h) => [Math.round(h.x), Math.round(h.cx), Math.round(h.sy)])));
-    P.t(hd[0].exp === 'true' && hd[1].exp === 'false' && hd[2].exp === 'false' && hd[3].exp === 'true' && hd[4].exp === 'false' && hd[5].exp === 'false' /* EXPECTATION CHANGE: Sold is now the 3rd header (under More figures), collapsed; the Planned Homes moved from index 2 to 3 */, 'default: the Homes of each page open, the others collapsed', 1, hd.map((h) => h.exp).join());
+    P.t(hd.length === 6 && hd.every((h) => h.exp === 'false') /* DC1 EXPECTATION CHANGE: was Homes of each page open (indices 0 and 3), the others collapsed; every section now starts collapsed */, 'default: every section collapsed (the Homes of each page too)', 1, hd.map((h) => h.exp).join());
     const S = sample(), pl = E.planR(S), vis = (tp) => S.houses.filter((h) => (h.type || 'house') === tp && h.status !== 'owned' && !(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM));
     const cnt = (tp, own) => S.houses.filter((h) => (h.type || 'house') === tp && (h.status === 'owned') === !!own && !(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM)).length;
     const strip = (x, tp, own) => x.sub.startsWith(String(cnt(tp, own))) && /^\d+ [a-z ]+ · [+−]\$[\d,.]+[MBK]?\/mo · \$[\d.,]+[KMB]?$/.test(x.sub.replace(/\s+/g, ' '));
     P.t(strip(hd[0], 'house', 1) && strip(hd[1], 'business', 1) && strip(hd[3], 'house') && strip(hd[4], 'commercial') && strip(hd[5], 'business') /* EXPECTATION CHANGE: indices 2,3,4 -> 3,4,5 (Sold header now sits at index 2) */ && (await page.locator('[data-testid=cat-count-house]').textContent()).trim() === String(cnt('house')), 'each header carries the one-line strip: "N homes · +$X/mo · $Y" (count, cash flow today, price)', 2, hd.map((h) => h.sub).join(' | '));
     const tot = await page.evaluate(() => { const t = document.querySelector('[data-testid=ledger-total]'), h = document.querySelector('[data-testid=cat-header-house]'); return { y: t.getBoundingClientRect().top, hy: h.getBoundingClientRect().top, cf: document.querySelector('[data-testid=total-cf]').textContent, kpi: document.querySelector('[data-testid=kpi-cashflow]').textContent }; });
     P.t(tot.y < tot.hy && tot.cf === tot.kpi + '/mo', 'portfolio total row sits above the sections and equals the summary cash flow', 1, JSON.stringify(tot));
+    await page.click('[data-testid=cat-header-house]'); await page.waitForTimeout(60); P.t((await page.locator('[data-catbody=house]').count()) === 1, 'tapping a collapsed header opens it', 0.3); /* DC1: was open by default */
     await page.click('[data-testid=cat-header-house]'); await page.waitForTimeout(60); P.t((await page.locator('[data-catbody=house]').count()) === 0, 'tapping a header collapses it', 0.6);
-    await page.reload(); await page.waitForSelector('[data-testid=cat-header-house]'); P.t((await page.locator('[data-catbody=house]').count()) === 0, 'the collapsed state is remembered after reload (UI.coll)', 0.8);
+    await page.reload(); await page.waitForSelector('[data-testid=cat-header-house]'); P.t((await page.locator('[data-catbody=house]').count()) === 0, 'after reload every section is collapsed (open/closed state is not remembered; DC1)', 0.8);
     await openCat('house'); await openCat('commercial'); await page.waitForTimeout(40);
-    await page.click('[data-testid=add-commercial]'); await page.waitForTimeout(80); P.t((await hash()) === '#add' && (await page.locator('[data-addtype=commercial].on').count()) === 1, 'the Add button in Commercial opens Add with Commercial preselected', 0.7);
-    await page.click('[data-testid=confirm-add]'); await page.waitForTimeout(100); const nid = (await hash()).replace('#house-', ''); await page.evaluate(() => { location.hash = '#'; }); await page.waitForTimeout(100);
+    await clickAdd('[data-testid=add-commercial]'); await page.waitForTimeout(80); P.t((await hash()) === '#add' && (await page.locator('[data-addtype=commercial].on').count()) === 1, 'the Add button in Commercial opens Add with Commercial preselected', 0.7);
+    await ADDFILL.click(page); await page.waitForTimeout(100); const nid = (await hash()).replace('#house-', ''); await page.evaluate(() => { location.hash = '#'; }); await page.waitForTimeout(100);
     const ct = (await page.locator('[data-testid=cat-count-commercial]').textContent()).trim(); P.t(ct === String(vis('commercial').length + 1), 'a newly added asset is counted in its category strip', 1.5, ct);
     /* empty portfolio */
     await load(mk([]), null); const t = await page.evaluate(() => document.getElementById('app').innerText);
     P.t((await page.locator('[data-testid^=cat-header-]').count()) === 3 && !/nothing here yet/i.test(t) && (await page.locator('[data-testid=cat-sub-house]').textContent()).trim() === 'None yet', 'empty portfolio: three dropdowns, each "None yet", no "Nothing here yet" screen', 1.5, t.slice(0, 120).replace(/\n/g, ' '));
+    for (const tp of ['house', 'commercial', 'business']) await openCat(tp); await page.waitForTimeout(40); /* DC1: empty sections start collapsed too */
     P.t((await page.locator('[data-testid^=cat-empty-]').count()) === 3 && (await page.locator('[data-testid=add-house],[data-testid=add-commercial],[data-testid=add-business]').count()) === 3, 'each empty section shows None yet and an Add button', 1);
     await load(mk([home('s1', { status: 'owned' }), home('s2')]), null); P.t((await page.locator('[data-testid=cat-header-sold]').count()) === 0, 'no Sold section when nothing is sold', 0.8); return P; });
 
@@ -313,11 +319,35 @@ exports.run = async function run(X) {
   const sfState = (cash) => { const S = E.normalize({ g: Object.assign({}, E.GDEF, { closing: 0, autoPay: false }), p: Object.assign(E.samplePersonal(), { cash, jobs: [], emergencyMonths: 0, living: 0, housing: 0, inflation: 0, cashApy: 0 }), houses: [E.newAsset('business', 'bankbiz', { id: 'b1', addr: 'Ten Million Business', price: 10000000, dp: 25, closingPct: 0, rent: 250000, capex: 0, growth: 0 })] }); S.v = X.DATA_V; S.orderV = 2; S.added = E.ADDITIONS.map((a) => a.key); return S; };
   await icheck('I12', "Shortfall panel: for a $10M business with $2.5M down and $1M to pull out the asset page shows the cash lines, down short -$1,500,000, uncovered -$1,500,000, the monthly lines and ranked changes; the row says Not possible - short $1.5M; the Finances chip and headline say Not yet with that reason; it all updates without a reload; scorecard lists every test", 14, 'Playwright', async () => {
     const P = new Parts(); await load(sfState(1e6), '#house-b1'); await page.waitForSelector('[data-testid=shortfall-panel]');
-    const v = (t) => page.getAttribute(`[data-testid=${t}] b`, 'data-v').then(Number); P.t((await v('sf-cashNeeded')) === 2500000 && (await v('sf-pull')) === 1000000 && (await v('sf-downShort')) === -1500000 && (await v('sf-uncovered')) === -1500000, 'cash lines: needed $2,500,000, pull out $1,000,000, down short -$1,500,000, uncovered -$1,500,000 (cash to close, not the price)', 3, [await v('sf-cashNeeded'), await v('sf-pull'), await v('sf-downShort'), await v('sf-uncovered')].join());
-    const cls = await page.evaluate(() => ['sf-downShort', 'sf-uncovered', 'sf-monthShort'].map((t) => document.querySelector(`[data-testid=${t}] b`).className)); P.t(cls[0] === 'bad' && cls[1] === 'bad' && cls[2] === 'ok', 'short lines are red, covered monthly line is green', 1, cls.join());
-    const txt = await page.locator('[data-testid=shortfall-panel]').innerText(); P.t(/−\$1,500,000/.test(txt) && /−\$1\.5M|−\$1,500,000/.test(txt) && /Raise \$1\.5M more cash/.test(txt) && /Lower the price to \$4M or less/.test(txt) && (await page.locator('[data-testid=sf-changes] li').count()) >= 2, "the panel shows the negative numbers, a 'how' line and ranked changes (raise cash, lower the price)", 2, txt.slice(0, 200));
+    const v = (t) => page.getAttribute(`[data-testid=${t}] b`, 'data-v').then(Number); P.t((await v('sf-cashNeeded')) === 2500000 && (await v('sf-downShort')) === -1500000 && (await page.locator('[data-testid=sf-room], [data-testid=sf-pull], [data-testid=sf-uncovered]').count()) === 0, 'cash lines: needed $2,500,000, down short -$1,500,000; the Borrowing room, Cash you can pull out and Money still uncovered rows are gone', 3, [await v('sf-cashNeeded'), await v('sf-downShort')].join());
+    const dsHow = await page.locator('[data-testid=sf-downShort] .dh').innerText(); P.t(/^savings \$1M - \$2\.5M needed = [-\u2212]\$1\.5M$/.test(dsHow.trim()) || /^[a-z ]+ \$[\d.,]+M? (\+ [a-z ]+ \$[\d.,]+M? )*- \$2\.5M needed = [-\u2212]\$1\.5M$/.test(dsHow.trim()), "down short how-line is 'savings $A + trust cash $B + borrowing room $C - $D needed = -$E' with zero parts skipped", 1, dsHow);
+    const cls = await page.evaluate(() => ['sf-downShort', 'sf-monthShort'].map((t) => document.querySelector(`[data-testid=${t}] b`).className)); P.t(cls[0] === 'bad' && cls[1] === 'ok', 'the down payment short line is red, covered monthly line is green', 1, cls.join());
+    /* BC1: the section carries no ok/warn/bad class; labels are ink in EVERY theme the app defines (read from the stylesheet), for the tight and no verdicts; only the verdict tag, why line and result figures are coloured */
+    const tc = await page.evaluate(() => {
+      const names = new Set(['light', 'dark']);
+      const walk = (rs) => rs.forEach((r) => { if (r.selectorText) for (const m of r.selectorText.matchAll(/\[data-theme=["']?([\w-]+)["']?\]/g)) names.add(m[1]); if (r.cssRules) walk([...r.cssRules]); });
+      for (const ss of document.styleSheets) { try { walk([...ss.cssRules]); } catch (e) { /* cross-origin sheet */ } }
+      const sec = document.querySelector('[data-testid=shortfall-panel]'), out = { themes: [...names], secCls: sec.className, bad: [] }, prev = document.documentElement.getAttribute('data-theme'), why = sec.querySelector('[data-testid=sf-why]'), chip = sec.querySelector('[data-testid=sf-verdict]'), vdPrev = sec.dataset.vd, chipPrev = chip.className;
+      const probe = document.createElement('span'); sec.appendChild(probe);
+      const colorOf = (tok) => { probe.style.color = tok; return getComputedStyle(probe).color; }, col = (e) => getComputedStyle(e).color;
+      for (const th of names) {
+        document.documentElement.setAttribute('data-theme', th);
+        const ink = colorOf('var(--ink)'), mut = colorOf('var(--mut)');
+        for (const vd of ['warn', 'bad']) {
+          sec.dataset.vd = vd; chip.className = 'vchip ' + vd; const want = colorOf('var(--' + vd + ')');
+          sec.querySelectorAll('.sfl .lb, .sfch li').forEach((e) => { if (col(e) !== ink) out.bad.push(th + '/' + vd + ' label "' + e.textContent.slice(0, 20) + '" ' + col(e) + ' != ink ' + ink); });
+          sec.querySelectorAll('.sfl .dh').forEach((e) => { if (col(e) !== mut) out.bad.push(th + '/' + vd + ' how-line ' + col(e) + ' != muted ' + mut); });
+          if (col(why) !== want) out.bad.push(th + '/' + vd + ' why ' + col(why) + ' != ' + want);
+          if (col(chip) !== want) out.bad.push(th + '/' + vd + ' tag ' + col(chip) + ' != ' + want);
+        }
+      }
+      probe.remove(); sec.dataset.vd = vdPrev; chip.className = chipPrev; if (prev === null) document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', prev);
+      return out; });
+    P.t(!/\b(ok|warn|bad)\b/.test(tc.secCls) && tc.bad.length === 0 && tc.themes.includes('light') && tc.themes.includes('dark'), 'the panel section has no ok/warn/bad class; labels are ink, how-lines muted, only the tag, why line and result figures are coloured, in every theme (' + tc.themes.join(',') + ') for tight and no', 3, tc.secCls + ' | ' + tc.bad.slice(0, 3).join(' ; '));
+    const txt = await page.locator('[data-testid=shortfall-panel]').innerText(); P.t(/−\$1,500,000/.test(txt) && !/Borrowing room|Cash you can pull out|Money still uncovered|today/.test(txt) && /Raise \$1\.5M more cash/.test(txt) && /Lower the price to \$4M or less/.test(txt) && (await page.locator('[data-testid=sf-changes] li').count()) >= 2, "the panel shows the negative numbers, a 'how' line and ranked changes (raise cash, lower the price)", 2, txt.slice(0, 200));
     P.t(/Not possible: needs \$2\.5M, the plan never reaches it/.test(await page.locator('[data-testid=sf-why]').innerText()) && (await page.locator('[data-testid=sf-verdict]').innerText()) === 'Not possible', 'the first line says Not possible: needs $2.5M, the plan never reaches it', 1.5);
-    const sc = await page.evaluate(() => [...document.querySelectorAll('[data-testid=scorecard-list] [data-testid^=sc-]')].map((e) => e.dataset.testid.slice(3))); P.t(['funding', 'dscr', 'ltv', 'loanmax', 'dti', 'reserve', 'runway', 'carry', 'cashflow', 'cap', 'balloon', 'stress-vac', 'stress-rate', 'concentration'].every((k) => sc.includes(k)), 'the scorecard lists every criterion with its status', 1.5, sc.join());
+    { const d = page.locator('[data-testid=scorecard-details][aria-expanded=false]'); if (await d.count()) { await d.first().click(); await page.waitForTimeout(60); } } /* DC1: the scorecard starts collapsed even when flagged */
+    const sc = await page.evaluate(() => [...document.querySelectorAll('[data-testid=scorecard-list] [data-testid^=sc-]')].map((e) => e.dataset.testid.slice(3))); P.t(['funding', 'dscr', 'reserve', 'runway', 'cashflow'].every((k) => sc.includes(k)) && ['ltv', 'loanmax', 'dti', 'carry', 'cap', 'balloon', 'stress-vac', 'stress-rate', 'concentration'].every((k) => !sc.includes(k)), 'the scorecard lists funding, DSCR, reserves, runway and cash flow; the nine hidden checks (BC2) are not rows', 1.5, sc.join());
     await goBack(); await tab('planned'); await openAll(); const rowTxt = await page.locator('[data-row="b1"] [data-testid=dp-line]').innerText(); P.t(/Not possible/.test(rowTxt) && /short \$1\.5M/.test(rowTxt), "the planned row says Not possible with 'short $1.5M'", 1.5, rowTxt);
     const chip = await page.locator('[data-testid=afford-chip]').innerText(), line = await page.locator('[data-testid=afford-line]').innerText(); P.t(chip === 'Not yet' && /Not possible: needs \$2\.5M/.test(line), "the main 'Can I afford this?' chip says Not yet (not Tight) with the reason", 1.5, chip + ' / ' + line.slice(0, 120));
     await page.click('[data-testid=afford-chip]'); await page.waitForSelector('[data-testid=verdict-headline]'); const hd = await page.locator('[data-testid=verdict-headline]').innerText(), rs = await page.locator('[data-testid=verdict-card] .rsn').first().innerText(); P.t(/^Not yet\./.test(hd) && /Not possible: needs \$2\.5M/.test(rs), 'Finances: headline Not yet and the first reason is the funding reason', 1.5, hd + ' | ' + rs);

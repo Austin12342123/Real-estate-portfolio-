@@ -45,9 +45,14 @@
       JC,
       JLO,
       JSH,
+      JAV,
+      JNA,
+      JAL,
+      JCF,
       JCR,
       LQ,
       SALET,
+      COUT,
       best;
     const exitTimes = (h) => {
       const p = P0[h.id];
@@ -80,6 +85,7 @@
         live,
         B,
         val,
+        valC: valCltv(S, h, age) * fv,
         heloc,
         depAge: age0(h) + age,
         gfi: (h.price > 0 ? valK(S, h, age) / valK(S, h, 0) : 1) * fi,
@@ -123,20 +129,22 @@
         re = 0,
         bz = 0,
         nb = 0;
+      const liveBiz = [];
       sn.forEach((x) => {
         room += x.room;
         draw += x.draw;
         cf += x.inc - x.sched - x.hi;
         if (x.biz) {
           bz += x.tx;
-          if (x.live) nb++;
+          if (x.live) {
+            nb++;
+            liveBiz.push(x.h);
+          }
         } else re += x.tx;
       });
       const tax = pp ? portTaxAt(S, t, re, bz) : 0,
         gm = pp
-          ? Math.max(0, nb - (pp.operating || 0)) *
-            (pp.gmMonthly || 0) *
-            Math.pow(1 + (pp.inflation || 0) / 100, t / 12)
+          ? bizManagerPay(pp, liveBiz, Math.pow(1 + (pp.inflation || 0) / 100, t / 12))
           : 0;
       return {
         n: sn.length,
@@ -181,6 +189,21 @@
         L.ir = refiRateOf(S, h) / 1200;
         L.Pr = amort(B, L.ir, refiTermOf(S, h));
       }
+      /* B1: an APPLIED cash-out refinance (h.cashOut = { after, ltv, rate, term, costPct }; after = months since the asset's start) replaces this loan in month `after`: new loan = ltv % of the value then, the old balance is paid off, the costs are paid, and what is left goes to the trust's cash (COUT, added in step 1). No cashOut = this branch never runs. */
+      const co = h.cashOut;
+      if (co && age === Math.round(co.after) && age >= 1 && B > 0.005 && !L.co) {
+        const nl = (co.ltv / 100) * valAt(S, h, age),
+          cash = nl - B - (co.costPct / 100) * nl;
+        if (nl > B && cash > 0) {
+          L.co = true;
+          L.P = amort(nl, co.rate / 1200, Math.max(1, Math.round(co.term)));
+          L.i = co.rate / 1200;
+          L.m = Infinity;
+          L.refi = false;
+          COUT[id] = { t, cash };
+          B = nl;
+        }
+      }
       BAL[id][t] = B;
       PAY[id][t] = B > 0.005 ? (L.refi ? L.Pr : L.P) : 0;
       RAT[id][t] = L.refi ? L.ir : L.i;
@@ -224,6 +247,7 @@
       PAY = {};
       RAT = {};
       LS = {};
+      COUT = {};
       AUTO = {};
       JOBX = {};
       CALLS = new Array(TS + 1).fill(0);
@@ -236,6 +260,10 @@
       JC = new Array(TS + 1).fill(0);
       JLO = new Array(TS + 1).fill(0);
       JSH = new Array(TS + 1).fill(0);
+      JAV = new Array(TS + 1).fill(0);
+      JNA = {};
+      JAL = {};
+      JCF = {};
       JCR = new Array(TS + 1).fill(0);
       LQ = new Array(TS + 1).fill(0);
       SALET = new Array(TS + 1).fill(0);
@@ -263,6 +291,7 @@
           hs.forEach((h) => {
             if (h.status === 'owned' && !h.finCapex && h.capex > 0) out += h.capex;
           }); /* improvements on assets owned today are paid with outside money */
+        for (const h of bought) if (COUT[h.id] && COUT[h.id].t === t && held(h, t)) C += COUT[h.id].cash; /* cash from an applied cash-out refinance goes to the trust's cash */
         /* 1) sales put net proceeds (after the sold asset's own line draw) in the trust's cash */
         for (const h of bought)
           if (sellAt[h.id] === t) {
@@ -489,8 +518,8 @@
           });
         }
         if (cf > 0) reinv[t] = cf - (x - pSpent);
-        if (jCand * scale > 0.005) {
-          const J0 = jCand * scale;
+        if (pp && autoPay) {
+          const J0 = Math.max(0, jCand * scale);
           let J = J0,
             want = 0;
           /* your own amount for a home (jobPay, set on its page) is paid to that loan first, never more than the loan, never more than the job money there is; what it could not get is recorded (JSH) so the page can warn */
@@ -498,21 +527,35 @@
             1 + infl,
             t / 12,
           ); /* the amount is in today's dollars (2026*), like everything the page shows; the plan works in future dollars, so it grows with the cost increase */
+          /* AL1: each owned asset gets its own amount: what you typed (jobPay), or with nothing typed (Auto) just enough to cash-flow +$50/mo today (recomputed every month as costs rise). Filled in buy order from the job money there is. The part that covers the asset's own negative cash flow is already paid by the pool, so it is counted but stays in the leftover; the rest pays this loan down. */
+          JAV[t] = J0;
+          let R = J0,
+            need = 0,
+            took = 0;
           snap.forEach((x2) => {
-            const jp0 = x2.h.jobPay,
-              jp = jp0 === null || jp0 === undefined ? jp0 : jp0 * jfac;
-            if (jp === null || jp === undefined || !(cap[x2.h.id] > 0.005)) return;
-            want += jp;
-            const give = Math.min(jp, cap[x2.h.id], J);
-            if (give > 0) {
+            const cfa = x2.inc - x2.sched - x2.hi,
+              jp0 = x2.h.jobPay,
+              jp = jp0 === null || jp0 === undefined ? Math.max(0, 50 * jfac - cfa) : jp0 * jfac,
+              take = Math.min(jp, R),
+              cov = Math.min(take, Math.max(0, -cfa)),
+              give = Math.min(take - cov, cap[x2.h.id] || 0);
+            JNA[x2.h.id] = JNA[x2.h.id] || new Array(TS + 1).fill(0);
+            JAL[x2.h.id] = JAL[x2.h.id] || new Array(TS + 1).fill(0);
+            JCF[x2.h.id] = JCF[x2.h.id] || new Array(TS + 1).fill(0);
+            JCF[x2.h.id][t] = cfa;
+            JNA[x2.h.id][t] = jp;
+            JAL[x2.h.id][t] = take;
+            need += jp;
+            R -= take;
+            took += take;
+            if (give > 0.005) {
               JOBX[x2.h.id][t] += give;
               cap[x2.h.id] -= give;
               JLO[t] += give;
               J -= give;
             }
           });
-          const fixedPaid = J0 - J;
-          JSH[t] = Math.max(0, want - fixedPaid);
+          JSH[t] = Math.max(0, need - took);
           let y = payLine(J);
           JLN[t] = J - y;
           if (pending) {
@@ -524,7 +567,7 @@
               y,
               snap.map((x2) => ({
                 id: x2.h.id,
-                w: x2.h.jobPay === null || x2.h.jobPay === undefined ? 1 : 0,
+                w: x2.h.jobPay === null || x2.h.jobPay === undefined ? 1 : 0 /* a home with its own typed amount (even 0) is out of the equal split */,
                 cap: cap[x2.h.id] || 0,
               })),
             );
@@ -599,6 +642,7 @@
       'cfx',
       'debt',
       'value',
+      'valueC',
       'rent',
       'dsti',
       'dti',
@@ -631,7 +675,7 @@
           hi = (a.heloc * hel) / 1200,
           sched = a.live ? PAY[h.id][t] + mipNow(h, a) : 0,
           ex = a.live ? v.X : 0,
-          rentG = h.rent * a.gfi,
+          rentG = rentIn(h) * a.gfi,
           reimbG = v.reimb * a.gfi;
         const intr = (a.live ? a.B * RAT[h.id][t] : 0) + hi,
           dep = depCum(S, h, a.depAge + 1) - depCum(S, h, a.depAge),
@@ -642,6 +686,7 @@
         else s.txRE[t] += tx;
         s.count[t]++;
         s.value[t] += a.val;
+        s.valueC[t] += a.valC;
         s.debt[t] += a.B + (h.liens || 0) + a.heloc;
         s.nw[t] += a.val - a.B - (h.liens || 0) - a.heloc;
         s.noi[t] += v.noi * a.gfi;
@@ -673,7 +718,7 @@
       t = Math.max(0, Math.min(T, Math.round(t)));
       const o = { month: t };
       keys.forEach((k) => (o[k] = s[k][t]));
-      o.cltv = o.value ? (o.debt / o.value) * 100 : 0;
+      o.cltv = o.valueC ? (o.debt / o.valueC) * 100 : 0;
       o.dscr = o.ds ? o.noi / o.ds : 0;
       return o;
     };
@@ -742,6 +787,7 @@
           hi = (a.heloc * hel) / 1200,
           sched = a.live ? PAY[h.id][t] + mipNow(h, a) : 0;
         sn.push({
+          h,
           inc: v.noi * a.gfi,
           sched,
           hi,
@@ -831,6 +877,7 @@
     const jobs = {
       short: JSH.slice(0, T + 1),
       surplus: JS.slice(0, T + 1),
+      avail: JAV.slice(0, T + 1),
       used: JU.slice(0, T + 1),
       line: JLN.slice(0, T + 1),
       cash: JC.slice(0, T + 1),
@@ -889,8 +936,12 @@
       balAt,
       autoAt: shareAt(AUTO),
       jobAt: shareAt(JOBX),
+      jobWantAt: (id, t) => (JNA[id] ? JNA[id][t] || 0 : 0),
+      jobCfAt: (id, t) => (JCF[id] ? JCF[id][t] || 0 : 0),
+      jobGivenAt: (id, t) => (JAL[id] ? JAL[id][t] || 0 : 0),
       autoFrom: firstPos(AUTO),
       jobFrom: firstPos(JOBX),
+      jobWantFrom: firstPos(JNA),
       funds,
       fundedByLOC: funds,
       trust,

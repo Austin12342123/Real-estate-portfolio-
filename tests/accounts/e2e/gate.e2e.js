@@ -29,7 +29,7 @@ const portfolio = () => ({ v: 21, g: Object.assign({}, E.GDEF), p: E.samplePerso
   const signIn = async (page, email, pw) => { await page.waitForSelector('[data-testid=gate]'); await tid(page, 'g-email').fill(email); await tid(page, 'g-pw').fill(pw); await tid(page, 'gate-signin').click(); };
 
   /* 1. OFF by default: no gate, no account UI */
-  { const { page } = await mkPage(false); await page.goto(base + '/index.html'); await page.waitForSelector('[data-testid=ledger-row]');
+  { const { page } = await mkPage(false); await page.goto(base + '/index.html'); await page.waitForSelector('[data-testid=summary]'); /* main collapses the asset lists (DC1): wait for the summary, not a row */
     t(!(await page.$('[data-testid=gate]')) && !(await page.$('[data-testid=bell]')), 'gate off by default: app opens, no gate, no bell');
     await page.evaluate(() => { location.hash = '#assumptions'; }); await page.waitForTimeout(300);
     t(!(await page.$('[data-testid=acct-settings]')), 'gate off: no Account entries in Settings'); }
@@ -42,8 +42,8 @@ const portfolio = () => ({ v: 21, g: Object.assign({}, E.GDEF), p: E.samplePerso
   await tid(op, 'g-email').fill('austin@example.com'); await tid(op, 'g-pw').fill('short'); await tid(op, 'gate-create').click(); t((await tid(op, 'gate-err').textContent()).includes('12'), 'password under 12 refused');
   await tid(op, 'g-name').fill('Austin'); await tid(op, 'g-email').fill('austin@example.com'); await tid(op, 'g-pw').fill('correct horse battery'); await tid(op, 'gate-create').click();
   await op.waitForSelector('[data-testid=gate-claim]', { timeout: 6000 }).catch(async () => { console.log('SCREEN: ' + (await op.innerText('#app')).slice(0, 300)); }); t((await op.locator('[data-testid=gate-claim] p').first().textContent()).includes('2 assets'), 'Owner is offered the device portfolio (2 assets)');
-  await tid(op, 'gate-claim-yes').click(); await op.waitForSelector('[data-testid=ledger-row]');
-  t((await op.locator('[data-testid=ledger-row]').count()) >= 2, 'claimed portfolio opens in the app');
+  await tid(op, 'gate-claim-yes').click(); await op.waitForSelector('[data-testid=summary]');
+  t(/2 homes/.test(await op.locator('body').innerText()), 'claimed portfolio opens in the app (2 homes)');
   t(await op.evaluate(() => typeof Object.getOwnPropertyDescriptor(window, 'localStorage').get === 'function'), 'storage is namespaced to the account after sign-in');
   t((await realLS(op, 'rep-v4')) === seeded, 'the original rep-v4 key on the device is untouched byte for byte');
   t((await lsAll(op)).some((x) => /^rep-.*:rep-v4$/.test(x.name)), 'a copy exists under the account prefix');
@@ -93,6 +93,13 @@ const portfolio = () => ({ v: 21, g: Object.assign({}, E.GDEF), p: E.samplePerso
   await tid(f, 'g-email').fill('austin@example.com'); await tid(f, 'g-code').fill(code); await tid(f, 'gate-temp-go').click(); await f.waitForSelector('[data-testid=gate-newpw-go]'); t(true, 'the temporary password goes straight to "Set a new password"');
   await tid(f, 'g-pw').fill('brand new long password'); await tid(f, 'g-pw2').fill('brand new long password'); await tid(f, 'gate-newpw-go').click();
   await f.waitForSelector('[data-testid=gate-claim], [data-testid=bell]'); t(true, 'the new password signs in');
+
+  /* 6b. Delete my account (Member, from the Account page): confirm, then the account is gone and cannot sign in again */
+  { const { page: dp } = await mkPage(true); await dp.goto(base + '/index.html'); await dp.waitForSelector('[data-testid=gate]'); await signUp(dp, 'Dee', 'dee@example.com', 'delete me please 1');
+    await dp.waitForSelector('[data-testid=bell]', { timeout: 8000 }); await dp.evaluate(() => { location.hash = '#account'; }); await dp.waitForSelector('[data-testid=a-delete]');
+    await tid(dp, 'a-delete').click(); await dp.waitForSelector('[data-testid=acct-confirm]'); await tid(dp, 'acct-confirm-yes').click(); await dp.waitForSelector('[data-testid=gate]', { timeout: 8000 });
+    t(true, 'Delete my account: confirmed, then back at the sign-in gate');
+    await signIn(dp, 'dee@example.com', 'delete me please 1'); await dp.waitForSelector('[data-testid=gate-err]'); t(!(await dp.$('[data-testid=bell]')), 'a deleted account cannot sign in again'); }
 
   /* 7. 320 px */
   const nar = await mkPage(true, 320); await nar.page.goto(base + '/index.html'); await nar.page.waitForSelector('[data-testid=gate]');

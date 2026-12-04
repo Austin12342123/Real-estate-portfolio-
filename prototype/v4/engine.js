@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'6cff6d75'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'ef729970'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -583,6 +583,202 @@
   };
   const mfLoans = (units, pack) => MFLOANS.map((l) => Object.assign({ loan: l }, mfFit(l, units, pack)));
   const mfFirst = (units, pack) => (mfLoans(units, pack).find((x) => x.ok) || { loan: MFLOANS[0] }).loan.id;
+  /* B2: more home loan types, in their own piece so the original LOANS list above stays exactly as it was. They are APPENDED to LOANS, so the existing ids, their order and every number are unchanged
+     and loansFor('house')[0] is still the first original loan. Fields as LOANS (dp %, rate %, term in months, io, closing %, upfrontMip / annualMip, ownerOcc, mat = balloon month).
+     source = where the default comes from, with the publisher and the date of the figure. Defaults are CURRENT published figures (Nov 2026) wherever a survey or rate table exists; they are typical, not a quote, and every box is editable once the loan is picked (Custom stays available).
+     Still a labelled TEMPLATE (note starts with "Template:"): private money (no published survey, only lender-blog ranges) and subject-to (no lender product: the rate is the seller's own loan). Same-day benchmarks used below: prime 7.00% (WSJ / Fed H.15, unchanged since 2026-09-16);
+     Freddie Mac 30-year 7.18% (2026-11-05); this app's investor 30-year preset 7.5%. Sources were read through web search result summaries on 2026-12-02/03 (va.gov and bankrate.com could not be opened from the build session: those figures are quoted from the search summaries). */
+  const MORE_LOANS = [
+    {
+      id: 'va',
+      types: ['house'],
+      name: 'VA loan (you live there)',
+      dp: 0,
+      rate: 6.5,
+      term: 360,
+      io: false,
+      closing: 3,
+      upfrontMip: 2.15,
+      annualMip: 0,
+      ownerOcc: true,
+      source: 'VA funding fee table (va.gov, home loan funding fee, current since April 2023, rechecked from search summaries 2026-12): 2.15% of the loan for first use with no down payment. Rate is typical and equals the 2-4 unit VA preset.',
+      note: 'For eligible veterans and service members. No down payment, no monthly mortgage insurance, a one-time funding fee of 2.15% (first use) added to the loan. You must live in it.',
+    },
+    {
+      id: 'sellerh',
+      types: ['house'],
+      name: 'Seller financing, 5-year balloon',
+      dp: 15,
+      rate: 7.5,
+      term: 360,
+      mat: 60,
+      io: false,
+      closing: 2,
+      source: 'Seller financing guide 2026 (mortgage-info.com, 2026): fixed rates 6.5% to 9.0%, down payment 10% to 20%, balloon due in 3 to 10 years on a 20 to 30 year schedule; Bankrate owner-financing page: rates close to conventional. 7.5% = the app investor 30-year rate; 15% down = middle of 10% to 20%; 5-year balloon.',
+      note: 'Terms are negotiated, so edit them to your deal. The seller carries the loan on a 30-year schedule and the balance is due in 5 years, when it is refinanced at the Assumptions rate and term.',
+    },
+    {
+      id: 'hardm',
+      types: ['house'],
+      name: 'Hard money loan, 12 months',
+      dp: 25,
+      rate: 10.4,
+      term: 12,
+      io: true,
+      closing: 3,
+      source: 'HardMoneyLenders.io survey July 2026: national average 10.36%; Lightning Docs September 2026: bridge loan average 10.03%; Analytics Logics Q3 2025: average 2.13 origination points; Rocket Mortgage, LendingTree, Crestmont Capital 2026: terms 6 to 24 months, 65% to 75% of value. Closing 3% = about 2.1 points plus fees.',
+      note: 'Short, interest-only, paid back by a refinance or a sale. Closing is the points plus fees. Rates run about 8% to 15% by lender: edit the rate and points to your quote.',
+    },
+    {
+      id: 'heloc',
+      types: ['house'],
+      name: 'HELOC on another property, interest-only',
+      dp: 20,
+      rate: 7.5,
+      term: 120,
+      io: true,
+      closing: 2,
+      source: 'Bankrate national average HELOC rate 7.49% on 2026-11-04 (survey of the largest lenders); prime 7.00% (WSJ, unchanged since 2026-09-16); 10-year draw with interest-only payments (PenFed, Opendoor); total borrowing capped at 80% to 85% of the other property value.',
+      note: 'You borrow the down payment against a property you already own. The rate is variable (prime plus a margin), so it moves when prime moves. After the 10-year draw period the balance is refinanced at the Assumptions rate and term.',
+    },
+    {
+      id: 'iohome',
+      types: ['house'],
+      name: 'Investor loan, 10 years of interest only',
+      dp: 25,
+      rate: 8.0,
+      term: 120,
+      io: true,
+      closing: 4,
+      source: 'DSCR investor lenders 2026 (The Mortgage Reports, Nov 2026 guide; May 2026 rate table): interest-only runs 0.25 to 0.5 point above amortizing, 10-year interest-only is the common option, range 7.00% to 9.25%. 8.0% = this app DSCR preset 7.75% + 0.25.',
+      note: 'You pay interest only for 10 years, then the balance is refinanced at the Assumptions rate and term. Lower payment, no principal paid down. Rates depend on credit, DSCR and loan size.',
+    },
+    {
+      id: 'subto',
+      types: ['house'],
+      name: "Subject-to (seller's loan stays in place)",
+      info: true,
+      modelledAs: "taking over the seller's loan, with the gap paid in cash",
+      dp: 15,
+      rate: 4.0,
+      term: 300,
+      io: false,
+      closing: 2,
+      source: "Not a lender product, so there is no published rate. The default uses the share of mortgages still under 4%: 49.1% of outstanding mortgages (Realtor.com Q2 2026 data), so 4.0% is a typical seller rate; 15% paid in cash is this app 2+ unit subject-to preset.",
+      note: "Template: type the seller's real balance, rate and years left. The lender can call the loan due when the title changes (due-on-sale clause).",
+    },
+    {
+      id: 'private',
+      types: ['house'],
+      name: 'Private money loan, 3 years',
+      dp: 20,
+      rate: 9.0,
+      term: 36,
+      io: true,
+      closing: 2,
+      source: 'No published survey. Private lender guides and 2026 market commentary quote 8% to 15% (9% to 12% for experienced investors), 1 to 4 points, 6 to 36 months; the low end of the experienced range is used.',
+      note: 'Template: a loan from a private individual. Interest only, due in 3 years, then refinanced at the Assumptions rate and term. Edit every number to the agreement you make.',
+    },
+    {
+      id: 'conv40',
+      types: ['house'],
+      name: '40-year fixed (extended term)',
+      dp: 25,
+      rate: 8.0,
+      term: 480,
+      io: false,
+      closing: 3,
+      source: 'Bankrate 2026-08-11: 40-year loan 7.28% vs 30-year 6.78% (0.5 point more); non-QM only, since Fannie Mae and Freddie Mac offer 40 years only as a modification. 8.0% = this app investor 30-year 7.5% + 0.5.',
+      note: 'Lower payment than 30 years, much more total interest, slow equity build-up. Few lenders offer it for investment homes (credit score about 660 or more).',
+    },
+  ];
+  MORE_LOANS.forEach((l) => LOANS.push(l));
+  /* A7: default property tax and insurance from the state and the price.
+     SOURCES (fetched 2026-12-03):
+       taxPct = effective property tax rate on owner-occupied housing, percent of home value per year, all 50 states + DC. Tax Foundation, "Facts & Figures 2026: How Does Your State Compare?", Table 33 "Property Taxes Paid as a Percentage of Owner-Occupied Housing Value, Calendar Year 2024" (US Census Bureau, American Community Survey; Tax Foundation calculations; US 0.90 percent).
+         https://taxfoundation.org/wp-content/uploads/2026/05/TaxFoundation_FactsFigures26-5-28.pdf
+       insYear = average annual homeowners insurance premium for $300,000 of dwelling coverage (STATE_REF_PRICE), excluding flood. Bankrate, "National Average Cost of Home Insurance in the United States is $2,470" (True Cost of Home Insurance report, Quadrant Information Services data, 2025-08-25), the ten states that release publishes:
+         https://www.bankrate.com/press-releases/national-average-cost-of-home-insurance-in-the-united-states-is-2470/
+         Bankrate's full 50-state table is rendered by script and could not be read here, and the NAIC site is not reachable from this environment, so every other state is null: null = no published figure was read, the flat default ($110 a month) stays. Do not fill a null from memory; add the figure with its source.
+     Entry: { taxPct, insYear } (insYear null = keep the flat insurance default). stateDefaults() returns null for a state with no entry. */
+  const STATE_DEFAULTS = {
+    AK: { taxPct: 0.94, insYear: 942 },
+    AL: { taxPct: 0.37, insYear: null },
+    AR: { taxPct: 0.56, insYear: null },
+    AZ: { taxPct: 0.48, insYear: null },
+    CA: { taxPct: 0.7, insYear: null },
+    CO: { taxPct: 0.5, insYear: null },
+    CT: { taxPct: 1.54, insYear: null },
+    DC: { taxPct: 0.6, insYear: null },
+    DE: { taxPct: 0.54, insYear: 964 },
+    FL: { taxPct: 0.78, insYear: 5735 },
+    GA: { taxPct: 0.79, insYear: null },
+    HI: { taxPct: 0.29, insYear: null },
+    IA: { taxPct: 1.33, insYear: null },
+    ID: { taxPct: 0.5, insYear: null },
+    IL: { taxPct: 1.88, insYear: null },
+    IN: { taxPct: 0.76, insYear: null },
+    KS: { taxPct: 1.21, insYear: null },
+    KY: { taxPct: 0.74, insYear: null },
+    LA: { taxPct: 0.55, insYear: 6274 },
+    MA: { taxPct: 1.0, insYear: null },
+    MD: { taxPct: 0.92, insYear: null },
+    ME: { taxPct: 0.98, insYear: null },
+    MI: { taxPct: 1.19, insYear: null },
+    MN: { taxPct: 1.0, insYear: null },
+    MO: { taxPct: 0.89, insYear: null },
+    MS: { taxPct: 0.58, insYear: 3468 },
+    MT: { taxPct: 0.61, insYear: null },
+    NC: { taxPct: 0.66, insYear: null },
+    ND: { taxPct: 0.92, insYear: null },
+    NE: { taxPct: 1.44, insYear: 6425 },
+    NH: { taxPct: 1.5, insYear: 1036 },
+    NJ: { taxPct: 1.88, insYear: 1206 },
+    NM: { taxPct: 0.63, insYear: null },
+    NV: { taxPct: 0.5, insYear: null },
+    NY: { taxPct: 1.3, insYear: null },
+    OH: { taxPct: 1.36, insYear: null },
+    OK: { taxPct: 0.79, insYear: 4623 },
+    OR: { taxPct: 0.81, insYear: null },
+    PA: { taxPct: 1.26, insYear: null },
+    RI: { taxPct: 1.12, insYear: null },
+    SC: { taxPct: 0.49, insYear: null },
+    SD: { taxPct: 1.0, insYear: null },
+    TN: { taxPct: 0.52, insYear: null },
+    TX: { taxPct: 1.4, insYear: null },
+    UT: { taxPct: 0.48, insYear: null },
+    VA: { taxPct: 0.78, insYear: null },
+    VT: { taxPct: 1.51, insYear: 834 },
+    WA: { taxPct: 0.75, insYear: null },
+    WI: { taxPct: 1.32, insYear: null },
+    WV: { taxPct: 0.51, insYear: null },
+    WY: { taxPct: 0.53, insYear: null },
+  };
+  const STATE_REF_PRICE = 300000; /* the home value the average premium is quoted for; the premium is scaled by price / this, within 0.5x to 3x */
+  const STATE_NAMES = {
+    AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
+  };
+  /* monthly { tax, ins } for a home in a state at a price, or null when the table has no entry (then nothing changes) */
+  function stateDefaults(state, price) {
+    const d = STATE_DEFAULTS[String(state || '').toUpperCase()];
+    if (!d || !(+price > 0)) return null;
+    return {
+      tax: Math.round(((+price * d.taxPct) / 100 / 12) / 5) * 5,
+      ins:
+        d.insYear == null
+          ? null
+          : Math.round(((d.insYear / 12) * Math.min(3, Math.max(0.5, +price / STATE_REF_PRICE))) / 5) * 5,
+    };
+  }
+  /* put the state's tax and insurance on a home. Only the parts still on 'auto' (taxAuto / insAuto, set when the state is picked) follow the state and the price; a typed tax or insurance is never overwritten. */
+  function applyStateDefaults(h) {
+    if ((h.type || 'house') !== 'house') return h;
+    const d = stateDefaults(h.state, h.price);
+    if (!d) return h;
+    if (h.taxAuto) h.tax = d.tax;
+    if (h.insAuto && d.ins !== null) h.ins = d.ins; /* no published premium for the state: the flat default stays */
+    return h;
+  }
   /* typical starting numbers by size (the research brief, typical not a quote): price, rent, tax and insurance per unit, management %, repairs %, reserve per unit per year, other owner-paid costs per month (utilities, payroll).
      Packs: single houses bought together (10% management, older houses so 1.2% repairs). 5-19 units: 8%. 20-49: 6% plus a part-time maintenance tech. 50+: 5% plus an on-site manager. All editable. */
   function mfDefaults(units, pack) {
@@ -665,6 +861,10 @@
     const lo = loanById(id);
     if (!lo) {
       h.loanId = 'custom';
+      h.mipUp = 0; /* A3: a custom loan has no mortgage insurance and is not an owner-occupied program */
+      h.mipAnn = 0;
+      h.ownerOcc = false;
+      h.liveUnits = 0;
       return h;
     }
     const wasAuto =
@@ -672,6 +872,8 @@
       arvIsAuto(
         h,
       ); /* E25: an auto appraisal depends on the loan type (203(k): +15% of price + rehab; others: price + 1.4 x budget), so it is re-derived below; a typed appraisal is never touched */
+    const prevLo = loanById(h.loanId);
+    if (!lo.multi && ((lo.mat > 0) || (prevLo && prevLo.mat > 0))) h.mat = lo.mat || 0; /* B2: a home loan with a balloon (seller financing) sets it; switching away clears it. Loans without a balloon never touch mat */
     if (lo.multi)
       h.mat =
         lo.mat ||
@@ -686,6 +888,7 @@
     h.mipUp = lo.upfrontMip || 0;
     h.mipAnn = lo.annualMip || 0;
     h.ownerOcc = !!lo.ownerOcc;
+    h.liveUnits = lo.ownerOcc && h.kind === 'multi' ? null : 0; /* A4: picking a loan you live in does NOT guess: null = the user is asked how many units they live in (nothing is left out until they answer) */
     if (wasAuto) {
       h.arv = autoArv(h);
       h.arvAuto = true;
@@ -738,6 +941,10 @@
         mipUp: 0,
         mipAnn: 0,
         ownerOcc: false,
+        liveUnits: null,
+        state: '',
+        taxAuto: false,
+        insAuto: false,
         kind: 'single',
         units: 1,
         pack: false,
@@ -757,6 +964,12 @@
       loanId || (o && o.kind === 'multi' ? mfFirst(+o.units || 2, !!o.pack) : loansFor(type)[0].id),
     );
     Object.assign(h, o || {});
+    if (h.ownerOcc && h.kind === 'multi' && !(o && o.liveUnits !== undefined)) h.liveUnits = null; /* A4: asked, never guessed */
+    if (type === 'house' && h.state && !(o && (o.tax !== undefined || o.ins !== undefined))) {
+      h.taxAuto = true;
+      h.insAuto = true;
+      applyStateDefaults(h); /* A7: a home made with a state starts from that state's tax and insurance (when the table has it) */
+    }
     if (type === 'business' && o && o.rent !== undefined) {
       if (o.revenue === undefined) h.revenue = null;
       if (o.margin === undefined) h.margin = null;
@@ -837,6 +1050,14 @@
     const cm = Math.max(0, h.capexMonths || 0);
     return +h.arv > 0 && k >= cm ? h.arv * Math.pow(1 + gr(S, h) / 100, (k - cm) / 12) : valK(S, h, k);
   };
+  /* value for the DEBT-VS-VALUE test only: a financed rehab (203(k)/FHA) puts the rehab in the loan from day one, so the value is the finished (appraised) value from purchase, not the as-is price until the work ends. An appraisal below the price is a bad input: it is not used here (the as-is value stays) and the test flags it instead. */
+  const arvBad = (h) => !!(h.finCapex && (+h.capex || 0) > 0 && (+h.arv || 0) > 0 && +h.arv < (+h.price || 0));
+  const valCltv = (S, h, k) => {
+    const cm = Math.max(0, h.capexMonths || 0);
+    if (!(h.finCapex && (+h.capex || 0) > 0) || k >= cm || arvBad(h)) return valAt(S, h, k);
+    const a = +h.arv > 0 ? +h.arv : autoArv(h);
+    return a > 0 ? a : valAt(S, h, k);
+  };
   /* cash a planned asset needs the day it is bought: down payment + closing costs + improvements paid in cash (a financed rehab is part of the loan) */
   const needFor = (S, h) =>
     downAmt(h) + (h.price * clPct(S, h)) / 100 + (h.finCapex ? 0 : Math.max(0, h.capex || 0));
@@ -845,6 +1066,14 @@
     return t ? downAmt(t) + (t.price * clPct(S, t)) / 100 : 0;
   };
   /* operating income per month (rent or owner profit minus operating costs), before any loan payment */
+  /* A4: the rent of the unit(s) the owner lives in is not income. h.liveUnits = how many units you live in (null or 0 = none counted, never guessed; the FHA / owner-occupied multi-family options set 1 when they are picked); that share of the rent (units you live in / units) is left out of every income figure. */
+  const liveUnitsOf = (h) =>
+    h && h.ownerOcc && (h.type || 'house') === 'house' && h.kind === 'multi'
+      ? Math.max(0, Math.min(Math.round(+h.liveUnits || 0), Math.max(2, Math.round(+h.units || 2)) ))
+      : 0;
+  const liveRentOf = (h) =>
+    liveUnitsOf(h) > 0 ? ((+h.rent || 0) * liveUnitsOf(h)) / Math.max(2, Math.round(+h.units || 2)) : 0;
+  const rentIn = (h) => (+h.rent || 0) - liveRentOf(h); /* the rent that counts as income */
   const reimbOf = (h) =>
     (h.type || 'house') === 'business'
       ? 0
@@ -864,14 +1093,14 @@
     (h.type || 'house') === 'business'
       ? 0
       : (mgmtOf(S, h) / 100) *
-        (h.rent + reimbOf(h)) *
+        (rentIn(h) + reimbOf(h)) *
         (1 - S.g.vac / 100); /* the property manager per month in dollars */
   const maintOf = (S, h) =>
     isMulti(h) && h.maintPct != null && h.maintPct !== '' && isFinite(+h.maintPct) ? +h.maintPct : S.g.maint;
   const noiOf = (S, h) => {
     const g = S.g;
     if ((h.type || 'house') === 'business') return h.rent;
-    const egi = (h.rent + reimbOf(h)) * (1 - g.vac / 100);
+    const egi = (rentIn(h) + reimbOf(h)) * (1 - g.vac / 100);
     return (
       egi -
       (h.tax +
@@ -887,8 +1116,8 @@
   function mfInfo(S, h) {
     const g = S.g,
       n = unitsOf(h),
-      egi = (h.rent + reimbOf(h)) * (1 - g.vac / 100),
-      gross = h.rent + reimbOf(h);
+      egi = (rentIn(h) + reimbOf(h)) * (1 - g.vac / 100),
+      gross = rentIn(h) + reimbOf(h);
     const L = {
       vac: gross - egi,
       tax: h.tax,
@@ -1056,7 +1285,7 @@
       egi = h.rent;
       escrow = 0;
     } else {
-      egi = (h.rent + reimb) * (1 - g.vac / 100);
+      egi = (rentIn(h) + reimb) * (1 - g.vac / 100);
       escrow = h.tax + h.ins + h.hoa;
     }
     const pth = loanPath(S, h, X),
@@ -1427,9 +1656,14 @@
       JC,
       JLO,
       JSH,
+      JAV,
+      JNA,
+      JAL,
+      JCF,
       JCR,
       LQ,
       SALET,
+      COUT,
       best;
     const exitTimes = (h) => {
       const p = P0[h.id];
@@ -1462,6 +1696,7 @@
         live,
         B,
         val,
+        valC: valCltv(S, h, age) * fv,
         heloc,
         depAge: age0(h) + age,
         gfi: (h.price > 0 ? valK(S, h, age) / valK(S, h, 0) : 1) * fi,
@@ -1505,20 +1740,22 @@
         re = 0,
         bz = 0,
         nb = 0;
+      const liveBiz = [];
       sn.forEach((x) => {
         room += x.room;
         draw += x.draw;
         cf += x.inc - x.sched - x.hi;
         if (x.biz) {
           bz += x.tx;
-          if (x.live) nb++;
+          if (x.live) {
+            nb++;
+            liveBiz.push(x.h);
+          }
         } else re += x.tx;
       });
       const tax = pp ? portTaxAt(S, t, re, bz) : 0,
         gm = pp
-          ? Math.max(0, nb - (pp.operating || 0)) *
-            (pp.gmMonthly || 0) *
-            Math.pow(1 + (pp.inflation || 0) / 100, t / 12)
+          ? bizManagerPay(pp, liveBiz, Math.pow(1 + (pp.inflation || 0) / 100, t / 12))
           : 0;
       return {
         n: sn.length,
@@ -1563,6 +1800,21 @@
         L.ir = refiRateOf(S, h) / 1200;
         L.Pr = amort(B, L.ir, refiTermOf(S, h));
       }
+      /* B1: an APPLIED cash-out refinance (h.cashOut = { after, ltv, rate, term, costPct }; after = months since the asset's start) replaces this loan in month `after`: new loan = ltv % of the value then, the old balance is paid off, the costs are paid, and what is left goes to the trust's cash (COUT, added in step 1). No cashOut = this branch never runs. */
+      const co = h.cashOut;
+      if (co && age === Math.round(co.after) && age >= 1 && B > 0.005 && !L.co) {
+        const nl = (co.ltv / 100) * valAt(S, h, age),
+          cash = nl - B - (co.costPct / 100) * nl;
+        if (nl > B && cash > 0) {
+          L.co = true;
+          L.P = amort(nl, co.rate / 1200, Math.max(1, Math.round(co.term)));
+          L.i = co.rate / 1200;
+          L.m = Infinity;
+          L.refi = false;
+          COUT[id] = { t, cash };
+          B = nl;
+        }
+      }
       BAL[id][t] = B;
       PAY[id][t] = B > 0.005 ? (L.refi ? L.Pr : L.P) : 0;
       RAT[id][t] = L.refi ? L.ir : L.i;
@@ -1606,6 +1858,7 @@
       PAY = {};
       RAT = {};
       LS = {};
+      COUT = {};
       AUTO = {};
       JOBX = {};
       CALLS = new Array(TS + 1).fill(0);
@@ -1618,6 +1871,10 @@
       JC = new Array(TS + 1).fill(0);
       JLO = new Array(TS + 1).fill(0);
       JSH = new Array(TS + 1).fill(0);
+      JAV = new Array(TS + 1).fill(0);
+      JNA = {};
+      JAL = {};
+      JCF = {};
       JCR = new Array(TS + 1).fill(0);
       LQ = new Array(TS + 1).fill(0);
       SALET = new Array(TS + 1).fill(0);
@@ -1645,6 +1902,7 @@
           hs.forEach((h) => {
             if (h.status === 'owned' && !h.finCapex && h.capex > 0) out += h.capex;
           }); /* improvements on assets owned today are paid with outside money */
+        for (const h of bought) if (COUT[h.id] && COUT[h.id].t === t && held(h, t)) C += COUT[h.id].cash; /* cash from an applied cash-out refinance goes to the trust's cash */
         /* 1) sales put net proceeds (after the sold asset's own line draw) in the trust's cash */
         for (const h of bought)
           if (sellAt[h.id] === t) {
@@ -1871,8 +2129,8 @@
           });
         }
         if (cf > 0) reinv[t] = cf - (x - pSpent);
-        if (jCand * scale > 0.005) {
-          const J0 = jCand * scale;
+        if (pp && autoPay) {
+          const J0 = Math.max(0, jCand * scale);
           let J = J0,
             want = 0;
           /* your own amount for a home (jobPay, set on its page) is paid to that loan first, never more than the loan, never more than the job money there is; what it could not get is recorded (JSH) so the page can warn */
@@ -1880,21 +2138,35 @@
             1 + infl,
             t / 12,
           ); /* the amount is in today's dollars (2026*), like everything the page shows; the plan works in future dollars, so it grows with the cost increase */
+          /* AL1: each owned asset gets its own amount: what you typed (jobPay), or with nothing typed (Auto) just enough to cash-flow +$50/mo today (recomputed every month as costs rise). Filled in buy order from the job money there is. The part that covers the asset's own negative cash flow is already paid by the pool, so it is counted but stays in the leftover; the rest pays this loan down. */
+          JAV[t] = J0;
+          let R = J0,
+            need = 0,
+            took = 0;
           snap.forEach((x2) => {
-            const jp0 = x2.h.jobPay,
-              jp = jp0 === null || jp0 === undefined ? jp0 : jp0 * jfac;
-            if (jp === null || jp === undefined || !(cap[x2.h.id] > 0.005)) return;
-            want += jp;
-            const give = Math.min(jp, cap[x2.h.id], J);
-            if (give > 0) {
+            const cfa = x2.inc - x2.sched - x2.hi,
+              jp0 = x2.h.jobPay,
+              jp = jp0 === null || jp0 === undefined ? Math.max(0, 50 * jfac - cfa) : jp0 * jfac,
+              take = Math.min(jp, R),
+              cov = Math.min(take, Math.max(0, -cfa)),
+              give = Math.min(take - cov, cap[x2.h.id] || 0);
+            JNA[x2.h.id] = JNA[x2.h.id] || new Array(TS + 1).fill(0);
+            JAL[x2.h.id] = JAL[x2.h.id] || new Array(TS + 1).fill(0);
+            JCF[x2.h.id] = JCF[x2.h.id] || new Array(TS + 1).fill(0);
+            JCF[x2.h.id][t] = cfa;
+            JNA[x2.h.id][t] = jp;
+            JAL[x2.h.id][t] = take;
+            need += jp;
+            R -= take;
+            took += take;
+            if (give > 0.005) {
               JOBX[x2.h.id][t] += give;
               cap[x2.h.id] -= give;
               JLO[t] += give;
               J -= give;
             }
           });
-          const fixedPaid = J0 - J;
-          JSH[t] = Math.max(0, want - fixedPaid);
+          JSH[t] = Math.max(0, need - took);
           let y = payLine(J);
           JLN[t] = J - y;
           if (pending) {
@@ -1906,7 +2178,7 @@
               y,
               snap.map((x2) => ({
                 id: x2.h.id,
-                w: x2.h.jobPay === null || x2.h.jobPay === undefined ? 1 : 0,
+                w: x2.h.jobPay === null || x2.h.jobPay === undefined ? 1 : 0 /* a home with its own typed amount (even 0) is out of the equal split */,
                 cap: cap[x2.h.id] || 0,
               })),
             );
@@ -1981,6 +2253,7 @@
       'cfx',
       'debt',
       'value',
+      'valueC',
       'rent',
       'dsti',
       'dti',
@@ -2013,7 +2286,7 @@
           hi = (a.heloc * hel) / 1200,
           sched = a.live ? PAY[h.id][t] + mipNow(h, a) : 0,
           ex = a.live ? v.X : 0,
-          rentG = h.rent * a.gfi,
+          rentG = rentIn(h) * a.gfi,
           reimbG = v.reimb * a.gfi;
         const intr = (a.live ? a.B * RAT[h.id][t] : 0) + hi,
           dep = depCum(S, h, a.depAge + 1) - depCum(S, h, a.depAge),
@@ -2024,6 +2297,7 @@
         else s.txRE[t] += tx;
         s.count[t]++;
         s.value[t] += a.val;
+        s.valueC[t] += a.valC;
         s.debt[t] += a.B + (h.liens || 0) + a.heloc;
         s.nw[t] += a.val - a.B - (h.liens || 0) - a.heloc;
         s.noi[t] += v.noi * a.gfi;
@@ -2055,7 +2329,7 @@
       t = Math.max(0, Math.min(T, Math.round(t)));
       const o = { month: t };
       keys.forEach((k) => (o[k] = s[k][t]));
-      o.cltv = o.value ? (o.debt / o.value) * 100 : 0;
+      o.cltv = o.valueC ? (o.debt / o.valueC) * 100 : 0;
       o.dscr = o.ds ? o.noi / o.ds : 0;
       return o;
     };
@@ -2124,6 +2398,7 @@
           hi = (a.heloc * hel) / 1200,
           sched = a.live ? PAY[h.id][t] + mipNow(h, a) : 0;
         sn.push({
+          h,
           inc: v.noi * a.gfi,
           sched,
           hi,
@@ -2213,6 +2488,7 @@
     const jobs = {
       short: JSH.slice(0, T + 1),
       surplus: JS.slice(0, T + 1),
+      avail: JAV.slice(0, T + 1),
       used: JU.slice(0, T + 1),
       line: JLN.slice(0, T + 1),
       cash: JC.slice(0, T + 1),
@@ -2271,8 +2547,12 @@
       balAt,
       autoAt: shareAt(AUTO),
       jobAt: shareAt(JOBX),
+      jobWantAt: (id, t) => (JNA[id] ? JNA[id][t] || 0 : 0),
+      jobCfAt: (id, t) => (JCF[id] ? JCF[id][t] || 0 : 0),
+      jobGivenAt: (id, t) => (JAL[id] ? JAL[id][t] || 0 : 0),
       autoFrom: firstPos(AUTO),
       jobFrom: firstPos(JOBX),
+      jobWantFrom: firstPos(JNA),
       funds,
       fundedByLOC: funds,
       trust,
@@ -2309,6 +2589,7 @@
     'cfx',
     'debt',
     'value',
+    'valueC',
     'rent',
     'dsti',
     'outside',
@@ -2330,11 +2611,12 @@
     });
     return c;
   };
-  function realPlan(S, pl) {
+  function realPlan(S, pl, baseM) {
     if (!pl) pl = plan(S);
     if (pl.raw) return pl;
     const T = pl.T,
-      f = (m) => dfac(S, m),
+      fb = baseM > 0 ? dfac(S, baseM) : 1 /* C2: baseM = the month whose dollars to show (Future money, chosen year); none = today's dollars */,
+      f = (m) => dfac(S, m) / fb,
       r = Object.assign({}, pl, { raw: pl, real: true });
     r.series = Object.assign({}, pl.series);
     PL_K.forEach((k) => {
@@ -2369,7 +2651,7 @@
   }
   const planR = (S) => realPlan(S, plan(S));
   /* the same plan in future dollars or today's dollars: u = 'today' (default) | 'future' */
-  const planIn = (S, u) => (u === 'future' ? plan(S) : planR(S));
+  const planIn = (S, u, baseM) => (u === 'future' ? realPlan(S, plan(S), baseM > 0 ? baseM : plan(S).planM) : planR(S));
 
   /* "Lasts" stress test for one category (rows = plan-end snapshot rows of that category): if about 45% of the assets (the biggest earners) stop earning, rent/profit is gone but the
      fixed costs (tax, insurance, HOA) and the loan payments are still due. Everything is at plan-end values: the fixed costs grow with the asset exactly as its income does (income / today's NOI). */
@@ -2474,17 +2756,21 @@
     p.capital.forEach((x) => {
       if (x.month <= T) R.capitalIn[x.month] += x.amount;
     });
+    const bizLive = [];
     S.houses
       .filter((h) => h.type === 'business')
       .forEach((h) => {
         const a = pl.purchase[h.id],
           b = Math.min(T + 1, pl.sellAt[h.id], pl.mergeAt[h.id]);
-        if (isFinite(a)) for (let t = a; t < b && t <= T; t++) R.nBiz[t]++;
+        if (isFinite(a))
+          for (let t = a; t < b && t <= T; t++) {
+            R.nBiz[t]++;
+            (bizLive[t] = bizLive[t] || []).push(h);
+          }
       }); /* a business merged into another is one business afterwards: no second manager and no second set of hours */
     let liq = p.cash || 0;
     for (let t = 0; t <= T; t++) {
-      const mgr = Math.max(0, R.nBiz[t] - (p.operating || 0));
-      R.gm[t] = mgr * (p.gmMonthly || 0) * Math.pow(1 + infl, t / 12);
+      R.gm[t] = bizManagerPay(p, bizLive[t] || [], Math.pow(1 + infl, t / 12));
       R.hours[t] =
         p.jobs.reduce((a, j) => a + (jobMonthly(j, t) > 0 ? j.hours || 0 : 0), 0) +
         Math.min(p.operating || 0, R.nBiz[t]) * (p.bizHours || 0);
@@ -2953,6 +3239,126 @@
         ' closes.',
     };
   }
+  /* B1: cash-out refinance what-if (the Timeline page). PURE: it reads the plan the engine built and never changes the portfolio or the plan.
+     cashOutRefi(S, id, o): month (months from today; default = purchase month + 6 'seasoning', or 6 for an owned asset), ltv % of the value at that month (75), rate % (Assumptions refinance rate), term months (Assumptions refinance term), costPct % of the new loan (2), reinvest (true = the cash goes into the next planned purchase's down payment).
+     proceeds = new loan - payoff - costs. The monthly payment after is the level payment on the new loan. The cash flow change is the asset's own cash flow (income - loan payment - interest-only HELOC interest - mortgage insurance), before and after.
+     next = the next planned purchase after the refinance month: its month in the plan (monthBefore) and its month after (monthAfter), from a REAL re-run of plan() on a copy with the refinance applied (the same record Apply writes); 'later' = it would slip. Without reinvesting, or for a loan with mortgage insurance, the next purchase is shown unchanged (estimated true).
+     unlocked = the extra money for the next purchase: the plan funds purchases from borrowing room (cap% x (1 - appraisal cut) x value - debt, per asset) plus cash, and a refinance turns room into cash and costs money, so it only adds money above what the line already allowed. */
+  function cashOutRefi(S, id, o) {
+    o = o || {};
+    const h = S.houses.find((x) => x.id === id),
+      pl = o._pl || plan(S);
+    if (!h) return { ok: false, reason: 'No such asset.' };
+    if (h.cashOut) return { ok: false, applied: true, reason: 'A cash-out refinance is already applied to this asset. Undo it first to try another.' };
+    const owned = h.status === 'owned',
+      p0 = owned ? 0 : pl.purchase[id];
+    if (!isFinite(p0)) return { ok: false, reason: 'This asset is not bought in the plan, so there is nothing to refinance yet.' };
+    const month = Math.max(0, Math.round(o.month != null && isFinite(+o.month) ? +o.month : p0 + 6)),
+      num = (v, d) => (v != null && v !== '' && isFinite(+v) ? +v : d),
+      ltv = num(o.ltv, 75),
+      rate = num(o.rate, refiRateOf(S, h)),
+      term = Math.max(1, Math.round(num(o.term, refiTermOf(S, h)))),
+      costPct = num(o.costPct, 2),
+      reinvest = o.reinvest !== false;
+    if (month < p0 || month > pl.T) return { ok: false, reason: 'The refinance month is outside the time this asset is owned in the plan.', month };
+    const a = pl.assetsAt(month).find((x) => x.id === id);
+    if (!a) return { ok: false, reason: 'This asset is not owned in that month (sold or merged).', month };
+    const value = a.value,
+      payoff = pl.balAt(id, month),
+      newLoan = (ltv / 100) * value,
+      costs = (costPct / 100) * newLoan,
+      proceeds = newLoan - payoff - costs,
+      i = rate / 1200,
+      newPay = amort(newLoan, i, term),
+      cfBefore = a.cf,
+      oldPay = a.income - a.cf, /* the loan payment and interest-only line interest the plan charges this asset this month */
+      cfAfter = cfBefore + oldPay - newPay,
+      r = { ok: proceeds > 0, id, month, ltv, rate, term, costPct, reinvest, value, payoff, newLoan, costs, proceeds, oldPay, newPay, cfBefore, cfAfter, cfDelta: cfAfter - cfBefore, next: null };
+    if (!(proceeds > 0)) {
+      r.reason = 'At ' + ltv + '% of the value the new loan (' + Math.round(newLoan) + ') does not repay the old loan (' + Math.round(payoff) + ') and the costs, so no cash comes out.';
+    }
+    /* The plan funds each purchase from the pool: borrowing room (cap% x (1 - appraisal cut) x value - debt, per asset, never below 0) plus cash. A cash-out refinance turns room into cash (the debt goes up by the same amount) and costs money,
+       so it only adds money for the next purchase when the new loan is above what the line already allowed: unlocked = cash kept for the next purchase + (room after - room before). Room after is floored at 0 like the plan's. */
+    const capLine = (capOf(S, h) / 100) * (1 - S.g.haircut / 100) * value - (h.liens || 0),
+      roomBefore = Math.max(0, capLine - payoff),
+      roomAfter = Math.max(0, capLine - newLoan);
+    r.roomBefore = roomBefore;
+    r.roomAfter = roomAfter;
+    r.unlocked = (r.ok && reinvest ? proceeds : 0) + roomAfter - roomBefore;
+    /* the next planned purchase after the refinance month, in the plan's buy order */
+    let nx = null;
+    S.houses.forEach((x) => {
+      const p = x.status === 'owned' ? -1 : pl.purchase[x.id];
+      if (x.id !== id && isFinite(p) && p > month && (!nx || p < pl.purchase[nx.id])) nx = x;
+    });
+    if (nx && !o.light) {
+      const before = pl.purchase[nx.id],
+        tr = pl.trust && pl.trust[nx.id],
+        D = tr && isFinite(tr.need) ? tr.need : need(S, nx);
+      let after = before;
+      /* the REAL effect: the plan is re-run on a COPY with the refinance applied (the same record Apply writes). Only when the cash is reinvested and the refinance can be applied; otherwise the next purchase is unchanged. */
+      r.estimated = false;
+      if (r.ok && reinvest && !((h.mipAnn || 0) > 0) && month - p0 >= 1) {
+        const C = JSON.parse(JSON.stringify(S));
+        C.houses.find((x) => x.id === id).cashOut = { after: month - p0, ltv, rate, term, costPct };
+        const q = plan(C);
+        if (isFinite(q.purchase[nx.id])) after = q.purchase[nx.id];
+        else r.next = { id: nx.id, name: nx.addr || 'Next asset', monthBefore: before, monthAfter: before, monthsEarlier: 0, later: true, notBought: true, cashNeeded: D };
+      } else r.estimated = true;
+      if (!r.next) r.next = { id: nx.id, name: nx.addr || 'Next asset', monthBefore: before, monthAfter: after, monthsEarlier: before - after, later: after > before, cashNeeded: D };
+    }
+    return r;
+  }
+  /* BRRRR ranking: for every asset the plan buys, a cash-out refinance at its own refinance month (purchase + seasoning, default 6) and the return on the cash that stays in the deal.
+     invested = cash put in (down payment + closing costs + rehab not in the loan); cashLeft = max(0, invested - proceeds); coc = annual cash flow after the refinance / cashLeft (Infinity when no cash is left in: all of it came back).
+     Sorted best first: all-cash-back deals first (more cash out first), then by return; assets that cannot cash out come last. */
+  function rankRefi(S, o) {
+    o = o || {};
+    const pl = o._pl || plan(S),
+      season = o.seasoning != null && isFinite(+o.seasoning) ? Math.max(0, Math.round(+o.seasoning)) : 6,
+      rows = [];
+    S.houses.forEach((h) => {
+      const owned = h.status === 'owned',
+        p0 = owned ? 0 : pl.purchase[h.id];
+      if (!isFinite(p0)) return;
+      const month = owned ? Math.max(0, o.month != null && isFinite(+o.month) ? +o.month : 0) : p0 + season,
+        r = cashOutRefi(S, h.id, Object.assign({}, o, { month, _pl: pl, light: true })),
+        v = view(S, h),
+        invested = v.invested + (h.finCapex ? 0 : +h.capex || 0),
+        row = { id: h.id, name: h.addr || 'Untitled asset', month, ok: !!r.ok, invested, proceeds: r.proceeds, cashLeft: null, coc: -Infinity, cfAfter: r.cfAfter, reason: r.reason || '' };
+      if (r.ok) {
+        row.cashLeft = Math.max(0, invested - r.proceeds);
+        row.coc = row.cashLeft > 0.005 ? ((r.cfAfter * 12) / row.cashLeft) * 100 : Infinity;
+      }
+      rows.push(row);
+    });
+    rows.sort((x, y) => (x.ok !== y.ok ? (x.ok ? -1 : 1) : x.coc === y.coc ? y.proceeds - x.proceeds : y.coc - x.coc));
+    rows.forEach((x, i) => (x.rank = i + 1));
+    return rows;
+  }
+  /* APPLY: the record that goes on the asset (h.cashOut), checked, plus what the plan really does with it. PURE: it runs plan() on a COPY with the record set and compares the two plans; the caller writes `cashOut` onto the asset (and removes it again to undo).
+     before / after = the real plan's next purchase month, the asset's loan payment and cash flow in the refinance month, planned net worth at the plan's end and the number of bought assets. Not allowed (ok false, reason): no cash comes out; the loan has mortgage insurance (FHA / VA fees are not modelled after a refinance); the cash is not reinvested (the plan has no place to keep it); already applied. */
+  function applyCashOut(S, id, o) {
+    o = o || {};
+    const h = S.houses.find((x) => x.id === id),
+      r = cashOutRefi(S, id, o);
+    if (!h) return { ok: false, reason: 'No such asset.' };
+    if (r.applied) return r;
+    if (!r.ok) return { ok: false, reason: r.reason || 'No cash comes out.', what: r };
+    if (r.reinvest === false) return { ok: false, reason: 'Switch on "Cash goes to the next down payment": the plan has no other place to keep the cash.', what: r };
+    if ((h.mipAnn || 0) > 0) return { ok: false, reason: 'This loan carries mortgage insurance (FHA). The plan does not model a cash-out refinance of it.', what: r };
+    const pl = plan(S),
+      start = h.status === 'owned' ? 0 : pl.purchase[id],
+      cashOut = { after: r.month - start, ltv: r.ltv, rate: r.rate, term: r.term, costPct: r.costPct };
+    if (!(cashOut.after >= 1)) return { ok: false, reason: 'Refinance at least 1 month after the purchase.', what: r };
+    const C = JSON.parse(JSON.stringify(S));
+    C.houses.find((x) => x.id === id).cashOut = cashOut;
+    const q = plan(C),
+      at = (p, m) => p.assetsAt(m).find((x) => x.id === id) || { cf: NaN, payment: NaN },
+      nxt = r.next ? r.next.id : null,
+      sum = (p) => ({ nextMonth: nxt ? p.purchase[nxt] : null, cf: at(p, r.month).cf, nw: p.series.nw[p.planM], bought: S.houses.filter((x) => isFinite(p.purchase[x.id]) || x.status === 'owned').length });
+    return { ok: true, cashOut, what: r, before: sum(pl), after: sum(q) };
+  }
   /* ---------- CAN I BUY THIS? One test list per planned asset and one for the whole portfolio ----------
      Every criterion is { id, label, status: 'ok' | 'caution' | 'fail', measured, limit, how, hard, kind, text, short }.
      hard = a fail that makes the verdict 'no' (cannot be funded in the plan, a lender test fails, the monthly money does not carry it, a home loses money). Any other caution or fail makes it 'tight'.
@@ -2993,10 +3399,40 @@
     return '$' + (a >= 1e6 ? String(+(a / 1e6).toFixed(2)) + 'M' : Math.round(a).toLocaleString('en-US'));
   };
   const sgn = (n) => (n < -0.5 ? '−' : '') + fm(n);
+  /* A3: ONE minimum DSCR per loan (a custom loan with no program uses FEAS.dscrDefault 1.25). A4: a loan you live in (FHA, VA, owner-occupied conventional) has no DSCR test at all (min 0). */
+  const isFhaLoan = (id) => id === 'fha' || id === 'k203' || id === 'mfFha' || id === 'mfK203';
   const dscrMinOf = (h) => {
+    if (h && h.ownerOcc) return 0;
     const l = loanById(h.loanId);
     return l || MINDSCR[h.loanId] != null ? minDscrOf(h.loanId) : FEAS.dscrDefault;
   };
+  /* A3: ONE DSCR for every screen. Basis 'lender' (the default, S.g.dscrBasis): for a home or building, what a DSCR lender uses = gross monthly rent / the full payment (loan principal + interest + mortgage insurance + tax + insurance + HOA). Commercial and business assets, and basis 'noi', use income after costs / loan payment (P&I + mortgage insurance). Returns the value, the two parts, the minimum, whether it is tested, the basis and a one-line explanation. */
+  const dscrBasisOf = (S) => (S && S.g && S.g.dscrBasis === 'noi' ? 'noi' : 'lender');
+  function dscrOf(S, h) {
+    const type = h.type || 'house',
+      pay = payment(h) + mipMonthly(h),
+      lender = dscrBasisOf(S) === 'lender' && type === 'house',
+      carry = (+h.tax || 0) + (+h.ins || 0) + (+h.hoa || 0),
+      num = lender ? rentIn(h) + reimbOf(h) : noiOf(S, h),
+      den = lender ? pay + carry : pay,
+      has = pay > 0.5,
+      min = dscrMinOf(h);
+    const value = has ? num / den : null;
+    return {
+      value,
+      num,
+      den,
+      pay,
+      min,
+      tested: has && min > 0,
+      basis: lender ? 'lender' : 'noi',
+      line: !has
+        ? 'No loan payment, so no DSCR.'
+        : lender
+          ? 'DSCR ' + value.toFixed(2) + ' = rent ' + fm(num) + ' / full payment ' + fm(den) + ' (loan ' + fm(payment(h)) + (mipMonthly(h) > 0.5 ? ' + mortgage insurance ' + fm(mipMonthly(h)) : '') + ' + tax, insurance, HOA ' + fm(carry) + ').'
+          : 'DSCR ' + value.toFixed(2) + ' = income after costs ' + fm(num) + ' / loan payment ' + fm(den) + '.',
+    };
+  }
   const mkC = (id, label, status, measured, limit, how, o) =>
     Object.assign(
       { id, label, status, measured, limit, how, hard: false, kind: '', text: '', short: '' },
@@ -3092,7 +3528,7 @@
       ' (' +
       (pooled ? 'room ' + fm(room) + ' + trust cash ' + fm(tcash) : 'savings above the cushion ' + fm(sav)) +
       ')' +
-      (ok ? ' by ' + mAt(m0) : '');
+      (ok && m0 > 0 ? ' by ' + mAt(m0) : '');
     if (!ok)
       add(
         mkC(
@@ -3129,11 +3565,25 @@
       );
     else add(mkC('funding', 'Cash to close', 'ok', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1));
     /* 2) lender tests */
-    const dmin = dscrMinOf(h),
+    const ds = dscrOf(S, h),
+      dmin = ds.min,
       hasLoan = L > 0.5 && pay > 0.5,
-      dscr = hasLoan ? noi / pay : Infinity;
+      dscr = hasLoan && ds.value !== null ? ds.value : Infinity;
     if (!hasLoan)
       add(mkC('dscr', 'Loan DSCR', 'ok', 'no loan', '', 'No loan on this asset, so no lender test.'));
+    else if (!ds.tested)
+      add(
+        mkC(
+          'dscr',
+          'Loan DSCR',
+          'ok',
+          dscr.toFixed(2),
+          h.ownerOcc ? 'not tested' : 'none',
+          (h.ownerOcc
+            ? 'You live here, so the lender qualifies you on your own income (debt-to-income), not on this asset\'s DSCR. '
+            : 'This loan has no DSCR minimum. ') + ds.line,
+        ),
+      );
     else
       add(
         mkC(
@@ -3142,27 +3592,19 @@
           dscr < dmin - FEAS.dscrNear ? 'fail' : dscr < dmin + FEAS.dscrNear ? 'caution' : 'ok',
           dscr.toFixed(2),
           'min ' + dmin,
-          'income ' +
-            fm(noi) +
-            '/mo / loan payment ' +
-            fm(pay) +
-            '/mo = ' +
-            dscr.toFixed(2) +
-            ' vs the ' +
-            dmin +
-            ' this loan wants',
+          ds.line + ' The ' + dmin + ' is what this loan wants.',
           {
             hard: dscr < dmin - FEAS.dscrNear,
             kind: 'nolender',
             text:
-              (dscr < dmin - FEAS.dscrNear ? 'Not possible: ' : '') +
+              (dscr < dmin - FEAS.dscrNear ? 'Lender rule: ' : '') +
               "the loan's DSCR is " +
               dscr.toFixed(2) +
               (dscr < dmin ? ', under the ' : ', close to the ') +
               dmin +
               ' the lender wants',
             short:
-              (dscr < dmin - FEAS.dscrNear ? 'Not possible - ' : 'Tight - ') +
+              (dscr < dmin - FEAS.dscrNear ? 'Lender rule - ' : 'Tight - ') +
               'DSCR ' +
               dscr.toFixed(2) +
               ' vs ' +
@@ -3179,7 +3621,7 @@
           'ltv',
           'Loan-to-value',
           'ok',
-          hasLoan ? ltv.toFixed(0) + '%' : 'no loan',
+          hasLoan ? ltv.toFixed(1) + '%' : 'no loan',
           '',
           hasLoan ? 'Custom loan: no program limit to test.' : 'No loan on this asset.',
         ),
@@ -3190,14 +3632,14 @@
           'ltv',
           'Loan-to-value',
           ltv > ltvMax + 0.01 ? 'fail' : 'ok',
-          ltv.toFixed(0) + '%',
+          ltv.toFixed(1) + '%',
           'max ' + ltvMax + '%',
           'loan ' +
             fm(L) +
             ' / price ' +
             fm(baseAmt(h)) +
             ' = ' +
-            ltv.toFixed(0) +
+            ltv.toFixed(1) +
             '% vs the ' +
             ltvMax +
             '% the ' +
@@ -3207,15 +3649,54 @@
             hard: ltv > ltvMax + 0.01,
             kind: 'nolender',
             text:
-              'Not possible: the loan is ' +
-              ltv.toFixed(0) +
+              'Lender rule: the loan is ' +
+              ltv.toFixed(1) +
               '% of the price, over the ' +
               ltvMax +
               '% this loan lends',
-            short: 'Not possible - LTV ' + ltv.toFixed(0) + '% over ' + ltvMax + '%',
+            short: 'Lender rule - LTV ' + ltv.toFixed(1) + '% over ' + ltvMax + '%',
           },
         ),
       );
+    if (h.ownerOcc && isMulti(h) && (h.liveUnits === null || h.liveUnits === undefined))
+      add(
+        mkC('live-units', 'Units you live in', 'caution', 'not set', 'tell us', 'An owner-occupied loan needs to know how many units you live in; the rent of those units is not income. Nothing is left out until you say.', {
+          kind: '',
+          text: 'Say how many units you live in: their rent is left out of income',
+          short: 'Tight - say how many units you live in',
+        }),
+      );
+    /* A4: FHA is for ONE home you live in at a time (HUD 4000.1: a borrower may generally hold only one FHA-insured owner-occupied loan). A warning, never a block. */
+    if (isFhaLoan(h.loanId)) {
+      const span = (q) => {
+          const st = q.status === 'owned' ? 0 : pl.purchase[q.id];
+          return isFinite(st) ? [st, q.exit === 'sell' && +q.exitMonth > 0 ? st + Math.round(+q.exitMonth) : Infinity] : null;
+        },
+        me = span(h),
+        other = me
+          ? S.houses.filter((q) => {
+              if (q.id === h.id || !isFhaLoan(q.loanId)) return false;
+              const o = span(q);
+              return o && o[0] < me[1] && me[0] < o[1];
+            })
+          : [];
+      if (other.length)
+        add(
+          mkC(
+            'fha-one',
+            'One FHA loan at a time',
+            'caution',
+            other.length + 1 + ' at once',
+            'one',
+            'FHA lends for one home you live in at a time; you would hold ' + (other.length + 1) + ' FHA loans together (' + other.map((q) => q.addr || 'another asset').join(', ') + ').',
+            {
+              kind: 'nolender',
+              text: 'Warning: FHA allows one owner-occupied loan at a time and you would hold ' + (other.length + 1) + ' together',
+              short: 'Tight - more than one FHA loan at once',
+            },
+          ),
+        );
+    }
     const cap = FEAS.loanMax[h.loanId];
     add(
       cap
@@ -3229,8 +3710,8 @@
             {
               hard: L > cap,
               kind: 'nolender',
-              text: 'Not possible: the loan is ' + fm(L) + ', over the ' + fm(cap) + ' limit of this program',
-              short: 'Not possible - loan over ' + fm(cap),
+              text: 'Lender rule: the loan is ' + fm(L) + ', over the ' + fm(cap) + ' limit of this program',
+              short: 'Lender rule - loan over ' + fm(cap),
             },
           )
         : mkC(
@@ -3263,8 +3744,8 @@
           kind: 'nolender',
           text:
             dti >= 999
-              ? 'Not possible: no qualifying income is set'
-              : (dti > dl ? 'Not possible: ' : '') +
+              ? 'Lender rule: no qualifying income is set'
+              : (dti > dl ? 'Lender rule: ' : '') +
                 'debt-to-income reaches ' +
                 dti.toFixed(0) +
                 '% with this loan (limit ' +
@@ -3272,8 +3753,8 @@
                 '%)',
           short:
             dti >= 999
-              ? 'Not possible - no income set'
-              : (dti > dl ? 'Not possible - ' : 'Tight - ') + 'debt-to-income ' + dti.toFixed(0) + '%',
+              ? 'Lender rule - no income set'
+              : (dti > dl ? 'Lender rule - ' : 'Tight - ') + 'debt-to-income ' + dti.toFixed(0) + '%',
         },
       ),
     );
@@ -3294,8 +3775,7 @@
             ' vs the ' +
             ((S.p && S.p.emergencyMonths) || 0) +
             '-month reserve ' +
-            fm(rsv / dfm) +
-            " (today's dollars)",
+            fm(rsv / dfm),
           {
             kind: 'nocashflow',
             text:
@@ -3363,7 +3843,23 @@
     /* 5) deal quality */
     const lose = v.cf < -0.5,
       absorbed = -v.cf <= absorb + 0.5;
-    if (type === 'house' && lose)
+    if (type === 'house' && lose && h.ownerOcc)
+      add(
+        mkC(
+          'cashflow',
+          'Cash flow after the loan',
+          'caution',
+          sgn(v.cf) + '/mo',
+          'a warning, not a block',
+          'income ' + fm(noi) + ' - payment ' + fm(pay) + ' = ' + sgn(v.cf) + '/mo. You live here, so this is your housing cost.',
+          {
+            kind: 'nocashflow',
+            text: 'Warning: you live here and it costs ' + fm(-v.cf) + '/mo after the loan (your housing cost, not a block)',
+            short: 'Tight - you pay ' + fm(-v.cf) + '/mo to live here',
+          },
+        ),
+      );
+    else if (type === 'house' && lose)
       add(
         mkC(
           'cashflow',
@@ -3376,10 +3872,10 @@
             hard: true,
             kind: 'nocashflow',
             text:
-              'Not possible: a home must never lose money, and this one is ' +
+              'Plan rule: a home must never lose money, and this one is ' +
               sgn(v.cf) +
               '/mo after the loan',
-            short: 'Not possible - loses ' + fm(-v.cf) + '/mo',
+            short: 'Plan rule - loses ' + fm(-v.cf) + '/mo',
           },
         ),
       );
@@ -3474,7 +3970,7 @@
     );
     /* 6) stress tests */
     const lossV =
-        type === 'business' ? 0 : (FEAS.vacPts / 100) * (h.rent + reimbOf(h)) * (1 - mgmtOf(S, h) / 100),
+        type === 'business' ? 0 : (FEAS.vacPts / 100) * (rentIn(h) + reimbOf(h)) * (1 - mgmtOf(S, h) / 100),
       cfV = v.cf - lossV,
       okV = cfV >= -0.5 || -cfV <= absorb + 0.5;
     add(
@@ -3700,26 +4196,37 @@
         },
       ),
     );
-    const cl = pl.at(Math.min(T, pl.lastBuy)).cltv;
+    const clM = Math.min(T, pl.lastBuy),
+      cl = pl.at(clM).cltv,
+      badArv = planned.filter(arvBad);
     if (nPl)
       add(
-        mkC(
-          'p-cltv',
-          'Debt vs value',
-          cl > g.cap + 0.5 ? 'fail' : 'ok',
-          cl.toFixed(0) + '%',
-          'max ' + g.cap + '%',
-          'all debt / all value when the last asset is bought = ' +
-            cl.toFixed(0) +
-            '% vs the ' +
-            g.cap +
-            '% cap',
-          {
-            hard: cl > g.cap + 0.5,
-            kind: 'nolender',
-            text: 'Total debt is ' + cl.toFixed(0) + '% of value, over the ' + g.cap + '% cap',
-            short: 'Debt over the cap',
-          },
+        Object.assign(
+          mkC(
+            'p-cltv',
+            'Debt vs value',
+            badArv.length ? 'caution' : cl > g.cap + 0.5 ? 'fail' : 'ok',
+            cl.toFixed(0) + '%',
+            'max ' + g.cap + '%',
+            'all debt / all value when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap',
+            badArv.length
+              ? {
+                  hard: false,
+                  kind: 'nolender',
+                  text:
+                    'Check the new appraised value of ' +
+                    (badArv[0].addr || 'an asset') +
+                    ': it is below the price, so debt vs value is not reliable',
+                  short: 'Check the appraised value',
+                }
+              : {
+                  hard: cl > g.cap + 0.5,
+                  kind: 'nolender',
+                  text: 'Total debt is ' + cl.toFixed(0) + '% of value, over the ' + g.cap + '% cap',
+                  short: 'Debt over the cap',
+                },
+          ),
+          { cltvMonth: clM, badInput: badArv.length > 0 },
         ),
       );
     if (fin) {
@@ -3921,6 +4428,8 @@
     if (pl && pl.raw) pl = pl.raw;
     pl = pl || plan(S);
     const o = { n: 0, cf: 0, payment: 0, noi: 0, ds: 0, price: 0, rent: 0, dscr: null };
+    let dn = 0,
+      dm = 0;
     (ids || S.houses.map((h) => h.id)).forEach((id) => {
       const v = pl.V[id],
         h = H(S, id);
@@ -3930,6 +4439,10 @@
       o.payment += v.payment;
       o.noi += v.noi;
       o.ds += v.P + v.mip;
+      const dd = dscrOf(S, h); /* A3: the same DSCR basis as the asset page: totals of the numerators and denominators, so the portfolio figure matches its assets */
+      const lend = dd.basis === 'lender';
+      dn += lend ? rentIn(h) + reimbOf(h) : v.noi;
+      dm += lend ? v.P + v.mip + (+h.tax || 0) + (+h.ins || 0) + (+h.hoa || 0) : v.P + v.mip;
       o.price += +h.price || 0;
       o.rent += +h.rent || 0;
     });
@@ -3947,54 +4460,21 @@
     o.cash = S.p ? Math.max(0, +S.p.cash || 0) : 0;
     o.trust = Math.max(0, (pl.series && pl.series.cash && pl.series.cash[0]) || 0);
     o.nw = netWorth(o.eq, o.cash, o.trust); /* NET WORTH TODAY = bought assets (value - loan - liens - credit line) + your savings + the cash the trust holds today (the engine's month-0 trust cash, separate from your savings, so nothing is counted twice) */
-    o.dscr =
-      o.ds > 0.5
-        ? o.noi / o.ds
-        : null; /* DSCR = income before the loan / loan payment (principal + interest + mortgage insurance), the same ratio the asset page shows */
+    o.dscr = o.ds > 0.5 ? dn / dm : null; /* DSCR on the one basis the app uses everywhere (E.dscrOf): rent / full payment for homes, income / loan payment for commercial and business */
+    o.dscrBasis = dscrBasisOf(S);
     return o;
   }
 
   /* ---------- THE CHECKS CARD: every check the app runs, in one list. The card on the main page is generated from this list, so it cannot drift: the portfolio tests of E.feasible, plus the two roll-ups (assets you can buy, cash beyond savings).
      Each item: { id (the row's test id), key, label, status: 'ok' | 'caution' | 'fail', value, limit, how, info (glossary key) }. fin = the finance result the page already has (or null without a personal profile). ---------- */
-  const CHK_ORDER = [
-    'p-funding',
-    'p-cash',
-    'p-runway',
-    'p-hours',
-    'p-dti',
-    'p-cltv',
-    'p-earners',
-    'p-concentration',
-  ];
-  const CHK_ID = {
-    'p-funding': 'check-pace',
-    'p-cash': 'check-cushion',
-    'p-runway': 'check-runway',
-    'p-hours': 'check-hours',
-    'p-dti': 'check-dti',
-    'p-cltv': 'check-cltv',
-    'p-earners': 'check-lasts',
-    'p-concentration': 'check-concentration',
-  };
-  const CHK_INFO = {
-    'p-funding': 'planpace',
-    'p-cash': 'cushion',
-    'p-runway': 'runway',
-    'p-hours': 'hours',
-    'p-dti': 'dti',
-    'p-cltv': 'cltv',
-    'p-earners': 'lasts',
-    'p-concentration': 'concentration',
-  };
+  const CHK_ORDER = ['p-cash', 'p-runway', 'p-dti', 'p-cltv'];
+  const CHK_ID = { 'p-cash': 'check-cushion', 'p-runway': 'check-runway', 'p-dti': 'check-dti', 'p-cltv': 'check-cltv' };
+  const CHK_INFO = { 'p-cash': 'cushion', 'p-runway': 'runway', 'p-dti': 'dti', 'p-cltv': 'cltv' };
   const CHK_LABEL = {
-    'p-funding': 'Plan timing',
     'p-cash': 'Cash cushion',
     'p-runway': 'If the paycheck stops',
-    'p-hours': 'Hours in a week',
     'p-dti': 'Debt-to-income peak',
     'p-cltv': 'Debt vs value',
-    'p-earners': 'If big earners stop',
-    'p-concentration': 'Concentration',
   }; /* short labels: a row label never wraps at 320px */
   function checkList(S, pl, fin) {
     const real = !!(pl && pl.raw),
@@ -4014,26 +4494,17 @@
     CHK_ORDER.forEach((k) => {
       const c = fe.criteria.find((x) => x.id === k);
       if (!c) return;
-      if (!nPl && /^p-(funding|cltv|concentration|earners)$/.test(k))
-        return; /* plan-only tests: nothing is planned */
+      if (!nPl && k === 'p-cltv') return; /* plan-only test: nothing is planned */
       if (k === 'p-dti' && noStart && !anyOwned)
         return; /* nothing can be funded: there is no debt peak to measure */
       let value = c.measured,
         how = c.how,
         limit = c.limit;
-      if (k === 'p-funding' && !noStart && c.status !== 'fail' && isFinite(pl.lastBuy) && !pl.unfunded.length)
-        value =
-          'last ' +
-          pl.lastBuy +
-          ' mo'; /* short value (the date is in the line under it): the value never overflows a row at 320px */
-      if (k === 'p-funding' && noStart) {
-        value = 'cannot start';
-        how =
-          'None of the ' +
-          nPl +
-          ' planned asset' +
-          (nPl === 1 ? '' : 's') +
-          ' can be funded under the current numbers, so the plan cannot start. The first purchase needs your savings above the cushion plus your job money, and they do not reach it.';
+      if (k === 'p-cltv') {
+        const q = plIn.at(c.cltvMonth),
+          when = root.RepDate && root.RepDate.dtm ? root.RepDate.dtm(c.cltvMonth) : inM(c.cltvMonth); /* the dollars in the money view the page shows (today's or future) */
+        how = c.badInput ? 'An asset with a financed rehab has a new appraised value below its price: check that number. ' : '';
+        how += fm(q.debt) + ' debt / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%.';
       }
       if (k === 'p-cash' && kp) {
         const cash0 = +S.p.cash || 0,
@@ -4090,53 +4561,203 @@
         info: CHK_INFO[k],
       });
     });
-    const notYes = planned.filter((x) => x.verdict !== 'yes'),
-      top = notYes.slice().sort((a, b) => (b.verdict === 'no') - (a.verdict === 'no'))[0];
-    if (nPl)
-      out.push({
-        id: 'check-buy',
-        key: 'buy',
-        label: 'Assets you can buy',
-        status: notYes.some((x) => x.verdict === 'no') ? 'fail' : notYes.length ? 'caution' : 'ok',
-        value: nPl ? nPl - notYes.length + ' of ' + nPl : 'none planned',
-        limit: nPl ? 'all ' + nPl : 'none planned',
-        how: top
-          ? top.addr +
-            ': ' +
-            (top.top ? top.top.text : '') +
-            (notYes.length > 1 ? ' (+' + (notYes.length - 1) + ' more)' : '')
-          : 'every planned asset passes its own tests',
-        info: 'buyscore',
-      });
-    const cash0 = S.p ? +S.p.cash || 0 : 0,
-      hasCap = !!(S.p && S.p.capital.some((c) => c.amount > 0)),
-      outT = plIn.outsideTotal;
-    if (nPl && outT > 0)
-      out.push({
-        id: 'outside-cash',
-        key: 'outside',
-        label: hasCap ? 'Cash beyond the trust' : 'Paid from your own pocket',
-        status:
-          kp && kp.shortAmount > 0.5
-            ? 'fail'
-            : kp && (outT > cash0 || kp.reserveGap > 0.5)
-              ? 'caution'
-              : 'ok',
-        value: fm(outT),
-        limit: S.p ? 'your savings ' + fm(cash0) : 'none set',
-        how: hasCap
-          ? 'Needs this much cash beyond what the trust funds (partners, investors, savings).'
-          : 'Your own cash for the down payments the trust cannot fund (the first purchase and anything beyond it)' +
-            (S.p
-              ? outT <= cash0
-                ? '. Your ' + fm(cash0) + ' of savings covers it.'
-                : '. That is more than your ' + fm(cash0) + ' of savings.'
-              : '.'),
-        info: 'outsidecash',
-      });
     return out;
   }
 
+/* GENERATED by scripts/manager-fees/embed.js from data/manager-fees.json + scripts/manager-fees/state.js. Do not edit by hand. */
+const MF_STATE = (function () { var module = { exports: {} }; var self; /* Pure helper: derive a US state code from a free-text address. CommonJS + browser global. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.MFState = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  var N = {AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
+  var byName = {};
+  Object.keys(N).forEach(function (k) { byName[N[k].toLowerCase()] = k; });
+  // Longest names first so "west virginia" wins over "virginia".
+  var names = Object.keys(byName).sort(function (a, b) { return b.length - a.length; });
+  function stateFromAddress(addr) {
+    if (typeof addr !== 'string') return null;
+    var s = addr.replace(/[. ]/g, ' ').replace(/\s+/g, ' ').trim();
+    s = s.replace(/[\s,]*(USA|US|United States)$/i, '').trim();
+    s = s.replace(/[\s,]*\d{5}(-\d{4})?$/, '').trim(); // drop trailing ZIP
+    s = s.replace(/[\s,]+$/, '');
+    var m = s.match(/(?:^|[\s,])([A-Za-z]{2})$/);
+    if (m) { var c = m[1].toUpperCase(); if (N[c]) return c; }
+    var low = s.toLowerCase();
+    for (var i = 0; i < names.length; i++) {
+      var n = names[i];
+      if (low === n || low.slice(-(n.length + 1)) === ' ' + n || low.slice(-(n.length + 1)) === ',' + n) return byName[n];
+    }
+    return null;
+  }
+  return { stateFromAddress: stateFromAddress, STATES: N };
+});
+
+ return module.exports; })();
+const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue","quality":"LOW. Only search-result snippets were reachable (WebFetch hosts baselane.com, ipropertymanagement.com, bls.gov were blocked by the session network). Every figure is third-party marketing or aggregator content, not a survey table. pct:null means no single defensible number is published; use range if present, else the app must choose and label it.","types":{"home":{"national":{"pct":8.49,"range":[8,12],"source":"https://www.baselane.com/resources/property-management-fee-statistics","asOf":"2022 (iPropertyManagement research as cited by Baselane/VantaInsights; page date not verified)","note":"Average % of collected rent; range 3.75-14 across locations/types. Range 8-12 for single-family: https://www.apartmentlist.com/rental-management/average-property-management-fees"},"byState":{"CA":{"pct":7.44,"source":"https://www.baselane.com/resources/property-management-fee-statistics","asOf":"undated snippet (not verified)","note":"Baselane average of collected rent; flat-fee alternative $111.61"},"FL":{"pct":9.04,"source":"https://www.baselane.com/resources/property-management-fee-statistics","asOf":"undated snippet (not verified)","note":"Baselane average of collected rent"}}},"multi":{"national":{"pct":null,"range":[10,15],"source":"https://www.apartmentlist.com/rental-management/average-property-management-fees","asOf":"2024 (page title)","note":"Published range for 2-4 unit multi-family. Larger multifamily not found. No point average published; app should label any chosen point (e.g. midpoint 12.5) as derived."},"byState":{}},"commercial":{"national":{"pct":null,"range":[4,12],"source":"https://www.commercialrealestate.loans/commercial-real-estate-glossary/commercial-property-management-fees","asOf":"undated","note":"Broad glossary range. Other snippets: 3-8% (a manager's fee page), 3-4% NNN (BiggerPockets forum posts, anecdotal). No survey average found."},"byState":{}},"business":{"national":{"pct":null,"source":"https://www.bls.gov/oes/current/featured_data.htm","asOf":"May 2024","note":"BLS OEWS general and operations managers national mean annual wage $133,120 (median $102,950), employment 3,584,420. No published manager-pay-as-percent-of-revenue exists; would need a revenue benchmark (SBA/BizBuySell/IBISWorld) not reached. Not invented."},"byState":{}}},"notes":["Property management % is of collected rent. Leasing/tenant-placement and other extras were not found as part of any published average and are NOT included.","Arizona 6-10% (https://www.turbotenant.com/property-management/fees-arizona/) and Ohio 6-10% (snippet) are ranges only; not entered as points.","Phoenix city 8.7% (iPropertyManagement, single-home owners) is city-level, not state."],"gaps":["home: 48 states + DC have no point figure (all except CA, FL); AZ and OH range-only","multi: no state or point national figure","commercial: no state figure, no point national figure","business: no percent of revenue at any level; BLS state wages (not reached) are the only possible basis"]};
+  /* ---------- CONSISTENCY AND VALIDATION (bug report part 2, group C + B3) ----------
+     kindOf / kindGroups: what an asset really is, so every summary counts a fourplex, a duplex and a pack of houses as what they are (never as 'single-family homes').
+     rangeCheck: the one table of allowed ranges for typed numbers (percent boxes 0-100, rates not negative, a job ends after it starts); null = fine, else the message the box shows.
+     assumptionIssues: the same rules applied to what is STORED (an old or imported portfolio), so a bad value is shown, never silently turned into $0 or clamped.
+     addMissing: what the Add screen still needs before it makes an asset (no silent default price). */
+  const KIND_ORDER = ['single', 'multi', 'pack', 'commercial', 'business'];
+  const KIND_LABEL = {
+    single: 'Single-family homes',
+    multi: 'Multi-family buildings',
+    pack: 'Packs of houses',
+    commercial: 'Commercial properties',
+    business: 'Businesses',
+  };
+  const kindOf = (h) => {
+    const t = h.type || 'house';
+    if (t === 'commercial' || t === 'business') return t;
+    return isMulti(h) ? (h.pack ? 'pack' : 'multi') : 'single';
+  };
+  function kindGroups(S, ids) {
+    const by = {};
+    (ids || S.houses.map((h) => h.id)).forEach((id) => {
+      const h = H(S, id);
+      if (!h) return;
+      const k = kindOf(h);
+      (by[k] = by[k] || { key: k, label: KIND_LABEL[k], n: 0, ids: [] }).n++;
+      by[k].ids.push(id);
+    });
+    return KIND_ORDER.filter((k) => by[k]).map((k) => by[k]);
+  }
+  const RANGE_G = {
+    cap: 'Max loan vs value',
+    capBiz: 'Max loan vs value (business)',
+    haircut: 'Appraisal cut',
+    closing: 'Closing costs',
+    vac: 'Vacancy',
+    dti: 'Debt-to-income limit',
+    rentCount: 'Rent counted',
+  };
+  const RATE_G = { hrate: 'Line of credit rate', refiRate: 'Refinance rate', mgmt: 'Management', maint: 'Repairs' };
+  function rangeCheck(S, p, v) {
+    v = +v;
+    if (!isFinite(v)) return null;
+    const pct = (label) => (v < 0 || v > 100 ? label + ' is 0 to 100%' : null),
+      rate = (label) => (v < 0 ? "Can't be negative" : v > 100 ? label + ' is 0 to 100%' : null);
+    const [t, x, k] = String(p).split('.');
+    if (t === 'g' && RANGE_G[x]) return pct(RANGE_G[x]);
+    if (t === 'g' && RATE_G[x]) return rate(RATE_G[x]);
+    if (t === 'a' && x === 'add' && k === 'dp') return pct('Down payment');
+    if (t === 'h' && k === 'dp') return pct('Down payment');
+    if (t === 'h' && k === 'rate') return rate('Interest rate');
+    if (t === 'j' && (k === 'end' || k === 'start')) {
+      const j = ((S.p && S.p.jobs) || []).find((q) => q.id === x);
+      if (!j) return null;
+      if (k === 'end' && v < (+j.start || 0))
+        return 'A job must end after it starts (it starts in month ' + Math.round(+j.start || 0) + ')';
+      if (k === 'start' && j.end !== null && j.end !== undefined && v > +j.end)
+        return 'A job must start before it ends (it ends in month ' + Math.round(+j.end) + ')';
+    }
+    return null;
+  }
+  function assumptionIssues(S) {
+    const out = [],
+      g = S.g || {};
+    Object.keys(RANGE_G).forEach((k) => {
+      const m = isFinite(+g[k]) ? rangeCheck(S, 'g.' + k, g[k]) : null;
+      if (m) out.push({ id: 'g.' + k, msg: RANGE_G[k] + ' is ' + g[k] + '%: it must be 0 to 100%.' });
+    });
+    Object.keys(RATE_G).forEach((k) => {
+      if (isFinite(+g[k]) && +g[k] < 0) out.push({ id: 'g.' + k, msg: RATE_G[k] + ' is ' + g[k] + '%: a rate cannot be negative.' });
+    });
+    ((S.p && S.p.jobs) || []).forEach((j) => {
+      if (j.end !== null && j.end !== undefined && +j.end < (+j.start || 0))
+        out.push({
+          id: 'job:' + j.id,
+          msg:
+            (j.name || 'A job') +
+            ' ends in month ' +
+            Math.round(+j.end) +
+            ' but starts in month ' +
+            Math.round(+j.start || 0) +
+            ', so it adds no income. Change the months.',
+        });
+    });
+    return out;
+  }
+  function addMissing(tp, f, hasExample) {
+    if (hasExample) return [];
+    f = f || {};
+    const out = [];
+    if (!String(f.addr || '').trim()) out.push(tp === 'business' ? 'Business name' : 'Address or name');
+    if (!(+f.price > 0)) out.push('Price');
+    if (!(+f.rent > 0)) out.push(tp === 'business' ? 'Owner profit / month' : 'Rent / month');
+    return out;
+  }
+  /* MF1 manager fee: every manager is paid a PERCENT of that asset's revenue (rent for a property, revenue for a business).
+     Nothing here changes a stored number: h.mgmtPct (property) and h.managerPct (business) stay null until the user types a percent or accepts an inline suggestion, so a plan without one keeps the Assumptions rate / the flat Finances manager pay exactly as before.
+     The suggestion comes from data/manager-fees.json (state average, else national average, else the midpoint of a published range, else nothing). The data is a default; setManagerFeeData() swaps in a newer file (the GitHub Action output) without touching any portfolio. */
+  let MF_DATA = MF_DATA_DEFAULT;
+  const setManagerFeeData = (d) => {
+    if (d && typeof d === 'object' && d.types) MF_DATA = d;
+    return MF_DATA;
+  };
+  const mfPct = (x) => (x && typeof x.pct === 'number' && isFinite(x.pct) && x.pct >= 0 ? x.pct : null);
+  const mfMid = (x) =>
+    x && Array.isArray(x.range) && x.range.length === 2 && isFinite(+x.range[0]) && isFinite(+x.range[1])
+      ? (+x.range[0] + +x.range[1]) / 2
+      : null;
+  /* { pct, kind: 'state'|'national'|'estimate'|'none', label, source, state } for an asset: what to pre-fill when the user skips the question. A business never gets one (the user types the percent). */
+  const managerFeeSuggest = (h, data) => {
+    const D = data || MF_DATA,
+      type = (h && h.type) || 'house';
+    if (type === 'business')
+      return { pct: null, kind: 'none', label: 'Type the percent you pay (no published average)', source: '', state: null };
+    const cat = type === 'commercial' ? 'commercial' : h && h.kind === 'multi' ? 'multi' : 'home',
+      T = (D.types || {})[cat] || {},
+      st = MF_STATE.stateFromAddress(h && h.addr),
+      sx = st && T.byState ? T.byState[st] : null;
+    if (mfPct(sx))
+      return { pct: sx.pct, kind: 'state', label: MF_STATE.STATES[st] + ' average', source: sx.source || '', state: st };
+    if (mfPct(T.national))
+      return { pct: T.national.pct, kind: 'national', label: 'national average', source: T.national.source || '', state: st };
+    const m = mfMid(T.national);
+    if (m != null)
+      return {
+        pct: m,
+        kind: 'estimate',
+        label:
+          'estimate: midpoint of the published ' +
+          T.national.range[0] +
+          '-' +
+          T.national.range[1] +
+          '% range' +
+          (cat === 'multi' ? ' (the source covers 2-4 units)' : ''),
+        source: T.national.source || '',
+        state: st,
+      };
+    return { pct: null, kind: 'none', label: 'no published average', source: '', state: st };
+  };
+  /* the manager percent this asset uses and where it came from: 'typed'/'area' (chosen) or 'default' (Assumptions rate / flat pay, nothing chosen yet) */
+  const managerFeeOf = (S, h) =>
+    (h.type || 'house') === 'business'
+      ? h.managerPct != null
+        ? { pct: +h.managerPct, src: h.mgmtSrc || 'typed' }
+        : { pct: null, src: 'default' }
+      : h.mgmtPct != null
+        ? { pct: +h.mgmtPct, src: h.mgmtSrc || 'typed' }
+        : { pct: mgmtOf(S, h), src: 'default' };
+  /* the inline prompt cards: assets with no chosen percent that were not dismissed */
+  const managerFeePrompts = (S) => {
+    const out = [];
+    (S.houses || []).forEach((h) => {
+      if (h.mgmtDismissed) return;
+      const biz = (h.type || 'house') === 'business';
+      if ((biz ? h.managerPct : h.mgmtPct) != null) return;
+      out.push({ id: h.id, addr: h.addr, biz, suggest: managerFeeSuggest(h) });
+    });
+    return out;
+  };
+  /* monthly manager pay for the businesses you do not run: the first p.operating live businesses (buy order) are run by you; every other one costs its own percent of revenue when set, else the flat p.gmMonthly. Same inflation factor as before. */
+  const bizManagerPay = (pp, liveBiz, infl) =>
+    liveBiz
+      .slice(Math.max(0, pp.operating || 0))
+      .reduce((a, h) => a + (h.managerPct != null ? (+h.managerPct / 100) * revOf(h) : pp.gmMonthly || 0) * infl, 0);
   /* The shortfall panel for one planned asset: the cash lines, the monthly lines and what would have to change, every number from the live plan. opts.sim = also try the plan with the asset moved to the end of the buy order (one extra plan run). */
   function shortfall(S, pl, fin, id, opts) {
     if (pl && pl.raw) pl = pl.raw;
@@ -4184,6 +4805,7 @@
             id: 'price',
             text: 'Lower the price to ' + fm(P) + ' or less (now ' + fm(h.price) + ')',
             price: P,
+            apply: { key: 'price', value: P },
           });
       }
       const fits = loansFor(type, h)
@@ -4214,6 +4836,7 @@
               .map((l) => l.name + ' (' + fm(l.need) + ' to close)')
               .join('; '),
           loans: ok2.slice(0, 3),
+          options: ok2.slice(0, 3).map((l) => ({ label: l.name, apply: { loan: l.id } })),
         });
       else if (fits.length && fits[0].need < c.need - 0.5)
         ch.push({
@@ -4238,9 +4861,10 @@
     if (tr && tr.ok && fund.status !== 'ok' && fund.status !== 'fail')
       ch.push({ id: 'wait', text: 'Wait: the plan funds it ' + inM(tr.month), month: tr.month });
     if (dsc && dsc.status === 'fail') {
-      const min = dscrMinOf(h),
-        want = min * mo.payment - v.noi,
-        k = type === 'business' ? 1 : (1 - g.vac / 100) * (1 - mgmtOf(S, h) / 100);
+      const dd = dscrOf(S, h),
+        min = dd.min,
+        k = type === 'business' ? 1 : (1 - g.vac / 100) * (1 - mgmtOf(S, h) / 100),
+        want = dd.basis === 'lender' ? min * dd.den - dd.num : (min * dd.den - dd.num) / k;
       if (want > 0)
         ch.push({
           id: 'rent',
@@ -4248,10 +4872,48 @@
             'Raise ' +
             (type === 'business' ? 'profit' : 'rent') +
             ' by ' +
-            fm(want / k) +
+            fm(want) +
             '/mo so the loan reaches DSCR ' +
             min,
-          amount: want / k,
+          amount: want,
+          apply: { key: 'rent', value: Math.ceil((+h.rent || 0) + want) },
+        });
+      /* A6 alternatives: a bigger down payment, or another loan that this asset passes */
+      const loanL = loan(h);
+      if (loanL > 0 && dd.pay > 0.5) {
+        const target = dd.basis === 'lender' ? dd.num / min - ((+h.tax || 0) + (+h.ins || 0) + (+h.hoa || 0)) : dd.num / min;
+        if (target > 0) {
+          const dp2 = Math.min(100, Math.ceil((100 - (100 - h.dp) * (target / dd.pay)) * 10) / 10);
+          if (dp2 > h.dp && dp2 < 100)
+            ch.push({
+              id: 'dp',
+              text: 'Raise the down payment to ' + dp2 + '% (now ' + h.dp + '%) so the loan reaches DSCR ' + min,
+              dp: dp2,
+              apply: { key: 'dp', value: dp2 },
+            });
+        }
+      }
+      const alt = loansFor(type, h)
+        .filter(
+          (l) =>
+            l.id !== h.loanId &&
+            !l.finRehab &&
+            !l.info &&
+            (type !== 'house' || !h.kind || h.kind !== 'multi' || mfFit(l, unitsOf(h), !!h.pack).ok) &&
+            (!FEAS.loanMax[l.id] || (h.price * (100 - l.dp)) / 100 <= FEAS.loanMax[l.id]),
+        )
+        .map((l) => {
+          const h2 = applyLoan(Object.assign({}, h), l.id),
+            d2 = dscrOf(S, h2);
+          return { id: l.id, name: l.name, dscr: d2.value, min: d2.min, ok: d2.value === null || d2.value >= d2.min - 1e-9 };
+        })
+        .filter((x) => x.ok && x.dscr !== null);
+      if (alt.length)
+        ch.push({
+          id: 'switchloan',
+          text: 'Switch to a loan this asset passes: ' + alt.slice(0, 3).map((x) => x.name + ' (DSCR ' + x.dscr.toFixed(2) + ')').join('; '),
+          loans: alt.slice(0, 3),
+          options: alt.slice(0, 3).map((x) => ({ label: x.name, apply: { loan: x.id } })),
         });
     } else if (!mo.covered) {
       const k = type === 'business' ? 1 : (1 - g.vac / 100) * (1 - mgmtOf(S, h) / 100);
@@ -4259,6 +4921,7 @@
         id: 'rent',
         text: 'Raise ' + (type === 'business' ? 'profit' : 'rent') + ' by ' + fm(-mo.short / k) + '/mo',
         amount: -mo.short / k,
+        apply: { key: 'rent', value: Math.ceil((+h.rent || 0) + -mo.short / k) },
       });
     }
     const after = S.houses
@@ -4325,7 +4988,21 @@
           value: c.trustCash,
           how:
             'cash held by the assets above it' +
-            (c.closest ? ' at the closest month, ' + mAt(c.month) : c.pooled ? ' ' + inM(c.month) : ''),
+            (c.closest ? ' at the closest month' : ''),
+        },
+        room: {
+          label: 'Borrowing room',
+          value: c.room,
+          how:
+            g.cap +
+            "% of the assets' value (a business " +
+            g.capBiz +
+            '%) less their loans and what is already drawn',
+        },
+        pull: {
+          label: 'Cash you can pull out then',
+          value: c.have,
+          how: fm(c.savings) + ' + ' + fm(c.trustCash) + ' + ' + fm(c.room) + ' = ' + fm(c.have),
         },
         room: {
           label: 'Borrowing room',
@@ -4346,7 +5023,21 @@
             ? {
                 label: 'Down payment short',
                 value: -c.short,
-                how: fm(c.have) + ' can pull out - ' + fm(c.need) + ' needed = ' + sgn(c.have - c.need),
+                how:
+                  (() => {
+                    const pt = [
+                      ['savings', c.savings],
+                      ['trust cash', c.trustCash],
+                      ['borrowing room', c.room],
+                    ]
+                      .filter((x) => x[1] > 0.5)
+                      .map((x) => x[0] + ' ' + fm(x[1]));
+                    return pt.length ? pt.join(' + ') : fm(0);
+                  })() +
+                  ' - ' +
+                  fm(c.need) +
+                  ' needed = ' +
+                  sgn(c.have - c.need),
               }
             : {
                 label: 'Down payment covered',
@@ -4354,6 +5045,11 @@
                 how: fm(c.have) + ' can pull out - ' + fm(c.need) + ' needed = ' + fm(c.have - c.need) + ' to spare',
                 suf: ' to spare',
               },
+        uncovered: {
+          label: 'Money still uncovered',
+          value: c.uncovered > 0 ? -c.uncovered : 0,
+          how: fm(c.have) + ' can pull out - ' + fm(c.need) + ' cash to close = ' + sgn(c.have - c.need),
+        },
         uncovered: {
           label: 'Money still uncovered',
           value: c.uncovered > 0 ? -c.uncovered : 0,
@@ -4381,7 +5077,7 @@
             ' + pool ' +
             fm(mo.poolCf) +
             (mo.personal > 0 ? ' + your surplus ' + fm(mo.personal) : '') +
-            " per month, today's dollars",
+            " per month",
         },
         monthShort: {
           label: mo.covered ? 'Monthly cash flow covered' : 'Monthly cash flow short',
@@ -4503,11 +5199,26 @@
               +h.jobPay,
             ); /* your job money sent to this home's loan each month; null = the plan's own split (default) */
       if (h.type === 'business') h.mgmtPct = null;
+      h.managerPct =
+        h.type === 'business' && h.managerPct !== null && h.managerPct !== '' && isFinite(+h.managerPct)
+          ? Math.min(100, Math.max(0, +h.managerPct))
+          : null; /* MF1: a business's manager pay as a % of its revenue; null = the flat Finances manager pay (unchanged until the user accepts a percent) */
+      h.mgmtSrc = h.mgmtSrc === 'area' || h.mgmtSrc === 'typed' || h.mgmtSrc === 'blank' ? h.mgmtSrc : null; /* where the chosen manager % came from */
+      h.mgmtDismissed = !!h.mgmtDismissed; /* the inline manager-fee card was dismissed for this asset */
       ['mipUp', 'mipAnn'].forEach((k) => {
         h[k] = isFinite(+h[k]) ? Math.max(0, +h[k]) : 0;
       });
       h.finCapex = !!h.finCapex;
       h.ownerOcc = !!h.ownerOcc;
+      if (h.loanId === 'custom') {
+        h.mipUp = 0; /* A3: a custom loan carries no mortgage insurance (an older save may still hold the last program's) */
+        h.mipAnn = 0;
+        h.ownerOcc = false;
+      }
+      h.liveUnits = h.liveUnits === null || h.liveUnits === '' || h.liveUnits === undefined || !isFinite(+h.liveUnits) ? null : Math.max(0, Math.round(+h.liveUnits)); /* null = not answered yet (asked on the asset page; counts as none) */
+      h.state = typeof h.state === 'string' ? h.state.toUpperCase().slice(0, 2) : '';
+      h.taxAuto = !!h.taxAuto;
+      h.insAuto = !!h.insAuto;
       if (h.term < 12 && !h.io) h.term = 360;
       h.io = !!h.io;
       if (h.growth != null && !isFinite(+h.growth)) h.growth = null;
@@ -4517,6 +5228,16 @@
         h[k] =
           h[k] === null || h[k] === '' || h[k] === undefined || !isFinite(+h[k]) ? null : Math.max(0, +h[k]);
       });
+      if (h.cashOut !== undefined) { /* an applied cash-out refinance (Timeline): a complete record or removed; assets without one are left exactly as they were */
+        const c = h.cashOut,
+          n = (v) => v !== null && v !== '' && isFinite(+v);
+        const ok =
+          c && typeof c === 'object' && n(c.after) && +c.after >= 1 && n(c.ltv) && +c.ltv > 0 && +c.ltv <= 100 && n(c.rate) && +c.rate >= 0 && n(c.term) && +c.term >= 12
+            ? { after: Math.round(+c.after), ltv: +c.ltv, rate: +c.rate, term: Math.round(+c.term), costPct: n(c.costPct) ? Math.max(0, +c.costPct) : 2 }
+            : null;
+        if (ok) h.cashOut = ok;
+        else delete h.cashOut;
+      }
       if (h.closingPct != null && !isFinite(+h.closingPct)) h.closingPct = null;
       if (typeof h.loanId !== 'string') h.loanId = '';
       if (['hold', 'sell', 'merge'].indexOf(h.exit) < 0) h.exit = 'hold';
@@ -6392,7 +7113,7 @@
       loanId: 'mfFha',
       units: 4,
       pack: false,
-      f: { price: 520000, rent: 6200 },
+      f: { price: 520000, rent: 6200, },
       why: (m, x) => [
         TYP +
           "A fourplex where you live in one unit and rent the other three. FHA allows 3.5% down on 2-4 units you live in (580+ score, move in within about 60 days, stay a year) and adds mortgage insurance. The unit you live in is counted at market rent, because it replaces the rent you would pay elsewhere. Tax, insurance, management, repairs and reserves are the app's per-unit multi-family defaults.",
@@ -7356,9 +8077,9 @@
       noiAfter: noi2,
       cf: noi - pay,
       cfAfter: noi2 - pay,
-      dscr: pay > 0.5 ? noi / pay : Infinity,
-      dscrAfter: pay > 0.5 ? noi2 / pay : Infinity,
-      minDscr: minDscrOf(h.loanId),
+      dscr: pay > 0.5 ? dscrOf(S, h).value : Infinity /* A3: the one DSCR (E.dscrOf) */,
+      dscrAfter: pay > 0.5 ? dscrOf(S, h2).value : Infinity,
+      minDscr: dscrMinOf(h),
       cash: needFor(S, h),
       cap: ((noi * 12) / h.price) * 100,
       mult: h.rent > 0 ? h.price / (h.rent * 12) : 0,
@@ -8034,8 +8755,9 @@
       });
       q = plan(S2);
     }
-    const f = q.jobFrom(id);
-    return { amount: f >= 0 ? q.jobAt(id, f) / dfac(S, f) : 0, from: f };
+    /* AL1: the default (Auto) is the amount that takes this home to +$50/mo cash flow, from the first month it needs any */
+    const f = q.jobWantFrom(id);
+    return { amount: f >= 0 ? q.jobWantAt(id, f) / dfac(S, f) : 0, from: f };
   }; /* today's dollars (2026*), the unit the box takes */
   /* PR1: a copy of the portfolio with only the Owned assets, as if nothing else is bought (the Finances "Real" view). The original is not changed. */
   const realOnly = (S) => Object.assign({}, S, { houses: (S.houses || []).filter((h) => h.status === 'owned') });
@@ -8068,6 +8790,12 @@
     FEAS,
     feasible,
     todayTotals,
+    kindOf,
+    kindGroups,
+    KIND_LABEL,
+    rangeCheck,
+    assumptionIssues,
+    addMissing,
     netWorth,
     checkList,
     shortfall,
@@ -8104,6 +8832,17 @@
     exampleShipped,
     MINDSCR,
     minDscrOf,
+    dscrOf,
+    STATE_DEFAULTS,
+    STATE_NAMES,
+    stateDefaults,
+    applyStateDefaults,
+    dscrMinOf,
+    dscrBasisOf,
+    rentIn,
+    liveRentOf,
+    liveUnitsOf,
+    isFhaLoan,
     exCat,
     examplesFor,
     exampleById,
@@ -8112,6 +8851,11 @@
     exampleMetrics,
     exampleInfo,
     ADDITIONS,
+    managerFeeSuggest,
+    managerFeeOf,
+    managerFeePrompts,
+    setManagerFeeData,
+    bizManagerPay,
     applyAdditions,
     dfac,
     realPlan,
@@ -8158,6 +8902,9 @@
     TYPES,
     LOANS,
     MFLOANS,
+    cashOutRefi,
+    applyCashOut,
+    rankRefi,
     loanById,
     mfCat,
     mfFit,

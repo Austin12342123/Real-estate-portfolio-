@@ -16,7 +16,7 @@
   const JOB_MONEY = ['gross', 'wage', 'tips'];
   const CAP_MONEY = ['amount'];
   const G_MONEY = ['p1', 'p2', 'otherDebt'];
-  const LEGACY_TOP = ['g', 'p', 'houses']; /* these map to schema fields; EVERY other top-level key of the working portfolio (v, added, orderV, seq, ...) is kept in meta.legacyTop so a round trip loses nothing */
+  const LEGACY_TOP = ['g', 'p', 'houses', 'notes']; /* these map to schema fields; EVERY other top-level key of the working portfolio (v, added, orderV, seq, ...) is kept in meta.legacyTop so a round trip loses nothing */
   const uuid = () => {
     const c = typeof crypto !== 'undefined' && crypto;
     if (c && c.randomUUID) return c.randomUUID();
@@ -80,6 +80,11 @@
   function defaultMeta() {
     return { goal: null, deviceId: uuid(), csvProfiles: [], lastBackupAt: null, theme: 'oxford', moneyView: 'today', futureYear: null, inflationMode: 'auto', learn: { done: [] }, legacyTop: {} };
   }
+  function cleanNotes(arr, entityId, now) {
+    return (Array.isArray(arr) ? arr : [])
+      .filter((n) => n && typeof n.id === 'string' && typeof n.text === 'string')
+      .map((n) => ({ id: n.id, text: n.text, pinned: !!n.pinned, assetId: typeof n.assetId === 'string' && n.assetId ? n.assetId : null, entityId: entityId, createdAt: isNum(n.createdAt) ? n.createdAt : now, updatedAt: isNum(n.updatedAt) ? n.updatedAt : now }));
+  }
   /* legacy = the working portfolio. opts = { ui: legacy UI object (unit), now, deviceId, entityId, id } */
   function toV22(legacy, opts) {
     opts = opts || {};
@@ -123,7 +128,7 @@
       loans: [],
       ledger: [],
       rules: [],
-      notes: [],
+      notes: cleanNotes(L.notes, entityId, now) /* N1: user notes { id, text, pinned, assetId, entityId, createdAt, updatedAt }; additive, no version change */,
       meta,
     };
   }
@@ -142,6 +147,12 @@
       out.p.jobs = mapNum(out.p.jobs, JOB_MONEY, moneyIn);
       out.p.capital = mapNum(out.p.capital, CAP_MONEY, moneyIn);
     }
+    if (Array.isArray(p.notes) && p.notes.length)
+      out.notes = p.notes.map((n) => {
+        const m = clone(n);
+        delete m.entityId;
+        return m;
+      });
     out.houses = p.assets.map((a) => {
       const h = clone(a);
       delete h.entityId;

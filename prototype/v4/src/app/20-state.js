@@ -1,3 +1,4 @@
+  const OPENKEYS = ['coll', 'open', 'addLoanOpen', 'addMore']; /* DC1: open/closed state: never saved, never restored */
   let S,
     UI = {
       unit: 'today',
@@ -220,18 +221,78 @@
     return s;
   }; /* list order = buy order, sorted once; after that the saved order is the truth */
   fixOrder(S);
+  /* D5: a device with nothing stored starts on the built-in example plan (36 assets). It is the same on every device and says so; once any asset is changed it is the user's own plan and the note is gone. */
+  const exSig = (s) => JSON.stringify(s, (k, v) => (k === 'created' || k === 'seq' ? undefined : v));
+  let EXDEF = null;
+  const isExample = () => {
+    try {
+      if (EXDEF === null) {
+        const d = E.seedPlan();
+        E.normalize(d);
+        if (!d.p) d.p = E.samplePersonal();
+        d.p = E.normalizePersonal(d.p);
+        d.v = DATA_V;
+        E.applyAdditions(d);
+        fixOrder(d);
+        EXDEF = exSig(d);
+      }
+      return exSig(S) === EXDEF;
+    } catch (e) {
+      return false;
+    }
+  };
   try {
     UI = Object.assign(UI, JSON.parse(localStorage.getItem(UIKEY)) || {});
+    OPENKEYS.forEach((k) => delete UI[k]);
+    UI.coll = { drivers: true }; /* DC1: open/closed state is never restored */
   } catch (e) {}
-  if (UI.unit !== 'future')
-    UI.unit = 'today'; /* Show figures in: today's dollars (default) or future dollars */
+  UI.notesOpen = false; /* N1: the Notes sheet is closed every time the page opens (UI is saved as a whole, so reset it here) */
+  UI.noteEdit = UI.noteDel = null;
+  /* C2 Money view: today (default) | future | todaySub (today's, with the future amount as a small line). UI.unit is derived from it (future or today) so every screen reads one switch. */
+  if (['today', 'future', 'todaySub'].indexOf(UI.moneyView) < 0) UI.moneyView = 'today';
+  if (!(UI.futureYear >= 1)) UI.futureYear = null; /* null = the plan's last year */
+  const syncMV = () => {
+    UI.unit = UI.moneyView === 'future' ? 'future' : 'today';
+  };
+  syncMV();
+  const FY = (s) => {
+    const last = Math.max(1, Math.round((s && s.g && s.g.planYears) || 20));
+    return UI.futureYear >= 1 && UI.futureYear < last ? Math.round(UI.futureYear) : last;
+  }; /* the year whose dollars Future money shows: next year .. the plan's last year */
   if (UI.finView !== 'real') UI.finView = 'plan'; /* Finances: Planned (default) or Real (owned assets only) */
   const isToday = () => UI.unit !== 'future';
+  const THEMES = [
+    ['oxford', 'Oxford', 'light'],
+    ['clay', 'Clay', 'light'],
+    ['cottagecore', 'Cottagecore', 'light'],
+    ['technoir', 'Tech Noir', 'dark'],
+    ['darkacademia', 'Dark Academia', 'dark'],
+    ['ember', 'Ember', 'dark'],
+  ]; /* TH1: six themes; UI.theme '' = follow the system (Oxford light, Tech Noir dark) */
+  if (!UI.theme)
+    try {
+      UI.theme = localStorage.getItem('rep-theme') || '';
+    } catch (e) {}
+  if (!THEMES.some((t) => t[0] === UI.theme)) UI.theme = '';
+  const applyTheme = () => {
+    const el = document.documentElement;
+    if (UI.theme) el.setAttribute('data-theme', UI.theme);
+    else el.removeAttribute('data-theme');
+    try {
+      if (UI.theme) localStorage.setItem('rep-theme', UI.theme);
+      else localStorage.removeItem('rep-theme');
+    } catch (e) {} /* the inline script in the page head reads this key for the first paint, so there is no flash */
+  };
+  const themeNow = () =>
+    UI.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'technoir' : 'oxford');
+  applyTheme();
+  const isSub = () => UI.moneyView === 'todaySub';
   const PLAN = (s) =>
     E.planIn(
       s,
       UI.unit,
-    ); /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars) */
+      FY(s) * 12,
+    ); /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */
   const UNIT = () => (isToday() ? "today's dollars" : 'future dollars');
   const PAGES = ['planned', 'real', 'saved'];
   if (PAGES.indexOf(UI.openOn) < 0) UI.openOn = 'planned';
@@ -297,7 +358,9 @@
     let p,
       walPut = 0;
     try {
-      IDBMETA.moneyView = UI.unit === 'future' ? 'future' : 'today';
+      IDBMETA.moneyView = UI.moneyView;
+      IDBMETA.futureYear = UI.futureYear;
+      IDBMETA.theme = themeNow();
       IDBMETA.walT = WALT;
       p = RepData.toV22(S, { meta: IDBMETA, id: 'current' });
       walPut = WALT;
@@ -350,7 +413,10 @@
       }
     } catch (e) {}
     try {
-      localStorage.setItem(UIKEY, JSON.stringify(UI));
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
     } catch (e) {}
     if (IDBS.isWriter && !IDBS.needsReload) {
       try {
@@ -401,7 +467,10 @@
       }
       localStorage.setItem(KEY, js);
       LASTJS = js;
-      localStorage.setItem(UIKEY, JSON.stringify(UI));
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
       storageOK = true;
       RW.ok = localStorage.getItem(KEY) === js;
       RW.chars = js.length;
@@ -480,7 +549,11 @@
                 ? '#finances'
                 : p === 'order'
                   ? '#order'
-                  : '#';
+                  : p === 'learn'
+                    ? '#learn'
+                    : p === 'timeline'
+                      ? '#timeline'
+                      : '#';
   const routeOf = () => {
     const h = location.hash.slice(1);
     return h === 'assumptions'
@@ -497,7 +570,11 @@
               ? 'finances'
               : h === 'order'
                 ? 'order'
-                : '';
+                : h === 'learn'
+                  ? 'learn'
+                  : h === 'timeline'
+                    ? 'timeline'
+                    : '';
   };
   const goto = (p) => {
     location.hash = hashOf(p);
