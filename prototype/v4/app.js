@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'882c0998'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'cd1675c6'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -7028,11 +7028,11 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     const s = afSeen(), O = afOwn(), h = s ? afBuild() : null, m = h ? afMetrics(h) : null, v = m ? afVerdict(m) : '';
     let mo = '-';
     if (h && !O) { const q = afMonths(h); afMonthsCache = isFinite(q) ? q : 0; mo = afMoTxt(q); }
-    return `<div class="dk-live" data-testid="dk-strip" aria-live="polite"><div><span class="k">Cash flow</span><b class="v ${m ? (m.cf >= 0 ? 'ok' : 'bad') : ''}">${m ? $s(m.cf) + '/mo' : '-'}</b></div><div><span class="k">Deal ${infoBtn('deal')}</span><b class="v">${m ? AFV[v][O ? 1 : 0] : '-'}</b></div><div><span class="k">${O ? 'Value' : 'Trust ready ' + infoBtn('trust')}</span><b class="v">${m ? (O ? $k(h.price) : mo) : '-'}</b></div></div>`;
+    return `<div class="dk-live" data-testid="dk-strip" aria-live="polite"><div><span class="k">Cash flow</span><b class="v ${m ? (m.cf >= 0 ? 'ok' : 'bad') : ''}">${m ? $s(m.cf) + '/mo' : '-'}</b></div><div><span class="k">Deal</span><b class="v">${m ? AFV[v][O ? 1 : 0] : '-'}</b></div><div><span class="k">${O ? 'Value' : 'Trust ready ' + infoBtn('nextbuy')}</span><b class="v">${m ? (O ? $k(h.price) : mo) : '-'}</b></div></div>`;
   }
   function afBody(c) {
     if (c.kind === 'review') return afReview();
-    const q = `<h3 class="dk-q">${esc(afQ(c))}${c.info ? infoBtn(c.id === 'loan' ? 'loans' : 'repairs') : ''}</h3>`;
+    const q = `<h3 class="dk-q">${esc(afQ(c))}${c.info ? infoBtn(c.id === 'loan' ? 'loanoption' : 'repairs') : ''}</h3>`;
     if (c.kind === 'mc') {
       const rateOpen = c.withRate && AF.ans.loan && afLoanName() !== 'Cash' && !AF.loanOpen;
       if (rateOpen) {
@@ -7062,8 +7062,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     const cash = afLoanName() === 'Cash';
     return `<h3 class="dk-q">${esc(afQ({ id: 'review' }))}</h3><p class="dk-help">Check it once, then add it. You can change anything later.</p>
     ${row('Kind', esc(K === 'multi' ? (afPack() ? 'A pack of ' + afUnits() + ' houses' : 'Multi-family, ' + afUnits() + ' units') : AF.ans.type || 'Single-family home'), 'type')}${row('Own it?', O ? 'Yes, I own it' : 'Planning to buy', 'status')}${row('Address', esc(h.addr), 'addr')}${inP('home') && h.info ? row('Home', esc((h.info.beds || '-') + ' beds, ' + (h.info.baths || '-') + ' baths' + (h.info.sqft ? ', ' + h.info.sqft + ' sq ft' : '')), 'home') : ''}${row('Price', $f(h.price), 'price')}${row('Loan', esc(afLoanName()) + (cash ? '' : ', ' + r(h.rate, 2) + '%, ' + r(h.term / 12, 0) + ' years'), 'loan')}${cash ? '' : row('Down payment', $f(m.down) + ' (' + r(h.dp, 1) + '%)', 'dp')}${K === 'business' ? row('Revenue and margin', $f(E.revOf(h) * 12) + '/yr at ' + r(E.marginOf(h), 0) + '%', 'revenue') : row(K === 'multi' ? 'Rent' : K === 'commercial' ? 'Lease income' : 'Rent', $f(h.rent) + '/mo', K === 'multi' ? 'unitmix' : 'rent')}${K === 'business' ? '' : row('Property tax', $f(h.tax) + '/mo', 'tax') + row('Insurance', $f(h.ins) + '/mo', 'ins') + row('Manager', E.mgmtOf(S, h) ? r(E.mgmtOf(S, h), 0) + '% of rent' : h.mgmtSrc === 'blank' ? 'Left blank, counted as 0% (fill it in on the asset page)' : 'You (no fee)', 'manage')}${O ? '' : row('Closing costs', $f(m.close), 'closing')}${inP('hoa') ? row('HOA', h.hoa ? $f(h.hoa) + '/mo' : 'None', h.hoa ? 'hoaamt' : 'hoa') : ''}${inP('rehab') ? row('Fix-up', h.capex > 0 ? $f(h.capex) + ' rehab budget' : 'Move-in ready', 'rehab') : ''}${!O && h.jobPay != null ? row('Job money', $f(h.jobPay) + '/mo', 'job') : ''}${row('Growth', r(h.growth, 1) + '% a year', 'growth')}
-    <div class="dk-rvs"><div><span class="k">Cash flow</span><b class="${m.cf < 0 ? 'bad' : 'ok'}">${$s(m.cf)}/mo</b></div><div><span class="k">${O ? 'Value' : 'Cash to close ' + infoBtn('cash')}</span><b>${$k(O ? h.price : m.cash)}</b></div><div><span class="k">${O ? 'Deal ' : 'Trust ready '}${infoBtn(O ? 'deal' : 'trust')}</span><b>${O ? AFV[v][1] : afMoTxt(mo)}</b></div></div>
-    <p class="dk-help">${O ? '' : 'Deal: ' + AFV[v][0].toLowerCase() + ' (DSCR ' + (isFinite(m.dscr) ? r(m.dscr, 2) : 'no loan') + '). The trust is funded in buy order, so this one is bought after the assets already planned.'}</p>${afIssueBox()}<button class="dk-save" data-dksave data-testid="dk-save">${O ? 'Add to what I own' : 'Add to my plan'}</button>`;
+    <div class="dk-rvs"><div><span class="k">Cash flow</span><b class="${m.cf < 0 ? 'bad' : 'ok'}">${$s(m.cf)}/mo</b></div><div><span class="k">${O ? 'Value' : 'Cash to close ' + infoBtn('cashneeded')}</span><b>${$k(O ? h.price : m.cash)}</b></div><div><span class="k">${O ? 'Deal' : 'Trust ready ' + infoBtn('nextbuy')}</span><b>${O ? AFV[v][1] : afMoTxt(mo)}</b></div></div>
+    <p class="dk-help">${O ? '' : 'Deal: ' + AFV[v][0].toLowerCase() + ' (DSCR ' + (isFinite(m.dscr) ? r(m.dscr, 2) : 'no loan') + '). Good deal means cash flow of $100 a month or more and DSCR of 1.1 or more. The trust is funded in buy order, so this one is bought after the assets already planned.'}</p>${afIssueBox()}<button class="dk-save" data-dksave data-testid="dk-save">${O ? 'Add to what I own' : 'Add to my plan'}</button>`;
   }
   function afPage() {
     const P = afPath(), pos = afPos(), c = P[pos], last = c.kind === 'review';
