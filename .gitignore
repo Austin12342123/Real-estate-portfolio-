@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 prototype/agents/ledger/runs/
 node_modules
+prototype/agents/ledger/grader-runs.jsonl
+prototype/grader/report*.md
+.claude/worktrees/
+prototype/grader/dropped-findings.log
+**/grader-findings.clean.json

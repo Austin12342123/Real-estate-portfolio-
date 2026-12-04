@@ -1,13 +1,18 @@
   /* ---------- router + render ---------- */
   let prev = {};
   let inRender = false; /* a box removed by a re-render fires focusout: that is not the user leaving it */
+  let keepScrollY = null; /* D3: set by Duplicate on an asset page: the copy opens at the same scroll position */
   function render() {
+    /* D3: a redraw of the same page never moves the scroll position (the page shrinks for a moment while it is rebuilt, and a click-away commit or Duplicate used to land somewhere else) */
+    const y = window.scrollY,
+      k0 = routeOf() + '|' + page;
     inRender = true;
     try {
       render0();
     } finally {
       inRender = false;
     }
+    if (y > 0 && k0 === routeOf() + '|' + page && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   }
   /* A number or text box that has the focus is NEVER replaced: replacing it dismisses the phone keyboard and brings back the letter layer, even when the new box is given the focus again. So while a box in the page is focused (typing, or tapping from one box to the next) the page is redrawn "softly": the new page is built off-screen and the live page is patched to match it, node by node, leaving the focused box (and the box you just tapped) exactly as it is. A full redraw only happens when no box is focused or when the screen itself changes. */
   const syncAttrs = (a, b) => {
@@ -64,7 +69,15 @@
       flushText(
         false,
       ); /* a pending name always lands before anything is redrawn (route change, Back, another control) */
-    const route = routeOf(),
+    const route = routeOf();
+    if (window.__dc1Route !== undefined && window.__dc1Route !== route + '|' + UI.view) {
+      UI.coll = { drivers: true };
+      UI.open = false;
+      UI.addLoanOpen = false;
+      UI.addMore = false;
+    } /* DC1: leaving a page folds everything */
+    window.__dc1Route = route + '|' + UI.view;
+    const
       a = document.activeElement,
       app = document.getElementById('app');
     if (selId && !H(selId)) selId = null;
@@ -97,6 +110,7 @@
       RN++;
       app.innerHTML = '';
     }
+    if (route !== 'add') UI.addTried = false; /* the 'still needed' list of the Add screen shows only after a tap on Add */
     host.innerHTML =
       route === 'finances'
         ? finances()
@@ -110,9 +124,15 @@
               : afPage()
             : route.startsWith('import/')
               ? importPage(route.slice(7))
+              : ACCT.on && (route === 'account' || route === 'notices' || route === 'owner')
+                ? acctPage(route)
               : route === 'settings'
                 ? settings()
-                : route.startsWith('h/') && H(route.slice(2))
+                : route === 'learn'
+                  ? learnPage()
+                  : route === 'timeline'
+                    ? timelinePage()
+                    : route.startsWith('h/') && H(route.slice(2))
                   ? wide
                     ? `<div class="mdw"><div class="mdl">${main()}</div><div class="mdd" data-testid="md-detail">${house(H(route.slice(2)))}</div></div>`
                     : house(H(route.slice(2)))
@@ -147,6 +167,8 @@
         .forEach((el) => el.classList.add('cur'));
     placeHint();
     placeInfo();
+    armSavedMsg();
+    if (ACCT.on) acctDecorate();
     const cur = {};
     app.querySelectorAll('[data-k]').forEach((el) => {
       const k = el.dataset.k,
@@ -156,5 +178,6 @@
         (el.closest('label,.kpi,tr') || el).classList.add('flash');
     });
     prev = cur;
+    injectStale();
     scheduleMonitor();
   }

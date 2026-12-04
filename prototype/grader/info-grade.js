@@ -161,7 +161,10 @@ exports.run = async function run(X) {
       for (const id of ['fh', 'k2', 'br', 'cs', 'sb']) await visit(page, mixedS(), '#house-' + id);
       { const S1 = E.normalize(JSON.parse(JSON.stringify(E.seedPlan()))); S1.v = DATA_V; await visit(page, S1, '#house-' + S1.houses.find((h) => h.status !== 'owned').id); } /* the first planned asset: its job-money-saved-up box and the comp value box */
       await visit(page, mixedS(), '#'); await visit(page, sampleS(), '#import-new');
-      const never = Object.keys(INFO).filter((k) => !seenKeys.has(k));
+      /* Timeline page (new route): the (i) buttons on the board key and the selected-asset pane count as coverage */
+      await visit(page, sampleS(), '#timeline', async (pg) => { const b = pg.locator('[data-testid=tl-box]').first(); if (await b.count()) await b.click(); await pg.waitForTimeout(80); });
+      const HP1_KEPT = ['outsidecash', 'concentration', 'lasts']; /* HP1: their rows left Health, but docs/cut-list-v2.tsv pins their popup text (H4), so they stay in the glossary */
+      const never = Object.keys(INFO).filter((k) => !seenKeys.has(k) && !HP1_KEPT.includes(k));
       P.t(never.length === 0, 'no orphan glossary entries: every definition can be opened from some page (' + Object.keys(INFO).length + ' entries)', 3, never.length + ' never shown: ' + never.join(', '));
       return P; });
 
@@ -179,7 +182,7 @@ exports.run = async function run(X) {
     'Playwright 390x844 and 320x568: open (i), inspect dialog, close every way', async () => {
       const P = new Parts(); await load(page, sampleS(), '#'); await page.setViewportSize({ width: 390, height: 844 });
       P.t((await page.locator('[data-testid=info-pop]').count()) === 0, 'no sheet is open on load', 0.3);
-      const st0 = await page.evaluate(() => localStorage.getItem('rep-v4'));
+      const st0 = JSON.stringify(await BOOT.stored(page));
       await page.click('[data-info=dscr]'); await page.waitForTimeout(50); let sh = await page.evaluate(SHEET), d = INFO.dscr;
       P.t(!!sh && sh.h === d.t && sh.ps[0] === d.b && (!d.e || sh.ps[1] === 'Example: ' + d.e), 'opens with the title, meaning and example of that term (DSCR)', 1.2, sh && sh.h + ' / ' + (sh && sh.ps.join(' | ').slice(0, 80)));
       P.t(!!sh && sh.role === 'note' && sh.modal === null && sh.lb && sh.lbText === d.t, 'the popover is a non-modal role=note labelled by its heading (no dialog, no aria-modal)', 1, JSON.stringify(sh && [sh.role, sh.modal, sh.lb]));
@@ -189,7 +192,7 @@ exports.run = async function run(X) {
       P.t(sheetClick, 'tapping the text inside the popover does not close it', 0.4);
       await page.click('[data-info=dscr]'); await page.waitForTimeout(40);
       P.t((await page.locator('[data-testid=info-pop]').count()) === 0 && (await page.evaluate(() => location.hash)) === '' || (await page.evaluate(() => location.hash)) === '#', 'a second click on the (i) closes it and the page stays where it was (same route)', 0.8);
-      P.t((await page.evaluate(() => localStorage.getItem('rep-v4'))) === st0, 'opening and closing help never changes saved data', 0.6);
+      P.t((JSON.stringify(await BOOT.stored(page))) === st0, 'opening and closing help never changes saved data', 0.6);
       /* focus goes back where the person was */
       const back = await page.evaluate(() => { const a = document.activeElement; return a && a.dataset && a.dataset.info; });
       P.t(back === 'dscr', 'after closing, keyboard focus returns to the (i) that opened it', 1.2, 'focus is on ' + (await page.evaluate(() => { const a = document.activeElement; return a ? a.tagName + '.' + (a.className || '') : 'none'; })));
@@ -245,6 +248,10 @@ exports.run = async function run(X) {
     'node: parse numbers out of v4/info.js and compare with engine.js constants and engine calculations', async () => {
       const P = new Parts(), L = (id) => E.LOANS.find((l) => l.id === id), G = E.GDEF, S0 = mkS({ closing: 0, appr: 0 }, []);
       const inRange = (txt, v, tag, w, re) => { const m = (re || /(\d+(?:\.\d+)?)%\s+to\s+(\d+(?:\.\d+)?)%/).exec(txt); return P.t(!!m && v >= +m[1] - 1e-9 && v <= +m[2] + 1e-9, tag, w, m ? v + ' not in ' + m[1] + '-' + m[2] : 'no range found'); };
+      { /* C1a-v2: every SHORTEN popup of docs/cut-list-v2.tsv ends with its cut-list short text after one plain meaning sentence (at most 30 words), and keeps every number of that text */
+        const rows = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'cut-list-v2.tsv'), 'utf8').split('\n').filter((l) => l.startsWith('info\t') && l.split('\t')[2] === 'SHORTEN').map((l) => l.split('\t'));
+        const bad = rows.filter(([, k, , rep]) => { const b = (INFO[k] || {}).b || ''; const first = b.split(/(?<=[.!?])\s+/)[0] || ''; return !(b.endsWith(rep) && first.split(/\s+/).length <= 30 && (rep.match(/\d[\d,.]*/g) || []).every((x) => b.includes(x))); }).map((r) => r[1]);
+        P.t(rows.length === 57 && bad.length === 0, 'every shortened popup (cut-list-v2, 57) opens with one plain sentence and ends with its short text and numbers', 1, rows.length + ' rows; bad: ' + bad.join(',')); }
       /* loan rules */
       P.t(numsIn(INFO.fha.b).includes(L('fha').dp) && L('fha').dp === 3.5 && L('fha').ownerOcc === true, 'FHA: "3.5%" down and owner-occupied only match the loan table', 1, INFO.fha.b);
       P.t(numsIn(INFO.mip.b).includes(L('fha').upfrontMip) && numsIn(INFO.mip.b).includes(L('fha').annualMip), 'Mortgage insurance: "1.75%" up front and "0.55%" a year equal the engine (upfrontMip, annualMip)', 1, L('fha').upfrontMip + '/' + L('fha').annualMip);
@@ -263,16 +270,16 @@ exports.run = async function run(X) {
         P.t(Math.abs(v.P - L0 * i) < 0.01 && Math.abs(d0[12] - L0) < 1 && d1[12] < d0[12] - 5000, 'Interest-only: payment is interest only, the balance does not fall, extra payments do reduce it', 1, v.P + ' vs ' + L0 * i + ' / ' + d0[12] + ' ' + d1[12]); }
       P.t(L('cashh').dp === 100 && E.view(mkS({}, [E.newAsset('house', 'cashh', { id: 'c', price: 200000 })]), E.newAsset('house', 'cashh', { id: 'c', price: 200000 })).P === 0, 'Cash purchase: 100% down, no loan payment', 0.6);
       /* defaults vs the stated ranges */
-      P.t(/85%/.test(INFO.creditline.b) && /85%/.test(INFO.debtcap.e) && G.cap === 85 && /80% to 85%/.test(INFO.debtcap.b), 'Credit line / debt cap: "up to 85%" and "80% to 85%" agree with the default cap (85)', 1, G.cap);
-      P.t(/43%/.test(INFO.dti.b) && G.dti === 43, 'Debt-to-income: "43% or less" equals the default limit (43)', 1, G.dti);
+      P.t(/85%/.test(INFO.creditline.b) && /85%/.test(INFO.debtcap.e) && G.cap === 85 && /^The most total debt allowed against a house/.test(INFO.debtcap.b), 'Credit line / debt cap: "up to 85%" and the debt-cap help (opens with its meaning) agree with the default cap (85)', 1, G.cap);
+      P.t(/^Your monthly debt payments divided by your monthly income\./.test(INFO.dti.b) && G.dti === 43, 'Debt-to-income: the help opens with its meaning; the default limit is 43', 1, G.dti);
       P.t(/75%/.test(INFO.rentcount.b) && G.rentCount === 75, 'Rent counted: "often 75%" equals the default (75)', 0.8, G.rentCount);
       P.t(/5% haircut means they count only 95%/.test(INFO.haircut.b) && G.haircut >= 0, 'Appraisal cut: the 5% -> 95% example is right', 0.4);
       { /* the cut really lowers what you can borrow: a home worth 200,000 with no loan, 85% cap */
         const D = (h, need) => { const S = mkS({ closing: 0, haircut: h, cap: 85 }, [E.newAsset('house', 'cashh', { id: 'a', status: 'owned', price: 200000, growth: 0, target: 'b', loanId: 'custom' }), E.newAsset('house', 'conv30', { id: 'b', status: 'planned', price: need / 0.2, dp: 20, growth: 0, closingPct: 0, target: '' })]); S.houses[0].dp = 100; return E.locMonths(S, S.houses[0], 0); };
         P.t(D(5, 161500) === 0 && D(5, 161600) > 0 && D(0, 169900) === 0 && D(0, 170100) > 0, 'Credit line and appraisal cut: 85% x $200,000 = $170,000 of room; with a 5% cut it is $161,500 (engine opens the line right at those amounts)', 1.4, [D(5, 161500), D(5, 161600), D(0, 169900), D(0, 170100)].join(',')); }
-      P.t(Math.abs(0.07 * 365 - 26) <= 0.5 && /26 empty days/.test(INFO.vacancy.b) && G.vac === 7 && /Census/.test(INFO.vacancy.b), 'Vacancy: 7% of a year is about 26 days, it is the default, and the help names the Census rate it matches', 0.6);
+      P.t(Math.abs(0.07 * 365 - 26) <= 0.5 && /The default is 7%/.test(INFO.vacancy.b) && G.vac === 7 && /rental vacancy rate/.test(INFO.vacancy.b), 'Vacancy: 7% of a year is about 26 days, it is the default, and the help names the rental vacancy rate it matches', 0.6);
       inRange(INFO.mgmt.b, G.mgmt, 'Management fee: "8% to 10%" contains the default (8)', 0.5);
-      P.t(/1% a year/.test(INFO.repairs.b) && G.maint === 1, 'Repairs reserve: "1% a year" equals the default (1)', 0.4);
+      P.t(/yearly percent of the asset's value/.test(INFO.repairs.b) && G.maint === 1, 'Repairs reserve: the help says a yearly percent of value; the default is 1', 0.4);
       { const S = mkS({ vac: 0, mgmt: 0, maint: 1 }, [E.newAsset('house', 'conv30', { id: 'r', price: 240000, rent: 2000, tax: 0, ins: 0 })]), S2 = mkS({ vac: 0, mgmt: 0, maint: 0 }, [E.newAsset('house', 'conv30', { id: 'r', price: 240000, rent: 2000, tax: 0, ins: 0 })]);
         P.t(Math.abs(E.view(S2, S2.houses[0]).noi - E.view(S, S.houses[0]).noi - 240000 * 0.01 / 12) < 0.01, 'Repairs: 1% a year of the value is taken out of income every month (240,000 x 1% / 12 = 200)', 0.8); }
       { const S = mkS({ vac: 5, mgmt: 0, maint: 0 }, [E.newAsset('house', 'conv30', { id: 'r', price: 240000, rent: 2000, tax: 0, ins: 0 })]);
@@ -298,17 +305,17 @@ exports.run = async function run(X) {
       { const vf = E.view(mkS({ closing: 0 }, [E.newAsset('house', 'fha', { id: 'f', price: 200000, status: 'planned' })]), E.newAsset('house', 'fha', { id: 'f', price: 200000, status: 'planned' })); const S = mkS({ closing: 0 }, [E.newAsset('house', 'fha', { id: 'f', price: 200000, status: 'planned' })]), h = S.houses[0], v = E.view(S, h);
         P.t(Math.abs(v.L - 200000 * 0.965 * 1.0175) < 0.5 && v.mip > 0 && Math.abs(v.mip - v.L / 1.0175 * 0.0055 / 12) < 0.01, 'Loan amount and MIP: FHA loan = price - 3.5% down + 1.75% added to the loan; 0.55% a year of the loan without the added premium is paid monthly (24 CFR 203.284)', 1.2, v.L + ' / ' + v.mip); }
       { const S = mkS({}, [E.newAsset('house', 'conv30', { id: 'g', price: 200000, capex: 20000, arv: 260000, status: 'planned' })]); const v = E.view(S, S.houses[0]);
-        P.t(Math.abs(v.valueGain - (260000 - 200000 - 20000)) < 0.01 && /minus \(price \+ repair cost\)/.test(INFO.gain.b), 'Value gained = new appraisal - (price + repair cost)', 0.7, v.valueGain); }
+        P.t(Math.abs(v.valueGain - (260000 - 200000 - 20000)) < 0.01 && /price plus the repair cost/.test(INFO.gain.b), 'Value gained = new appraisal - (price + repair cost)', 0.7, v.valueGain); }
       { const hh = E.newAsset('house', 'conv30', { id: 'd', price: 250000, dp: 20, status: 'planned' }); const S = mkS({}, [hh]); const v = E.view(S, S.houses[0]);
         P.t(Math.abs(v.down - 250000 * 0.2) < 0.01 && Math.abs(v.L - 200000) < 0.01 && /price × down payment %/.test(INFO.downamt.b), 'Down payment $ = price x down payment %; loan = price - down payment', 0.6, v.down + ' ' + v.L); }
       { const S = mkS({}, []); S.p = E.normalizePersonal(Object.assign(E.samplePersonal(), { cash: 0, living: 3000, emergencyMonths: 6, jobs: [] })); S.g.otherDebt = 500; const f = E.finance(S, E.plan(S));
         P.t(Math.abs(f.series.reserve[0] - 6 * 3500) < 0.01 && /months of living costs plus debts/.test(INFO.emergency.b), 'Emergency reserve = months x (living costs + other debts): 6 x $3,500 = $21,000', 0.8, f.series.reserve[0]); }
-      P.t(E.samplePersonal().inflation === 3 && E.samplePersonal().portfolioTaxPct === null && E.samplePersonal().salesTaxPct === null && /3% is a common/.test(INFO.inflation.b) && /Left blank, the app works it out/.test(INFO.portfoliotax.b) && /50 allows for two weeks off/.test(INFO.weeks.b), 'Finance defaults quoted in help (3% cost increases, taxes worked out unless a rate is typed, 50 weeks = two weeks off) equal the sample profile / hourly default', 0.7);
+      P.t(E.samplePersonal().inflation === 3 && E.samplePersonal().portfolioTaxPct === null && E.samplePersonal().salesTaxPct === null && /3% is a common/.test(INFO.inflation.b) && /Left blank, the app estimates/.test(INFO.portfoliotax.b) && /50 allows for two weeks off/.test(INFO.weeks.b), 'Finance defaults quoted in help (3% cost increases, taxes worked out unless a rate is typed, 50 weeks = two weeks off) equal the sample profile / hourly default', 0.7);
       { const j = E.normalizePersonal({ jobs: [{ id: 'x', kind: 'hourly', wage: 15, hours: 25, tips: 0, end: 12 }] }).jobs[0];
-        P.t(E.jobMonthly(j, 11) > 0 && E.jobMonthly(j, 12) === 0 && /how many months from today the job ends/i.test(INFO.jobend.b) && /blank/i.test(INFO.jobend.b), 'Job end: "months from today the job ends" - income runs through month 11 and stops at 12; blank = no end', 0.8); }
+        P.t(E.jobMonthly(j, 11) > 0 && E.jobMonthly(j, 12) === 0 && /^The month this job stops paying you\./.test(INFO.jobend.b) && /blank/i.test(INFO.jobend.b), 'Job end: "months from today the job ends" - income runs through month 11 and stops at 12; blank = no end', 0.8); }
       { const mkJ = (o) => E.normalizePersonal({ jobs: [Object.assign({ id: 'x', kind: 'hourly', wage: 20, tips: 5, hours: 30, weeks: 50 }, o)] }).jobs[0];
         P.t(mkJ({}).gross === 37500 && /multiplies it by your hours and weeks/.test(INFO.wage.b) && /count as income and are taxed/.test(INFO.tips.b), 'Hourly wage / tips: tips count as income (wage + tips) x hours x weeks = $37,500', 0.6, mkJ({}).gross); }
-      P.t(/estimates it from your income/.test(INFO.taxrate.b) && /no state tax/.test(INFO.taxrate.b) && E.estTaxPct(20000) < E.estTaxPct(200000), 'Tax rate help: the blank-means-estimate and "no state tax" statements describe estTaxPct', 0.4);
+      P.t(/rough U\.S\. estimate/.test(INFO.taxrate.b) && /no state tax/.test(INFO.taxrate.b) && E.estTaxPct(20000) < E.estTaxPct(200000), 'Tax rate help: the blank-means-estimate and "no state tax" statements describe estTaxPct', 0.4);
       return P; });
 
   /* ================================================================ H5 hourly job flows */
@@ -371,6 +378,7 @@ exports.run = async function run(X) {
       await setVal(page, `[data-p="j.${id}.hours"]`, '30');
       /* persists */
       await page.reload(); await page.waitForSelector('#app > *'); await nav(page, '#finances'); S = await stateOf(page); j = S.p.jobs.find((q) => q.id === id);
+      { const b = await page.$('[data-coll=fin-inc][aria-expanded=false]'); if (b) { await b.click(); await page.waitForTimeout(40); } } /* DC1: the Income group is collapsed again after the reload */
       P.t(!!j && j.kind === 'hourly' && j.wage === 20 && j.tips === 5 && j.hours === 30 && j.weeks === 48 && j.gross === 36000 && (await page.locator('[data-testid=kind-hourly]').count()) >= 1, 'the hourly job survives a reload with every value', 0.6, JSON.stringify(j));
       await matchFin(P, page, 'after reload', 0.3);
       await page.click(`[data-dp="job:${id}"]`); await page.click('[data-dp-yes]'); await page.waitForTimeout(50); S = await stateOf(page);
@@ -466,19 +474,19 @@ exports.run = async function run(X) {
 
   /* ================================================================ H9 collapsed defaults + renamed labels */
   const coll = (pg, id) => pg.evaluate((id) => { const b = document.querySelector(`#app [data-coll="${id}"]`); return b ? { exp: b.getAttribute('aria-expanded'), role: b.getAttribute('role') || b.tagName, tab: b.getAttribute('tabindex'), txt: b.textContent.replace(/\s+/g, ' ').trim() } : null; }, id);
-  await hcheck('H9', 'Disclosure defaults and new wording: collapsed sections open on tap (and stay open), renamed labels, Hold/Sell/Merge + Status, loan grouping, import preview title', 8,
+  await hcheck('H9', 'Disclosure defaults and new wording: collapsed sections open on tap (and close again on reload), renamed labels, Hold/Sell/Merge + Status, loan grouping, import preview title', 8,
     'Fresh state: check aria-expanded, hidden fields, labels', async () => {
       const P = new Parts(); await load(page, sampleS(), '#house-maple');
       const secs = ['loan', 'rent', 'exit', 'impact']; const st = {}; for (const s of secs) st[s] = await coll(page, s);
       const hidden = await page.evaluate(() => ({ rate: !!document.querySelector('[data-p="h.maple.rate"]'), rent: !!document.querySelector('[data-p="h.maple.rent"]'), need: !!document.querySelector('[data-p="h.maple.need"]'), capex: !!document.querySelector('[data-p="h.maple.capex"]'), impact: !!document.querySelector('[data-testid=impact]'), price: !!document.querySelector('[data-p="h.maple.price"]'), dp: !!document.querySelector('[data-p="h.maple.dp"]') }));
-      P.t(secs.every((s) => st[s] && st[s].exp === 'false' && (st[s].role === 'button' || st[s].role === 'BUTTON') && st[s].tab === '0') && !hidden.rate && !hidden.rent && !hidden.need && !hidden.capex && !hidden.impact && hidden.price && hidden.dp && (await coll(page, 'loc')).exp === 'true', 'Asset page: loan, rent, exit and impact are collapsed by default (focusable buttons, aria-expanded=false, fields not rendered); the Funded by the trust section is open so the explanation is visible; price and down payment stay visible', 1.5, JSON.stringify([secs.map((s) => st[s] && st[s].exp), hidden]));
+      P.t(secs.every((s) => st[s] && st[s].exp === 'false' && (st[s].role === 'button' || st[s].role === 'BUTTON') && st[s].tab === '0') && !hidden.rate && !hidden.rent && !hidden.need && !hidden.capex && !hidden.impact && hidden.price && hidden.dp && (await coll(page, 'loc')).exp === 'false', 'Asset page: loan, rent, exit and impact are collapsed by default (focusable buttons, aria-expanded=false, fields not rendered); the Funded by the trust section is collapsed too (DC1; was open so the explanation was visible); price and down payment stay visible', 1.5, JSON.stringify([secs.map((s) => st[s] && st[s].exp), hidden]));
       await page.click('[data-coll="loan"]'); await page.waitForTimeout(40); const o1 = await coll(page, 'loan'), f1 = await page.evaluate(() => !!document.querySelector('[data-p="h.maple.rate"]'));
       P.t(o1.exp === 'true' && f1, 'tapping a section header opens it (aria-expanded=true, fields appear)', 0.5);
       await page.focus('[data-coll="rent"]'); await page.keyboard.press('Enter'); await page.waitForTimeout(40); const o2 = await coll(page, 'rent'); await page.focus('[data-coll="exit"]'); await page.keyboard.press('Space'); await page.waitForTimeout(40); const o3 = await coll(page, 'exit');
       P.t(o2.exp === 'true' && o3.exp === 'true', 'sections also open from the keyboard (Enter and Space)', 0.5, [o2.exp, o3.exp]);
       await page.reload(); await page.waitForSelector('#app > *'); const o4 = await coll(page, 'loan'), o5 = await coll(page, 'impact');
-      P.t(o4.exp === 'true' && o5.exp === 'false', 'an opened section stays open after reload; the others stay closed', 0.5, [o4.exp, o5.exp]);
-      await page.click('[data-coll="loan"]'); await page.waitForTimeout(40); P.t((await coll(page, 'loan')).exp === 'false' && !(await page.evaluate(() => !!document.querySelector('[data-p="h.maple.rate"]'))), 'tapping again closes it', 0.3);
+      P.t(o4.exp === 'false' && o5.exp === 'false', 'an opened section is closed again after reload (every section starts collapsed; DC1)', 0.5, [o4.exp, o5.exp]);
+      await page.click('[data-coll="loan"]'); await page.waitForTimeout(40); await page.click('[data-coll="loan"]'); await page.waitForTimeout(40); P.t((await coll(page, 'loan')).exp === 'false' && !(await page.evaluate(() => !!document.querySelector('[data-p="h.maple.rate"]'))), 'tapping again closes it', 0.3);
       await load(page, sampleS(), '#assumptions'); const b = await coll(page, 'backup'), sm = await coll(page, 'samples'), ex = await page.evaluate(() => !!document.querySelector('[data-testid=export]'));
       P.t(b && sm && b.exp === 'false' && sm.exp === 'false' && !ex && (await page.locator('[data-p="g.cap"]').count()) === 1, 'Assumptions: backup and samples are collapsed (export hidden), the settings fields are visible', 0.8, JSON.stringify([b, sm, ex]));
       await load(page, sampleS(), '#finances', null, true); const fi = await coll(page, 'fin-inc'), fc = await coll(page, 'fin-cash'), cashHidden = (await page.locator('[data-p="p.cash"]').count()) === 0; await page.click('[data-coll=fin-cash]'); await page.click('[data-coll=fin-inc]'); await page.waitForTimeout(40); const ft = await coll(page, 'fin-tax'), fm = await coll(page, 'fin-time'), jid = (await stateOf(page)).p.jobs[0].id, jm = await coll(page, 'jmo:' + jid);

@@ -40,6 +40,14 @@
     const cm = Math.max(0, h.capexMonths || 0);
     return +h.arv > 0 && k >= cm ? h.arv * Math.pow(1 + gr(S, h) / 100, (k - cm) / 12) : valK(S, h, k);
   };
+  /* value for the DEBT-VS-VALUE test only: a financed rehab (203(k)/FHA) puts the rehab in the loan from day one, so the value is the finished (appraised) value from purchase, not the as-is price until the work ends. An appraisal below the price is a bad input: it is not used here (the as-is value stays) and the test flags it instead. */
+  const arvBad = (h) => !!(h.finCapex && (+h.capex || 0) > 0 && (+h.arv || 0) > 0 && +h.arv < (+h.price || 0));
+  const valCltv = (S, h, k) => {
+    const cm = Math.max(0, h.capexMonths || 0);
+    if (!(h.finCapex && (+h.capex || 0) > 0) || k >= cm || arvBad(h)) return valAt(S, h, k);
+    const a = +h.arv > 0 ? +h.arv : autoArv(h);
+    return a > 0 ? a : valAt(S, h, k);
+  };
   /* cash a planned asset needs the day it is bought: down payment + closing costs + improvements paid in cash (a financed rehab is part of the loan) */
   const needFor = (S, h) =>
     downAmt(h) + (h.price * clPct(S, h)) / 100 + (h.finCapex ? 0 : Math.max(0, h.capex || 0));
@@ -48,6 +56,14 @@
     return t ? downAmt(t) + (t.price * clPct(S, t)) / 100 : 0;
   };
   /* operating income per month (rent or owner profit minus operating costs), before any loan payment */
+  /* A4: the rent of the unit(s) the owner lives in is not income. h.liveUnits = how many units you live in (null or 0 = none counted, never guessed; the FHA / owner-occupied multi-family options set 1 when they are picked); that share of the rent (units you live in / units) is left out of every income figure. */
+  const liveUnitsOf = (h) =>
+    h && h.ownerOcc && (h.type || 'house') === 'house' && h.kind === 'multi'
+      ? Math.max(0, Math.min(Math.round(+h.liveUnits || 0), Math.max(2, Math.round(+h.units || 2)) ))
+      : 0;
+  const liveRentOf = (h) =>
+    liveUnitsOf(h) > 0 ? ((+h.rent || 0) * liveUnitsOf(h)) / Math.max(2, Math.round(+h.units || 2)) : 0;
+  const rentIn = (h) => (+h.rent || 0) - liveRentOf(h); /* the rent that counts as income */
   const reimbOf = (h) =>
     (h.type || 'house') === 'business'
       ? 0
@@ -67,14 +83,14 @@
     (h.type || 'house') === 'business'
       ? 0
       : (mgmtOf(S, h) / 100) *
-        (h.rent + reimbOf(h)) *
+        (rentIn(h) + reimbOf(h)) *
         (1 - S.g.vac / 100); /* the property manager per month in dollars */
   const maintOf = (S, h) =>
     isMulti(h) && h.maintPct != null && h.maintPct !== '' && isFinite(+h.maintPct) ? +h.maintPct : S.g.maint;
   const noiOf = (S, h) => {
     const g = S.g;
     if ((h.type || 'house') === 'business') return h.rent;
-    const egi = (h.rent + reimbOf(h)) * (1 - g.vac / 100);
+    const egi = (rentIn(h) + reimbOf(h)) * (1 - g.vac / 100);
     return (
       egi -
       (h.tax +
@@ -90,8 +106,8 @@
   function mfInfo(S, h) {
     const g = S.g,
       n = unitsOf(h),
-      egi = (h.rent + reimbOf(h)) * (1 - g.vac / 100),
-      gross = h.rent + reimbOf(h);
+      egi = (rentIn(h) + reimbOf(h)) * (1 - g.vac / 100),
+      gross = rentIn(h) + reimbOf(h);
     const L = {
       vac: gross - egi,
       tax: h.tax,
@@ -259,7 +275,7 @@
       egi = h.rent;
       escrow = 0;
     } else {
-      egi = (h.rent + reimb) * (1 - g.vac / 100);
+      egi = (rentIn(h) + reimb) * (1 - g.vac / 100);
       escrow = h.tax + h.ins + h.hoa;
     }
     const pth = loanPath(S, h, X),

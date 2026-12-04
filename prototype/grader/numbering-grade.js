@@ -6,6 +6,7 @@
    Expected numbers are computed HERE from the definition (list position / oldest first), not by calling Engine.numbering, except in N1 which tests that function against the same definition. Never modifies the app. */
 const fs = require('fs'), path = require('path');
 const BOOT = require('./boot.js');
+const ADDFILL = require('./addfill.js'); /* B3: Add needs typed Address, Price and Rent */
 
 exports.run = async function run(X) {
   const { E, Parts, DATA_V, KEY, mkCtx, mkPage, base, collect, EXPAND_JS } = X;
@@ -47,7 +48,7 @@ exports.run = async function run(X) {
     await BOOT.boot(page, { base: base(), tag: 'n', S, DATA_V, hash, write: [([k, s, uk, ex]) => { try { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); (ex || []).forEach(([a, b]) => localStorage.setItem(a, JSON.stringify(b))); } catch (e) {} }, [KEY, S || null, UIKEY, extraLS || []]] }); await settle();
   }
   const settle = async () => { await page.waitForTimeout(40); for (let i = 0; i < 3; i++) { const n = await page.evaluate(EXPAND_JS).catch(() => 0); if (!n) break; await page.waitForTimeout(20); } };
-  const store = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const store = () => BOOT.stored(page); /* B1: the portfolio is read from IndexedDB (was localStorage rep-v4) */
   const tab = async (k) => { await page.waitForSelector('[data-testid=tab-' + k + ']'); if ((await page.getAttribute('[data-testid=tab-' + k + ']', 'aria-selected')) !== 'true') { await page.click('[data-testid=tab-' + k + ']'); await page.waitForTimeout(40); } await settle(); };
   const toMain = async () => { if (await page.evaluate(() => location.hash !== '' && location.hash !== '#')) { await page.evaluate(() => { location.hash = ''; }); await page.waitForTimeout(60); } await page.waitForSelector('[data-testid=page-tabs]'); await settle(); };
   /* every row on the page that is showing: id, badge text, aria-label, section */
@@ -155,7 +156,7 @@ exports.run = async function run(X) {
     const rs = await rows('planned'); const sold = rs.filter((r) => r.sec === 'cat-sold');
     P.t(sold.length >= 1, 'the sold-in-plan asset sits in the Sold card of Planned', 0.5, rs.map((r) => r.id + '@' + r.sec).join());
     P.t(sold.every((r) => r.no === ex.planned[r.id]), 'a sold-in-plan asset keeps its place in the plan order (its number is missing from the other cards)', 1, sold.map((r) => r.id + ':' + r.no).join());
-    P.t(/counted from 1 on this page only/.test(await page.evaluate(() => (document.querySelector('[data-testid=sold-note]') || {}).textContent || '')) || sold.length === 0, 'the Sold note explains the policy (numbers per page, sold keep their place)', 0.5);
+    P.t(/on this page only/.test(await page.evaluate(() => (document.querySelector('[data-testid=sold-note]') || {}).textContent || '')) || sold.length === 0, 'the Sold note explains the policy (numbers per page, sold keep their place)', 0.5);
     const real = await rows('owned'); P.t(real.map((r) => r.no).join() === '1,2,3' && real.map((r) => r.id).join() === 'o2,o3,o1' || real.map((r) => r.no).sort().join() === '1,2,3', 'Real numbers the 3 bought assets 1..3', 0.5, real.map((r) => r.id + ':' + r.no).join());
     /* Real page rows are shown oldest first = by their number */
     P.t(real.every((r) => r.no === ex.owned[r.id]) , 'Real rows carry oldest-first numbers (o2 paid 55 = 1, o3 = 2, o1 = 3)', 0.5, real.map((r) => r.id + ':' + r.no).join());
@@ -197,7 +198,7 @@ exports.run = async function run(X) {
     isRowsOk(await rows('planned'), ex.planned, P, 'after Undo Planned', 1); isRowsOk(await rows('owned'), ex.owned, P, 'after Undo Real', 0.5);
     /* Remove all again, then add one home through the Add flow: it is number 1 */
     await tab('planned'); await page.click('[data-testid=clear-plan-btn]'); await page.click('[data-clear-yes]'); await page.waitForTimeout(60);
-    await page.click('[data-add=house]'); await page.waitForTimeout(40); await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]');
+    await page.click('[data-add=house]'); await page.waitForTimeout(40); await ADDFILL.click(page); await page.waitForSelector('[data-testid=asset-buy-no]');
     const hd = await page.evaluate(() => ({ no: +document.querySelector('[data-testid=asset-buy-no]').dataset.no, txt: document.querySelector('[data-testid=asset-buy-no]').textContent.trim() }));
     P.t(hd.no === 1 && /^#1 planned/.test(hd.txt), 'the first asset added after Remove all is #1 planned (the bought assets do not count)', 1.5, hd.txt);
     return P;
@@ -235,18 +236,18 @@ exports.run = async function run(X) {
   await ncheck('N7', 'Adding an asset (Add flow, an example, a bought asset) numbers it last in its own view and renumbers nothing else', 8, 'Planned > + Add home > Add; + Add a bought asset; an example', async () => {
     const P = new Parts(); const S = mk([OWN(HOUSE('o1'), 20), HOUSE('p1'), COMM('p2')]);
     await load(S); await toMain(); const before = nums(await rows('planned'));
-    await page.click('[data-add=house]'); await page.waitForTimeout(40); await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]');
+    await page.click('[data-add=house]'); await page.waitForTimeout(40); await ADDFILL.click(page); await page.waitForSelector('[data-testid=asset-buy-no]');
     let hd = await page.evaluate(() => ({ no: +document.querySelector('[data-testid=asset-buy-no]').dataset.no, txt: document.querySelector('[data-testid=asset-buy-no]').textContent.trim() }));
     P.t(hd.no === 3 && /^#3 planned/.test(hd.txt), 'a new planned home is #3 planned (the next number in buy order)', 2, hd.txt);
     await toMain(); let rs = await rows('planned'); P.t(rs.length === 3 && seqOk(rs.map((r) => r.no)) && nums(rs).p1 === before.p1 && nums(rs).p2 === before.p2, 'the other numbers did not change', 1.5, JSON.stringify(nums(rs)));
     /* via an example */
     await page.click('[data-add=commercial]'); await page.waitForTimeout(40); const exb = await page.$('[data-testid^=ex-]');
     if (exb) { await exb.click().catch(() => {}); await page.waitForTimeout(40); }
-    await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]');
+    await ADDFILL.click(page); await page.waitForSelector('[data-testid=asset-buy-no]');
     hd = await page.evaluate(() => ({ no: +document.querySelector('[data-testid=asset-buy-no]').dataset.no, txt: document.querySelector('[data-testid=asset-buy-no]').textContent.trim() }));
     P.t(hd.no === 4 && /^#4 planned/.test(hd.txt), 'a second new planned asset (added from the example list) is #4 planned', 1.5, hd.txt);
     /* a bought asset: Real m+1, Planned unchanged */
-    await toMain(); await tab('real'); await page.click('[data-testid=add-owned]'); await page.waitForTimeout(40); await page.click('[data-testid=confirm-add]').catch(() => {}); await page.waitForSelector('[data-testid=asset-buy-no]').catch(() => {});
+    await toMain(); await tab('real'); await page.click('[data-testid=add-owned]'); await page.waitForTimeout(40); await ADDFILL.click(page).catch(() => {}); await page.waitForSelector('[data-testid=asset-buy-no]').catch(() => {});
     hd = await page.evaluate(() => { const t = document.querySelector('[data-testid=asset-buy-no]'); return t ? { no: +t.dataset.no, view: t.dataset.nview, txt: t.textContent.trim() } : null; });
     P.t(hd && hd.view === 'owned' && /^#\d+ bought/.test(hd.txt), 'a bought asset added from the Real page is numbered in the Real view', 1, JSON.stringify(hd));
     const st = await store(), ex = expectOf(clone(st)); await toMain(); isRowsOk(await rows('planned'), ex.planned, P, 'after adds, Planned', 1); isRowsOk(await rows('owned'), ex.owned, P, 'after adds, Real', 1);

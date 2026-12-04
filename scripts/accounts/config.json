@@ -1,0 +1,1 @@
+{ "supabaseProjectRef": "pygozujcllzjayjamxnl", "functions": ["owner-admin", "delete-me"], "note": "non-secret. The anon key and service key are never stored here." }

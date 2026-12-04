@@ -45,6 +45,7 @@
             id: 'price',
             text: 'Lower the price to ' + fm(P) + ' or less (now ' + fm(h.price) + ')',
             price: P,
+            apply: { key: 'price', value: P },
           });
       }
       const fits = loansFor(type, h)
@@ -75,6 +76,7 @@
               .map((l) => l.name + ' (' + fm(l.need) + ' to close)')
               .join('; '),
           loans: ok2.slice(0, 3),
+          options: ok2.slice(0, 3).map((l) => ({ label: l.name, apply: { loan: l.id } })),
         });
       else if (fits.length && fits[0].need < c.need - 0.5)
         ch.push({
@@ -99,9 +101,10 @@
     if (tr && tr.ok && fund.status !== 'ok' && fund.status !== 'fail')
       ch.push({ id: 'wait', text: 'Wait: the plan funds it ' + inM(tr.month), month: tr.month });
     if (dsc && dsc.status === 'fail') {
-      const min = dscrMinOf(h),
-        want = min * mo.payment - v.noi,
-        k = type === 'business' ? 1 : (1 - g.vac / 100) * (1 - mgmtOf(S, h) / 100);
+      const dd = dscrOf(S, h),
+        min = dd.min,
+        k = type === 'business' ? 1 : (1 - g.vac / 100) * (1 - mgmtOf(S, h) / 100),
+        want = dd.basis === 'lender' ? min * dd.den - dd.num : (min * dd.den - dd.num) / k;
       if (want > 0)
         ch.push({
           id: 'rent',
@@ -109,10 +112,48 @@
             'Raise ' +
             (type === 'business' ? 'profit' : 'rent') +
             ' by ' +
-            fm(want / k) +
+            fm(want) +
             '/mo so the loan reaches DSCR ' +
             min,
-          amount: want / k,
+          amount: want,
+          apply: { key: 'rent', value: Math.ceil((+h.rent || 0) + want) },
+        });
+      /* A6 alternatives: a bigger down payment, or another loan that this asset passes */
+      const loanL = loan(h);
+      if (loanL > 0 && dd.pay > 0.5) {
+        const target = dd.basis === 'lender' ? dd.num / min - ((+h.tax || 0) + (+h.ins || 0) + (+h.hoa || 0)) : dd.num / min;
+        if (target > 0) {
+          const dp2 = Math.min(100, Math.ceil((100 - (100 - h.dp) * (target / dd.pay)) * 10) / 10);
+          if (dp2 > h.dp && dp2 < 100)
+            ch.push({
+              id: 'dp',
+              text: 'Raise the down payment to ' + dp2 + '% (now ' + h.dp + '%) so the loan reaches DSCR ' + min,
+              dp: dp2,
+              apply: { key: 'dp', value: dp2 },
+            });
+        }
+      }
+      const alt = loansFor(type, h)
+        .filter(
+          (l) =>
+            l.id !== h.loanId &&
+            !l.finRehab &&
+            !l.info &&
+            (type !== 'house' || !h.kind || h.kind !== 'multi' || mfFit(l, unitsOf(h), !!h.pack).ok) &&
+            (!FEAS.loanMax[l.id] || (h.price * (100 - l.dp)) / 100 <= FEAS.loanMax[l.id]),
+        )
+        .map((l) => {
+          const h2 = applyLoan(Object.assign({}, h), l.id),
+            d2 = dscrOf(S, h2);
+          return { id: l.id, name: l.name, dscr: d2.value, min: d2.min, ok: d2.value === null || d2.value >= d2.min - 1e-9 };
+        })
+        .filter((x) => x.ok && x.dscr !== null);
+      if (alt.length)
+        ch.push({
+          id: 'switchloan',
+          text: 'Switch to a loan this asset passes: ' + alt.slice(0, 3).map((x) => x.name + ' (DSCR ' + x.dscr.toFixed(2) + ')').join('; '),
+          loans: alt.slice(0, 3),
+          options: alt.slice(0, 3).map((x) => ({ label: x.name, apply: { loan: x.id } })),
         });
     } else if (!mo.covered) {
       const k = type === 'business' ? 1 : (1 - g.vac / 100) * (1 - mgmtOf(S, h) / 100);
@@ -120,6 +161,7 @@
         id: 'rent',
         text: 'Raise ' + (type === 'business' ? 'profit' : 'rent') + ' by ' + fm(-mo.short / k) + '/mo',
         amount: -mo.short / k,
+        apply: { key: 'rent', value: Math.ceil((+h.rent || 0) + -mo.short / k) },
       });
     }
     const after = S.houses
@@ -186,7 +228,21 @@
           value: c.trustCash,
           how:
             'cash held by the assets above it' +
-            (c.closest ? ' at the closest month, ' + mAt(c.month) : c.pooled ? ' ' + inM(c.month) : ''),
+            (c.closest ? ' at the closest month' : ''),
+        },
+        room: {
+          label: 'Borrowing room',
+          value: c.room,
+          how:
+            g.cap +
+            "% of the assets' value (a business " +
+            g.capBiz +
+            '%) less their loans and what is already drawn',
+        },
+        pull: {
+          label: 'Cash you can pull out then',
+          value: c.have,
+          how: fm(c.savings) + ' + ' + fm(c.trustCash) + ' + ' + fm(c.room) + ' = ' + fm(c.have),
         },
         room: {
           label: 'Borrowing room',
@@ -207,7 +263,21 @@
             ? {
                 label: 'Down payment short',
                 value: -c.short,
-                how: fm(c.have) + ' can pull out - ' + fm(c.need) + ' needed = ' + sgn(c.have - c.need),
+                how:
+                  (() => {
+                    const pt = [
+                      ['savings', c.savings],
+                      ['trust cash', c.trustCash],
+                      ['borrowing room', c.room],
+                    ]
+                      .filter((x) => x[1] > 0.5)
+                      .map((x) => x[0] + ' ' + fm(x[1]));
+                    return pt.length ? pt.join(' + ') : fm(0);
+                  })() +
+                  ' - ' +
+                  fm(c.need) +
+                  ' needed = ' +
+                  sgn(c.have - c.need),
               }
             : {
                 label: 'Down payment covered',
@@ -215,6 +285,11 @@
                 how: fm(c.have) + ' can pull out - ' + fm(c.need) + ' needed = ' + fm(c.have - c.need) + ' to spare',
                 suf: ' to spare',
               },
+        uncovered: {
+          label: 'Money still uncovered',
+          value: c.uncovered > 0 ? -c.uncovered : 0,
+          how: fm(c.have) + ' can pull out - ' + fm(c.need) + ' cash to close = ' + sgn(c.have - c.need),
+        },
         uncovered: {
           label: 'Money still uncovered',
           value: c.uncovered > 0 ? -c.uncovered : 0,
@@ -242,7 +317,7 @@
             ' + pool ' +
             fm(mo.poolCf) +
             (mo.personal > 0 ? ' + your surplus ' + fm(mo.personal) : '') +
-            " per month, today's dollars",
+            " per month",
         },
         monthShort: {
           label: mo.covered ? 'Monthly cash flow covered' : 'Monthly cash flow short',

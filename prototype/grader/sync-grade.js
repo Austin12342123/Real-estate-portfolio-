@@ -4,6 +4,7 @@
    G5 add page <-> asset, G6 navigation / persistence, G7 shared settings, G8 stale / duplicate / contradictory numbers. Never modifies the app. */
 const fs = require('fs');
 const BOOT = require('./boot.js');
+const ADDFILL = require('./addfill.js'); /* B3: Add needs typed Address, Price and Rent */
 const PLH = (E) => require('./plannedhz.js')(E);
 
 exports.run = async function run(X) {
@@ -85,7 +86,7 @@ exports.run = async function run(X) {
 /* design v5: the loan options are behind the Loan row on Add; open the list */
   const openLoansS = async (pg) => { if (!(await pg.$('[data-testid=loan-options]'))) await pg.click('[data-testid=loan-row]'); await pg.waitForSelector('[data-testid=loan-options]'); };
   async function load(page, S, hash, ui) {
-    const u = Object.assign({ tab: 'nw', open: true, coll: { drivers: false }, hideLegend: true }, ui || {});
+    const u = Object.assign({ tab: 'nw', open: true, coll: { drivers: false }, hideLegend: true, moneyView: 'todaySub' }, ui || {});
     await BOOT.boot(page, { base: base(), tag: 'g', S, DATA_V, hash, write: [([k, s, uk, uu]) => { try { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); localStorage.setItem(uk, JSON.stringify(uu)); } catch (e) {} }, [KEY, S, UIKEY, u]] });
     await page.evaluate(EXPAND_JS);
   }
@@ -208,8 +209,9 @@ exports.run = async function run(X) {
       T('breakdown Portfolio value = sum of snapshot values', eq(port[1], restSn.reduce((a, x) => a + x.value, 0)), 0.5, port[1] + ' vs ' + $f(restSn.reduce((a, x) => a + x.value, 0)));
       const parts = bd.filter((r) => r !== port);
       T('breakdown rows add up to the Portfolio row (net worth and cash flow)', Math.abs(parts.reduce((a, r) => a + money(r[2]), 0) - money(port[2])) <= sumTol(parts.map((r) => r[2])) + dispTol(port[2]) + 1 && Math.abs(parts.reduce((a, r) => a + money(r[3]), 0) - money(port[3])) <= sumTol(parts.map((r) => r[3])) + dispTol(port[3]) + 1, 1, JSON.stringify(parts.map((r) => r[2])) + ' vs ' + port[2]);
-      const types = { house: /^Single-family homes \((\d+)\)/, commercial: /^Commercial properties \((\d+)\)/, business: /^Businesses \((\d+)\)/ };
-      let okc = true, info = ''; for (const tpn in types) { const row = find(types[tpn]), n = restSn.filter((x) => x.type === tpn).length; if ((row ? +types[tpn].exec(row[0])[1] : 0) !== n) { okc = false; info = tpn + ' ' + (row ? row[0] : 'missing') + ' vs ' + n; } }
+      /* EXPECTATION CHANGE (bug report part 2, C1): 'Single-family homes (N)' counts single-family homes only; buildings and packs have their own rows (before: every type 'house') */
+      const types = { single: /^Single-family homes \((\d+)\)/, multi: /^Multi-family buildings \((\d+)\)/, pack: /^Packs of houses \((\d+)\)/, commercial: /^Commercial properties \((\d+)\)/, business: /^Businesses \((\d+)\)/ };
+      let okc = true, info = ''; for (const tpn in types) { const row = find(types[tpn]), n = restSn.filter((x) => x.type !== 'cash' && E.kindOf(S.houses.find((q) => q.id === x.id) || { type: x.type }) === tpn).length; if ((row ? +types[tpn].exec(row[0])[1] : 0) !== n) { okc = false; info = tpn + ' ' + (row ? row[0] : 'missing') + ' vs ' + n; } }
       T('breakdown type counts match the assets held at the snapshot', okc, 0.5, info);
       const cashRow = find(/^Trust cash$/); T('breakdown "Trust cash" row = cash the trust holds (sale proceeds and reinvested cash flow not yet spent; shown only when > 0)', sn.cash > 0.5 ? !!cashRow && eq(cashRow[2], sn.cash) : !cashRow, 0.5, JSON.stringify(cashRow) + ' vs ' + $f(sn.cash));
     }
@@ -237,7 +239,7 @@ exports.run = async function run(X) {
     T('extra now + later = extras that are actually paid (never more than the row inputs; the difference is extras typed on assets with no loan to pay down)', mx && Math.abs(money(mx[1]) + (ml ? money(ml[1]) : 0) - Xall) <= g.rows.length * 0.5 + 2 && money(mx[1]) + (ml ? money(ml[1]) : 0) <= rowSum + g.rows.length * 0.5 + 2, 1, te + ' vs engine ' + $f(Xall) + ', row inputs ' + rowSum);
     /* outside cash */
     const oc = g.warns.find((w) => w.id === 'outside-cash');
-    T('outside-cash warning amount = engine outside total (shown iff > 0)', pl.outsideTotal > 0 ? !!oc && eq((/(\$[\d,.]+[MB]?)/.exec(oc.t) || [])[1], pl.outsideTotal) : !oc, 1, (oc ? oc.t : 'absent') + ' vs ' + $f(pl.outsideTotal));
+    T('HP1: the engine still computes the outside total (finite, >= 0) and the Health list has no outside-cash row (it has no other home)', !oc && Number.isFinite(pl.outsideTotal) && pl.outsideTotal >= 0, 1, (oc ? oc.t : 'absent') + ' vs ' + $f(pl.outsideTotal));
     /* ordering */
     const rank = (h) => (h.status === 'owned' ? -(+h.paid || 0) : isFinite(pl.purchase[h.id]) ? pl.purchase[h.id] : 1e9), /* bought rows are shown oldest first (= their Real number); planned rows in list order */ want = [...S.houses].sort((a, b) => rank(a) - rank(b) || S.houses.indexOf(a) - S.houses.indexOf(b)).map((h) => h.id);
     { /* the app sorts the saved list into buy order once; the page then shows list order inside Homes / Commercial / Businesses, with sold assets in their own Sold section */
@@ -285,7 +287,8 @@ exports.run = async function run(X) {
       T('unbought asset: row does not count it (cash flow "—", "not counted", no data-pay) as the total excludes it', /sold|unfunded|not in the totals/.test(row.pay) || (row.cf === '—' && (row.payAttr === '' || row.payAttr == null)), 1, 'row says "' + row.pay + '" / "' + row.cf + '" but the asset is not in the portfolio total (share line: ' + share + ')');
     } else {
       /* EXPECTATION CHANGE (user: shorten the note): the line is now "Price $X. Portfolio row: $P/mo." (or "no loan"); it no longer prints the year-28 cash flow or equity, so those two engine comparisons move to the row's own data attributes */
-      const m = /Portfolio row: (?:(−?\$[\d,.]+[MB]?)\/mo|no loan)\./.exec(share);
+      /* EXPECTATION CHANGE (bug report part 2, C1): the line says the payment NOW and, separately, the plan-end payment: "Portfolio row: $P/mo now, $Q/mo at plan end (year 28)." / ", paid off by plan end (year 28)." / "no loan now."; before it printed only the plan-end figure and said "no loan" for a loan that is paid off by then */
+      const m = /Portfolio row: (?:−?\$[\d,.]+[MB]?\/mo now|no loan now)(?:, (?:(−?\$[\d,.]+[MB]?)\/mo at plan end \(year \d+\)|paid off by plan end \(year \d+\)))?\./.exec(share);
       T('asset-share line is parseable', !!m, 1, share);
       if (m) {
         T('row data-equity = engine plan-horizon equity (was: share equity = row data-equity)', eq($c(+row.eqAttr), sp.equity), 2, $c(+row.eqAttr) + ' vs ' + $f(sp.equity));
@@ -299,7 +302,7 @@ exports.run = async function run(X) {
     T('hero is labeled "Payment now" and "Cash flow now"', /Payment (now|while held)/i.test(pay.label) && /Cash flow (now|while held)/i.test(cf.label), 0.5, pay.label + ' / ' + cf.label);
     T('"Payment now" = P&I + extra + costs + insurance (engine view)', eq(pay.v, v.payment), 1, pay.v + ' vs ' + $f(v.payment));
     T('"Cash flow now" = NOI - payment (engine view)', eq(cf.v, v.cf), 1, cf.v + ' vs ' + $f(v.cf));
-    const dscr = v.P > 0 ? v.noi / v.P : NaN; T('DSCR now = NOI / P&I', isFinite(dscr) ? Math.abs(parseFloat(ds.v) - dscr) <= 0.0051 : /—|NaN/.test(ds.v), 0.5, ds.v + ' vs ' + R(dscr, 2));
+    const dscr = v.P > 0 ? E.dscrOf(S, h).value : NaN; /* A3: was v.noi / v.P */ T('DSCR now = the one DSCR (E.dscrOf)', isFinite(dscr) ? Math.abs(parseFloat(ds.v) - dscr) <= 0.0051 : /—|NaN/.test(ds.v), 0.5, ds.v + ' vs ' + R(dscr, 2));
     const capv = v.valueNow > 0 ? v.noi * 12 / v.valueNow * 100 : NaN; T('cap rate now = yearly NOI / value', isFinite(capv) ? Math.abs(parseFloat(cap.v) - capv) <= 0.051 : /—/.test(cap.v), 0.5, cap.v + ' vs ' + R(capv, 1));
     const comps = [v.P > 0, v.X > 0.5, v.escrow > 0, v.mip > 0].filter(Boolean).length, amts = (pay.sub.match(/\$[\d,.]+[MB]?/g) || []).map(money);
     T('"Payment now" subtext lists every part and the parts add up to the headline (no subtext when there is only one part)', comps > 1 ? amts.length === comps && Math.abs(amts.reduce((a, b) => a + b, 0) - money(pay.v)) <= 3.5 : pay.sub === '', 1, pay.v + ' but "' + pay.sub + '"' + (v.mip > 0 ? ' (insurance $' + Math.round(v.mip) + '/mo)' : ''));
@@ -315,10 +318,10 @@ exports.run = async function run(X) {
       if (line) {
         const parts = line.t.split('→'), withV = line.to, withoutV = (parts[0] || '').trim();
         T('impact "without" value = engine without this asset', eq(withoutV, a), 1, lb + ': ' + withoutV + ' vs ' + $f(a));
-        const ref = kid ? kpiOf(main, kid).v : ((main.warns.find((w) => w.id === 'outside-cash') || { t: '$0' }).t.match(/\$[\d,.]+[MB]?/) || ['$0'])[0];
+        const ref = kid ? kpiOf(main, kid).v : $f(pl.outsideTotal);
         /* the impact is on the whole plan: it equals the Planned page figure plus the Real page figure (the bought assets' share) */
         const rr = kid && main.real && main.real.kpis ? (main.real.kpis.find((k) => k.id === kid) || { v: '$0' }).v : null, okW = kid && rr != null ? Math.abs(money(withV) - money(ref) - money(rr)) <= dispTol(ref) + dispTol(rr) + dispTol(withV) + 1 : eqT(withV, ref);
-        T('impact "with" value = Planned page KPI + Real page KPI (the whole plan)' + (kid ? '' : ' / outside-cash warning'), okW, 1.5, lb + ': with ' + withV + ' vs Planned ' + ref + (rr != null ? ' + Real ' + rr : ''));
+        T('impact "with" value = Planned page KPI + Real page KPI (the whole plan)' + (kid ? '' : ' / engine outside total'), okW, 1.5, lb + ': with ' + withV + ' vs Planned ' + ref + (rr != null ? ' + Real ' + rr : ''));
       }
     });
   }
@@ -331,7 +334,7 @@ exports.run = async function run(X) {
       const A = new Agg();
       for (const d of DATA) chkPortfolio(d.main, A, d.tag);
       /* tooltip at the right end of the chart (sample) */
-      const d0 = DATA[0]; await load(page, d0.S0, '#'); await nav(page, '#');
+      const d0 = DATA[0]; await load(page, d0.S0, '#'); await nav(page, '#'); await page.click('[data-tab=nw]'); await page.waitForTimeout(120); /* DC1: the chart is no longer restored open: tap Net worth */
       const tip = await page.evaluate(async () => { const svg = document.querySelector('svg.nw'); if (!svg) return null; const b = svg.getBoundingClientRect(); const x = b.right - 10 * (b.width / 340), y = b.top + b.height / 2;
         svg.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true, pointerType: 'mouse' })); await new Promise((r) => setTimeout(r, 40)); const t = document.getElementById('nwtip'); return t && !t.hidden ? t.textContent : null; });
       const kp = d0.main.kpis.find((k) => k.id === 'kpi-networth').v;
@@ -375,7 +378,7 @@ exports.run = async function run(X) {
     T('Finances after-tax (plan end) = engine cfAfter = cash flow - tax', !!aft && eq(aft[1], pe.cfAfter) && Math.abs(pe.cfAfter - (pe.cfBefore - pe.tax)) < 1, 1, (aft && aft[1]) + ' vs ' + $f(pe.cfAfter));
     T('Finances left over (plan end) = engine net at plan end', !!left && eq(left[1], pe.net), 1, (left && left[1]) + ' vs ' + $f(pe.net));
     const oc = mg.warns.find((w) => w.id === 'outside-cash'), ocAmt = oc ? (/\$[\d,.]+[MB]?/.exec(oc.t) || [''])[0] : '$0', fl = fg.t['funding-line'] || '', fm = /total (\$[\d,.]+[MB]?) over the plan/.exec(fl);
-    T('funding-line amount = outside-cash warning on Portfolio', !!fm && eqT(fm[1], ocAmt), 2, (fm && fm[1]) + ' vs ' + ocAmt);
+    T('HP1: Portfolio has no outside-cash warning row (Health is 4 rows only); the funding line still shows the engine total', !oc && !!fm, 2, (fm && fm[1]) + ' vs ' + ocAmt);
     T('funding-line amount = engine outside total', !!fm && eq(fm[1], pl.outsideTotal), 0.5, (fm && fm[1]) + ' vs ' + $f(pl.outsideTotal));
     const cov = /cover (\$[\d,.]+[MB]?);/.exec(fl); T('funding-line "partners cover" = min(outside, capital lined up) when capital is listed; otherwise it says all of it comes from your savings and income', k.capitalTotal > 0 ? !!cov && eq(cov[1], Math.min(k.totalOutside, k.capitalTotal)) : /All of it comes out of your savings/.test(fl), 0.5, fl);
     /* extra now scope */
@@ -440,9 +443,11 @@ exports.run = async function run(X) {
   /* ================================================================ G4 */
   function expectEffect(S0, h0, k, n) {
     const e = {}, cl = (v, a, b) => Math.min(b, Math.max(a, v));
+    /* A1 (main): Custom only when a typed figure really differs from the named loan's own dp / rate / term; retyping a figure the loan already has keeps the loan (EXPECTATION CHANGE: was always 'custom') */
+    const lid = (dp, rate, term) => { const lo = h0.loanId && h0.loanId !== 'custom' ? E.loanById(h0.loanId) : null; return lo && Math.abs(dp - lo.dp) < 0.005 && Math.abs(rate - lo.rate) < 0.005 && term === lo.term ? h0.loanId : 'custom'; };
     if (k === 'extra') { e.extra = Math.max(0, n); e.driver = 'extra'; } else if (k === 'wait') { e.wait = Math.max(0, Math.round(n)); e.driver = 'months'; }
-    else if (k === 'down') { e.dp = cl(n / h0.price * 100, 0, 100); e.loanId = 'custom'; } else if (k === 'dp') { e.dp = cl(n, 0, 100); e.loanId = 'custom'; }
-    else if (k === 'termY') { e.term = Math.max(12, Math.round(n * 12)); e.loanId = 'custom'; } else if (k === 'rate') { e.rate = cl(n, 0, 30); e.loanId = 'custom'; }
+    else if (k === 'down') { e.dp = cl(n / h0.price * 100, 0, 100); e.loanId = lid(e.dp, h0.rate, h0.term); } else if (k === 'dp') { e.dp = cl(n, 0, 100); e.loanId = lid(e.dp, h0.rate, h0.term); }
+    else if (k === 'termY') { e.term = Math.max(12, Math.round(n * 12)); e.loanId = lid(h0.dp, h0.rate, e.term); } else if (k === 'rate') { e.rate = cl(n, 0, 30); e.loanId = lid(h0.dp, e.rate, h0.term); }
     else if (k === 'price') { e.price = Math.max(0, n); } else if (k === 'growth') { e.growth = cl(n, -50, 100); } else if (k === 'closingPct') { e.closingPct = cl(n, 0, 20); }
     else if (k === 'arv') { e.arv = Math.max(0, n); e.gain = null; e.arvAuto = false; } else if (k === 'gain') { e.gain = n; e.arvAuto = false; e.arv = Math.max(0, Math.round(h0.price + (h0.capex || 0) + n)); }
     else if (k !== 'payoff') e[k] = Math.max(0, n);
@@ -480,7 +485,7 @@ exports.run = async function run(X) {
     add('hero "Payment now" = P&I + extra + costs', Math.abs(money(pay.v) - (P + X + I.escrow(h) + mip)) <= dispTol(pay.v) + 0.01, pay.v + ' vs ' + $f(P + X + I.escrow(h) + mip));
     add('hero "Cash flow now" = NOI - P&I - insurance', eq(hcf.v, cf), hcf.v + ' vs ' + $f(cf));
     const valN = E.view(S, h).valueNow; add('hero cap rate = yearly NOI / value', valN > 0 ? Math.abs(parseFloat(cap.v) - noi * 12 / valN * 100) <= 0.051 : /—/.test(cap.v), cap.v + ' vs ' + R(noi * 12 / valN * 100, 1));
-    add('hero DSCR = NOI / P&I', P > 0 ? Math.abs(parseFloat(ds.v) - noi / P) <= 0.0051 : /—|NaN/.test(ds.v), ds.v + ' vs ' + R(noi / P, 2));
+    add('hero DSCR = the one DSCR (E.dscrOf)', P > 0 ? Math.abs(parseFloat(ds.v) - E.dscrOf(S, h).value) <= 0.0051 : /—|NaN/.test(ds.v), ds.v + ' vs ' + R(P > 0 ? E.dscrOf(S, h).value : NaN, 2)); /* A3: was NOI / P&I */
     /* guardrail */
     const warn = g.t['home-loses'];
     add('home guardrail appears iff "Cash flow now" < 0 and quotes that amount', h.type === 'house' ? (cf < -0.5 ? !!warn && eq((/(\$[\d,.]+[MB]?) a month/.exec(warn) || [])[1], -cf) : !warn) : !warn, (warn || 'no warning') + ' vs cash flow now ' + $f(cf));
@@ -548,7 +553,7 @@ exports.run = async function run(X) {
           const card = await page.evaluate((id) => { const b = document.querySelector(`[data-pickloan="${id}"]`); return b ? b.textContent.replace(/\s+/g, ' ') : null; }, lo.id);
           const m = lo.dp >= 100 ? (card && /No loan · pay the full price/.test(card) ? [null, String(lo.dp), String(lo.rate), '', String(lo.term / 12)] : null) /* cash card: no loan terms to show */ : card && /(\d+(?:\.\d+)?)% down · (\d+(?:\.\d+)?)% · (interest-only, )?(\d+(?:\.\d+)?) yr/.exec(card);
           A.t('add-page card shows down / rate / term of the option', !!m && +m[1] === lo.dp && +m[2] === lo.rate && Math.abs(+m[4] - lo.term / 12) <= 0.051 && !!m[3] === !!lo.io, 1, lo.id + ': ' + card);
-          await clickSel(page, `[data-pickloan="${lo.id}"]`); await clickSel(page, '[data-testid=confirm-add]'); await page.waitForTimeout(40);
+          await clickSel(page, `[data-pickloan="${lo.id}"]`); await ADDFILL.click(page); await page.waitForTimeout(40);
           const g = await page.evaluate(GRAB), h = g.state.houses[g.state.houses.length - 1], id = h.id;
           if (m) A.t('created asset fields = card numbers (down %, rate, term years)', Math.abs(fnum(fld(g, 'h.' + id + '.dp')) - +m[1]) < 0.006 && Math.abs(fnum(fld(g, 'h.' + id + '.rate')) - +m[2]) < 0.0006 && Math.abs(fnum(fld(g, 'h.' + id + '.termY')) - lo.term / 12) < 0.006, 1.5, lo.id + ': fields ' + fld(g, 'h.' + id + '.dp') + '/' + fld(g, 'h.' + id + '.rate') + '/' + fld(g, 'h.' + id + '.termY') + ' vs card ' + (m && m.slice(1, 5).join(',')));
           A.t('created asset stores the option (closing %, interest-only, insurance, loan id)', h.loanId === lo.id && h.closingPct === lo.closing && !!h.io === !!lo.io && (h.mipUp || 0) === (lo.upfrontMip || 0) && (h.mipAnn || 0) === (lo.annualMip || 0) && !!h.finCapex === !!lo.finRehab, 1, lo.id + ': ' + JSON.stringify({ l: h.loanId, c: h.closingPct, io: h.io, mu: h.mipUp, ma: h.mipAnn }));
@@ -561,7 +566,7 @@ exports.run = async function run(X) {
         }
       }
       /* 203(k) defaults */
-      await nav(page, '#add'); await clickSel(page, '[data-addtype="house"]'); await openLoansS(page); await clickSel(page, '[data-pickloan="k203"]'); await clickSel(page, '[data-testid=confirm-add]'); await page.waitForTimeout(40);
+      await nav(page, '#add'); await clickSel(page, '[data-addtype="house"]'); await openLoansS(page); await clickSel(page, '[data-pickloan="k203"]'); await ADDFILL.click(page); await page.waitForTimeout(40);
       let g = await page.evaluate(GRAB), h = g.state.houses[g.state.houses.length - 1]; const id = h.id, auto = (x) => Math.round((x.price + x.capex) * 1.15 / 1000) * 1000;
       A.t('203(k): rehab default is set and appraisal = (price + rehab) x 1.15', h.capex > 0 && h.arv === auto(h) && h.finCapex, 1.5, 'capex ' + h.capex + ' arv ' + h.arv);
       A.t('203(k): down$ and loan include the financed rehab', close(fnum(fld(g, 'h.' + id + '.down')), (h.price + h.capex) * h.dp / 100) && close(fnum(fld(g, 'h.' + id + '.loan')), (h.price + h.capex) * (1 - h.dp / 100) * (1 + h.mipUp / 100)), 1, fld(g, 'h.' + id + '.down') + ' / ' + fld(g, 'h.' + id + '.loan'));
@@ -577,9 +582,9 @@ exports.run = async function run(X) {
     });
 
   /* ================================================================ G6 */
-  const digestFn = () => { const a = document.getElementById('app'); const txt = a.innerText.replace(/Backup last shown: [^\n]*|No backup yet[^\n]*/g, ''); const safe = [...a.querySelectorAll('[data-testid=safety-item]')].map((e) => e.innerText); /* the safety copies list (filed before a restore) legitimately grows: it is not a portfolio number */ let t2 = txt; safe.forEach((x) => { t2 = t2.split(x).join(''); }); return (t2 + ' || ' + [...a.querySelectorAll('input,select,textarea')].filter((i) => !i.closest('[data-testid=safety-item]')).map((i) => i.value).join('|')).replace(/\s+/g, ' '); };
+  const digestFn = () => { const a = document.getElementById('app'); const txt = a.innerText.replace(/Backup last shown: [^\n]*|No backup yet[^\n]*|No copies yet\.[^\n]*/g, ''); const safe = [...a.querySelectorAll('[data-testid=safety-item]')].map((e) => e.innerText); /* the safety copies list (filed before a restore) legitimately grows, and its empty-state note "No copies yet" goes away with the first copy (B1: no daily copy any more): neither is a portfolio number */ let t2 = txt; safe.forEach((x) => { t2 = t2.split(x).join(''); }); return (t2 + ' || ' + [...a.querySelectorAll('input,select,textarea')].filter((i) => !i.closest('[data-testid=safety-item]')).map((i) => i.value).join('|')).replace(/\s+/g, ' '); };
   async function digests(page, S, extra) { const out = {}; const ids = S.houses.map((h) => h.id); for (const h of ['#'].concat(ids.map((i) => '#house-' + i), ['#finances', '#assumptions', '#add'])) { await nav(page, h); out[h] = await page.evaluate(digestFn); } return out; }
-  const diffD = (a, b) => Object.keys(a).filter((k) => a[k] !== b[k]);
+  const diffD = (a, b) => Object.keys(a).filter((k) => a[k] !== b[k]).map((k) => { const x = a[k], y = b[k]; let i = 0; while (i < x.length && x[i] === y[i]) i++; return k + ' (at ' + i + ': "' + x.slice(Math.max(0, i - 20), i + 30) + '" vs "' + String(y).slice(Math.max(0, i - 20), i + 30) + '")'; }); /* the detail now says where the screens differ */
   await gcheck('G6', 'Cross-page navigation & persistence (nav, reload, backup restore, second tab, v8 migration, dark/light)', 12,
     'Digest every page; navigate around, reload, export a backup, edit, restore, open a second tab, load a v8 save, toggle dark mode; numbers must be identical / correct', async () => {
       const A = new Agg(), ctx = await mkCtx(), page = await mkPage(ctx, 'g6');
@@ -600,6 +605,7 @@ exports.run = async function run(X) {
             const Dm = await digests(page, S); A.t('sanity: the edits changed the numbers', diffD(D0, Dm).length >= 3, 0.2, diffD(D0, Dm).join(','));
             await nav(page, '#assumptions'); await page.evaluate((t) => { const ta = document.getElementById('bkin'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(ta, t); }, bk);
             await clickSel(page, '[data-restore-text]'); await clickSel(page, '[data-import-yes]');
+            await nav(page, '#'); await nav(page, '#assumptions'); A.t('after a successful restore the paste box is empty again (the used backup text is not left behind)', (await page.evaluate(() => (document.getElementById('bkin') || {}).value)) === '', 0.2, 'bkin still holds text');
             d = diffD(D0, await digests(page, S)); A.t('backup restore brings every number back exactly', !d.length, 3, 'changed after restore: ' + d.join(','));
             /* second tab */
             const p2 = await mkPage(ctx, 'g6b'); await p2.goto(base() + '/index.html?g=' + seq++ + '#'); await p2.waitForSelector('#app > *');

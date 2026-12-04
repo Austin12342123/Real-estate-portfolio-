@@ -38,10 +38,40 @@
     return '$' + (a >= 1e6 ? String(+(a / 1e6).toFixed(2)) + 'M' : Math.round(a).toLocaleString('en-US'));
   };
   const sgn = (n) => (n < -0.5 ? '−' : '') + fm(n);
+  /* A3: ONE minimum DSCR per loan (a custom loan with no program uses FEAS.dscrDefault 1.25). A4: a loan you live in (FHA, VA, owner-occupied conventional) has no DSCR test at all (min 0). */
+  const isFhaLoan = (id) => id === 'fha' || id === 'k203' || id === 'mfFha' || id === 'mfK203';
   const dscrMinOf = (h) => {
+    if (h && h.ownerOcc) return 0;
     const l = loanById(h.loanId);
     return l || MINDSCR[h.loanId] != null ? minDscrOf(h.loanId) : FEAS.dscrDefault;
   };
+  /* A3: ONE DSCR for every screen. Basis 'lender' (the default, S.g.dscrBasis): for a home or building, what a DSCR lender uses = gross monthly rent / the full payment (loan principal + interest + mortgage insurance + tax + insurance + HOA). Commercial and business assets, and basis 'noi', use income after costs / loan payment (P&I + mortgage insurance). Returns the value, the two parts, the minimum, whether it is tested, the basis and a one-line explanation. */
+  const dscrBasisOf = (S) => (S && S.g && S.g.dscrBasis === 'noi' ? 'noi' : 'lender');
+  function dscrOf(S, h) {
+    const type = h.type || 'house',
+      pay = payment(h) + mipMonthly(h),
+      lender = dscrBasisOf(S) === 'lender' && type === 'house',
+      carry = (+h.tax || 0) + (+h.ins || 0) + (+h.hoa || 0),
+      num = lender ? rentIn(h) + reimbOf(h) : noiOf(S, h),
+      den = lender ? pay + carry : pay,
+      has = pay > 0.5,
+      min = dscrMinOf(h);
+    const value = has ? num / den : null;
+    return {
+      value,
+      num,
+      den,
+      pay,
+      min,
+      tested: has && min > 0,
+      basis: lender ? 'lender' : 'noi',
+      line: !has
+        ? 'No loan payment, so no DSCR.'
+        : lender
+          ? 'DSCR ' + value.toFixed(2) + ' = rent ' + fm(num) + ' / full payment ' + fm(den) + ' (loan ' + fm(payment(h)) + (mipMonthly(h) > 0.5 ? ' + mortgage insurance ' + fm(mipMonthly(h)) : '') + ' + tax, insurance, HOA ' + fm(carry) + ').'
+          : 'DSCR ' + value.toFixed(2) + ' = income after costs ' + fm(num) + ' / loan payment ' + fm(den) + '.',
+    };
+  }
   const mkC = (id, label, status, measured, limit, how, o) =>
     Object.assign(
       { id, label, status, measured, limit, how, hard: false, kind: '', text: '', short: '' },
@@ -126,13 +156,18 @@
       fm(down) +
       ' + closing ' +
       fm(closing) +
+      ' (' +
+      +clPct(S, h).toFixed(2) +
+      '% of ' +
+      fm(price) +
+      ')' +
       (rehab > 0 ? ' + rehab ' + fm(rehab) : '') +
       '); can pull out ' +
       fm(have) +
       ' (' +
       (pooled ? 'room ' + fm(room) + ' + trust cash ' + fm(tcash) : 'savings above the cushion ' + fm(sav)) +
       ')' +
-      (ok ? ' by ' + mAt(m0) : '');
+      (ok && m0 > 0 ? ' by ' + mAt(m0) : '');
     if (!ok)
       add(
         mkC(
@@ -169,11 +204,25 @@
       );
     else add(mkC('funding', 'Cash to close', 'ok', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1));
     /* 2) lender tests */
-    const dmin = dscrMinOf(h),
+    const ds = dscrOf(S, h),
+      dmin = ds.min,
       hasLoan = L > 0.5 && pay > 0.5,
-      dscr = hasLoan ? noi / pay : Infinity;
+      dscr = hasLoan && ds.value !== null ? ds.value : Infinity;
     if (!hasLoan)
       add(mkC('dscr', 'Loan DSCR', 'ok', 'no loan', '', 'No loan on this asset, so no lender test.'));
+    else if (!ds.tested)
+      add(
+        mkC(
+          'dscr',
+          'Loan DSCR',
+          'ok',
+          dscr.toFixed(2),
+          h.ownerOcc ? 'not tested' : 'none',
+          (h.ownerOcc
+            ? 'You live here, so the lender qualifies you on your own income (debt-to-income), not on this asset\'s DSCR. '
+            : 'This loan has no DSCR minimum. ') + ds.line,
+        ),
+      );
     else
       add(
         mkC(
@@ -182,27 +231,19 @@
           dscr < dmin - FEAS.dscrNear ? 'fail' : dscr < dmin + FEAS.dscrNear ? 'caution' : 'ok',
           dscr.toFixed(2),
           'min ' + dmin,
-          'income ' +
-            fm(noi) +
-            '/mo / loan payment ' +
-            fm(pay) +
-            '/mo = ' +
-            dscr.toFixed(2) +
-            ' vs the ' +
-            dmin +
-            ' this loan wants',
+          ds.line + ' The ' + dmin + ' is what this loan wants.',
           {
             hard: dscr < dmin - FEAS.dscrNear,
             kind: 'nolender',
             text:
-              (dscr < dmin - FEAS.dscrNear ? 'Not possible: ' : '') +
+              (dscr < dmin - FEAS.dscrNear ? 'Lender rule: ' : '') +
               "the loan's DSCR is " +
               dscr.toFixed(2) +
               (dscr < dmin ? ', under the ' : ', close to the ') +
               dmin +
               ' the lender wants',
             short:
-              (dscr < dmin - FEAS.dscrNear ? 'Not possible - ' : 'Tight - ') +
+              (dscr < dmin - FEAS.dscrNear ? 'Lender rule - ' : 'Tight - ') +
               'DSCR ' +
               dscr.toFixed(2) +
               ' vs ' +
@@ -219,7 +260,7 @@
           'ltv',
           'Loan-to-value',
           'ok',
-          hasLoan ? ltv.toFixed(0) + '%' : 'no loan',
+          hasLoan ? ltv.toFixed(1) + '%' : 'no loan',
           '',
           hasLoan ? 'Custom loan: no program limit to test.' : 'No loan on this asset.',
         ),
@@ -230,14 +271,14 @@
           'ltv',
           'Loan-to-value',
           ltv > ltvMax + 0.01 ? 'fail' : 'ok',
-          ltv.toFixed(0) + '%',
+          ltv.toFixed(1) + '%',
           'max ' + ltvMax + '%',
           'loan ' +
             fm(L) +
             ' / price ' +
             fm(baseAmt(h)) +
             ' = ' +
-            ltv.toFixed(0) +
+            ltv.toFixed(1) +
             '% vs the ' +
             ltvMax +
             '% the ' +
@@ -247,15 +288,54 @@
             hard: ltv > ltvMax + 0.01,
             kind: 'nolender',
             text:
-              'Not possible: the loan is ' +
-              ltv.toFixed(0) +
+              'Lender rule: the loan is ' +
+              ltv.toFixed(1) +
               '% of the price, over the ' +
               ltvMax +
               '% this loan lends',
-            short: 'Not possible - LTV ' + ltv.toFixed(0) + '% over ' + ltvMax + '%',
+            short: 'Lender rule - LTV ' + ltv.toFixed(1) + '% over ' + ltvMax + '%',
           },
         ),
       );
+    if (h.ownerOcc && isMulti(h) && (h.liveUnits === null || h.liveUnits === undefined))
+      add(
+        mkC('live-units', 'Units you live in', 'caution', 'not set', 'tell us', 'An owner-occupied loan needs to know how many units you live in; the rent of those units is not income. Nothing is left out until you say.', {
+          kind: '',
+          text: 'Say how many units you live in: their rent is left out of income',
+          short: 'Tight - say how many units you live in',
+        }),
+      );
+    /* A4: FHA is for ONE home you live in at a time (HUD 4000.1: a borrower may generally hold only one FHA-insured owner-occupied loan). A warning, never a block. */
+    if (isFhaLoan(h.loanId)) {
+      const span = (q) => {
+          const st = q.status === 'owned' ? 0 : pl.purchase[q.id];
+          return isFinite(st) ? [st, q.exit === 'sell' && +q.exitMonth > 0 ? st + Math.round(+q.exitMonth) : Infinity] : null;
+        },
+        me = span(h),
+        other = me
+          ? S.houses.filter((q) => {
+              if (q.id === h.id || !isFhaLoan(q.loanId)) return false;
+              const o = span(q);
+              return o && o[0] < me[1] && me[0] < o[1];
+            })
+          : [];
+      if (other.length)
+        add(
+          mkC(
+            'fha-one',
+            'One FHA loan at a time',
+            'caution',
+            other.length + 1 + ' at once',
+            'one',
+            'FHA lends for one home you live in at a time; you would hold ' + (other.length + 1) + ' FHA loans together (' + other.map((q) => q.addr || 'another asset').join(', ') + ').',
+            {
+              kind: 'nolender',
+              text: 'Warning: FHA allows one owner-occupied loan at a time and you would hold ' + (other.length + 1) + ' together',
+              short: 'Tight - more than one FHA loan at once',
+            },
+          ),
+        );
+    }
     const cap = FEAS.loanMax[h.loanId];
     add(
       cap
@@ -269,8 +349,8 @@
             {
               hard: L > cap,
               kind: 'nolender',
-              text: 'Not possible: the loan is ' + fm(L) + ', over the ' + fm(cap) + ' limit of this program',
-              short: 'Not possible - loan over ' + fm(cap),
+              text: 'Lender rule: the loan is ' + fm(L) + ', over the ' + fm(cap) + ' limit of this program',
+              short: 'Lender rule - loan over ' + fm(cap),
             },
           )
         : mkC(
@@ -303,8 +383,8 @@
           kind: 'nolender',
           text:
             dti >= 999
-              ? 'Not possible: no qualifying income is set'
-              : (dti > dl ? 'Not possible: ' : '') +
+              ? 'Lender rule: no qualifying income is set'
+              : (dti > dl ? 'Lender rule: ' : '') +
                 'debt-to-income reaches ' +
                 dti.toFixed(0) +
                 '% with this loan (limit ' +
@@ -312,8 +392,8 @@
                 '%)',
           short:
             dti >= 999
-              ? 'Not possible - no income set'
-              : (dti > dl ? 'Not possible - ' : 'Tight - ') + 'debt-to-income ' + dti.toFixed(0) + '%',
+              ? 'Lender rule - no income set'
+              : (dti > dl ? 'Lender rule - ' : 'Tight - ') + 'debt-to-income ' + dti.toFixed(0) + '%',
         },
       ),
     );
@@ -334,8 +414,7 @@
             ' vs the ' +
             ((S.p && S.p.emergencyMonths) || 0) +
             '-month reserve ' +
-            fm(rsv / dfm) +
-            " (today's dollars)",
+            fm(rsv / dfm),
           {
             kind: 'nocashflow',
             text:
@@ -403,7 +482,23 @@
     /* 5) deal quality */
     const lose = v.cf < -0.5,
       absorbed = -v.cf <= absorb + 0.5;
-    if (type === 'house' && lose)
+    if (type === 'house' && lose && h.ownerOcc)
+      add(
+        mkC(
+          'cashflow',
+          'Cash flow after the loan',
+          'caution',
+          sgn(v.cf) + '/mo',
+          'a warning, not a block',
+          'income ' + fm(noi) + ' - payment ' + fm(pay) + ' = ' + sgn(v.cf) + '/mo. You live here, so this is your housing cost.',
+          {
+            kind: 'nocashflow',
+            text: 'Warning: you live here and it costs ' + fm(-v.cf) + '/mo after the loan (your housing cost, not a block)',
+            short: 'Tight - you pay ' + fm(-v.cf) + '/mo to live here',
+          },
+        ),
+      );
+    else if (type === 'house' && lose)
       add(
         mkC(
           'cashflow',
@@ -416,10 +511,10 @@
             hard: true,
             kind: 'nocashflow',
             text:
-              'Not possible: a home must never lose money, and this one is ' +
+              'Plan rule: a home must never lose money, and this one is ' +
               sgn(v.cf) +
               '/mo after the loan',
-            short: 'Not possible - loses ' + fm(-v.cf) + '/mo',
+            short: 'Plan rule - loses ' + fm(-v.cf) + '/mo',
           },
         ),
       );
@@ -514,7 +609,7 @@
     );
     /* 6) stress tests */
     const lossV =
-        type === 'business' ? 0 : (FEAS.vacPts / 100) * (h.rent + reimbOf(h)) * (1 - mgmtOf(S, h) / 100),
+        type === 'business' ? 0 : (FEAS.vacPts / 100) * (rentIn(h) + reimbOf(h)) * (1 - mgmtOf(S, h) / 100),
       cfV = v.cf - lossV,
       okV = cfV >= -0.5 || -cfV <= absorb + 0.5;
     add(
@@ -740,26 +835,37 @@
         },
       ),
     );
-    const cl = pl.at(Math.min(T, pl.lastBuy)).cltv;
+    const clM = Math.min(T, pl.lastBuy),
+      cl = pl.at(clM).cltv,
+      badArv = planned.filter(arvBad);
     if (nPl)
       add(
-        mkC(
-          'p-cltv',
-          'Debt vs value',
-          cl > g.cap + 0.5 ? 'fail' : 'ok',
-          cl.toFixed(0) + '%',
-          'max ' + g.cap + '%',
-          'all debt / all value when the last asset is bought = ' +
-            cl.toFixed(0) +
-            '% vs the ' +
-            g.cap +
-            '% cap',
-          {
-            hard: cl > g.cap + 0.5,
-            kind: 'nolender',
-            text: 'Total debt is ' + cl.toFixed(0) + '% of value, over the ' + g.cap + '% cap',
-            short: 'Debt over the cap',
-          },
+        Object.assign(
+          mkC(
+            'p-cltv',
+            'Debt vs value',
+            badArv.length ? 'caution' : cl > g.cap + 0.5 ? 'fail' : 'ok',
+            cl.toFixed(0) + '%',
+            'max ' + g.cap + '%',
+            'all debt / all value when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap',
+            badArv.length
+              ? {
+                  hard: false,
+                  kind: 'nolender',
+                  text:
+                    'Check the new appraised value of ' +
+                    (badArv[0].addr || 'an asset') +
+                    ': it is below the price, so debt vs value is not reliable',
+                  short: 'Check the appraised value',
+                }
+              : {
+                  hard: cl > g.cap + 0.5,
+                  kind: 'nolender',
+                  text: 'Total debt is ' + cl.toFixed(0) + '% of value, over the ' + g.cap + '% cap',
+                  short: 'Debt over the cap',
+                },
+          ),
+          { cltvMonth: clM, badInput: badArv.length > 0 },
         ),
       );
     if (fin) {

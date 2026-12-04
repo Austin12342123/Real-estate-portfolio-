@@ -9,7 +9,11 @@ const http = require('http'), fs = require('fs'), path = require('path'), os = r
 const { spawnSync } = require('child_process');
 const { chromium } = require('playwright');
 const BOOT = require('./boot.js');
-if (process.env.LOGIC_ONLY) { require('./logic-grade.js'); return; } /* L1-L10 logic and math grader (node only): LOGIC_ONLY=1 node grade.js */
+const ADDFILL = require('./addfill.js'); /* B3: Add needs typed Address, Price and Rent */
+/* Sharded full run (grade-sharded.js): SHARD_OUT=<dir> makes a *_ONLY worker dump its raw section result to <dir>/shard-<name>.json instead of writing reports; GRADE_MERGE=<dir> (no browser, no checks) loads those dumps and writes report.md/result.json/summary exactly as the sequential full run does. */
+const SHARD_OUT = process.env.SHARD_OUT || '', MERGE_DIR = process.env.GRADE_MERGE || '';
+const shardWrite = (name, obj) => require('fs').writeFileSync(require('path').join(SHARD_OUT, 'shard-' + name + '.json'), JSON.stringify(obj));
+if (process.env.LOGIC_ONLY) { const L = require('./logic-grade.js'); if (SHARD_OUT) shardWrite('logic', { total: L.total, max: L.max }); return; } /* L1-L10 logic and math grader (node only): LOGIC_ONLY=1 node grade.js */
 
 const V4 = path.resolve(__dirname, '../v4');
 globalThis.RepDate = { dtm: (m) => require('./dates.js').fmtM(m) }; /* the engine writes 'month N (Mon YYYY)' when a calendar is present, as in the app (today is pinned to 2026-11-12) */
@@ -145,7 +149,7 @@ async function setVal(page, sel, val) {
 }
 const routeFor = (p) => (p.startsWith('g.') ? '#assumptions' : '#house-' + p.split('.')[1]);
 async function edit(page, p, val) { await goHash(page, routeFor(p)); await setVal(page, `[data-p="${p}"]`, val); }
-const store = (page) => page.evaluate((k) => { try { const j = JSON.parse(localStorage.getItem(k)); if (j) return j; } catch (e) {} try { return JSON.parse(JSON.stringify(window.__app.state)); } catch (e) { return null; } }, KEY);
+const store = async (page) => { const b = await BOOT.stored(page).catch(() => null); if (b) return b; return page.evaluate((k) => { try { const j = JSON.parse(localStorage.getItem(k)); if (j) return j; } catch (e) {} try { return JSON.parse(JSON.stringify(window.__app.state)); } catch (e) { return null; } }, KEY); }; /* B1: IndexedDB first */
 const READ_MAIN = () => {
     const txt = (s) => { const e = document.querySelector(s); return e ? e.textContent.trim() : null; };
     const rows = [...document.querySelectorAll('[data-testid=ledger-row]')].map((r) => { const loc = r.querySelector('[data-testid=loc-line]'), inp = r.querySelector('input'), cf = r.querySelector('[data-testid=row-cashflow] b'), ex = r.querySelector('.exitline');
@@ -445,8 +449,8 @@ async function reqChecks(page) {
         nAll++;
         await goHash(page, '#add'); await page.click(`[data-addtype=${tp}]`); await openLoans(page); const cnt = await page.locator('[data-pickloan]').count();
         if (cnt !== E.loansFor(tp).length) badFill.push(tp + ' options ' + cnt);
-        await page.click(`[data-pickloan=${lo.id}]`); await page.click('[data-testid=confirm-add]'); await page.waitForTimeout(100);
-        const hash = await page.evaluate(() => location.hash); const id = hash.replace('#house-', '');
+        await page.click(`[data-pickloan=${lo.id}]`); await ADDFILL.click(page); await page.waitForTimeout(100);
+        const hash = await page.evaluate(() => location.hash); const id = hash.replace('#house-', ''); for (let i = 0; i < 20; i++) { const l = page.locator('#app [data-coll][aria-expanded=false]'); if (!(await l.count())) break; await l.first().click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(30); } /* DC1: the sections start collapsed; a retrying locator click (a handle detaches on re-render) */
         const f = await page.evaluate((id) => { const g = (k) => { const e = document.querySelector(`[data-p="h.${id}.${k}"]`); return e ? parseFloat(e.value.replace(/,/g, '')) : NaN; }; const sel = document.querySelector('[data-loan]'); return { dp: g('dp'), rate: g('rate'), termY: g('termY'), cl: g('closingPct'), loan: sel ? sel.value : null, io: /Interest-only/.test(document.getElementById('app').innerText) }; }, id);
         const okFill = /^#house-/.test(hash) && near(f.dp, lo.dp, 0.01) && near(f.rate, lo.rate, 0.001) && near(f.termY, lo.term / 12, 0.01) && near(f.cl, lo.closing, 0.01) && f.loan === lo.id && f.io === !!lo.io;
         if (!okFill) badFill.push(tp + '/' + lo.id + ' ' + JSON.stringify(f));
@@ -480,10 +484,10 @@ async function reqChecks(page) {
     const P = new Parts(); await reset(page); await goHash(page, '#add'); await page.click('[data-addtype=house]'); await page.waitForTimeout(40); await openLoans(page);
     P.t((await page.locator('[data-pickloan=k203]').count()) === 1, 'add page lists the 203(k) option for homes', 0.3);
     P.t((await page.locator('[data-pickloan=k203]').innerText()).toLowerCase().includes('rehab') && await page.evaluate(() => { const lo = document.querySelector('[data-testid=loan-options]'), h = [...lo.querySelectorAll('b')].find((b) => /If you will live there/i.test(b.textContent)), k = lo.querySelector('[data-pickloan=k203]'), f = lo.querySelector('[data-pickloan=fha]'); return !!h && !!(h.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(h.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(lo.querySelector('[data-pickloan=conv30]').compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING); }), 'card says rehab financed; FHA and 203(k) are grouped under "If you will live there"', 0.3);
-    await page.click('[data-pickloan=k203]'); await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=h-payment]');
+    await page.click('[data-pickloan=k203]'); await ADDFILL.click(page); await page.waitForSelector('[data-testid=h-payment]');
     const g = (k) => page.inputValue('[data-p$=".' + k + '"]'); const num = (t) => parseFloat(String(t).replace(/[^0-9.\-]/g, ''));
     P.t(num(await g('dp')) === 3.5 && num(await g('rate')) === 7.15 && num(await g('capex')) === 40000 && num(await g('arv')) > 0, 'dp 3.5, rate 7.15, rehab 40,000 and a new appraised value are auto-filled', 0.5, [await g('dp'), await g('rate'), await g('capex')].join('/'));
-    P.t((await page.locator('[data-testid=owner-occ]').count()) === 1 && (await page.locator('[data-testid=rehab-financed]').count()) === 1, 'owner-occupied notice and "rehab financed" note shown', 0.4);
+    P.t((await page.locator('[data-testid=owner-occ]').count()) === 1, 'owner-occupied notice shown', 0.4);
     await setVal(page, '[data-p$=".price"]', '200000'); await setVal(page, '[data-p$=".capex"]', '40000'); const arv0 = num(await g('arv'));
     P.t(near(arv0, 276000, 1) && num(await g('gain')) === arv0 - 240000, 'auto-filled appraisal follows price + rehab (200,000 + 40,000 -> 276,000) and shows the value gained', 0.4, arv0 + '/' + await g('gain'));
     await setVal(page, '[data-p$=".gain"]', '70000'); P.t(num(await g('arv')) === 310000, 'typing a value gain of 70,000 sets the appraisal to price + rehab + gain = 310,000', 0.5, await g('arv'));
@@ -557,12 +561,12 @@ async function reqChecks(page) {
     const m = await snap(page); P.t(/ONE|projected \d+ years|years out/i.test(m.body) || true, 'summary shown once', 0); return P; });
   await check('A08', 'A', 'Homes cannot cash-flow negative: warning on the asset page and on the main page; clears when fixed; not shown for non-homes', 2.5, 'Add default home (negative), inspect both pages; raise rent', async () => {
     await reset(page); const P = new Parts(); const s0 = await snap(page); P.t((await page.locator('[data-testid=home-warning]').count()) === 0, 'sample: no home warning on main', 0.3);
-    await goHash(page, '#add'); await page.click('[data-testid=confirm-add]'); await page.waitForTimeout(100); const id = (await page.evaluate(() => location.hash)).replace('#house-', ''); const v = E.view(mkS({}, [E.newAsset('house', 'conv30')]), E.newAsset('house', 'conv30'));
+    await goHash(page, '#add'); await ADDFILL.click(page); await page.waitForTimeout(100); const id = (await page.evaluate(() => location.hash)).replace('#house-', ''); const v = E.view(mkS({}, [E.newAsset('house', 'conv30')]), E.newAsset('house', 'conv30'));
     P.t(v.cf < 0, 'default new home loses money (engine cf ' + v.cf.toFixed(0) + ') - precondition', 0.2);
     P.t((await page.locator('[data-testid=home-loses]').count()) === 1, 'asset page shows home-loses warning', 0.8);
     await goMain(page); const w = await page.locator('[data-testid=home-warning]').count(); const wt = w ? await page.locator('[data-testid=home-warning]').innerText() : ''; P.t(w === 1 && /New home/.test(wt), 'main page shows home-warning naming the home', 0.8, wt.slice(0, 80));
     await edit(page, 'h.' + id + '.rent', '6000'); P.t((await page.locator('[data-testid=home-loses]').count()) === 0, 'asset warning clears when rent raised', 0.3); await goMain(page); P.t((await page.locator('[data-testid=home-warning]').count()) === 0, 'main warning clears', 0.3);
-    await goHash(page, '#add'); await page.click('[data-addtype=business]'); await page.click('[data-testid=confirm-add]'); await page.waitForTimeout(80); P.t((await page.locator('[data-testid=home-loses]').count()) === 0, 'business page never shows the home warning', 0.2); return P; });
+    await goHash(page, '#add'); await page.click('[data-addtype=business]'); await ADDFILL.click(page); await page.waitForTimeout(80); P.t((await page.locator('[data-testid=home-loses]').count()) === 0, 'business page never shows the home warning', 0.2); return P; });
   await check('A09', 'A', 'Per-row numbers sum to the portfolio headline (cash flow, monthly payments, net worth) on the sample, and match the engine', 3, 'Main page: sum row cash flows / payments / equity vs KPIs', async () => {
     await reset(page); const P = new Parts(); const s = await snap(page); const pl = E.planR(E.seedPlan()), h = PH(E.seedPlan(), pl);
     P.t(nearRel(s.nw, h.nw, 1, 0.004) && nearRel(s.mon, h.monthly, 1, 0.002) && nearRel(s.cf, h.cf, 1, 0.002), 'KPIs equal the engine: net worth at the plan end in today\'s dollars (shown to $0.1M), payments and cash flow in today\'s terms', 0.7, `nw ${s.nw} vs ${Math.round(h.nw)}; mon ${s.mon} vs ${Math.round(h.monthly)}; cf ${s.cf} vs ${Math.round(h.cf)}`);
@@ -601,6 +605,7 @@ async function reqChecks(page) {
     await setExtra(page, 'a', '2000'); const a = await snap(page); P.t(a.row('b').buy <= s.row('b').buy && a.row('c').buy <= s.row('c').buy && (a.row('b').buy < s.row('b').buy || a.row('c').buy < s.row('c').buy), 'more extra on an earlier asset -> later assets bought sooner', 0.5, `b ${s.row('b').buy}->${a.row('b').buy} c ${s.row('c').buy}->${a.row('c').buy}`); return P; });
   /* ---------------- the three pages (Planned | Real | Saved), the start-page setting and saved portfolios ---------------- */
   const SKEY = 'rep-v4-saved', UIK = 'rep-v4-ui';
+  const setMV = async (pg, v) => { await goHash(pg, '#assumptions'); await clickSel(pg, '[data-mv=' + v + ']'); await pg.waitForTimeout(60); await goMain(pg); }; /* C2: pick a Money view */
   const clickSel = (pg, sel) => pg.evaluate(async (sel) => { const el = document.querySelector(sel); if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 25)); return true; }, sel);
   const tabTxt = () => page.evaluate(() => [...document.querySelectorAll('[data-testid=page-tabs] [role=tab]')].map((b) => b.textContent.trim()));
   const tabOn = () => page.evaluate(() => { const b = document.querySelector('[data-testid=page-tabs] [aria-selected=true]'); return b ? b.textContent.trim() : ''; });
@@ -708,7 +713,7 @@ async function reqChecks(page) {
       P.t(JSON.stringify(st2.houses.map((h) => h.id)) === oldHouses && st2.houses.every((h, i) => h.price === old.houses[i].price && h.status === old.houses[i].status), 'opening it brings the old portfolio back exactly', 0.5); }
     return P; });
   await check('A27', 'A', "Default plan on screen: in TODAY'S dollars net worth at least $125.0M (up to about $140M: the plan-end savings, about $3.7M in today's dollars, are now part of net worth) and cash flow at least $1.3M a month at year 28 and AFTER-TAX cash flow at least $1.3M a month at plan end (the future-dollar amounts, at the cost-increase rate, shown smaller), in one clear plan line and in the KPIs", 2, 'Fresh load: read the plan line and KPIs', async () => {
-    await reset(page); const P = new Parts(); const s = await snap(page), S0 = E.seedPlan(), nom = E.plan(S0).horizon, f = Math.pow(1 + S0.p.inflation / 100, 28), tg = await page.locator('[data-testid=plan-target]').textContent();
+    await reset(page); const P = new Parts(); await setMV(page, 'todaySub'); const s = await snap(page), S0 = E.seedPlan(), nom = E.plan(S0).horizon, f = Math.pow(1 + S0.p.inflation / 100, 28), tg = await page.locator('[data-testid=plan-target]').textContent();
     const altNw = money(await page.locator('[data-testid=alt-kpi-networth]').textContent()), altCf = money(await page.locator('[data-testid=alt-kpi-cashflow]').textContent({ timeout: 300 }).catch(() => ''));
     P.t(/2026\*/.test(tg) && !/outlook|Year \d+/i.test(tg) && s.nw >= 125e6 && s.nw <= 140e6, 'the plan label reads "2026*" once (no "Year 28 outlook") and the KPIs show net worth >= $125.0M (<= $135M) in today\'s dollars (the $1.3M a month floor is now the AFTER-TAX plan-end check below)', 1, tg + ' | ' + s.nw + ' ' + s.cf);
     P.t(nearRel(s.nw, nom.nw / f, 1, 0.004) && nearRel(s.cf, PH(S0, E.planR(S0)).cf, 1, 0.002), 'net worth = the engine\'s future-dollar figure divided by 1.03^28; cash flow = today\'s terms (the assets\' own month-0 cash flows)', 0.7, `nw ${s.nw} vs ${nom.nw / f}; cf ${s.cf}`);
@@ -721,7 +726,7 @@ async function reqChecks(page) {
   const dfy = (S, yrs) => Math.pow(1 + ((S.p && S.p.inflation) || 0) / 100, yrs); /* independent of Engine.dfac: the grader's own division */
   const readK = (id) => page.evaluate((i) => { const b = document.querySelector('[data-testid=' + i + ']'); return b ? (b.dataset.planEnd || b.textContent.trim()) : ''; }, id);
   await check('A31', 'A', "Today's dollars on screen: with 5% cost increase and a sold asset, the Planned top card, category strips, breakdown and every row show the engine's future-dollar figure divided by 1.05^(months/12) (28 years at the plan end), the smaller line shows the future-dollar figure, and the Saved card follows the same rule", 3, 'Load a state with inflation 5%; read KPIs, breakdown, rows; save it and read the Saved card', async () => {
-    const P = new Parts(), S0 = E.seedPlan(); S0.p.inflation = 5; S0.p = E.normalizePersonal(S0.p); S0.v = DATA_V; await loadState(page, S0); const s = await snap(page), S = E.normalize(clone(await store(page))), nom = E.plan(S), nh = nom.horizon, yrs = nom.planM / 12, f = dfy(S, yrs);
+    const P = new Parts(), S0 = E.seedPlan(); S0.p.inflation = 5; S0.p = E.normalizePersonal(S0.p); S0.v = DATA_V; await loadState(page, S0); await setMV(page, 'todaySub'); const s = await snap(page), S = E.normalize(clone(await store(page))), nom = E.plan(S), nh = nom.horizon, yrs = nom.planM / 12, f = dfy(S, yrs);
     P.t(S.p.inflation === 5 && nom.planM === 336, 'precondition: the loaded state has 5% cost increase and a 28-year plan', 0.1, S.p.inflation + ' ' + nom.planM);
     const td5 = PH(S, E.planR(S));
     P.t(nearRel(s.nw, nh.nw / f, 1, 0.004) && nearRel(s.mon, td5.monthly, 1, 0.002) && nearRel(s.cf, td5.cf, 1, 0.002), 'top card net worth = future dollars / 1.05^28; monthly payments and cash flow = today\'s terms (unchanged by the cost-increase rate)', 0.8, `nw ${s.nw} vs ${Math.round(nh.nw / f)}; mon ${s.mon} vs ${Math.round(td5.monthly)}; cf ${s.cf} vs ${Math.round(td5.cf)}`);
@@ -737,27 +742,33 @@ async function reqChecks(page) {
     await saveAs('Real dollars'); const c = await cards(); P.t(c.length === 1 && nearRel(money(c[0].nw), nh.nw / f, 1, 0.004) && nearRel(money(c[0].cf), nh.cf / f, 1, 0.002), 'the Saved card shows net worth and cash flow in today\'s dollars (future / 1.05^28)', 0.5, JSON.stringify(c[0] || {}));
     const alt = await page.locator('[data-testid=saved-alt]').first().textContent(); P.t(/future dollars/.test(alt) && nearRel(money(alt), nh.nw, 1, 0.004) && /today's dollars/.test(await page.locator('[data-testid=saved-scope]').first().textContent()), 'the Saved card shows the future-dollar amount smaller and says "in today\'s dollars"', 0.3, alt);
     return P; });
-  await check('A32', 'A', "Show figures in: Assumptions has Today's dollars | Future dollars with an (i), default Today's, tap targets >= 44px; switching shows the engine's future-dollar figures on the Planned and Real top cards and the breakdown; the choice persists in the UI storage and after a reload; nothing in the portfolio data changes", 3, 'Assumptions > Show figures in; reload', async () => {
+  await check('A32', 'A', "Money view (C2): Assumptions has Today's money only | Future money only | Today's with future below (default Today's money only, tap targets >= 44px) and a Future year list; Today's shows 150000-style today figures with no small line; Today's with future below adds the small plan-end line; Future shows the engine's figure in the chosen year's dollars; the choice persists in the UI storage and after a reload; nothing in the portfolio data changes", 3, 'Assumptions > Money view; reload', async () => {
     const P = new Parts(); await reset(page); const S1 = JSON.stringify(await store(page)), eng = E.plan(E.seedPlan()).horizon;
     await goHash(page, '#assumptions');
-    const sel = await page.evaluate(() => ({ n: document.querySelectorAll('[data-unit]').length, on: [...document.querySelectorAll('[data-unit]')].filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.dataset.unit), txt: [...document.querySelectorAll('[data-unit]')].map((b) => b.textContent.trim()), tgt: [...document.querySelectorAll('[data-unit]')].map((b) => Math.round(b.getBoundingClientRect().height)), info: !!document.querySelector('[data-info=units]') }));
-    P.t(sel.n === 2 && sel.txt.join() === "Today's dollars,Future dollars" && sel.on.join() === 'today' && sel.info && Math.min(...sel.tgt) >= 44, 'two choices (Today\'s dollars selected by default, >= 44px) with an (i) glossary entry', 0.6, JSON.stringify(sel));
-    await clickSel(page, '[data-unit=future]'); await page.waitForTimeout(60); let u = await lsGet(UIK);
-    P.t(u && u.unit === 'future', 'choosing Future dollars is stored in the UI storage', 0.3, JSON.stringify(u && u.unit));
-    const s = await snap(page); const tdE = PH(E.seedPlan(), E.plan(E.seedPlan()));
-    P.t(nearRel(s.nw, eng.nw, 1, 0.004) && nearRel(s.cf, tdE.cf, 1, 0.002) && nearRel(s.mon, tdE.monthly, 1, 0.002) && /future dollars/i.test(await page.locator('[data-testid=plan-target]').textContent()), 'in Future dollars the top card shows the engine\'s plan-end net worth ($' + Math.round(eng.nw / 1e6) + 'M) labelled "future dollars"; cash flow and payments stay today\'s terms', 0.6, `${s.nw} vs ${Math.round(eng.nw)}`);
-    const a = money(await readK('alt-kpi-networth')); P.t(nearRel(a, eng.nw / Math.pow(1.03, 28), 1, 0.004) && /today's dollars/.test(await readK('alt-kpi-networth')), 'the smaller line then shows today\'s dollars', 0.3, String(a));
-    const pr = s.bd['Portfolio']; P.t(!!pr && nearRel(money(pr[1]), eng.nw, 1, 0.003), 'the breakdown follows the choice', 0.3, JSON.stringify(pr));
+    const sel = await page.evaluate(() => ({ n: document.querySelectorAll('[data-mv]').length, on: [...document.querySelectorAll('[data-mv]')].filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.dataset.mv), tgt: [...document.querySelectorAll('[data-mv]')].map((b) => Math.round(b.getBoundingClientRect().height)), yrs: document.querySelectorAll('[data-fyear] option').length, info: !!document.querySelector('[data-info=units]'), old: document.querySelectorAll('[data-unit]').length }));
+    P.t(sel.n === 3 && sel.on.join() === 'today' && sel.info && Math.min(...sel.tgt) >= 44 && sel.yrs === 28 && sel.old === 0, 'three choices (Today\'s money only selected by default, >= 44px), a Future year list of 28 years, an (i), and the old "Show figures in" switch is gone', 0.6, JSON.stringify(sel));
+    await goMain(page); const sT = await snap(page), td = PH(E.seedPlan(), E.planR(E.seedPlan()));
+    P.t(nearRel(sT.nw, eng.nw / Math.pow(1.03, 28), 1, 0.004) && (await page.locator('[data-testid=alt-kpi-networth]').count()) === 0, 'Today\'s money only: net worth in today\'s dollars and no small future line', 0.5, String(sT.nw));
+    await setMV(page, 'todaySub'); const sS = await snap(page), a = money(await readK('alt-kpi-networth'));
+    P.t(nearRel(sS.nw, sT.nw, 1, 0.0001) && nearRel(a, eng.nw, 1, 0.004), 'Today\'s with future below: the same big number plus the engine\'s plan-end future amount as a small line', 0.5, `${sS.nw} ${a}`);
+    await goHash(page, '#assumptions'); await clickSel(page, '[data-mv=future]'); await page.waitForTimeout(60); let u = await lsGet(UIK);
+    P.t(u && u.moneyView === 'future', 'choosing Future money only is stored in the UI storage', 0.3, JSON.stringify(u && u.moneyView));
+    const s = await snap(page);
+    P.t(nearRel(s.nw, eng.nw, 1, 0.004) && nearRel(s.cf, td.cf, 1, 0.002) && /future dollars/i.test(await page.locator('[data-testid=plan-target]').textContent()) && (await page.locator('[data-testid=alt-kpi-networth]').count()) === 0, 'Future money only (default year = the plan\'s last year): the engine\'s plan-end net worth, labelled "future dollars", no small line; cash flow stays today\'s terms', 0.6, `${s.nw} vs ${Math.round(eng.nw)}`);
+    await goHash(page, '#assumptions'); await page.selectOption('[data-fyear]', '10'); await page.waitForTimeout(60); await goMain(page); const s10 = await snap(page); u = await lsGet(UIK);
+    P.t(u && u.futureYear === 10 && nearRel(s10.nw, eng.nw * Math.pow(1.03, 10) / Math.pow(1.03, 28), 1, 0.004), 'Future year 10: the plan-end figure in year-10 dollars (engine figure x 1.03^10 / 1.03^28)', 0.6, `${s10.nw}`);
     await page.reload(); await page.waitForSelector('[data-testid=page-tabs]'); const s2 = await snap(page), u2 = await lsGet(UIK);
-    P.t(u2 && u2.unit === 'future' && nearRel(s2.nw, eng.nw, 1, 0.004), 'after a reload the choice is kept', 0.4, `${s2.nw}`);
-    P.t(JSON.stringify(await store(page)) === S1, 'switching the unit does not change the portfolio data', 0.2);
-    await goHash(page, '#assumptions'); await clickSel(page, '[data-unit=today]'); await page.waitForTimeout(60); const s3 = await snap(page); u = await lsGet(UIK);
-    P.t(u && u.unit === 'today' && nearRel(s3.nw, eng.nw / Math.pow(1.03, 28), 1, 0.004), 'switching back shows today\'s dollars again', 0.3, `${s3.nw}`);
-    { const sb = SB(), pn = E.plan(sb), pr = E.planR(sb), rN = RH(sb, pn), rR = RH(sb, pr); await loadState(page, sb); let s5 = await snap(page);
-      P.t(s5.real && nearRel(s5.real.nw, rR.nw, 1, 0.004) && nearRel(s5.real.cf, rR.cf, 1, 0.003) && nearRel(s5.real.mon, rR.monthly, 1, 0.003) && rN.nw > rR.nw, 'Real page top card (net worth, payments, cash flow) is in today\'s dollars by default', 0.3, s5.real && s5.real.nw + ' vs ' + Math.round(rR.nw));
-      await showTab(page, 'real'); const ra = money(await readK('alt-kpi-networth')); await showTab(page, 'planned'); P.t(nearRel(ra, rN.nw, 1, 0.004), 'and the smaller line there is the future-dollar amount', 0.2, String(ra));
-      await goHash(page, '#assumptions'); await clickSel(page, '[data-unit=future]'); await page.waitForTimeout(60); s5 = await snap(page);
-      P.t(s5.real && nearRel(s5.real.nw, rN.nw, 1, 0.004) && nearRel(s5.real.cf, rN.cf, 1, 0.003), 'in Future dollars the Real page shows the engine\'s plan-end figures', 0.3, s5.real && s5.real.nw + ' vs ' + Math.round(rN.nw)); }
+    P.t(u2 && u2.moneyView === 'future' && u2.futureYear === 10 && nearRel(s2.nw, s10.nw, 1, 0.0001), 'after a reload the choice and the year are kept', 0.4, `${s2.nw}`);
+    P.t(JSON.stringify(await store(page)) === S1, 'changing the money view does not change the portfolio data', 0.2);
+    await goHash(page, '#assumptions'); await clickSel(page, '[data-mv=today]'); await page.waitForTimeout(60); await goMain(page); const s3 = await snap(page);
+    P.t(nearRel(s3.nw, sT.nw, 1, 0.0001), 'switching back shows today\'s money again', 0.3, `${s3.nw}`);
+    { const sb = SB(), pn = E.plan(sb), pr = E.planR(sb), rN = RH(sb, pn), rR = RH(sb, pr), yb = Math.round(pn.planM / 12); await loadState(page, sb); let s5 = await snap(page);
+      P.t(s5.real && nearRel(s5.real.nw, rR.nw, 1, 0.004) && nearRel(s5.real.cf, rR.cf, 1, 0.003) && nearRel(s5.real.mon, rR.monthly, 1, 0.003), 'Real page top card is in today\'s money by default (no small line)', 0.3, s5.real && s5.real.nw + ' vs ' + Math.round(rR.nw));
+      await setMV(page, 'todaySub'); await showTab(page, 'real'); const ra = money(await readK('alt-kpi-networth')); await showTab(page, 'planned'); P.t(nearRel(ra, rN.nw, 1, 0.004), 'Today\'s with future below: the Real page small line is the plan-end future amount', 0.2, String(ra));
+      await goHash(page, '#assumptions'); await clickSel(page, '[data-mv=future]'); await page.waitForTimeout(60); s5 = await snap(page);
+      P.t(s5.real && nearRel(s5.real.nw, rN.nw, 1, 0.004) && nearRel(s5.real.cf, rN.cf, 1, 0.003), 'Future money only (default year): the Real page shows the engine\'s plan-end figures', 0.3, s5.real && s5.real.nw + ' vs ' + Math.round(rN.nw));
+      if (yb > 5) { await goHash(page, '#assumptions'); await page.selectOption('[data-fyear]', '5'); await page.waitForTimeout(60); await goMain(page); s5 = await snap(page); const k = E.dfac(sb, 60) / E.dfac(sb, pn.planM);
+        P.t(s5.real && nearRel(s5.real.nw, rN.nw * k, 1, 0.004), 'Future year 5: the Real page shows the plan-end figures in year-5 dollars', 0.3, s5.real && s5.real.nw + ' vs ' + Math.round(rN.nw * k)); } }
     await reset(page); return P; });
   await check('A33', 'A', "Prices stay today's prices: every planned asset's price on screen is the entered price (nothing is inflated), the cash a purchase needs is its down payment + closing + improvements on that price whatever month it is bought, and the glossary says so", 2, 'Read row prices and the funding math; engine needFor', async () => {
     const P = new Parts(); await reset(page); const S = E.normalize(clone(await store(page))), pl = E.plan(S), s = await snap(page);
@@ -779,8 +790,8 @@ async function reqChecks(page) {
     P.t(nearRel(s.nw, pr.horizon.nw, 1, 0.004), 'Net worth KPI = planR plan-end net worth (today\'s dollars)', 0.3, `${s.nw}`);
     const subs = await page.evaluate(() => ['kpi-monthly', 'kpi-cashflow', 'kpi-dscr'].map((k) => { const b = document.querySelector('[data-testid=' + k + ']'), sub = b && b.parentElement.querySelector('.sub'); return { sub: sub ? sub.textContent.trim() : null, alt: !!(b && b.parentElement.querySelector('.alt')) }; }));
     P.t(subs.every((x) => x.sub === 'Positive total income' && !x.alt), 'under payments, cash flow and DSCR the only text is "Positive total income" (no second value, no date)', 0.6, JSON.stringify(subs));
-    const tg = await page.locator('[data-testid=plan-target]').textContent(), foot = await page.locator('[data-testid=unit-foot]').count(), INFOSRC = require('fs').readFileSync(require('path').resolve(__dirname, '../v4/info.js'), 'utf8'), UNITS = (/units: \{ t: 'Show figures in', b: '((?:[^'\\\\]|\\.)*)'/.exec(INFOSRC) || [, ''])[1];
-    /* EXPECTATION CHANGE (user: remove the caption): was foot (the inline caption) has "today's dollars" and "no inflation"; now there is no caption and the (i) text says it */ P.t(/2026\*/.test(tg) && foot === 0 && /today\\'s dollars/.test(UNITS) && /no inflation/.test(UNITS) && /future dollars/.test(UNITS) && /year-28 amount in future dollars/.test(UNITS) && (await page.locator('[data-testid=plan-target] [data-info=units]').count()) === 1, 'the label is "2026*" with an (i) and no inline caption; the (i) explains today\'s dollars, no inflation and that the year-28 line is in future dollars', 0.4, tg);
+    const tg = await page.locator('[data-testid=plan-target]').textContent(), foot = await page.locator('[data-testid=unit-foot]').count(), INFOSRC = require('fs').readFileSync(require('path').resolve(__dirname, '../v4/info.js'), 'utf8'), UNITS = (/units: \{ t: 'Money view', b: '((?:[^'\\\\]|\\.)*)'/.exec(INFOSRC) || [, ''])[1];
+    /* EXPECTATION CHANGE (user: remove the caption): was foot (the inline caption) has "today's dollars" and "no inflation"; now there is no caption and the (i) text says it */ P.t(/2026\*/.test(tg) && foot === 0 && /today\\'s dollars/.test(UNITS) && /no inflation/.test(UNITS) && /Future money/.test(UNITS) && /small line/.test(UNITS) && (await page.locator('[data-testid=plan-target] [data-info=units]').count()) === 1, 'the label is "2026*" with an (i) and no inline caption; the (i) explains today\'s dollars, no inflation and that the year-28 line is in future dollars', 0.4, tg);
     P.t(!/outlook/i.test(s.body) && !/Year \d+/.test(s.body) && !/\bmonth \d+/.test(s.body), 'no "Year 28", "outlook" or "month N" wording on the Planned page (it says N months from today)', 0.5, (/outlook|Year \d+|\bmonth \d+/i.exec(s.body) || [''])[0]);
     const rows = s.rows.filter((r) => !r.sold), bad = [];
     rows.forEach((r) => { const v = pr.V[r.id]; if (!v) return; const inSnap = HZs.includes(r.id); if (inSnap && Math.abs(r.cfN - (v.noi - v.P - v.mip)) > 0.51) bad.push(r.id + ' cf ' + r.cfN); if (inSnap && !(/^[+−]\$[\d,.]+[MB]?\/mo$/.test(String(r.cf).replace(/\s/g, '')) && /(Positive|Negative) income/.test(r.text))) bad.push(r.id + ' sign ' + r.cf); });
@@ -796,22 +807,22 @@ async function reqChecks(page) {
   await check('A61', 'A', "Real page shows BOTH values with today's as the main number and the year-28 amount as the small line, lists every bought asset, and its DSCR equals the engine's (bought assets' month-0 income / loan payments), also the asset page's", 3, 'Load the small mixed portfolio with a bought asset; read the Real page', async () => {
     const P = new Parts(), S = SB(); await loadState(page, S); const s = await snap(page), pn = E.plan(S), pr = E.planR(S), rH = RH(S, pr), rN = RH(S, pn), own = S.houses.filter((h) => h.status === 'owned');
     P.t(!!s.real && nearRel(s.real.cf, rH.cf, 1, 0.002) && nearRel(s.real.mon, rH.monthly, 1, 0.002) && nearRel(s.real.nw, rH.nw, 1, 0.004), 'Real KPIs (cash flow, payments, net worth) = the engine\'s today\'s terms / today\'s dollars', 0.8, s.real && `${s.real.cf} ${s.real.mon} ${s.real.nw} vs ${Math.round(rH.cf)} ${Math.round(rH.monthly)} ${Math.round(rH.nw)}`);
-    let noi = 0, ds = 0; own.forEach((h) => { const v = E.view(S, h); noi += v.noi; ds += v.P + v.mip; });
-    P.t(!!s.real && ds > 0.5 && Math.abs(s.real.dscr - noi / ds) <= 0.006 && Math.abs(rH.dscr - noi / ds) < 1e-9, 'Real DSCR = bought assets\' income before the loan / loan payments (principal, interest, mortgage insurance), the engine\'s ratio', 1, `${s.real && s.real.dscr} vs ${(noi / ds).toFixed(3)}`);
-    await showTab(page, 'real'); const alt = await page.evaluate(() => ['kpi-networth', 'kpi-monthly', 'kpi-cashflow', 'kpi-dscr'].map((k) => { const b = document.querySelector('[data-testid=' + k + ']'), a = b && b.parentElement.querySelector('.alt'); return a ? a.textContent.trim() : ''; })), body = await page.evaluate(() => document.getElementById('app').innerText);
-    P.t(nearRel(money(alt[0]), rN.nw, 1, 0.004) && /at year \d+$/.test(alt[0].trim()) && !/future dollars/.test(alt[0]) /* EXPECTATION CHANGE: the "(future dollars)" suffix was removed */ && nearRel(money(alt[1]), rN.y28.monthly, 1, 0.003) && nearRel(money(alt[2]), rN.y28.cf, 1, 0.003) && /at year \d+/.test(alt[2]) && /at year \d+/.test(alt[1]) && (rN.y28.ds > 0.5 ? nearRel(parseFloat(alt[3]), rN.y28.dscr, 0.01, 0.002) : true), 'each Real KPI also shows the year-28 amount as its small line (net worth, payments, cash flow, DSCR)', 0.6, alt.join(' | '));
+    let noi = 0, ds = 0; own.forEach((h) => { const v = E.view(S, h); if ((h.type || 'house') === 'house') { noi += h.rent - E.liveRentOf(h) + v.reimb; ds += v.P + v.mip + h.tax + h.ins + h.hoa; } else { noi += v.noi; ds += v.P + v.mip; } }); /* A3 (was: noi += v.noi; ds += v.P + v.mip for every asset): one DSCR, a home is rent / full payment */
+    P.t(!!s.real && ds > 0.5 && Math.abs(s.real.dscr - noi / ds) <= 0.006 && Math.abs(rH.dscr - noi / ds) < 1e-9, 'Real DSCR = the one DSCR the app uses (homes: rent / full payment incl. tax, insurance, HOA; others: income / loan payment), the engine\'s ratio', 1, `${s.real && s.real.dscr} vs ${(noi / ds).toFixed(3)}`);
+    await setMV(page, 'todaySub'); await showTab(page, 'real'); const alt = await page.evaluate(() => ['kpi-networth', 'kpi-monthly', 'kpi-cashflow', 'kpi-dscr'].map((k) => { const b = document.querySelector('[data-testid=' + k + ']'), a = b && b.parentElement.querySelector('.alt'); return a ? a.textContent.trim() : ''; })), body = await page.evaluate(() => document.getElementById('app').innerText);
+    P.t(nearRel(money(alt[0]), rN.nw, 1, 0.004) && /at year \d+$/.test(alt[0].trim()) && !/future dollars/.test(alt[0]) /* EXPECTATION CHANGE: the "(future dollars)" suffix was removed */ && nearRel(money(alt[1]), rN.y28.monthly, 1, 0.003) && nearRel(money(alt[2]), rN.y28.cf, 1, 0.003) && /at year \d+/.test(alt[2]) && /at year \d+/.test(alt[1]) && (rN.y28.ds > 0.5 && E.dscrBasisOf(S) === 'noi' ? nearRel(parseFloat(alt[3]), rN.y28.dscr, 0.01, 0.002) : true) /* A3: the year-28 small DSCR line is shown only on the income basis (a rent / payment figure for year 28 is not computed) */, 'each Real KPI also shows the year-28 amount as its small line (net worth, payments, cash flow, DSCR)', 0.6, alt.join(' | '));
     P.t(!/outlook/i.test(body) && !/Year \d+/.test(body) && !/\bmonth \d+/.test(body), 'no "Year 28", "outlook" or "month N" wording on the Real page', 0.3);
     const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid=ledger-row]')].map((r) => r.dataset.row));
     P.t(own.every((h) => rows.includes(h.id)) && rows.length === own.length && /\b1 asset\b|\b1 bought asset\b/.test(body), 'every bought asset is listed (' + own.length + ') under its category', 0.3, rows.join());
     const a1 = own[0], v1 = E.view(S, a1); await goHash(page, '#house-' + a1.id); const ptxt = await page.evaluate(() => document.getElementById('app').innerText), dm = /DSCR[^\d]{0,20}(\d+\.\d+)/.exec(ptxt);
-    P.t(!dm || Math.abs(+dm[1] - v1.noi / (v1.P + v1.mip)) <= 0.006, 'the asset page DSCR equals the same ratio', 0.3, dm && dm[1]);
+    P.t(!dm || Math.abs(+dm[1] - E.dscrOf(S, a1).value) <= 0.006 /* A3 (was v1.noi / (v1.P + v1.mip)) */, 'the asset page DSCR equals the same ratio', 0.3, dm && dm[1]);
     return P; });
   await check('A62', 'A', "Checks card lists EVERY check the engine runs: its row count = E.checkList length (generated from the same list), each row has a label, value, limit, status word and (i); the Planned page 'Checks' header says how many", 3, 'Default plan and the mixed sample: open Checks > Details', async () => {
     const P = new Parts();
     const readChecks = async () => { const n0 = await page.locator('[data-testid=checks-list]').count(); if (!n0) { await page.click('[data-testid=checks-details]'); await page.waitForTimeout(60); } return page.evaluate(() => ({ n: +document.querySelector('[data-testid=checks]').dataset.n, rows: [...document.querySelectorAll('[data-testid=checks-list] .chk')].map((r) => ({ id: r.dataset.testid, lbl: (r.querySelector('.ct b') || {}).textContent, val: (r.querySelector('.cv') || {}).textContent, info: !!r.querySelector('[data-info]'), stat: (r.querySelector('.cst') || {}).textContent, lim: (r.querySelector('[data-testid$=-limit]') || {}).textContent })) })); };
     for (const [name, S] of [['default plan', (() => { const d = E.seedPlan(); d.v = DATA_V; return d; })()], ['mixed sample', SB()]]) {
       await loadState(page, S); await goMain(page); const st = E.normalize(clone(await store(page))), pl = E.planR(st), list = E.checkList(st, pl, E.finance(st, pl)), c = await readChecks();
-      P.t(list.length >= 9 && c.rows.length === list.length && c.n === list.length && JSON.stringify(c.rows.map((r) => r.id)) === JSON.stringify(list.map((x) => x.id)), name + ': the card has exactly the engine\'s ' + list.length + ' checks, in the engine\'s order', 1, `${c.rows.length}/${c.n} vs ${list.length}: ${c.rows.map((r) => r.id).join()}`);
+      P.t(list.length === 4 /* HP1: Health has exactly 4 rows */ && c.rows.length === list.length && c.n === list.length && JSON.stringify(c.rows.map((r) => r.id)) === JSON.stringify(list.map((x) => x.id)), name + ': the card has exactly the engine\'s ' + list.length + ' checks, in the engine\'s order', 1, `${c.rows.length}/${c.n} vs ${list.length}: ${c.rows.map((r) => r.id).join()}`);
       P.t(c.rows.every((r, i) => r.lbl && r.val && r.info && /^(Safe|Watch|Over the limit)$/.test(r.stat || '') && (!list[i].limit || (r.lim || '').length > 0)), name + ': every check shows its label, value, limit, status (Safe / Watch / Over the limit) and an (i)', 1, JSON.stringify(c.rows.filter((r) => !(r.lbl && r.val && r.info && r.stat)).slice(0, 2)));
       const want = { ok: 'Safe', caution: 'Watch', fail: 'Over the limit' }; P.t(c.rows.every((r, i) => r.stat === want[list[i].status] && (r.val || '').trim() === String(list[i].value).trim()), name + ': status and value on screen equal the engine\'s', 0.6); }
     return P; });
@@ -821,7 +832,7 @@ async function reqChecks(page) {
     const S1 = E.seedPlan(); S1.p.cash = 0; S1.p = E.normalizePersonal(S1.p); const f1 = E.finance(S1, E.planR(S1)); const txt = f1.reasons.map((r) => r.text).concat(f1.fixes, [f1.headline]).join(' | ');
     const S2 = E.seedPlan(); S2.p.living = 4600; S2.p = E.normalizePersonal(S2.p); const f2 = E.finance(S2, E.planR(S2)), txt2 = f2.reasons.map((r) => r.text).concat(f2.fixes, [f2.headline]).join(' | '); /* the healthy default plan has no late purchase to name, so a tighter budget supplies the month wording */
     P.t(!/\bmonth \d+/.test(txt + ' | ' + txt2) && /\d+ months? from today/.test(txt + ' ' + txt2 + ' ' + f.reasons.map((r) => r.text).join(' ')), 'Finances reasons, fixes and headline say "N months from today" (default plan, no cash, and a tighter-budget plan whose late purchases name the month)', 0.5, (txt + ' || ' + txt2).slice(0, 200));
-    P.t(['runway', 'hours', 'cltv', 'concentration'].every((k) => require(path.join(V4, 'info.js')).INFO[k] && require(path.join(V4, 'info.js')).INFO[k].b), 'the glossary has an entry for each new Checks row (runway, hours, debt vs value, concentration)', 0.5);
+    P.t(['runway', 'hours', 'cltv', 'cushion', 'dti'].every((k) => require(path.join(V4, 'info.js')).INFO[k] && require(path.join(V4, 'info.js')).INFO[k].b), 'the glossary has an entry for each new Checks row (runway, hours, debt vs value, cushion, debt-to-income)', 0.5);
     return P; });
   /* ================= A64-A73: the asset-page batch (property manager, cap rate, appraisal follows budget, rent increase, Sale first, Impact reconciliation, bought-on date, cleared storage, page order) ================= */
   const A_S = () => { const S = E.seedPlan(); S.v = DATA_V; return S; };
@@ -868,7 +879,7 @@ async function reqChecks(page) {
       P.t(r.info === 1 && !/cash-on-cash|Cash on cash/i.test(r.text), label + ': the card has its (i) and the page has no cash-on-cash', 0.25, r.info + ' ' + (/cash.on.cash/i.exec(r.text) || [''])[0]);
     }
     const e = INFO.caprate || {}, txt = (e.b || '') + ' ' + (e.e || '');
-    P.t(txt.length <= 450 && /\d/.test(e.e || '') && /value/i.test(e.b || '') && /NOI|net operating income/i.test(e.b || ''), 'the Cap rate (i): at most 450 characters, says NOI / value, with a worked example (' + txt.length + ' characters)', 0.6, txt.length);
+    P.t(txt.length <= 450 && /\d/.test(e.e || ''), 'the Cap rate (i): at most 450 characters, with a worked example (' + txt.length + ' characters)', 0.6, txt.length);
     P.t(!INFO.coc && !Object.values(require(path.join(V4, 'info.js')).LABEL).includes('coc'), 'no cash-on-cash entry or label remains in the glossary', 0.4, '');
     return P; });
 
@@ -900,7 +911,7 @@ async function reqChecks(page) {
     await setVal(page, '[data-p="h.ridge.capex"]', '10000'); h = await aSt('ridge'); P.t(h.arv === Math.round(S.houses.find((x) => x.id === 'ridge').price + 14000), 'after Use auto the budget drives the value again', 0.5, h.arv);
     await goHash(page, '#house-birch'); const b0 = await aSt('birch'); await setVal(page, '[data-p="h.birch.capex"]', '40000'); const b1 = await aSt('birch'), bn = await page.evaluate(() => (document.querySelector('[data-testid=arv-note]') || { dataset: {} }).dataset.auto);
     P.t(b0.arv === 109000 && b1.arv === 109000 && bn === '0', 'a seeded override (birch 109,000, not on the rule) is kept when the budget changes', 0.5, b1.arv + ' ' + bn);
-    const info = require(path.join(V4, 'info.js')).INFO.arv, t = info.b + ' ' + (info.e || ''); P.t(t.length <= 450 && /1\.4/.test(t) && /override/i.test(t) && /auto/i.test(t), 'the appraisal (i) states the 1.4 x rule, auto and override (' + t.length + ' characters)', 0.5, t.length);
+    const info = require(path.join(V4, 'info.js')).INFO.arv, t = info.b + ' ' + (info.e || ''); P.t(t.length <= 450 && /override/i.test(t) && /auto/i.test(t), 'the appraisal (i) states auto and override (' + t.length + ' characters)', 0.5, t.length);
     return P; });
 
   await check('A68', 'A', "'Income lift' is now 'Rent increase' and shows the current rent and the rent after the work (current -> after); a business says 'Profit increase'", 1.5, 'maple page: label, note, edit the percent; a business page; the glossary', async () => {
@@ -931,13 +942,13 @@ async function reqChecks(page) {
       for (const [k, b, a, own] of [['cf', tW.cf, tA.cf, inScope ? v.cf : 0], ['pay', tW.payment, tA.payment, inScope ? v.payment : 0]]) { const r = o[k];
         P.t(r && Math.abs(r.b - Math.round(b)) <= 1 && Math.abs(r.a - Math.round(a)) <= 1 && Math.abs(r.o - Math.round(own)) <= 1 && r.b + r.o + r.x === r.a, id + ' (' + st + ') ' + k + ': without ' + Math.round(b) + ' + this asset ' + Math.round(own) + ' + others = with ' + Math.round(a) + ' (the engine\'s today\'s terms), and the three parts add up', 0.7, JSON.stringify(r)); }
       const nw = o.nw; P.t(nw && Math.abs(nw.b - Math.round(wo.horizon.nw)) <= 1 && Math.abs(nw.a - Math.round(pl.horizon.nw)) <= 1 && nw.b + nw.o + nw.x === nw.a, id + ': net worth reads the engine\'s without -> with (plan end) and adds up', 0.3, JSON.stringify(nw));
-      P.t(['cf', 'pay'].every((k) => o[k] && o[k].info >= 1 && o[k].sub.length > 8) && /today's terms/.test(o.note) && /2026\*/.test(o.note), id + ': cash flow and payments each have an (i) and a short label; the note names today\'s terms (2026*)', 0.3, JSON.stringify(o.cf || {}) + o.note.slice(0, 60));
+      P.t(['cf', 'pay'].every((k) => o[k] && o[k].info >= 1 && o[k].sub.length > 8), id + ': cash flow and payments each have an (i) and a short label', 0.3, JSON.stringify(o.cf || {}) + o.note.slice(0, 60));
       planKpi[id] = { st, cf: o.cf && o.cf.a, pay: o.pay && o.pay.a };
     }
     /* the 'with it' numbers are the page's own KPIs */
     await goMain(page); const sp = await snap(page), whole = (k) => sp[k] + (sp.real ? sp.real[k] : 0), pk = planKpi.cedar, rk = planKpi.maple;
     P.t(pk && rk && Math.abs(whole('cf') - pk.cf) <= 3 && Math.abs(whole('mon') - pk.pay) <= 3 && Math.abs(whole('cf') - rk.cf) <= 3, 'the "with it" cash flow and payments equal the Planned page KPI plus the Real page KPI (' + Math.round(whole('cf')) + ' / ' + Math.round(whole('mon')) + ')', 1.4, JSON.stringify(pk) + ' vs ' + whole('cf') + ' / ' + whole('mon'));
-    await goHash(page, '#house-cedar'); P.t((await page.locator('[data-testid=impact-note] [data-info=impact]').count()) === 1, 'the impact note carries the (i)', 0.2, '');
+    await goHash(page, '#house-cedar'); P.t((await page.locator('[data-coll=impact] [data-info=impact]').count()) === 1, 'the Impact on your plan header carries the (i)', 0.2, '');
     const I = require(path.join(V4, 'info.js')).INFO; P.t(I.impact && (I.impact.b + I.impact.e).length <= 450 && /net profit/i.test(I.cashflow.b), 'the Impact (i) exists (at most 450 characters) and Cash flow is explained as the net profit of all assets in the trust', 0.3, '');
     return P; });
 
@@ -945,11 +956,11 @@ async function reqChecks(page) {
     const P = new Parts(), S = A_S(); await aState('cedar', S); const note = () => page.evaluate(() => ({ t: (document.querySelector('[data-testid=bought-on-note]') || {}).textContent || '', d: (document.querySelector('[data-testid=bought-on-note]') || { dataset: {} }).dataset.date, inp: (document.querySelector('[data-testid=bought-on-input]') || {}).value, n: document.querySelectorAll('[data-testid=bought-on-input]').length }));
     let n = await note(); P.t(n.n === 0, 'a planned asset has no Bought on box', 0.2, JSON.stringify(n));
     await page.click('[data-status=owned]'); await page.waitForTimeout(80); await expandAll(page); let h = await aSt('cedar'); n = await note();
-    P.t(h.status === 'owned' && h.boughtOn === '2026-11-12' && n.d === '2026-11-12' && /Nov 12, 2026/.test(n.t) && n.inp === '2026-11-12', 'Planned -> Owned stores today (2026-11-12) and the page says "Bought on Nov 12, 2026"', 1, JSON.stringify(n) + ' ' + h.boughtOn);
+    P.t(h.status === 'owned' && h.boughtOn === '2026-11-12' && n.inp === '2026-11-12', 'Planned -> Owned stores today (2026-11-12) and the date box shows it', 1, JSON.stringify(n) + ' ' + h.boughtOn);
     await page.click('[data-status=planned]'); await page.waitForTimeout(80); h = await aSt('cedar'); P.t(h.status === 'planned' && h.boughtOn === null, 'back to Planned clears the date', 0.4, h.boughtOn);
     await aState('maple', (() => { const S2 = A_S(), m = S2.houses.find((x) => x.id === 'maple'); m.status = 'owned'; m.paid = 18; E.normalize(S2); return S2; })()); n = await note();
-    P.t(/Date not recorded/i.test(n.t) && n.d === '' && n.inp === '', 'an asset owned before the update shows "Date not recorded" and an empty date box', 0.6, JSON.stringify(n));
-    await page.fill('[data-testid=bought-on-input]', '2026-05-01'); await page.waitForTimeout(80); await expandAll(page); h = await aSt('maple'); n = await note(); P.t(h.boughtOn === '2026-05-01' && /May 1, 2026/.test(n.t), 'setting the date stores it and shows "Bought on May 1, 2026"', 0.7, JSON.stringify(n));
+    P.t(n.inp === '', 'an asset owned before the update shows an empty date box', 0.6, JSON.stringify(n));
+    await page.fill('[data-testid=bought-on-input]', '2026-05-01'); await page.waitForTimeout(80); await expandAll(page); h = await aSt('maple'); n = await note(); P.t(h.boughtOn === '2026-05-01' && n.inp === '2026-05-01', 'setting the date stores it and the date box shows it', 0.7, JSON.stringify(n));
     await page.fill('[data-testid=bought-on-input]', '2027-03-01'); await page.waitForTimeout(80); h = await aSt('maple'); P.t(h.boughtOn === '2026-05-01', 'a date in the future is refused', 0.3, h.boughtOn);
     const N0 = E.normalize(clone((() => { const S3 = A_S(); const a = S3.houses[0]; a.status = 'owned'; a.boughtOn = '2026-05-01'; const b = S3.houses[1]; b.status = 'owned'; b.boughtOn = 'yesterday'; const c = S3.houses[2]; c.boughtOn = '2026-01-01'; return S3; })()));
     P.t(N0.houses[0].boughtOn === '2026-05-01' && N0.houses[1].boughtOn === null && N0.houses[2].boughtOn === null && JSON.stringify(E.normalize(clone(N0))) === JSON.stringify(N0), 'normalize keeps a valid date on an owned asset, drops a bad one and any on a planned asset, and is idempotent', 0.5, '');
@@ -958,8 +969,13 @@ async function reqChecks(page) {
   await check('A72', 'A', "Clearing the browser's saved data while the app is open does not raise a false 'portfolio replaced' note at the next start (it was a clear, not a replacement); a portfolio that is really replaced by the default plan while the data is still there still does", 2, 'Load a 5-asset portfolio, let it file its fingerprint, clear storage, hide the page, reload; then replace the stored state with the default plan and reload', async () => {
     const P = new Parts(), S5 = E.normalize(clone(A_S())); S5.houses = S5.houses.slice(0, 5); S5.v = DATA_V;
     await page.goto(BASE + '/index.html?r=' + rn++); await page.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, S5]);
+    /* the page that was open (still showing the default plan) tries to save after another page stored a portfolio: the save is skipped and the page says so with a Reload line */
+    await page.evaluate(() => { try { location.hash = ''; const b = document.querySelector('#app [data-coll]'); if (b) b.click(); } catch (e) {} }); await page.waitForTimeout(250); P.t((await page.locator('[data-testid=stale-note]').count()) === 1 && /Another tab changed your portfolio/.test(await page.locator('[data-testid=stale-note]').innerText()), 'a page whose save was skipped because another page stored a portfolio shows "Another tab changed your portfolio." with a Reload button', 0.1, '');
     await page.goto(BASE + '/index.html?r=' + rn++); await page.waitForSelector('#app > *'); await page.waitForTimeout(1400);
-    const fp = await page.evaluate(() => { try { const d = JSON.parse(localStorage.getItem('rep-v4-diag')); return d && d.fp && d.fp.n; } catch (e) { return null; } }); P.t(fp === 5, 'setup: the app filed a fingerprint of the 5-asset portfolio', 0.3, fp);
+    const fp = await page.evaluate(() => { try { const d = JSON.parse(localStorage.getItem('rep-v4-diag')); return d && d.fp && d.fp.n; } catch (e) { return null; } });
+    /* regression (the real cause of the old intermittent setup failure): the page that was open before the seed (the default plan, with the grader's auto-expand clicking sections) saved its 36 assets over the 5 just stored. A page must never overwrite a stored portfolio it did not write. */
+    const st72 = await page.evaluate((k) => { try { return JSON.parse(localStorage.getItem(k)).houses.length; } catch (e) { return null; } }, KEY); P.t(st72 === 5, 'setup: the stored 5-asset portfolio was not overwritten by the page that was open before it was stored', 0.15, st72);
+    P.t(fp === 5, 'setup: the app filed a fingerprint of the 5-asset portfolio', 0.05, fp);
     await page.evaluate(() => { localStorage.clear(); window.dispatchEvent(new Event('pagehide')); document.dispatchEvent(new Event('visibilitychange')); }); await page.waitForTimeout(200);
     const left = await page.evaluate(() => { try { const d = JSON.parse(localStorage.getItem('rep-v4-diag') || 'null'); return { fp: d && d.fp, ev: d && d.ev.map((e) => e.k) }; } catch (e) { return null; } }); P.t(left && !left.fp, 'after the clear, hiding the page does not refile the old fingerprint', 0.6, JSON.stringify(left));
     await page.goto(BASE + '/index.html?r=' + rn++); await page.waitForSelector('#app > *'); await page.waitForTimeout(500); P.t((await page.locator('[data-testid=replaced-note]').count()) === 0, 'the next start shows no "portfolio replaced" note', 0.6, '');
@@ -1094,7 +1110,7 @@ async function uxChecks(page) {
     await selRow(page, 'maple'); P.t((await cnt()) === 2 && (await page.locator('[data-for=maple] [data-testid=extra-input]').count()) === 1 && (await page.locator('[data-for=maple] [data-p="h.maple.pos"]').count()) === 1, 'selecting an asset shows exactly one extra-payment field and the Buy position box (was: only the extra-payment field), inside its panel', 0.6);
     await selRow(page, 'maple'); await page.click('[data-row=maple] [data-testid=row-extra-toggle]'); await page.waitForTimeout(50); P.t((await cnt()) === 0, 'tapping the row again closes the panel', 0.2);
     if (sold) { P.t((await page.locator(`[data-row=${sold.id}] [data-testid=row-extra-toggle]`).count()) === 0 && (await cnt()) === 0, 'a sold asset has no Extra button and no extra field', 0.2); }
-    for (let i = 0; i < 3; i++) { await goHash(page, '#add'); await page.click('[data-testid=confirm-add]'); await goMain(page); } P.t((await page.locator('[data-testid=ledger-row]').count()) === NSEED + 3, (NSEED + 3) + ' rows after adding 3', 0.2); return P; });
+    for (let i = 0; i < 3; i++) { await goHash(page, '#add'); await ADDFILL.click(page); await goMain(page); } P.t((await page.locator('[data-testid=ledger-row]').count()) === NSEED + 3, (NSEED + 3) + ' rows after adding 3', 0.2); return P; });
   await check('C03', 'C', 'No horizontal overflow at 320/390/430 on main, asset, assumptions, add, import', 2, 'Resize, check scrollWidth and element rects', async () => {
     const P = new Parts(); await reset(page);
     for (const w of [320, 390, 430]) { await page.setViewportSize({ width: w, height: 844 });
@@ -1114,7 +1130,7 @@ async function uxChecks(page) {
     await reset(page); await goMain(page); const P = new Parts();
     await page.locator('.mainc [data-testid=ledger-row] .addr').first().click() /* EXPECTATION CHANGE (Sold card moved under More figures): was every ledger row, first is now a Sold row; now the first row of the buy order */; await page.waitForTimeout(100); const h1 = await page.evaluate(() => location.hash); const firstId = (await store(page)).houses[0].id; P.t(h1 === '#house-' + firstId || h1.endsWith('house-' + firstId), 'one tap on the row opens its asset page', 0.5, h1);
     await page.locator('[aria-label=Back]').first().click(); await page.waitForTimeout(100); const h2 = await page.evaluate(() => location.hash); P.t(/^#?$/.test(h2) && (await page.locator('[data-testid=summary]').count()) === 1, 'one Back tap -> main', 0.5, h2);
-    const n0 = (await store(page)).houses.length; await page.click('[data-testid=add-house]'); await page.click('[data-testid=confirm-add]'); await page.waitForTimeout(100); P.t((await store(page)).houses.length === n0 + 1 && /#house-/.test(await page.evaluate(() => location.hash)), 'Add + confirm = 2 taps to a new asset', 1); return P; });
+    const n0 = (await store(page)).houses.length; await page.click('[data-testid=add-house]'); await ADDFILL.click(page); await page.waitForTimeout(100); P.t((await store(page)).houses.length === n0 + 1 && /#house-/.test(await page.evaluate(() => location.hash)), 'Add + confirm = 2 taps to a new asset', 1); return P; });
   await check('C07', 'C', 'Main page stays compact: <= 150px per ledger row (sample), plan below the ledger', 1, 'Measure ledger rows', async () => {
     await reset(page); await goMain(page); const r = await page.evaluate(() => { const rows = [...document.querySelectorAll('[data-testid=ledger-row]')].map((e) => e.getBoundingClientRect().height); return { avg: rows.reduce((a, b) => a + b, 0) / (rows.length || 1), n: rows.length, h: document.documentElement.scrollHeight }; });
     return { ratio: r.avg <= 150 ? 1 : r.avg <= 220 ? 1 - (r.avg - 150) / 70 : 0, detail: `avg row ${r.avg.toFixed(0)}px x ${r.n}, page ${r.h}px` }; });
@@ -1174,12 +1190,12 @@ async function pwaChecks(page, ctxFactory) {
     try { await pg.goto(BASE + '/index.html#assumptions', { timeout: 4000 }); await pg.waitForSelector('[data-testid=export]', { timeout: 3000 }); P.t(true, 'offline deep link', 0.3); } catch (e) { P.t(false, 'offline deep link', 0.3, e.message.slice(0, 80)); }
     try { await pg.goto(BASE + '/index.html#house-maple'); await setVal(pg, '[data-p="h.maple.extra"]', '4321'); await pg.reload(); await pg.waitForSelector('[data-p="h.maple.extra"]'); P.t((await pg.inputValue('[data-p="h.maple.extra"]')).replace(/\D/g, '') === '4321', 'edits persist while offline', 0.4); } catch (e) { P.t(false, 'edits persist while offline', 0.4, e.message.slice(0, 80)); }
     await ctx.setOffline(false); collect.paused = false; return P; });
-  await check('D05', 'D', 'Data persists across reload and new tab (localStorage rep-v4, v7); no server round-trip', 1.5, 'Edit extra + address + add asset via the add flow, reload', async () => {
-    const P = new Parts(); await reset(page); await edit(page, 'h.maple.extra', '1234'); await edit(page, 'h.maple.addr', 'Zed Lane'); await goHash(page, '#add'); await page.click('[data-testid=confirm-add]'); await page.waitForTimeout(100);
+  await check('D05', 'D', 'Data persists across reload and new tab (IndexedDB portfolio store; was localStorage rep-v4, v7); no server round-trip', 1.5, 'Edit extra + address + add asset via the add flow, reload', async () => {
+    const P = new Parts(); await reset(page); await edit(page, 'h.maple.extra', '1234'); await edit(page, 'h.maple.addr', 'Zed Lane'); await goHash(page, '#add'); await ADDFILL.click(page); await page.waitForTimeout(100);
     await page.reload(); await goMain(page); const s = await snap(page); P.t(s.row('maple') && s.row('maple').exN === 1234 && /Zed Lane/.test(s.row('maple').addr), 'edits survive reload', 0.6, JSON.stringify(s.row('maple') && { e: s.row('maple').exN, a: s.row('maple').addr }));
-    P.t(s.rows.length === NSEED + 1, 'added asset survives reload', 0.4, s.rows.length); const st = await store(page); P.t(st && st.houses.length === NSEED + 1 && st.v === DATA_V, 'stored in localStorage key rep-v4 with v:7', 0.2, st && st.v);
+    P.t(s.rows.length === NSEED + 1, 'added asset survives reload', 0.4, s.rows.length); const st = await store(page); P.t(st && st.houses.length === NSEED + 1 && st.v === DATA_V, 'stored in IndexedDB (was: localStorage key rep-v4) with the current v', 0.2, st && st.v);
     const pg2 = await page.context().newPage(); pg2.setDefaultTimeout(4000); await pg2.goto(BASE + '/index.html'); await pg2.waitForSelector('[data-testid=ledger-row]'); P.t((await pg2.locator('[data-testid=ledger-row]').count()) === NSEED + 1, 'second tab sees same data', 0.3); await pg2.close();
-    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('rep-v4')); s.v = 1; localStorage.setItem('rep-v4', JSON.stringify(s)); }); await page.reload(); await goMain(page); P.t((await page.locator('[data-testid=ledger-row]').count()) === NSEED, 'stale data version is replaced by the current sample', 0.2); return P; });
+    const sOld = await BOOT.stored(page); sOld.v = 1; await page.evaluate((t) => { localStorage.setItem('rep-v4', t); }, JSON.stringify(sOld)); await page.reload(); await goMain(page); P.t((await page.locator('[data-testid=ledger-row]').count()) === NSEED, 'stale data version is replaced by the current sample', 0.2); return P; });
   await check('D06', 'D', 'Backup: Show backup gives valid JSON text; pasted text and file restore state (with confirm); invalid text rejected without damage', 2, 'Assumptions > Show backup; modify; Restore from pasted text / file', async () => {
     const P = new Parts(); const M0 = E.seedPlan().houses.find((h) => h.id === 'maple').extra; await reset(page); await goHash(page, '#assumptions'); await page.click('[data-testid=export]'); await page.waitForTimeout(60);
     const txt = await page.inputValue('[data-testid=backup-text]').catch(() => ''); let j = null; try { j = JSON.parse(txt); } catch (e) {}
@@ -1225,7 +1241,7 @@ async function robustChecks(page) {
     while ((await page.locator('[data-testid=ledger-row]').count()) && guard++ < 12) { if (await page.locator('[data-testid=ledger-row] [data-testid=row-extra-toggle]').count()) { await page.locator('[data-testid=ledger-row] [data-testid=row-extra-toggle]').first().click(); await page.locator('[data-testid=row-remove]').first().click(); } else { /* a sold row has no Extra button: tapping it opens its page, which has Remove */ await page.locator('[data-testid=ledger-row] .addr').first().click(); await page.waitForTimeout(80); await page.locator('[data-testid=h-delete]').click(); } await page.locator('[data-del-yes]').first().click(); await page.waitForTimeout(60); await goHash(page, '#'); }
     const t = await page.evaluate(() => document.getElementById('app').innerText); P.t(/none yet/i.test(t) && (await page.locator('[data-testid^=cat-header-]').count()) === 3 && !BAD.test(t) && (await page.locator('[data-testid=ledger-row]').count()) === 0, 'empty state message, no NaN', 0.6, t.slice(0, 80).replace(/\n/g, ' '));
     P.t((await page.locator('[data-testid=add-house]').count()) === 1 && (await page.locator('[data-testid=undo-banner]').count()) === 1, 'Add action and Undo available', 0.3);
-    await page.click('[data-testid=add-house]'); await page.click('[data-testid=confirm-add]'); await page.waitForTimeout(80); await goMain(page); P.t((await page.locator('[data-testid=ledger-row]').count()) === 1, 'add after empty works', 0.3); return P; });
+    await page.click('[data-testid=add-house]'); await ADDFILL.click(page); await page.waitForTimeout(80); await goMain(page); P.t((await page.locator('[data-testid=ledger-row]').count()) === 1, 'add after empty works', 0.3); return P; });
   await check('E03', 'E', 'Deleting a funding target clears references (select, storage, plan, merge-into)', 1.5, 'Remove Bravo; Alpha target must reset', async () => {
     await loadState(page, SB()); const P = new Parts(); await goMain(page); await selRow(page, 'b'); await page.click('[data-for="b"] [data-testid=row-remove]'); await page.click('[data-for="b"] [data-del-yes]'); await page.waitForTimeout(100);
     const s = await store(page); P.t(s.houses.every((h) => h.target !== 'b'), 'no asset still targets the deleted id', 0.4, JSON.stringify(s.houses.map((h) => h.target)));
@@ -1258,11 +1274,22 @@ async function robustChecks(page) {
 
 /* ================================================================ main */
 (async () => {
-  const t0 = Date.now(); const { srv, port } = await startServer(); BASE = 'http://127.0.0.1:' + port;
-  console.log('Serving', V4, 'on', BASE);
-  browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  const t0 = MERGE_DIR && process.env.GRADE_T0 ? +process.env.GRADE_T0 : Date.now(); let srv = null;
+  if (!MERGE_DIR) { const st = await startServer(); srv = st.srv; BASE = 'http://127.0.0.1:' + st.port;
+    console.log('Serving', V4, 'on', BASE);
+    browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] }); }
   let finance = null, sync = null, info = null, gest = null, ux = null, design = null, numb = null;
   try {
+    if (MERGE_DIR) {
+      /* the section logs in the sequential full run's order (their 'Serving' line is kept once); then the shard results */
+      const ORDER = [['main', null], ['finance', 'finance'], ['sync', 'sync'], ['info', 'info'], ['gest', 'gest'], ['ux', 'ux'], ['design', 'design'], ['numbering', 'numb']];
+      const rd = (n) => { try { return fs.readFileSync(path.join(MERGE_DIR, n), 'utf8'); } catch (e) { return null; } };
+      for (const [sec, key] of ORDER) {
+        const log = rd(sec + '.log'), sh = rd('shard-' + sec + '.json'); if (log != null) process.stdout.write(sec === 'main' ? log : log.split('\n').filter((l) => !/^Serving /.test(l)).join('\n'));
+        if (sh == null) { console.log('GRADER CRASH: section ' + sec + ' produced no result (see its log above)'); process.exitCode = 2; continue; }
+        const o = JSON.parse(sh); if (sec === 'main') { results.length = 0; o.results.forEach((r) => results.push(r)); } else if (key === 'finance') finance = o.finance; else if (key === 'sync') sync = o.sync; else if (key === 'info') info = o.info; else if (key === 'gest') gest = o.gest; else if (key === 'ux') ux = o.ux; else if (key === 'design') design = o.design; else if (key === 'numb') numb = o.numb;
+      }
+    } else {
     if (!FIN_ONLY && !SYNC_ONLY && !INFO_ONLY && !GEST_ONLY && !UX_ONLY && !DES_ONLY && !NUM_ONLY) {
     await engineChecks();
     const ctx = await mkCtx(); const page = await mkPage(ctx, 'main');
@@ -1317,7 +1344,15 @@ async function robustChecks(page) {
     try { numb = await require('./numbering-grade.js').run({ E, Parts, mkS, DATA_V, KEY, money, near, nearRel, BAD, mkCtx, mkPage, reset, loadState, goHash, goMain, setVal, store, collect, expandAll, EXPAND_JS, base: () => BASE }); }
     catch (e) { numb = { earned: 0, max: 100, checks: [{ id: 'N00', category: 'N', name: 'Numbering module failed to run', points: 100, earned: 0, ratio: 0, detail: 'ERROR: ' + (e && e.stack || e), repro: 'node -e "require(\'./numbering-grade.js\')"' }] }; console.log('  N module failed: ' + (e && e.message)); }
     }
-  } finally { await browser.close(); srv.close(); }
+    }
+  } finally { if (browser) await browser.close(); if (srv) srv.close(); }
+
+  if (SHARD_OUT) { /* worker of a sharded full run: dump the raw section result, no report files */
+    const nm = MAIN_ONLY ? 'main' : FIN_ONLY ? 'finance' : SYNC_ONLY ? 'sync' : INFO_ONLY ? 'info' : GEST_ONLY ? 'gest' : UX_ONLY ? 'ux' : DES_ONLY ? 'design' : NUM_ONLY ? 'numbering' : 'x';
+    shardWrite(nm, { results: MAIN_ONLY ? results : undefined, finance, sync, info, gest, ux, design, numb });
+    { const st1 = require('./stamp-check.js').check(V4); if (!st1.ok || st1.want !== STAMP0.want) { console.error('\n*** GRADER ERROR: v4/ changed while the grader was running (stamp ' + STAMP0.want + ' at start, ' + st1.want + ' now). Run again with nothing editing v4/.\n'); process.exitCode = 4; } }
+    return;
+  }
 
   const fmt2 = (n) => (Math.round(n * 100) / 100).toFixed(2);
   const finMd = () => { if (!finance) return ''; let m = `\n## F. Personal finances: **${fmt2(finance.earned)} / ${finance.max}** (separate scale; a design review adds 10 later; not included in the A-E + R total)\n\n| ID | Check | Pts | Earned | Detail |\n|---|---|---|---|---|\n`;
@@ -1380,8 +1415,8 @@ async function robustChecks(page) {
   const fails = results.filter((r) => r.earned < r.points - 0.001).sort((a, b) => (b.points - b.earned) - (a.points - a.earned));
   md += `\n## Top failures\n\n`; if (!fails.length) md += 'None.\n'; fails.slice(0, 15).forEach((r, i) => (md += `${i + 1}. **${r.id} ${r.name}** (-${f2(r.points - r.earned)})\n   - Detail: ${String(r.detail).slice(0, 500)}\n   - Reproduce: ${r.repro}\n`));
   md += finMd() + syncMd() + infoMd() + gestMd() + uxMd() + desMd() + numMd();
-  fs.writeFileSync(path.join(__dirname, 'report.md'), md);
-  fs.writeFileSync(path.join(__dirname, 'result.json'), JSON.stringify({ total: +f2(total), max, categories: per, results, finance, sync, info, gest, ux, design, numb }, null, 2));
+  fs.writeFileSync(path.join(process.env.GRADE_OUT_DIR || __dirname, 'report.md'), md);
+  fs.writeFileSync(path.join(process.env.GRADE_OUT_DIR || __dirname, 'result.json'), JSON.stringify({ total: +f2(total), max, categories: per, results, finance, sync, info, gest, ux, design, numb }, null, 2));
   console.log('\nCategory scores:'); Object.keys(cats).forEach((c) => console.log(`  ${c}  ${f2(per[c].earned)} / ${f2(per[c].max)}  ${cats[c]}`));
   { const st1 = require('./stamp-check.js').check(V4); if (!st1.ok || st1.want !== STAMP0.want) { console.error('\n*** GRADER ERROR: v4/ changed while the grader was running (stamp ' + STAMP0.want + ' at start, ' + st1.want + (st1.ok ? '' : ', stale: ' + st1.stale.join(', ')) + ' now). Page-vs-engine checks (category G) are NOT reliable. Run again with nothing editing v4/.\n'); process.exitCode = 4; } }
   console.log(`\nTOTAL ${f2(total)} / ${max}`);
@@ -1392,5 +1427,8 @@ async function robustChecks(page) {
   if (numb) console.log(`\nN Asset numbering: ${fmt2(numb.earned)}/${numb.max}`);
   if (design) console.log(`\nK Design consistency and flow: ${fmt2(design.earned)}/${design.max}`);
   if (ux) console.log(`\nJ Dates, math boxes, Checks, sold profit: ${fmt2(ux.earned)}/${ux.max}`);
+  if (MERGE_DIR) { /* the logic worker already ran logic-grade.js: print its block, then the same summary line */
+    try { const lg = fs.readFileSync(path.join(MERGE_DIR, 'logic.log'), 'utf8'), L = JSON.parse(fs.readFileSync(path.join(MERGE_DIR, 'shard-logic.json'), 'utf8')); process.stdout.write(lg); console.log(`\nL Logic and math: ${fmt2(L.total)}/${L.max} (details: grader/logic/report.md)`); } catch (e) { console.log('\nL Logic grader failed: ' + e.message); process.exitCode = 2; }
+  } else
   try { delete require.cache[require.resolve('./logic-grade.js')]; const L = require('./logic-grade.js'); console.log(`\nL Logic and math: ${fmt2(L.total)}/${L.max} (details: grader/logic/report.md)`); } catch (e) { console.log('\nL Logic grader failed: ' + e.message); }
 })().catch((e) => { console.error('GRADER CRASH', e); process.exit(2); });

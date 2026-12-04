@@ -13,6 +13,7 @@
     'cfx',
     'debt',
     'value',
+    'valueC',
     'rent',
     'dsti',
     'outside',
@@ -34,11 +35,12 @@
     });
     return c;
   };
-  function realPlan(S, pl) {
+  function realPlan(S, pl, baseM) {
     if (!pl) pl = plan(S);
     if (pl.raw) return pl;
     const T = pl.T,
-      f = (m) => dfac(S, m),
+      fb = baseM > 0 ? dfac(S, baseM) : 1 /* C2: baseM = the month whose dollars to show (Future money, chosen year); none = today's dollars */,
+      f = (m) => dfac(S, m) / fb,
       r = Object.assign({}, pl, { raw: pl, real: true });
     r.series = Object.assign({}, pl.series);
     PL_K.forEach((k) => {
@@ -73,7 +75,7 @@
   }
   const planR = (S) => realPlan(S, plan(S));
   /* the same plan in future dollars or today's dollars: u = 'today' (default) | 'future' */
-  const planIn = (S, u) => (u === 'future' ? plan(S) : planR(S));
+  const planIn = (S, u, baseM) => (u === 'future' ? realPlan(S, plan(S), baseM > 0 ? baseM : plan(S).planM) : planR(S));
 
   /* "Lasts" stress test for one category (rows = plan-end snapshot rows of that category): if about 45% of the assets (the biggest earners) stop earning, rent/profit is gone but the
      fixed costs (tax, insurance, HOA) and the loan payments are still due. Everything is at plan-end values: the fixed costs grow with the asset exactly as its income does (income / today's NOI). */
@@ -178,17 +180,21 @@
     p.capital.forEach((x) => {
       if (x.month <= T) R.capitalIn[x.month] += x.amount;
     });
+    const bizLive = [];
     S.houses
       .filter((h) => h.type === 'business')
       .forEach((h) => {
         const a = pl.purchase[h.id],
           b = Math.min(T + 1, pl.sellAt[h.id], pl.mergeAt[h.id]);
-        if (isFinite(a)) for (let t = a; t < b && t <= T; t++) R.nBiz[t]++;
+        if (isFinite(a))
+          for (let t = a; t < b && t <= T; t++) {
+            R.nBiz[t]++;
+            (bizLive[t] = bizLive[t] || []).push(h);
+          }
       }); /* a business merged into another is one business afterwards: no second manager and no second set of hours */
     let liq = p.cash || 0;
     for (let t = 0; t <= T; t++) {
-      const mgr = Math.max(0, R.nBiz[t] - (p.operating || 0));
-      R.gm[t] = mgr * (p.gmMonthly || 0) * Math.pow(1 + infl, t / 12);
+      R.gm[t] = bizManagerPay(p, bizLive[t] || [], Math.pow(1 + infl, t / 12));
       R.hours[t] =
         p.jobs.reduce((a, j) => a + (jobMonthly(j, t) > 0 ? j.hours || 0 : 0), 0) +
         Math.min(p.operating || 0, R.nBiz[t]) * (p.bizHours || 0);

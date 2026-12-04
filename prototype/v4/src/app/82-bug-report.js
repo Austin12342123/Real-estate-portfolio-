@@ -89,6 +89,7 @@
         const k = localStorage.key(i);
         if (k && k.indexOf('rep-v4') === 0) keys.push([k, (localStorage.getItem(k) || '').length]);
       }
+      if (IDBMODE && !keys.some((k) => k[0] === 'rep-v4-safety')) keys.push(['rep-v4-safety', JSON.stringify(safeList()).length]); /* B1: the safety copies live in IndexedDB; their size is reported under the old name */
       keys.sort((a, b) => (a[0] < b[0] ? -1 : 1));
     } catch (e) {
       ls = false;
@@ -131,6 +132,8 @@
       saved: SAVED.length,
       exov: exCount(),
       unit: UI.unit,
+      moneyView: UI.moneyView,
+      futureYear: UI.futureYear,
       page,
       sold: pl ? S.houses.filter((h) => pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM).length : null,
       nw: pl ? pl.horizon.nw : null,
@@ -331,8 +334,8 @@
       (c) => !ANOMDIS[c] && !(c === 'state-replaced' && DG.flags.replaced),
     ); /* the replaced banner already says it */
   const notesHtml = () => {
-    if (!D) return '';
     let h = '';
+    if (!D) return h;
     if (DG.flags.replaced) {
       const cand = D.restoreCandidate(safeList(), S);
       h += `<div class="warnbox" role="status" data-testid="replaced-note"><b>Your portfolio may have been replaced by the default plan.</b> ${cand ? 'A safety copy from ' + fmtDT(cand.ts) + ' is ready.' : 'No safety copy was found.'}<div class="chips">${cand ? '<button type="button" class="chip link" data-replaced-restore data-testid="replaced-restore">Restore my previous portfolio</button>' : ''}<button type="button" class="chip link" data-replaced-dismiss data-testid="replaced-dismiss" aria-label="Dismiss this note">Dismiss</button></div></div>`;
@@ -341,7 +344,29 @@
       h += `<div class="migrate" role="status" data-testid="anomaly-note"><span><button type="button" class="chip link" data-anom-copy data-testid="anomaly-copy">${ANOMCOPIED ? 'Copied. Paste it into your Claude chat.' : 'Something looked wrong. Tap to copy a bug report'}</button></span><button type="button" class="chip link" data-anom-dismiss data-testid="anomaly-dismiss" aria-label="Dismiss this note">Dismiss</button></div>`;
     return h;
   };
+  /* the stale / read-only line: shown at the top of the app on EVERY page (any page can save), outside #app so no redraw touches it. Same testids and text as before; a read-only tab (another tab holds the write lock) says what to do. */
+  function injectStale() {
+    let el = document.getElementById('stale-host');
+    if (!STALE) {
+      if (el) el.remove();
+      return;
+    }
+    const ap = document.getElementById('app');
+    if (!ap || !ap.parentNode) return;
+    const msg = STALEKIND === 'readonly' ? 'Close the other tab, then reload.' : 'Another tab changed your portfolio.';
+    const h = `<div class="migrate" role="status" data-testid="stale-note"><span>${msg}</span><button type="button" class="chip link" data-stale-reload data-testid="stale-reload">Reload</button></div>`;
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'stale-host';
+      el.addEventListener('click', (e) => {
+        if (e.target.closest && e.target.closest('[data-stale-reload]')) location.reload();
+      }); /* outside #app, so the app's own click handler does not see it */
+      ap.parentNode.insertBefore(el, ap);
+    }
+    if (el.innerHTML !== h) el.innerHTML = h;
+  }
   function injectNotes() {
+    injectStale();
     if (routeOf() !== '' || page !== 'planned') return;
     const ap = document.getElementById('app'),
       tabs = ap && ap.querySelector('[data-testid=page-tabs]');
@@ -398,13 +423,6 @@
           dgSave();
         }
       } /* the last-known fingerprint: asset ids hash, counts, time */
-      if (NOW() - lastDailyChk > 1800000) {
-        lastDailyChk = NOW();
-        if (!DG.flags.replaced && D.safeDaily(localStorage, S, STAMPS.app, NOW())) {
-          SAFE_CACHE = null;
-          logEv('safety', 'daily copy: copy filed');
-        }
-      }
       refreshSW();
       injectNotes();
     } catch (e) {}
@@ -446,16 +464,27 @@
   );
   window.addEventListener('hashchange', () => act('route ' + routeSafe()));
   window.addEventListener('pagehide', dgSave);
+  window.addEventListener('storage', (e) => {
+    /* another tab saved the portfolio: say so now, before this page edits anything (this page's saves are skipped from here on) */
+    try {
+      if (e.key !== KEY || !e.newValue || e.newValue === LASTJS) return;
+      const o = JSON.parse(e.newValue);
+      if (o && Array.isArray(o.houses) && !STALE) {
+        STALE = true;
+        injectNotes();
+      }
+    } catch (x) {}
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) dgSave();
   });
   /* Assumptions: Safety copies and Report a problem */
-  const isOpenSec = (id, def) => !(UI.coll[id] === undefined ? !!def : UI.coll[id]);
+  const isOpenSec = (id, def) => !(UI.coll[id] === undefined ? true : UI.coll[id]);
   const lazySec = (id, title, sum, fn, def) => colSec(id, title, sum, isOpenSec(id, def) ? fn() : '', def);
   const safeStats = (it) => (it.state ? statsOf({ id: 'sc' + it.ts, ts: it.ts, state: it.state }) : null);
   function safetyCard() {
     const items = safeList();
-    const head = `<section class="card" data-testid="safety-card"><p class="note" style="margin:0">The app keeps its last ${D ? D.SAFE_MAX : 5} copies of your portfolio here, taken before anything that could replace it.${infoBtn('safety')}</p>${items.length ? '' : '<p class="note" data-testid="safety-empty">No copies yet. The first one is taken before your next change.</p>'}</section>`;
+    const head = `<section class="card" data-testid="safety-card"><p class="note" style="margin:0">The app keeps its last ${D ? D.SAFE_MAX : 3} copies here, each taken just before a major change: an update, a restore, an import or a delete.${infoBtn('safety')}</p>${items.length ? '' : '<p class="note" data-testid="safety-empty">No copies yet. The first one is taken before your next change.</p>'}</section>`;
     return (
       head +
       items
@@ -488,6 +517,7 @@
       ${bugShown ? `<textarea readonly rows="6" id="bugout" aria-label="Bug report" data-testid="bug-text">${esc(bugText)}</textarea><p class="note" id="bugmsg" data-testid="bug-msg">${esc(bugMsg)}</p>` : ''}</section>`;
   }
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') nwHide();
     if (e.key === 'Escape' && infoKey) {
       closeInfo();
     } else if (e.key === 'Escape' && exEdit && routeOf() === 'add' && !UI.addOwned) {
@@ -553,7 +583,8 @@
     pendingImport = null;
     exportOpen = false;
     notice = '';
-    window.scrollTo(0, 0);
+    window.scrollTo(0, keepScrollY == null ? 0 : keepScrollY);
+    keepScrollY = null;
     render();
   });
 

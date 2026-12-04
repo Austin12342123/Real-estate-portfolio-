@@ -1,3 +1,4 @@
+  const OPENKEYS = ['coll', 'open', 'addLoanOpen', 'addMore']; /* DC1: open/closed state: never saved, never restored */
   let S,
     UI = {
       unit: 'today',
@@ -15,6 +16,7 @@
       addPack: false,
       addEx: '',
       view: 'plan',
+      finView: 'plan',
       openOn: 'planned',
       addOwned: false,
     };
@@ -22,6 +24,99 @@
   try {
     RAW0 = localStorage.getItem(KEY);
   } catch (e) {}
+  const LS0 = RAW0; /* the old localStorage text at start: never written by this version (it stays as the untouched fallback); a different text later means an older app version or a test wrote it */
+  /* ---------- IndexedDB boot (card B1): open the store, take the writer lock, copy localStorage -> IndexedDB once (verified, rolled back on mismatch), then read the portfolio from IndexedDB. Any failure falls back to the old localStorage path. ---------- */
+  const OKL = (o) => !!(o && typeof o === 'object' && Array.isArray(o.houses) && o.g);
+  const WALKEY = 'rep-v4-wal';
+  let WALT = 0;
+  let SAFE_CACHE = null; /* the safety copies shown in the app (declared here: the start-up migration files one before the rest of this module has run) */
+  let IDBS = null,
+    IDBMODE = false,
+    IDBMETA = null,
+    IDBSAFE0 = [],
+    IDBNOTE = '';
+  const idbMajor = (label) =>
+    /migration|additions|unreadable/.test(label) ? 'data migration' : /backup/.test(label) ? 'backup import' : /removing/.test(label) ? 'delete asset' : 'restore'; /* the only kinds of change that take a safety copy */
+  const idbSafeMap = (list) =>
+    list.map((x) => ({ ts: x.ts, reason: x.reason, build: x.build || '', state: RepData.fromV22(x.data) }));
+  try {
+    if (window.RepData && RepData.createStore && typeof indexedDB !== 'undefined') {
+      const st = RepData.createStore();
+      await st.open();
+      let got = await new Promise((res) => {
+        const t = setTimeout(() => res(false), 1500);
+        st.onChange((e) => {
+          if (e.type === 'writer') {
+            clearTimeout(t);
+            res(true);
+          }
+        });
+        st.claimWriter().then((g) => {
+          if (g) {
+            clearTimeout(t);
+            res(true);
+          }
+        });
+      }); /* a tab that opens while another still holds the lock (a reload) waits a moment for it; if it never gets the lock it stays read-only */
+      const mig = got ? await RepData.migrateFromLocalStorage({ ls: localStorage, store: st }) : { status: 'skipped' };
+      let ld = await st.load();
+      if (ld) {
+        let L = RepData.fromV22(ld.portfolio);
+        IDBMETA = ld.portfolio.meta;
+        /* write-ahead copy: every save first writes the newest portfolio to localStorage 'rep-v4-wal' (synchronous, so it survives a reload or close that tears the IndexedDB write down). If it is newer than what IndexedDB holds, it is the user's own last edit: adopt it (the old key rep-v4 is not touched). */
+        try {
+          const wal = JSON.parse(localStorage.getItem(WALKEY));
+          const have = (ld.portfolio.meta && ld.portfolio.meta.walT) || 0;
+          if (got && wal && wal.js && wal.t > have) {
+            const o = JSON.parse(wal.js);
+            if (OKL(o)) {
+              const m = Object.assign({}, IDBMETA, { walT: wal.t });
+              const r = await st.save(RepData.toV22(o, { meta: m, id: 'current' }));
+              if (r.ok) {
+                L = o;
+                IDBMETA = m;
+                WALT = wal.t;
+                IDBNOTE = 'recovered an edit that had not reached IndexedDB';
+              }
+            }
+          }
+        } catch (e) {}
+        const seen = await st.kvGet('lsSeen');
+        if (got && LS0 && RepData.hash(LS0) !== seen) {
+          /* localStorage changed outside this version (an older cached app in another tab, a restore by hand, a test): adopt it, after filing the stored portfolio as a safety copy */
+          let o = null;
+          try {
+            o = JSON.parse(LS0);
+          } catch (e) {}
+          if (OKL(o)) {
+            if (RepData.hashOf(o) !== RepData.hashOf(L)) {
+              const p = RepData.toV22(o, { meta: IDBMETA, id: 'current' });
+              const r = await st.saveMajor('data migration', p, STAMPS.app, 'migration: localStorage changed outside this version');
+              if (r.ok) {
+                L = o;
+                IDBNOTE = 'adopted localStorage';
+              }
+            }
+            await st.kvSet('lsSeen', RepData.hash(LS0));
+          }
+        }
+        RAW0 = JSON.stringify(L);
+        IDBMODE = true;
+      } else if (mig.status === 'nothing') {
+        IDBMODE = true;
+        RAW0 = null;
+      } else IDBNOTE = 'fallback: ' + mig.status + (mig.reason ? ' ' + mig.reason : '');
+      if (IDBMODE) {
+        IDBS = st;
+        if (!IDBMETA) IDBMETA = RepData.defaultMeta(); /* a fresh start has no stored portfolio yet, so no meta: without this the first save threw and nothing was ever stored */
+        IDBSAFE0 = idbSafeMap((await st.snapshots()).filter((x) => x.data && x.data.schemaVersion === 22));
+        st.persist(); /* ask the browser not to evict this origin's storage */
+      } else st.close();
+    }
+  } catch (e) {
+    IDBMODE = false;
+    IDBNOTE = 'fallback: ' + String((e && e.message) || e).slice(0, 80);
+  }
   const HAD0 = RAW0 != null && RAW0 !== '';
   try {
     S = JSON.parse(RAW0);
@@ -86,7 +181,7 @@
         old = JSON.parse(RAW0);
       } catch (e) {}
       STARTSNAP = true;
-      const ok = D.safeAdd(localStorage, old, why, STAMPS.app, NOW(), RAW0);
+      const ok = IDBMODE ? safeCopy(why, old) : D.safeAdd(localStorage, old, why, STAMPS.app, NOW(), RAW0);
       logEv(
         !VALID0 || V0 !== DATA_V ? 'migration' : 'additions',
         why + (ok ? ': safety copy filed' : ': safety copy could not be stored'),
@@ -126,17 +221,78 @@
     return s;
   }; /* list order = buy order, sorted once; after that the saved order is the truth */
   fixOrder(S);
+  /* D5: a device with nothing stored starts on the built-in example plan (36 assets). It is the same on every device and says so; once any asset is changed it is the user's own plan and the note is gone. */
+  const exSig = (s) => JSON.stringify(s, (k, v) => (k === 'created' || k === 'seq' ? undefined : v));
+  let EXDEF = null;
+  const isExample = () => {
+    try {
+      if (EXDEF === null) {
+        const d = E.seedPlan();
+        E.normalize(d);
+        if (!d.p) d.p = E.samplePersonal();
+        d.p = E.normalizePersonal(d.p);
+        d.v = DATA_V;
+        E.applyAdditions(d);
+        fixOrder(d);
+        EXDEF = exSig(d);
+      }
+      return exSig(S) === EXDEF;
+    } catch (e) {
+      return false;
+    }
+  };
   try {
     UI = Object.assign(UI, JSON.parse(localStorage.getItem(UIKEY)) || {});
+    OPENKEYS.forEach((k) => delete UI[k]);
+    UI.coll = { drivers: true }; /* DC1: open/closed state is never restored */
   } catch (e) {}
-  if (UI.unit !== 'future')
-    UI.unit = 'today'; /* Show figures in: today's dollars (default) or future dollars */
+  UI.notesOpen = false; /* N1: the Notes sheet is closed every time the page opens (UI is saved as a whole, so reset it here) */
+  UI.noteEdit = UI.noteDel = null;
+  /* C2 Money view: today (default) | future | todaySub (today's, with the future amount as a small line). UI.unit is derived from it (future or today) so every screen reads one switch. */
+  if (['today', 'future', 'todaySub'].indexOf(UI.moneyView) < 0) UI.moneyView = 'today';
+  if (!(UI.futureYear >= 1)) UI.futureYear = null; /* null = the plan's last year */
+  const syncMV = () => {
+    UI.unit = UI.moneyView === 'future' ? 'future' : 'today';
+  };
+  syncMV();
+  const FY = (s) => {
+    const last = Math.max(1, Math.round((s && s.g && s.g.planYears) || 20));
+    return UI.futureYear >= 1 && UI.futureYear < last ? Math.round(UI.futureYear) : last;
+  }; /* the year whose dollars Future money shows: next year .. the plan's last year */
+  if (UI.finView !== 'real') UI.finView = 'plan'; /* Finances: Planned (default) or Real (owned assets only) */
   const isToday = () => UI.unit !== 'future';
+  const THEMES = [
+    ['oxford', 'Oxford', 'light'],
+    ['clay', 'Clay', 'light'],
+    ['cottagecore', 'Cottagecore', 'light'],
+    ['technoir', 'Tech Noir', 'dark'],
+    ['darkacademia', 'Dark Academia', 'dark'],
+    ['ember', 'Ember', 'dark'],
+  ]; /* TH1: six themes; UI.theme '' = follow the system (Oxford light, Tech Noir dark) */
+  if (!UI.theme)
+    try {
+      UI.theme = localStorage.getItem('rep-theme') || '';
+    } catch (e) {}
+  if (!THEMES.some((t) => t[0] === UI.theme)) UI.theme = '';
+  const applyTheme = () => {
+    const el = document.documentElement;
+    if (UI.theme) el.setAttribute('data-theme', UI.theme);
+    else el.removeAttribute('data-theme');
+    try {
+      if (UI.theme) localStorage.setItem('rep-theme', UI.theme);
+      else localStorage.removeItem('rep-theme');
+    } catch (e) {} /* the inline script in the page head reads this key for the first paint, so there is no flash */
+  };
+  const themeNow = () =>
+    UI.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'technoir' : 'oxford');
+  applyTheme();
+  const isSub = () => UI.moneyView === 'todaySub';
   const PLAN = (s) =>
     E.planIn(
       s,
       UI.unit,
-    ); /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars) */
+      FY(s) * 12,
+    ); /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */
   const UNIT = () => (isToday() ? "today's dollars" : 'future dollars');
   const PAGES = ['planned', 'real', 'saved'];
   if (PAGES.indexOf(UI.openOn) < 0) UI.openOn = 'planned';
@@ -181,11 +337,140 @@
     chars: 0,
     err: '',
   }; /* did the last save read back exactly as written? (an invariant the anomaly monitor checks) */
+  let STALEKIND = '';
+  let STALE = false; /* another tab changed the stored portfolio: this page keeps skipping saves and shows the Reload line */
+  let LASTJS = RAW0; /* the last text of the portfolio this page read or wrote: a save never replaces a stored portfolio that differs from it (another tab, a restore or a test changed it): the stale page would overwrite newer data with its own copy */
+  /* IndexedDB save: serialised (one write at a time, the latest state wins), refused when this tab is stale or read-only */
+  let IDB_BUSY = false,
+    IDB_DIRTY = false,
+    IDBP = Promise.resolve();
+  const goStale = (why, kind) => {
+    logEv('stale', why);
+    if (STALEKIND !== 'stale') STALEKIND = kind || 'stale'; /* 'stale' (another tab changed the stored portfolio) wins over 'readonly' (another tab holds the write lock) */
+    if (!STALE) STALE = true;
+    try {
+      injectNotes();
+    } catch (e) {}
+  };
+  const idbPump = () => {
+    IDB_BUSY = true;
+    IDB_DIRTY = false;
+    let p,
+      walPut = 0;
+    try {
+      IDBMETA.moneyView = UI.moneyView;
+      IDBMETA.futureYear = UI.futureYear;
+      IDBMETA.theme = themeNow();
+      IDBMETA.walT = WALT;
+      p = RepData.toV22(S, { meta: IDBMETA, id: 'current' });
+      walPut = WALT;
+    } catch (e) {
+      IDB_BUSY = false;
+      storageOK = false;
+      RW.ok = false;
+      RW.err = String((e && e.message) || e).slice(0, 80);
+      logEv('storage', 'save failed: ' + RW.err);
+      return;
+    }
+    IDBP = IDBS.save(p)
+      .then((r) => {
+        if (r.ok) {
+          storageOK = true;
+          RW.ok = true;
+          RW.err = '';
+          try {
+            if (walPut === WALT) localStorage.removeItem(WALKEY); /* landed, and nothing newer is waiting */
+          } catch (e) {}
+        } else if (r.stale || r.readonly) goStale(r.readonly ? 'save skipped: another tab is the writer; this page is read-only' : 'save skipped: the stored portfolio was changed elsewhere; this page keeps it', r.readonly ? 'readonly' : 'stale');
+        else {
+          storageOK = false;
+          RW.ok = false;
+          RW.err = String(r.error || 'save failed').slice(0, 80);
+          logEv('storage', 'save failed: ' + RW.err);
+        }
+      })
+      .catch((e) => {
+        storageOK = false;
+        RW.ok = false;
+        RW.err = String((e && e.message) || e).slice(0, 80);
+        logEv('storage', 'save failed: ' + RW.err);
+      })
+      .then(() => {
+        IDB_BUSY = false;
+        if (IDB_DIRTY && !STALE) idbPump();
+      });
+  };
+  const saveIdb = () => {
+    if (STALE) return;
+    try {
+      const cur = localStorage.getItem(KEY);
+      if (cur !== null && cur !== '' && cur !== LS0) {
+        const o = JSON.parse(cur);
+        if (OKL(o)) {
+          goStale('save skipped: the stored portfolio was changed elsewhere; this page keeps it');
+          return;
+        }
+      }
+    } catch (e) {}
+    try {
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
+    } catch (e) {}
+    if (IDBS.isWriter && !IDBS.needsReload) {
+      try {
+        WALT = Math.max(NOW(), WALT + 1);
+        localStorage.setItem(WALKEY, JSON.stringify({ t: WALT, js: JSON.stringify(S) }));
+      } catch (e) {} /* a full or blocked localStorage only loses this safety net */
+    }
+    RW.chars = 0;
+    IDB_DIRTY = true;
+    if (!IDB_BUSY) idbPump();
+  };
+  const idbFlush = () => {
+    /* best effort when the page is hidden or closing: start the write now if one is waiting (the write-ahead copy already holds the latest edit) */
+    if (IDBMODE && IDB_DIRTY && !IDB_BUSY && !STALE) idbPump();
+  };
+  window.addEventListener('pagehide', idbFlush);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) idbFlush();
+  });
+  if (IDBMODE)
+    IDBS.onChange((e) => {
+      if (e.type === 'stale') goStale('another tab saved the portfolio; this page keeps what is stored');
+    });
   const save = () => {
+    if (IDBMODE) return saveIdb();
     try {
       const js = JSON.stringify(S);
+      const cur = localStorage.getItem(KEY);
+      let foreign = false;
+      if (cur !== null && cur !== '' && cur !== LASTJS && cur !== js) {
+        try {
+          const o = JSON.parse(cur);
+          foreign = !!(o && Array.isArray(o.houses));
+        } catch (e) {}
+      } /* only a readable portfolio counts: an unreadable or damaged value is still replaced by a good save */
+      if (foreign) {
+        logEv('stale', 'save skipped: the stored portfolio was changed elsewhere; this page keeps it');
+        if (!STALE) {
+          STALE = true;
+          try {
+            injectNotes();
+          } catch (e) {}
+        }
+        storageOK = true;
+        RW.ok = true;
+        RW.err = '';
+        return;
+      }
       localStorage.setItem(KEY, js);
-      localStorage.setItem(UIKEY, JSON.stringify(UI));
+      LASTJS = js;
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
       storageOK = true;
       RW.ok = localStorage.getItem(KEY) === js;
       RW.chars = js.length;
@@ -208,9 +493,23 @@
     }
   };
   /* safety copies: a snapshot of the working portfolio in the ring (rep-v4-safety) taken BEFORE anything that could replace it */
-  let SAFE_CACHE = null;
-  const safeList = () => SAFE_CACHE || (SAFE_CACHE = D ? D.safeRead(localStorage) : []);
+  function safeList() {
+    return SAFE_CACHE || (SAFE_CACHE = IDBMODE ? IDBSAFE0 : D ? D.safeRead(localStorage) : []);
+  }
   function safeCopy(reason, st) {
+    if (IDBMODE) {
+      /* a copy of the state BEFORE a major change, in IndexedDB, the 3 newest kept (pruned in the same transaction) */
+      try {
+        const state = JSON.parse(JSON.stringify(st || S));
+        SAFE_CACHE = [{ ts: NOW(), reason: String(reason).slice(0, 80), build: STAMPS.app, state }].concat(safeList()).slice(0, 3);
+        IDBS.snapshotData(idbMajor(reason), RepData.toV22(state, { meta: IDBMETA, id: 'current' }), STAMPS.app, String(reason).slice(0, 80)).catch((e) => logEv('safety', 'copy could not be stored: ' + String((e && e.message) || e).slice(0, 80)));
+        logEv('safety', reason + ': copy filed');
+        return true;
+      } catch (e) {
+        logEv('safety', reason + ': copy could not be stored');
+        return false;
+      }
+    }
     SAFE_CACHE = null;
     if (!D) return false;
     const r = D.safeAdd(localStorage, st || S, reason, STAMPS.app, NOW());
@@ -244,13 +543,19 @@
             ? '#import-' + p.slice(7)
             : p.startsWith('assets/')
               ? '#assets-' + p.slice(7)
+              : ACCT.on && (p === 'account' || p === 'notices' || p === 'owner')
+                ? '#' + p
               : p === 'add'
               ? '#add'
               : p === 'finances'
                 ? '#finances'
                 : p === 'order'
                   ? '#order'
-                  : '#';
+                  : p === 'learn'
+                    ? '#learn'
+                    : p === 'timeline'
+                      ? '#timeline'
+                      : '#';
   const routeOf = () => {
     const h = location.hash.slice(1);
     return h === 'assumptions'
@@ -261,13 +566,19 @@
           ? 'import/' + h.slice(7)
           : h.startsWith('assets-')
             ? 'assets/' + h.slice(7)
-            : h === 'add'
-            ? 'add'
+            : ACCT.on && (h === 'account' || h === 'notices' || h === 'owner')
+              ? h
+              : h === 'add'
+                ? 'add'
             : h === 'finances'
               ? 'finances'
               : h === 'order'
                 ? 'order'
-                : '';
+                : h === 'learn'
+                  ? 'learn'
+                  : h === 'timeline'
+                    ? 'timeline'
+                    : '';
   };
   const goto = (p) => {
     location.hash = hashOf(p);

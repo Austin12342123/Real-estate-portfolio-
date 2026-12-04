@@ -6,7 +6,7 @@ info.js and style.css are not generated (edit them directly). The build stamp (s
   python3 build.py          rebuild engine.js and app.js from src/, then restamp every file
   python3 build.py --check  exit 1 if engine.js or app.js differ from what src/ builds (ignoring the stamp line)
 See ../MODULES.md for the module list."""
-import glob, os, sys
+import glob, json, os, sys
 
 import stamp
 
@@ -18,8 +18,17 @@ def build(srcdir):
     files = sorted(glob.glob(os.path.join(D, srcdir, "*.js")))
     if not files:
         raise SystemExit("no modules in " + srcdir)
+    if srcdir == "src/app":  # the data layer (../../data/*.js, UMD, global RepData) is bundled into app.js right after 00-head.js, inside the same closure
+        files = files[:1] + [os.path.join(D, "../../data", n) for n in ("schema.js", "store.js", "migrate.js", "timeline.js", "accounts.js")] + files[1:]
+        # L1: the Learn logic (src/learn/*.js, UMD, global RepLearn) and the course data (data/learn.json, inlined as RepLearn.raw so Learn works offline) go in with the data layer
+        files = files[:6] + [os.path.join(D, "src/learn", n) for n in ("content.js", "progress.js", "board.js")] + ["LEARN-DATA"] + files[6:]
     parts = []
     for f in files:
+        if f == "LEARN-DATA":
+            with open(os.path.join(D, "../../data/learn.json"), encoding="utf-8", newline="") as fh:
+                raw = json.dumps(json.load(fh), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+            parts.append("/* generated from data/learn.json by build.py: edit the json, not this line */\n(self.RepLearn = self.RepLearn || {}).raw = " + raw + ";\n")
+            continue
         with open(f, encoding="utf-8", newline="") as fh:
             parts.append(fh.read())
     return stamp.EMPTY + "\n" + "".join(parts)

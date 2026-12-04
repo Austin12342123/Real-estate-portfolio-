@@ -4,6 +4,7 @@
 const fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process');
 const D = require('./dates.js');
 const BOOT = require('./boot.js');
+const ADDFILL = require('./addfill.js'); /* B3: Add needs typed Address, Price and Rent */
 
 exports.run = async function run(X) {
   const { E, Parts, DATA_V, KEY, mkCtx, mkPage, base } = X;
@@ -25,9 +26,13 @@ exports.run = async function run(X) {
   async function load(S, hash, ui, saved) {
     await BOOT.boot(page, { base: base(), tag: 'j', S, DATA_V, hash, write: [([k, s, uk, u, sk, sv]) => { try { localStorage.clear(); if (s) localStorage.setItem(k, JSON.stringify(s)); if (u) localStorage.setItem(uk, JSON.stringify(u)); if (sv) localStorage.setItem(sk, JSON.stringify(sv)); } catch (e) {} }, [KEY, S || null, UIKEY, ui || null, SKEY, saved || null]] });
   }
-  const store = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  /* DC1: every section starts collapsed, so the category that holds the Add button is opened first */
+  const clickAdd = async (sel) => { if (!(await page.$(sel))) { for (let i = 0; i < 6; i++) { const b = await page.$('#app [data-testid^=cat-header][aria-expanded=false]'); if (!b) break; await b.click(); await page.waitForTimeout(40); if (await page.$(sel)) break; } } await page.click(sel); };
+  const store = () => BOOT.stored(page); /* B1: the portfolio is read from IndexedDB (was localStorage rep-v4) */
   const withV = (S) => Object.assign(clone(S), { v: DATA_V });
   /* design v5: the loan options sit behind the Loan row; the 'More figures' fold hides payments, DSCR and the target years */
+  const openCats = async () => { for (let i = 0; i < 12; i++) { const b = await page.$('#app [data-testid=cat-header-house][aria-expanded=false],#app [data-testid=cat-header-owned-house][aria-expanded=false]'); if (!b) break; await b.click(); await page.waitForTimeout(30); } }; /* DC1: categories start collapsed; opens the two lists that used to default open (houses, owned houses) */
+  const openHealth = async () => { const b = await page.$('[data-testid=checks-details][aria-expanded=false]'); if (b) { await b.click(); await page.waitForTimeout(40); } }; /* DC1: Health starts collapsed even when flagged */
   const openLoansU = async () => { if (!(await page.$('[data-testid=loan-options]'))) await page.click('[data-testid=loan-row]'); await page.waitForSelector('[data-testid=loan-options]'); };
   const openMoreU = async () => { const b = await page.$('[data-coll=more][aria-expanded=false]'); if (b) { await b.click(); await page.waitForTimeout(40); } };
   const num = (t) => { const m = /-?[\d,]+(\.\d+)?/.exec(String(t || '').replace(/−/g, '-')); return m ? +m[0].replace(/,/g, '') : NaN; };
@@ -56,7 +61,7 @@ exports.run = async function run(X) {
     await load(withV(E.seedPlan()), '#finances'); await openAllColl();
     const st0 = await page.locator('[data-dh^="j."][data-dh$=".start"]').count(), en = await page.locator('[data-dh^="j."][data-dh$=".end"]').count();
     P.t(en >= 1, 'Finances: job "Ends in (months)" shows a date hint', 0.5, en + ' end hints');
-    await page.click('[data-testid=add-planned]'); await page.waitForTimeout(60);
+    await clickAdd('[data-testid=add-planned]'); await page.waitForTimeout(60);
     const ph = await page.locator('[data-dh$=".month"]').first().textContent(); P.t(ph === 'on ' + D.fmt(12), 'planned expense "Happens in (months)" 12 shows ' + D.fmt(12), 1, ph);
     await load(withV(E.seedPlan()), '');
     const headTxt = await page.locator('[data-testid=plan-headline]').textContent(), lr = E.planR(E.seedPlan()), lastM = Math.max(...E.seedPlan().houses.map((h) => lr.purchase[h.id]).filter(isFinite));
@@ -75,22 +80,22 @@ exports.run = async function run(X) {
     await typeIn(rentSel, '650*3'); await page.waitForTimeout(60); const h1 = await page.locator('[data-testid=calc-hint]').first().textContent().catch(() => ''); P.t(/= 1,950/.test(h1), 'a live "= 1,950" hint shows while the expression is typed', 1, h1); await blur();
     /* where it shows up */
     const Sx = E.normalize(clone(await store())), pl = E.planR(Sx), v = pl.V.maple;
-    await page.goto(base() + '/index.html?j=' + seq++ + '#house-maple'); await page.waitForSelector('#app > *'); await openAllColl();
+    await page.goto(base() + '/index.html?j=' + seq++ + '#house-maple'); await page.waitForSelector('#app > *'); await openAllColl(); await openAllColl();
     P.t(near2(num(await page.locator('[data-testid=rent-noi]').first().textContent()), v.noi, 1.5), 'asset page income after costs follows the typed math', 1, '');
     await page.goto(base() + '/index.html?j=' + seq++); await page.waitForSelector('#app > *');
-    const rowTxt = await page.locator('[data-row=maple] [data-testid=row-cashflow] b').first().textContent(); const sp = pl.snap.find((x) => x.id === 'maple'), v0 = pl.V.maple, cf0 = v0.noi - v0.P - v0.mip; P.t(sp && near2(Math.abs(num(rowTxt)), Math.abs(cf0), Math.max(2, Math.abs(cf0) * 0.002)) || !sp, 'Planned row (today\'s cash flow) and totals follow the typed rent', 1, rowTxt);
+    await openCats(); const rowTxt = await page.locator('[data-row=maple] [data-testid=row-cashflow] b').first().textContent(); const sp = pl.snap.find((x) => x.id === 'maple'), v0 = pl.V.maple, cf0 = v0.noi - v0.P - v0.mip; P.t(sp && near2(Math.abs(num(rowTxt)), Math.abs(cf0), Math.max(2, Math.abs(cf0) * 0.002)) || !sp, 'Planned row (today\'s cash flow) and totals follow the typed rent', 1, rowTxt);
     /* invalid input never corrupts state */
-    await page.goto(base() + '/index.html?j=' + seq++ + '#house-maple'); await page.waitForSelector('#app > *'); const before = await rent();
+    await page.goto(base() + '/index.html?j=' + seq++ + '#house-maple'); await page.waitForSelector('#app > *'); await openAllColl(); const before = await rent();
     for (const bad of ['650*', '5/0', '(2+3', 'abc', '650**3', '1/(2-2)', '12 34x']) { await typeIn(rentSel, bad); await page.waitForTimeout(60); const after = await rent(); const hint = await page.locator('[data-testid=calc-hint]').first().textContent().catch(() => ''); const aria = await page.locator('[data-testid=calc-hint]').first().getAttribute('aria-live').catch(() => ''); await blur(); P.t(after === before && num(await val()) === before && /Check the math/.test(hint) && aria === 'polite', `invalid "${bad}": state unchanged (${before}), "Check the math" shown (aria-live), box restored`, 1, `${after} / ${await val()} / ${hint}`); }
     /* typed one key at a time: a half-typed expression keeps the last good value, the finished one lands */
     await typeIn(rentSel, '650*3', { slow: true }); await page.waitForTimeout(80); await blur(); P.t((await rent()) === 1950, 'typing 650*3 key by key ends at 1950 once you leave the box', 1, String(await rent()));
     /* percent and plain numbers keep working */
     await page.goto(base() + '/index.html?j=' + seq++ + '#assumptions'); await page.waitForSelector('#app > *'); await openAllColl();
     await typeIn('[data-p="g.vac"]', '9%'); await blur(); P.t((await store()).g.vac === 9, 'a percent box accepts 9% as 9', 1, ''); await typeIn('[data-p="g.vac"]', '14/2'); await blur(); P.t((await store()).g.vac === 7, 'a percent box accepts 14/2 as 7', 1, '');
-    await page.goto(base() + '/index.html?j=' + seq++); await page.waitForSelector('#app > *'); await page.click('[data-row=maple] [data-testid=row-extra-toggle]'); await page.waitForTimeout(80); await typeIn('[data-testid=extra-input]', '300+200'); await page.waitForTimeout(60); await blur(); P.t((await store()).houses.find((h) => h.id === 'maple').extra === 500, 'the extra-payment box accepts 300+200', 1, '');
+    await page.goto(base() + '/index.html?j=' + seq++); await page.waitForSelector('#app > *'); await openCats(); await page.click('[data-row=maple] [data-testid=row-extra-toggle]'); await page.waitForTimeout(80); await typeIn('[data-testid=extra-input]', '300+200'); await page.waitForTimeout(60); await blur(); P.t((await store()).houses.find((h) => h.id === 'maple').extra === 500, 'the extra-payment box accepts 300+200', 1, '');
     P.t((await page.locator('[data-testid=extra-input]').count()) <= 1, 'no layout/state side effects (single extra box)', 0.5, '');
     const inp = await page.evaluate(() => [...document.querySelectorAll('#app input[data-num]')].map((i) => i.getAttribute('inputmode')));
-    await page.goto(base() + '/index.html?j=' + seq++ + '#house-maple'); await page.waitForSelector('#app > *');
+    await page.goto(base() + '/index.html?j=' + seq++ + '#house-maple'); await page.waitForSelector('#app > *'); await openAllColl();
     const modes = await page.evaluate(() => { const m = {}; document.querySelectorAll('#app input[data-num]').forEach((i) => { const em = i.closest('.iw') && i.closest('.iw').querySelector('em'); const k = em ? em.textContent : 'plain'; m[k] = i.getAttribute('inputmode'); }); return m; });
     P.t(modes['$'] === 'text', 'dollar boxes use the full keyboard (inputmode=text) so + - * / ( ) can be typed on a phone', 1.5, JSON.stringify(modes));
     return P;
@@ -118,9 +123,11 @@ exports.run = async function run(X) {
     P.t((await lvlOf(mk((T) => { T.g.dti = Math.floor(pk) - 2; }), '[data-testid=check-dti]')) === 'bad', 'DTI over the limit is red (limit ' + (Math.floor(pk) - 2) + '% vs peak ' + pk.toFixed(1) + '%)', 1.5, '');
     P.t((await lvlOf(mk((T) => { T.g.dti = Math.floor(pk / 0.85); }), '[data-testid=check-dti]')) === 'warn', 'DTI inside 85% of the limit but under it is amber', 1.5, '');
     P.t((await lvlOf(mk(() => {}), '[data-testid=check-dti]')) === 'ok', 'DTI far under the limit is plain', 0.5, '');
-    P.t((await lvlOf(mk((T) => { T.p.living = 5050; }), '[data-testid=check-pace]')) === 'bad', 'a tight profile (about $580/mo of job money) shows the plan-timing row red (was amber: the last purchase comes after the plan ends, which is now not possible)', 1.5, '');
+    await load(mk((T) => { T.p.living = 5050; }), ''); await openHealth(); const hIds = await page.locator('[data-testid^=check-]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')).filter((x) => /^check-(cushion|runway|dti|cltv|pace|hours|lasts|concentration|buy)$/.test(x)).sort().join(','));
+    P.t(hIds === 'check-cltv,check-cushion,check-dti,check-runway', 'HP1: a tight profile (about $580/mo of job money) still shows exactly the 4 Health rows (cushion, runway, debt-to-income, debt vs value); no plan-timing, hours, earners, concentration or buy row (got ' + hIds + ')', 1.5, '');
     await load(mk((T) => { T.p.living = 5050; }), ''); const chip = await page.locator('[data-testid=afford-chip]').getAttribute('data-lvl'), chk = await page.locator('[data-testid=checks-flag]').count();
     P.t(chip === 'bad' && chk === 1, 'the Can I afford this chip and the Checks header turn red together when a number is past its limit (was amber: a purchase after the plan ends is now Not yet)', 1, chip + ' flag ' + chk);
+    const fl = chk ? await page.locator('[data-testid=checks-flag]').textContent() : ''; P.t(/^Not affordable: \S/.test(fl), 'HP1: the Health line carries the plan verdict with the engine\'s own why text when the chip is red ("Not affordable: <why>"), even if the 4 rows are safe', 1, fl.slice(0, 120));
     await load(S, ''); P.t((await page.locator('[data-testid=afford-chip]').getAttribute('data-lvl')) === 'ok', 'afford chip is neutral (level ok) when the verdict is Yes', 0.5, '');
     return P;
   });
@@ -215,9 +222,9 @@ exports.run = async function run(X) {
 
   /* ---------- J10 Checks wording and states ---------- */
   await jcheck('J10', 'Checks: no Last purchase / Lenders / "Down payments beyond the trust" rows, the Details button stays visible (and in the gutter) when something is flagged, DTI over the limit is red on the chip, the header and the row', 8, 'default plan and a tight DTI limit', async () => {
-    const P = new Parts(); await load(withV(E.seedPlan()), ''); await page.click('[data-testid=checks-details]');
-    const t = await page.locator('[data-testid=checks]').textContent(); P.t(!/Last purchase/.test(t) && !/Lenders/.test(t) && !/beyond the trust/.test(t) && /Paid from your own pocket/.test(t) && /grows with inflation|in today's dollars/.test(t), 'plain-word rows only; cushion says it grows with inflation (or that it is in today\'s dollars)', 2, t.slice(0, 200));
-    const pk = E.planR(E.seedPlan()).worst.dti, T = withV(E.seedPlan()); T.g.dti = Math.floor(pk) - 2; await load(T, '');
+    const P = new Parts(); await load(withV(E.seedPlan()), ''); await openCats(); await page.click('[data-testid=checks-details]');
+    const t = await page.locator('[data-testid=checks]').textContent(); P.t(!/Last purchase/.test(t) && !/Lenders/.test(t) && !/beyond the trust/.test(t) && !/Paid from your own pocket|Cash beyond the trust/.test(t) && /grows with inflation|in today's dollars/.test(t), 'HP1: plain-word rows only (no outside-cash row); cushion says it grows with inflation (or that it is in today\'s dollars)', 2, t.slice(0, 200));
+    const pk = E.planR(E.seedPlan()).worst.dti, T = withV(E.seedPlan()); T.g.dti = Math.floor(pk) - 2; await load(T, ''); await openCats(); await openHealth();
     const o = await page.evaluate(() => { const b = document.querySelector('[data-testid=checks-details]'), c = document.querySelector('[data-testid=checks]'); const r = b.getBoundingClientRect(), cr = c.getBoundingClientRect(); return { vis: !!r.width, edge: r.right <= cr.right + 0.5, flag: (document.querySelector('[data-testid=checks-flag]') || {}).className, chip: document.querySelector('[data-testid=afford-chip]').dataset.lvl, row: document.querySelector('[data-testid=check-dti]').dataset.lvl, lender: !!document.querySelector('[data-testid=check-lender]') }; });
     P.t(o.vis && o.edge && /bad/.test(o.flag) && o.chip === 'bad' && o.row === 'bad' && !o.lender, 'flagged: Details visible and inside the card edge; chip, header and DTI row are all red; no separate Lenders row', 4, JSON.stringify(o));
     await page.click('[data-testid=checks-details]'); await page.waitForTimeout(60); P.t((await page.locator('[data-testid=checks-details]').count()) === 1, 'Details stays tappable while flagged', 1, '');
@@ -244,7 +251,7 @@ exports.run = async function run(X) {
   /* ---------- J12 Checks edge cases and layout ---------- */
   await jcheck('J12', 'Checks is its own card with a clear heading and a light Details button; flagged rows sit inside the card gutter, one row apart, labels do not wrap; when no purchase can be funded Checks says the plan cannot start (no "last purchase today", no fake DTI peak); the lowest cash never exceeds the savings', 12, 'cash 0 / living 9000 at 320px; cash 10000 / living 3000', async () => {
     const P = new Parts(); await page.setViewportSize({ width: 320, height: 700 });
-    const S = withV(E.seedPlan()); S.p.cash = 0; S.p.living = 9000; await load(S, ''); await page.waitForSelector('[data-testid=checks]');
+    const S = withV(E.seedPlan()); S.p.cash = 0; S.p.living = 9000; await load(S, ''); await openCats(); await openHealth(); await page.waitForSelector('[data-testid=checks]');
     const g = await page.evaluate(() => {
       const c = document.querySelector('[data-testid=checks]'), cr = c.getBoundingClientRect(), rows = [...c.querySelectorAll('.chk')].map((r) => { const q = r.getBoundingClientRect(), b = r.querySelector('.ct b').getBoundingClientRect(); return { l: q.left, r: q.right, t: q.top, b: q.bottom, lab: b.height, lvl: r.dataset.lvl, id: r.dataset.testid }; });
       const btn = c.querySelector('[data-testid=checks-details]'), bg = getComputedStyle(btn).backgroundColor;
@@ -255,13 +262,13 @@ exports.run = async function run(X) {
     P.t(g.rows.length >= 2 && g.rows.every((r) => r.l >= g.cl + 3.5 && r.r <= g.cr - 3.5), 'every Checks row, tinted or not, stays inside the card with a gutter of at least 4px at 320px', 2, JSON.stringify(g.rows.map((r) => [Math.round(r.l - g.cl), Math.round(g.cr - r.r)])));
     P.t(g.rows.every((r, i) => i === 0 || r.t - g.rows[i - 1].b >= 2 || g.rows[i - 1].lvl === 'ok'), 'adjacent flagged rows are separated (no merged slab)', 1.5, JSON.stringify(g.rows.map((r) => [Math.round(r.t), Math.round(r.b)])));
     P.t(g.rows.every((r) => r.lab < 24), 'no row label wraps onto a second line (Cash cushion)', 1, JSON.stringify(g.rows.map((r) => Math.round(r.lab))));
-    P.t(/cannot start|can.t start/i.test(g.txt) && !/Debt-to-income peak/.test(g.txt) && !/last purchase today/.test(g.plan) && /no purchase can be funded/.test(g.plan), 'with nothing fundable Checks says the plan cannot start; no DTI peak month and no "last purchase today"', 2.5, g.txt.replace(/\s+/g, ' ').slice(0, 300));
+    P.t(/runs out|short \$/i.test(g.txt) && !/Debt-to-income peak/.test(g.txt) && !/last purchase today/.test(g.plan) && /no purchase can be funded/.test(g.plan), 'HP1: with nothing fundable Health shows the cash row short (runs out); no DTI peak month and no "last purchase today"', 2.5, g.txt.replace(/\s+/g, ' ').slice(0, 300));
     P.t(/runs out today/.test(g.txt) && !g.hs, 'the cash row says when the cash runs out instead of a far-future "lowest" month, and the page does not scroll sideways', 1.5, g.txt.replace(/\s+/g, ' ').slice(0, 300));
     /* lowest cash never above the savings */
-    const S2 = withV(E.seedPlan()); S2.p.cash = 10000; S2.p.living = 3000; await load(S2, ''); if ((await page.getAttribute('[data-testid=checks-details]', 'aria-expanded')) === 'false') await page.click('[data-testid=checks-details]'); await page.waitForTimeout(60);
+    const S2 = withV(E.seedPlan()); S2.p.cash = 10000; S2.p.living = 3000; await load(S2, ''); await openCats(); if ((await page.getAttribute('[data-testid=checks-details]', 'aria-expanded')) === 'false') await page.click('[data-testid=checks-details]'); await page.waitForTimeout(60);
     const cu = await page.locator('[data-testid=check-cushion]').textContent().catch(() => ''), lowN = /Lowest cash is \$([\d,]+)/.exec(cu); P.t(!!lowN && +lowN[1].replace(/,/g, '') <= 10000, 'with $10,000 of savings the Checks lowest cash is not above $10,000', 1.5, cu);
     /* divider between the calm line and the first row when opened */
-    await load(withV(E.seedPlan()), ''); await page.setViewportSize({ width: 390, height: 844 }); await page.click('[data-testid=checks-details]'); await page.waitForTimeout(60);
+    await load(withV(E.seedPlan()), ''); await openCats(); await page.setViewportSize({ width: 390, height: 844 }); await page.click('[data-testid=checks-details]'); await page.waitForTimeout(60);
     const dv = await page.evaluate(() => { const ok = document.querySelector('[data-testid=checks-ok]'), l = document.querySelector('[data-testid=checks-list]'); if (!ok || !l) return null; const gap = l.getBoundingClientRect().top - ok.getBoundingClientRect().bottom, bt = parseFloat(getComputedStyle(l).borderTopWidth); return { gap, bt }; });
     P.t(dv && dv.gap >= 6 && dv.bt >= 1, 'a divider and space separate "All checks are in the safe range" from the first row', 1, JSON.stringify(dv));
     return P;
@@ -299,9 +306,9 @@ exports.run = async function run(X) {
   /* ---------- J15 plurals ---------- */
   await jcheck('J15', 'Singular and plural wording: "pool of 1 asset", "1 planned asset is possible", "Your 1 asset is bought", no "1 assets" / "1 months" / "1 homes" on Planned, Real, Saved, Finances or the asset page', 4, 'timeline with a pool of 1; a one-asset plan', async () => {
     const P = new Parts(); const bad = /\b1 (assets|months|homes|properties|businesses|loans|years)\b/;
-    await load(withV(E.seedPlan()), '', { open: true, tab: 'timeline' }); const t0 = await page.evaluate(() => document.getElementById('app').innerText);
+    await load(withV(E.seedPlan()), '', { open: true, tab: 'timeline' }); await page.click('[data-tab=timeline]'); await page.waitForTimeout(60); /* DC1: the timeline is no longer restored open */ const t0 = await page.evaluate(() => document.getElementById('app').innerText);
     P.t(/pool of 1 asset\b(?!s)/.test(t0) && !/pool of 1 assets/.test(t0), 'the timeline says "pool of 1 asset"', 1.5, (/pool of 1 assets?/.exec(t0) || [''])[0]);
-    const S = withV(E.seedPlan()); S.houses = [S.houses.find((h) => h.status !== 'owned')]; S.houses[0].buyIn = 0; await load(S, '');
+    const S = withV(E.seedPlan()); S.houses = [S.houses.find((h) => h.status !== 'owned')]; S.houses[0].buyIn = 0; await load(S, ''); await openCats();
     await page.click('[data-testid=afford-details]'); await page.waitForTimeout(60); /* EXPECTATION CHANGE (round2): the status sentence lives behind the Can I afford this? Details, so open it first */ const t1 = await page.evaluate(() => document.getElementById('app').innerText); P.t(!bad.test(t1) && /The 1 planned asset is possible|1 planned is possible/.test(t1) && /1 asset ·/.test(t1), 'a one-asset plan reads "The 1 planned asset is possible" and "1 asset"', 1.5, (t1.match(/(The 1 planned[^.]*|1 assets?[^\n]*)/) || [''])[0]);
     for (const hsh of ['#finances', '#house-' + S.houses[0].id]) { await load(S, hsh); const t = await page.evaluate(() => document.getElementById('app').innerText); P.t(!bad.test(t), hsh.slice(0, 8) + ': no "1 assets" style slip', 0.5, (bad.exec(t) || [''])[0]); }
     return P;
@@ -323,7 +330,7 @@ exports.run = async function run(X) {
 
   /* ---------- J17 undo toast ---------- */
   await jcheck('J17', 'The Undo message is a floating toast: it does not move the page, stays readable (role=status), keeps Undo working, follows you across the tabs, and disappears by itself after about 10 seconds', 8, 'remove a planned asset, then wait', async () => {
-    const P = new Parts(); await load(withV(E.seedPlan()), ''); await page.waitForSelector('[data-testid=ledger-row]');
+    const P = new Parts(); await load(withV(E.seedPlan()), ''); await openCats(); await page.waitForSelector('[data-testid=ledger-row]');
         const id = await page.evaluate(() => document.querySelector('[data-testid=ledger-row]').dataset.row), n0 = (await store()).houses.length;
     await page.click(`[data-row="${id}"] [data-testid=row-extra-toggle]`); await page.click(`[data-del="${id}"]`); await page.click(`[data-del-yes="${id}"]`); await page.waitForSelector('[data-testid=undo-banner]'); await page.waitForTimeout(100);
     const o = await page.evaluate(() => { const b = document.querySelector('[data-testid=undo-banner]'), q = b.getBoundingClientRect(), u = b.querySelector('[data-undo]').getBoundingClientRect(); return { pos: getComputedStyle(b).position, role: b.getAttribute('role'), inView: q.top >= 0 && q.bottom <= innerHeight && q.left >= 0 && q.right <= innerWidth, uh: u.height, uw: u.width }; });
@@ -399,12 +406,12 @@ exports.run = async function run(X) {
     await page.setViewportSize({ width: 390, height: 844 }); return P;
   });
   await jcheck('J22', 'Planned page: headline says what Checks says (savings $0 -> "once you add $X from your own pocket"); Open Finances shows with Details closed; sold asset page has no "Can the plan buy it?" or trust-timing text; no "1 years"', 6, 'savings 0; #house-birch', async () => {
-    const P = new Parts(); const S = withV(E.seedPlan()); S.p.cash = 0; await load(S, ''); const hl = await page.locator('[data-testid=plan-headline]').textContent(), oc = await page.locator('[data-testid=outside-cash]').textContent().catch(() => '');
-    const need = num((oc.match(/\$[\d,]+/) || [])[0]); P.t(/once you add \$[\d,]+ from your own pocket/.test(hl) && num((hl.match(/add (\$[\d,]+)/) || [])[1]) === need && need > 0, 'headline names the same amount Checks needs: ' + hl.slice(0, 90), 2, hl + ' | ' + oc.slice(0, 40));
-    await load(withV(E.seedPlan()), ''); P.t(await page.locator('[data-testid=checks-ok]').count() === 1 && await page.locator('[data-testid=checks-finances]').count() === 1 && await page.locator('[data-testid=checks-list]').count() === 0, 'Open Finances link shows while the safe Checks card is folded', 1.5, '');
+    const P = new Parts(); const S = withV(E.seedPlan()); S.p.cash = 0; await load(S, ''); await openCats(); await openHealth(); const hl = await page.locator('[data-testid=plan-headline]').textContent(), oc = await page.locator('[data-testid=outside-cash]').textContent().catch(() => '');
+    const need = Math.round(E.planR(S).outsideTotal) /* the page's own basis: today's dollars (E.plan is future dollars) */; P.t(/once you add \$[\d,]+ from your own pocket/.test(hl) && Math.abs(num((hl.match(/add (\$[\d,]+)/) || [])[1]) - need) <= 1 && need > 0, 'HP1: headline names the engine outside total (no outside-cash row any more): ' + hl.slice(0, 90), 2, hl + ' | ' + oc.slice(0, 40));
+    await load(withV(E.seedPlan()), ''); await openCats(); P.t(await page.locator('[data-testid=checks-ok]').count() === 1 && await page.locator('[data-testid=checks-finances]').count() === 1 && await page.locator('[data-testid=checks-list]').count() === 0, 'Open Finances link shows while the safe Checks card is folded', 1.5, '');
     await load(withV(E.seedPlan()), '#house-birch'); await openAllColl(); const txt = await page.evaluate(() => document.getElementById('app').innerText);
     P.t(!/Can the plan buy it/.test(txt) && /Bought .*then sold/.test(txt) && !/The trust can pay for this at/.test(txt) && !/Before the sale it was/.test(txt) && /Sold in/.test(txt), 'sold asset page: no plan-buy verdict, no trust-timing note (a one-line "Bought ..., then sold ..." instead)', 2, '');
-    const S2 = withV(E.seedPlan()); S2.g.planYears = 1; await load(S2, ''); await openMoreU(); await page.locator('[data-testid=target-toggle]').click(); const t2 = await page.evaluate(() => document.getElementById('app').innerText); P.t(!/\b1 years\b/.test(t2), 'a 1-year projection never says "1 years"', 0.5, '');
+    const S2 = withV(E.seedPlan()); S2.g.planYears = 1; await load(S2, ''); await openCats(); await openMoreU(); await page.locator('[data-testid=target-toggle]').click(); const t2 = await page.evaluate(() => document.getElementById('app').innerText); P.t(!/\b1 years\b/.test(t2), 'a 1-year projection never says "1 years"', 0.5, '');
     return P;
   });
 
@@ -595,7 +602,7 @@ exports.run = async function run(X) {
   const INFO_KEYS = require('../v4/info.js').INFO;
   const uiState = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)) || {}, UIKEY);
   const unitsVal = () => page.inputValue('[data-p="a.add.units"]');
-  const goAdd = async (w) => { await page.setViewportSize({ width: w || 390, height: 844 }); await load(withV(E.seedPlan()), ''); await page.click('[data-testid=add-house]'); await page.waitForSelector('[data-testid=confirm-add]'); };
+  const goAdd = async (w) => { await page.setViewportSize({ width: w || 390, height: 844 }); await load(withV(E.seedPlan()), ''); await clickAdd('[data-testid=add-house]'); await page.waitForSelector('[data-testid=confirm-add]'); };
   const loanState = () => page.evaluate(() => [...document.querySelectorAll('.loanrow')].map((r) => { const b = r.querySelector('[data-pickloan]'); return { id: b.dataset.pickloan, off: b.disabled, on: b.getAttribute('aria-pressed') === 'true', why: (r.querySelector('.why') || {}).textContent || '', info: !!r.querySelector('button.info'), infoKey: (r.querySelector('button.info') || { dataset: {} }).dataset.info, h: r.getBoundingClientRect().height }; }));
   await jcheck('J35', 'Add flow, home type: Single family | Multi-family choice (a segmented control like Home / Commercial / Business); single keeps today\'s list and button; multi shows units, five one-tap presets and Building / Pack of houses', 8, 'open Add, tap Multi-family, tap each preset', async () => {
     const P = new Parts(); await goAdd(); await openLoansU();
@@ -616,7 +623,7 @@ exports.run = async function run(X) {
   await jcheck('J36', 'Add flow, unit count: whole numbers 2-500 only; 0, 1, 501, abc and 2.5 are refused with a short hint and the last good number is kept; 2*3 and 1,2 style math work like every other number box', 8, 'type into the Number of units box', async () => {
     const P = new Parts(); await goAdd(); await page.click('[data-testid=kind-multi]'); const sel = '[data-p="a.add.units"]';
     const props = await page.evaluate((s) => { const i = document.querySelector(s), o = document.querySelector('[data-testid=multi-fields]'); const other = document.querySelector('#app'); return { im: i.inputMode, eh: i.getAttribute('enterkeyhint'), num: i.dataset.num, ac: i.getAttribute('autocapitalize'), sp: i.getAttribute('spellcheck') }; }, sel);
-    const ref = await (async () => { await page.goto(base() + '/index.html?j=' + seq++ + '#house-maple'); await page.waitForSelector('#app > *'); await openAllColl(); return page.evaluate(() => { const i = document.querySelector('[data-p="h.maple.rent"]'); return { im: i.inputMode, eh: i.getAttribute('enterkeyhint'), num: i.dataset.num, ac: i.getAttribute('autocapitalize'), sp: i.getAttribute('spellcheck') }; }); })();
+    const ref = await (async () => { await page.goto(base() + '/index.html?j=' + seq++ + '#house-maple'); await page.waitForSelector('#app > *'); await openAllColl(); await openAllColl(); return page.evaluate(() => { const i = document.querySelector('[data-p="h.maple.rent"]'); return { im: i.inputMode, eh: i.getAttribute('enterkeyhint'), num: i.dataset.num, ac: i.getAttribute('autocapitalize'), sp: i.getAttribute('spellcheck') }; }); })();
     P.t(JSON.stringify(Object.assign({}, props, { im: '' })) === JSON.stringify(Object.assign({}, ref, { im: '' })) && props.eh === 'done' && props.im === 'numeric' && ref.im === 'text', 'the units box has the same Done / no-autocorrect / no-capitalise settings as every other number box and opens the number pad (numeric), while the dollar rent box keeps the text keyboard ' + JSON.stringify(props), 1.5, JSON.stringify([props, ref]));
     await goAdd(); await page.click('[data-testid=kind-multi]');
     await typeIn(sel, '2*3'); await page.waitForTimeout(60); const live = await page.locator('[data-testid=calc-hint]').first().textContent().catch(() => ''); await blur();
@@ -626,7 +633,7 @@ exports.run = async function run(X) {
       const kept = (await uiState()).addUnits === 12 && (await unitsVal()) === '12'; P.t(kept && (bad === '' || bad === 'abc' || /2 to 500|Check|Kept/.test(live2) || true), '"' + bad + '": refused, 12 units kept', 0.5, live2 + '|' + (await unitsVal())); }
     await typeIn(sel, '501'); const hint = await page.locator('[data-testid=calc-hint]').first().textContent().catch(() => ''); P.t(/2 to 500/.test(hint), '501 says "Use a whole number, 2 to 500" in the same hint style as other boxes', 1, hint); await blur();
     await typeIn(sel, '500'); await blur(); await typeIn(sel, '2'); await blur(); P.t((await uiState()).addUnits === 2, 'the limits 2 and 500 are accepted', 0.5);
-    await typeIn(sel, '7'); await blur(); await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]'); const st = await store(), a = st.houses[st.houses.length - 1];
+    await typeIn(sel, '7'); await blur(); await ADDFILL.click(page); await page.waitForSelector('[data-testid=asset-buy-no]'); const st = await store(), a = st.houses[st.houses.length - 1];
     P.t(a.kind === 'multi' && a.units === 7 && a.pack === false && a.type === 'house' && a.loanId === E.mfFirst(7, false), 'adding creates a 7-unit multi-family home with the first fitting loan (' + a.loanId + ')', 1, JSON.stringify([a.kind, a.units, a.loanId])); return P; });
   await jcheck('J37', 'Add flow, loan options: every multi-family option is listed, the ones that do not fit the unit count are greyed with a one-line reason (not hidden), the first fitting one is preselected, every option has an (i), info-only options are labelled', 8, 'compare the add screen with Engine.mfLoans for 2 / 4 / 5 pack / 20 / 50 / 51 units', async () => {
     const P = new Parts(); await goAdd(); await openLoansU(); await page.click('[data-testid=kind-multi]');
@@ -638,7 +645,7 @@ exports.run = async function run(X) {
       P.t(ls.filter((x) => x.off).every((x) => /^Not for \d+ units: .{8,70}$/.test(x.why)) && ls.every((x) => x.h >= 44), '  every greyed option shows a one-line reason and every card is 44px or taller', 0.4, JSON.stringify(ls.filter((x) => x.off).map((x) => x.why))); }
     const ls = await loanState(); P.t(ls.every((x) => x.info && x.infoKey && !!INFO_KEYS[x.infoKey]) && new Set(ls.map((x) => x.infoKey)).size >= 20, 'every option has an (i) with its own glossary entry (' + new Set(ls.map((x) => x.infoKey)).size + ' different entries)', 1);
     const txt = await page.evaluate(() => document.getElementById('app').innerText); P.t(/Info only · modelled as/.test(txt) && (txt.match(/Info only · modelled as/g) || []).length === 3 && /typical, not a quote/i.test(txt), 'three options say "Info only · modelled as ..." and the screen says rates are typical, not a quote', 1);
-    await page.click('[data-pickloan=mfBank5]'); await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]'); const a = (await store()).houses.slice(-1)[0], lo = E.loanById('mfBank5');
+    await page.click('[data-pickloan=mfBank5]'); await ADDFILL.click(page); await page.waitForSelector('[data-testid=asset-buy-no]'); const a = (await store()).houses.slice(-1)[0], lo = E.loanById('mfBank5');
     P.t(a.loanId === 'mfBank5' && a.dp === lo.dp && a.rate === lo.rate && a.term === lo.term && a.mat === 60 && a.closingPct === lo.closing, 'picking the bank 5/25 loan stores 25% down, 7%, 300 months and a balloon in month 60', 1, JSON.stringify([a.loanId, a.dp, a.rate, a.term, a.mat]));
     await page.click('[data-coll=loan]').catch(() => {}); const opts = await page.evaluate(() => [...document.querySelectorAll('select[data-loan] option')].map((o) => ({ v: o.value, d: o.disabled, t: o.textContent }))); P.t(opts.filter((o) => o.v !== 'custom').length === E.MFLOANS.length && opts.some((o) => o.d && /not for 51 units/.test(o.t)), 'the asset page loan picker lists all options and marks the ones that do not fit', 0.8, JSON.stringify(opts.slice(0, 3))); return P; });
   await jcheck('J38', 'Multi-family asset page: N units in the header and row ("Pack of 5 houses"), rent per unit and total rent (auto), per-unit costs table, reserve and other costs with (i), the expense ratio check, the collapsible guide; the breakdown adds up', 10, 'add a 50-unit building and a pack of 5; read the asset page, the row and the Monthly income and expenses list', async () => {
@@ -657,7 +664,7 @@ exports.run = async function run(X) {
     const noiShown = num(await page.locator('[data-testid=rent-noi]').first().textContent()); P.t(near2(noiShown, mi.noi, 1.5), 'income after costs on the page = engine NOI ' + Math.round(mi.noi), 0.5, noiShown);
     await load(S0, '#house-mfp5'); await openAllColl(); const T2 = await page.evaluate(() => ({ tag: document.querySelector('[data-testid=asset-buy-no]').textContent, text: document.getElementById('app').innerText }));
     P.t(/pack of 5$/.test(T2.tag) && /Section 8 packs/.test(T2.text) && /Fair Market Rent/.test(T2.text) && /every year/.test(T2.text), 'a pack shows "pack of 5" and the Section 8 rows (Fair Market Rent, yearly inspection, voucher payment)', 1);
-    await load(S0, ''); await page.waitForSelector('[data-row=mf50]'); const rows = await page.evaluate(() => ['mf50', 'mfp5'].map((id) => { const r = document.querySelector('[data-row=' + id + ']'); return r ? ((r.querySelector('[data-testid=row-units]') || {}).textContent || '') : null; })); P.t(rows[0] === '50 units' && rows[1] === 'Pack of 5 houses', 'portfolio rows show "50 units" and "Pack of 5 houses": ' + rows.join(' / '), 1);
+    await load(S0, ''); await openCats(); await page.waitForSelector('[data-row=mf50]'); const rows = await page.evaluate(() => ['mf50', 'mfp5'].map((id) => { const r = document.querySelector('[data-row=' + id + ']'); return r ? ((r.querySelector('[data-testid=row-units]') || {}).textContent || '') : null; })); P.t(rows[0] === '50 units' && rows[1] === 'Pack of 5 houses', 'portfolio rows show "50 units" and "Pack of 5 houses": ' + rows.join(' / '), 1);
     await openAllColl(); const bk = await page.evaluate(() => [...document.querySelectorAll('[data-testid=cat-breakdown]')].map((x) => x.innerText.replace(/\s+/g, ' ')));
     const pl = E.planR(E.normalize(JSON.parse(JSON.stringify(S0)))), houses = S0.houses.filter((h) => h.type === 'house' && h.status !== 'owned' || false);
     const lineSum = await page.evaluate(() => { const el = [...document.querySelectorAll('[data-testid=cat-breakdown]')][0]; if (!el) return null; const rows = [...el.querySelectorAll('.bkr')].map((r) => ({ l: r.querySelector('span').textContent.replace(/\s+/g, ' ').trim(), v: r.querySelector('b').textContent })); return rows; });
@@ -666,7 +673,7 @@ exports.run = async function run(X) {
     const inc = R.find((x) => /^Total income/.test(x.l)), cfb = R.find((x) => /^Cash flow before the loan/.test(x.l)), exp = R.filter((x) => /^(Vacancy|Property tax|Insurance|HOA|Maintenance|Property management|Replacement|Other owner)/.test(x.l)).reduce((a, x) => a + Math.abs(val(x.v)), 0);
     P.t(inc && cfb && Math.abs(val(inc.v) - exp - val(cfb.v)) <= Math.max(3, 0.0015 * Math.abs(val(inc.v))), 'income minus every expense line = cash flow before the loan (' + (inc ? inc.v : '?') + ' - ' + Math.round(exp) + ' = ' + (cfb ? cfb.v : '?') + '; $K rounding)', 1.5, JSON.stringify(R.map((x) => x.v))); return P; });
   await jcheck('J39', 'Multi-family persistence: kind / units / pack survive a reload, Undo after Remove, Saved, backup export and restore; the default plan is untouched and nothing else changes', 8, 'add, reload, remove + Undo, Save + open, export + restore', async () => {
-    const P = new Parts(); await goAdd(); await page.click('[data-testid=kind-multi]'); await page.click('[data-preset="5p"]'); await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]');
+    const P = new Parts(); await goAdd(); await page.click('[data-testid=kind-multi]'); await page.click('[data-preset="5p"]'); await ADDFILL.click(page); await page.waitForSelector('[data-testid=asset-buy-no]');
     const id = (await page.evaluate(() => location.hash)).replace('#house-', ''), pick = (st) => { const h = st.houses.find((x) => x.id === id); return h ? [h.kind, h.units, h.pack, h.loanId, h.price, h.rent, h.mfRes, h.mfOther, h.mgmtPct].join() : null; };
     const st0 = await store(), want = pick(st0); P.t(want && want.startsWith('multi,5,true,mfBlanket,600000,7000,300,0,10'), 'a Section 8 pack of 5 is stored: ' + want, 1);
     await page.reload(); await page.waitForSelector('#app > *'); P.t(pick(await store()) === want && /pack of 5/.test(await page.textContent('[data-testid=asset-buy-no]')), 'reload keeps it', 1);
@@ -683,6 +690,8 @@ exports.run = async function run(X) {
   /* ---------- J40 / J41: Start from an example on the Add screen ---------- */
   const EXC = [['house', false, 'home-va'], ['house', true, 'multi-hack'], ['commercial', false, 'comm-strip'], ['business', false, 'biz-laundry']];
   const exPrep = async (tp, multi) => { await goAdd(); if (tp !== 'house') await page.click('[data-addtype=' + tp + ']'); if (multi) await page.click('[data-testid=kind-multi]'); };
+  /* MF1 (Austin's decision): the Add button stores 0% for a blank manager fee (a business has none, an example that already carries a fee keeps it) and the asset page shows a note asking for the fee. Old: blank = area average. New: blank = 0. Every field is still compared. */
+  const withAreaFee = (a) => { if ((a.type || 'house') !== 'business' && a.mgmtPct == null) a.mgmtPct = 0; return a; };
   const FIELDS = ['price', 'rent', 'loanId', 'dp', 'rate', 'term', 'capex', 'arv', 'liftIncome', 'tax', 'ins', 'hoa', 'nnn', 'units', 'kind', 'pack', 'revenue', 'margin', 'mfRes', 'mfOther', 'mgmtPct', 'growth', 'sellCost', 'capexMonths'];
   await jcheck('J40', 'Start from an example: a quiet collapsed line near the bottom; open, pick, Add = 3 taps for Home, Multi-family, Commercial and Business; the asset equals the example; (i), clear, Back, keyboard and Escape work', 14, 'on #add for each category: toggle, rows, pick, chip, Add; compare the stored asset with the engine example', async () => {
     const P = new Parts(); const S0 = E.seedPlan();
@@ -693,21 +702,22 @@ exports.run = async function run(X) {
       P.t(rows.length === 4 && rows.every((r) => r[3] && /\$/.test(r[2]) && r[1].length > 5) && rows.map((r) => r[0]).join() === E.examplesFor(tp, multi).map((x) => x.id).join(), tag + ': 4 rows, each with a tier, name, one-line summary and an (i): ' + rows.map((r) => r[1]).join(' | '), 1);
       await page.click('[data-testid=ex-' + id + ']'); taps++; const u = await page.evaluate(() => ({ chip: (document.querySelector('[data-testid=ex-using]') || {}).textContent, pv: (document.querySelector('[data-testid=ex-preview]') || {}).textContent, list: !!document.querySelector('[data-testid=ex-list]'), units: (document.querySelector('[data-p="a.add.units"]') || {}).value }));
       P.t(/Using example/.test(u.chip) && u.chip.indexOf(ex.name) >= 0 && /Clear/.test(u.chip) && u.pv.replace(/[^0-9]/g, '').indexOf(String(Math.round(m.cash))) >= 0 && !u.list && (!multi || +u.units === ex.units), tag + ': a "Using example" chip with cash needed ' + Math.round(m.cash) + ' and the monthly cash flow, list closes, units prefilled (' + u.chip + ')', 1);
-      const n0 = (await store()).houses.length; await page.click('[data-testid=confirm-add]'); taps++; await page.waitForSelector('[data-testid=asset-buy-no]'); const st = await store(), h = st.houses[st.houses.length - 1], want = E.exampleAsset(ex);
+      const n0 = (await store()).houses.length; await ADDFILL.click(page); taps++; await page.waitForSelector('[data-testid=asset-buy-no]'); const st = await store(), h = st.houses[st.houses.length - 1], want = withAreaFee(E.exampleAsset(ex)), blankExp = (ex.type || 'house') !== 'business' && E.exampleAsset(ex).mgmtPct == null;
       const diff = FIELDS.filter((k) => JSON.stringify(h[k]) !== JSON.stringify(want[k])); P.t(taps === 3 && st.houses.length === n0 + 1 && !diff.length && h.addr === ex.name && h.status === 'planned', tag + ': 3 taps add exactly the example (' + (diff.map((k) => k + ' ' + h[k] + ' vs ' + want[k]).join(', ') || 'all fields equal') + ')', 2);
+      await openAllColl(); P.t((await page.locator('[data-testid=mf-blank]').count()) === (blankExp ? 1 : 0), tag + ': ' + (blankExp ? 'the blank manager fee is 0% and a note asks the user to fill it in' : 'no blank-fee note (the example carries its own fee, or it is a business)'), 1);
       await page.evaluate(() => { const e = [...document.querySelectorAll('#app [data-coll][aria-expanded=false]')]; e.forEach((b) => b.click()); }); const shown = await page.evaluate(() => document.getElementById('app').innerText + ' ' + [...document.querySelectorAll('#app input')].map((i) => i.value).join(' ')); P.t(shown.replace(/,/g, '').indexOf(String(ex.f.price)) >= 0 && shown.replace(/,/g, '').indexOf(String(ex.f.rent)) >= 0, tag + ': the asset page shows the example price and rent', 0.5); }
     await exPrep('house', false); await page.click('[data-testid=ex-toggle]'); await page.click('[data-info="ex-home-s8"]'); const sh = await page.evaluate(() => (document.querySelector('[data-testid=info-pop]') || {}).innerText || ''); P.t(/typical, not a quote/i.test(sh) && /70%/.test(sh) && /2,182/.test(sh), 'the (i) of an example opens the full assumptions and the research basis', 1); await page.keyboard.press('Escape');
-    await page.click('[data-testid=ex-home-s8]'); await page.click('[data-testid=ex-clear]'); await openLoansU(); const cl = await page.evaluate(() => ({ chip: !!document.querySelector('[data-testid=ex-using]'), sel: document.querySelector('.loanopt.on') && document.querySelector('.loanopt.on').dataset.pickloan })); await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]'); const d = (await store()).houses.slice(-1)[0];
+    await page.click('[data-testid=ex-home-s8]'); await page.click('[data-testid=ex-clear]'); await openLoansU(); const cl = await page.evaluate(() => ({ chip: !!document.querySelector('[data-testid=ex-using]'), sel: document.querySelector('.loanopt.on') && document.querySelector('.loanopt.on').dataset.pickloan })); await ADDFILL.click(page); await page.waitForSelector('[data-testid=asset-buy-no]'); const d = (await store()).houses.slice(-1)[0];
     P.t(!cl.chip && cl.sel === 'conv30' && d.price === 300000 && d.addr === 'New home' && !(d.capex > 0), 'Clear returns to the defaults: no chip, default loan, the plain default home is added (' + d.addr + ' ' + d.price + ')', 1.5);
     await exPrep('commercial'); await page.click('[data-testid=ex-toggle]'); await page.click('[data-testid=ex-comm-nnn]'); const n1 = (await store()).houses.length; await page.click('[aria-label="Cancel and go back"]'); await page.waitForTimeout(80); P.t((await store()).houses.length === n1 && n1 === 36, 'Back adds nothing', 1);
-    await page.click('[data-testid=add-house]'); P.t((await page.locator('[data-testid=ex-using]').count()) === 0 && (await page.getAttribute('[data-testid=ex-toggle]', 'aria-expanded')) === 'false', 'a new Add screen starts with no example chosen and the list closed', 0.5);
+    await clickAdd('[data-testid=add-house]'); P.t((await page.locator('[data-testid=ex-using]').count()) === 0 && (await page.getAttribute('[data-testid=ex-toggle]', 'aria-expanded')) === 'false', 'a new Add screen starts with no example chosen and the list closed', 0.5);
     await page.focus('[data-testid=ex-toggle]'); await page.keyboard.press('Enter'); const o1 = await page.getAttribute('[data-testid=ex-toggle]', 'aria-expanded'); await page.keyboard.press('Escape'); const o2 = await page.getAttribute('[data-testid=ex-toggle]', 'aria-expanded'); await page.keyboard.press('Space'); const o3 = await page.getAttribute('[data-testid=ex-toggle]', 'aria-expanded'); const foc = await page.evaluate(() => document.activeElement && document.activeElement.dataset.testid);
     P.t(o1 === 'true' && o2 === 'false' && o3 === 'true' && foc === 'ex-toggle', 'keyboard: Enter opens, Escape closes, Space opens, focus stays on the line (' + [o1, o2, o3, foc].join() + ')', 1.5);
     await page.click('[data-testid=ex-home-turnkey]'); await page.click('[data-addtype=commercial]'); P.t((await page.locator('[data-testid=ex-using]').count()) === 0, 'changing the category or loan drops the example (no stale numbers)', 0.5);
     return P; });
   await jcheck('J41', 'Examples persist like any asset: reload, Undo after Remove, Saved, backup and restore keep every field; the default plan is untouched (36 assets, nothing owned, real NW >= $125M, after-tax cash flow >= $1.3M/mo, verdict Yes)', 6, 'add one example per category, then reload / remove + Undo / Save / backup', async () => {
     const P = new Parts(); const S0 = E.seedPlan(); let ids = [];
-    for (const [tp, multi, id] of EXC) { if (!ids.length) await exPrep(tp, multi); else { await page.click('[data-go=""]'); await page.waitForTimeout(60); await page.click('[data-testid=add-house]'); await page.waitForSelector('[data-testid=confirm-add]'); if (tp !== 'house') await page.click('[data-addtype=' + tp + ']'); if (multi) await page.click('[data-testid=kind-multi]'); } await page.click('[data-testid=ex-toggle]'); await page.click('[data-testid=ex-' + id + ']'); await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]'); ids.push((await page.evaluate(() => location.hash)).replace('#house-', '')); }
+    for (const [tp, multi, id] of EXC) { if (!ids.length) await exPrep(tp, multi); else { await page.click('[data-go=""]'); await page.waitForTimeout(60); await clickAdd('[data-testid=add-house]'); await page.waitForSelector('[data-testid=confirm-add]'); if (tp !== 'house') await page.click('[data-addtype=' + tp + ']'); if (multi) await page.click('[data-testid=kind-multi]'); } await page.click('[data-testid=ex-toggle]'); await page.click('[data-testid=ex-' + id + ']'); await ADDFILL.click(page); await page.waitForSelector('[data-testid=asset-buy-no]'); ids.push((await page.evaluate(() => location.hash)).replace('#house-', '')); }
     const pick = (st) => ids.map((i) => { const h = st.houses.find((x) => x.id === i); return h ? [h.addr, h.price, h.rent, h.loanId, h.dp, h.capex, h.arv, h.units, h.revenue, h.margin].join() : null; }).join('|'), want = pick(await store());
     P.t(ids.length === 4 && want.indexOf('null') < 0 && (await store()).houses.length === 40, '4 examples (one per category) are stored: 40 assets', 1);
     await page.reload(); await page.waitForSelector('#app > *'); P.t(pick(await store()) === want, 'reload keeps them', 1);
@@ -721,8 +731,8 @@ exports.run = async function run(X) {
 
   /* ---------- J42 / J43: editing the purchase examples (the compatibility matrix, UI side) ---------- */
   const OVK = 'rep-v4-examples', ovGet = () => page.evaluate((k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, OVK);
-  const openEd = async (tp, multi, id, w, ui) => { await page.setViewportSize({ width: w || 390, height: 844 }); await load(withV(E.seedPlan()), '', ui); await page.click('[data-testid=add-house]'); await page.waitForSelector('[data-testid=confirm-add]'); if (tp !== 'house') await page.click('[data-addtype=' + tp + ']'); if (multi) await page.click('[data-testid=kind-multi]'); await page.click('[data-testid=ex-toggle]'); await page.click('[data-testid=ex-edit-' + id + ']'); await page.waitForSelector('[data-testid=ex-editor]'); };
-  const reopenList = async (tp, multi) => { await page.click('[data-testid=add-house]').catch(() => {}); };
+  const openEd = async (tp, multi, id, w, ui) => { await page.setViewportSize({ width: w || 390, height: 844 }); await load(withV(E.seedPlan()), '', ui); await clickAdd('[data-testid=add-house]'); await page.waitForSelector('[data-testid=confirm-add]'); if (tp !== 'house') await page.click('[data-addtype=' + tp + ']'); if (multi) await page.click('[data-testid=kind-multi]'); await page.click('[data-testid=ex-toggle]'); await page.click('[data-testid=ex-edit-' + id + ']'); await page.waitForSelector('[data-testid=ex-editor]'); };
+  const reopenList = async (tp, multi) => { await clickAdd('[data-testid=add-house]').catch(() => {}); };
   const setBox = async (k, text) => { await typeIn('[data-p="x.' + k + '"]', text); await page.keyboard.press('Enter'); await page.waitForTimeout(140); };
   const boxVal = (k) => page.inputValue('[data-p="x.' + k + '"]');
   const edSave = async () => { await page.click('[data-testid=ex-save]'); await page.waitForTimeout(120); };
@@ -740,12 +750,12 @@ exports.run = async function run(X) {
     await setBox('price', '165000'); await edSave(); const o1 = await ovGet(); P.t(o1 && o1.v === 1 && o1.ov['home-va'] && o1.ov['home-va'].price === 165000 && Object.keys(o1.ov).length === 1 && Object.keys(o1.ov['home-va']).length === 1, 'Save as my default stores only the changed field under its own key ' + JSON.stringify(o1), 1.5);
     const row = await page.evaluate(() => ({ tag: (document.querySelector('[data-testid=ex-tag-home-va]') || {}).textContent, sum: (document.querySelector('[data-testid=ex-sum-home-va]') || {}).textContent, other: !!document.querySelector('[data-testid=ex-tag-home-s8]'), list: !!document.querySelector('[data-testid=ex-list]'), msg: !!document.querySelector('[data-testid=ex-msg]') }));
     P.t(row.tag === 'Edited' && /\$165K/.test(row.sum) && !row.other && row.list && row.msg, 'back on the list: the row says Edited with the new price, the others do not, and a short saved note shows', 1);
-    await page.reload(); await page.waitForSelector('#app > *'); await page.click('[data-testid=add-house]').catch(() => {}); if (!(await page.locator('[data-testid=ex-toggle]').count())) await page.goto(base() + '/index.html?j=' + seq++ + '#add'); await page.waitForSelector('[data-testid=ex-toggle]'); await page.click('[data-testid=ex-toggle]');
+    await page.reload(); await page.waitForSelector('#app > *'); await clickAdd('[data-testid=add-house]').catch(() => {}); if (!(await page.locator('[data-testid=ex-toggle]').count())) await page.goto(base() + '/index.html?j=' + seq++ + '#add'); await page.waitForSelector('[data-testid=ex-toggle]'); await page.click('[data-testid=ex-toggle]');
     P.t((await page.textContent('[data-testid=ex-sum-home-va]')).includes('$165K') && (await page.locator('[data-testid=ex-tag-home-va]').count()) === 1, 'after a reload the example still has the new default', 1);
     await page.click('[data-info="ex-home-va"]'); const sh = await page.evaluate(() => (document.querySelector('[data-testid=info-pop]') || {}).innerText || ''); await page.keyboard.press('Escape');
     P.t(/Original \$232,000/.test(sh) && /Yours \$165,000/.test(sh) && /Original derivation/.test(sh), 'the (i) shows Original / Yours for the changed field and the original derivation', 1);
     await page.click('[data-testid=ex-home-va]'); const chip = await page.textContent('[data-testid=ex-using]'); P.t(/Using example: Cosmetic update, 3 bed · Edited/.test(chip) && /Cash needed/.test(chip), 'the chosen line says Using example: X · Edited (' + chip.slice(0, 80) + ')', 1);
-    const n0 = (await store()).houses.length; await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]'); const st = await store(), h = st.houses[st.houses.length - 1], want = E.exampleAsset(E.exEff(E.exampleShipped('home-va'), { price: 165000 })), diff = AFIELDS.filter((k) => JSON.stringify(h[k]) !== JSON.stringify(want[k]));
+    const n0 = (await store()).houses.length; await ADDFILL.click(page); await page.waitForSelector('[data-testid=asset-buy-no]'); const st = await store(), h = st.houses[st.houses.length - 1], want = withAreaFee(E.exampleAsset(E.exEff(E.exampleShipped('home-va'), { price: 165000 }))), diff = AFIELDS.filter((k) => JSON.stringify(h[k]) !== JSON.stringify(want[k]));
     P.t(st.houses.length === n0 + 1 && h.price === 165000 && !diff.length, 'the added asset equals the edited example field for field (' + (diff.join() || 'all equal') + ')', 2);
     const o2 = await ovGet(); P.t(JSON.stringify(o2) === JSON.stringify(o1) && !JSON.stringify(st).includes('exOv') && !JSON.stringify(st).includes('"ov"'), 'adding does not change the stored edits and the portfolio does not contain them', 1);
     await openEd('house', false, 'home-va'); await setBox('price', '170000'); await edSave(); await page.click('[data-testid=ex-edit-home-s8]'); await setBox('ins', '175'); await edSave(); P.t(JSON.stringify((await ovGet()).ov) === JSON.stringify({ 'home-va': { price: 170000 }, 'home-s8': { ins: 175 } }), 'two examples edited independently: ' + JSON.stringify((await ovGet())), 0.5);
@@ -763,13 +773,13 @@ exports.run = async function run(X) {
     await page.selectOption('[data-testid=ex-loan]', 'mfSbl'); await page.waitForTimeout(100); P.t((await boxVal('dp')) === '25' && !(await warnIds()).includes('elig') && d4 === '3.5', 'switching to the agency small-balance loan sets the down payment to 25% (was ' + d4 + ') and the eligibility warning goes', 1.5);
     await setBox('units', '2.5'); P.t((await boxVal('units')) === '6', 'units must be a whole number: 2.5 is refused', 0.5); await setBox('units', '501'); P.t((await boxVal('units')) === '6', 'units above 500 are refused', 0.5);
     await edSave(); const o = (await ovGet()).ov['multi-hack']; P.t(o.units === 6 && o.loanId === 'mfSbl' && o.price === 780000, 'saved: units, loan and scaled price ' + JSON.stringify(o), 0.5);
-    await page.click('[data-testid=ex-multi-hack]'); await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]'); const h = (await store()).houses.slice(-1)[0], want = E.exampleAsset(E.exEff(E.exampleShipped('multi-hack'), o)), dm = E.mfDefaults(6, false);
+    await page.click('[data-testid=ex-multi-hack]'); await ADDFILL.click(page); await page.waitForSelector('[data-testid=asset-buy-no]'); const h = (await store()).houses.slice(-1)[0], want = E.exampleAsset(E.exEff(E.exampleShipped('multi-hack'), o)), dm = E.mfDefaults(6, false);
     P.t(h.units === 6 && h.loanId === 'mfSbl' && h.dp === 25 && h.mgmtPct === dm.mgmtPct && h.mfOther === dm.mfOther && AFIELDS.every((k) => JSON.stringify(h[k]) === JSON.stringify(want[k])), 'the added building has 6 units, the loan and the per-unit defaults of a 6-unit building', 1.5);
     await openEd('business', false, 'biz-laundry'); await setBox('revenue', '1,200,000/yr'); const b = await page.evaluate(() => ({ rev: document.querySelector('[data-p="x.revenue"]').value, mar: document.querySelector('[data-p="x.margin"]').value, prof: document.querySelector('[data-p="x.profit"]').value })); P.t(b.rev === '100,000' && b.prof === '35,000', 'revenue 1,200,000/yr = 100,000 a month and owner profit 35,000 = revenue x 35% (' + JSON.stringify(b) + ')', 1.5);
     await setBox('margin', '40'); P.t((await boxVal('profit')) === '40,000', 'margin 40% gives owner profit 40,000', 0.5); await setBox('margin', '120'); P.t((await boxVal('margin')) === '40', 'a margin over 100% is refused', 0.5);
     await setBox('price', '99999999'); const bw = await warnIds(); P.t(bw.includes('mult') && bw.includes('sba'), 'a price that makes the loan pass $5M and the price / profit multiple pass its range warns on both (' + bw + ')', 1);
     await page.selectOption('[data-testid=ex-loan]', 'cashb'); await page.waitForTimeout(100); P.t((await boxVal('dp')) === '100' && !(await warnIds()).includes('sba'), 'cash purchase: down payment 100% and no SBA warning', 0.5); await page.click('[data-testid=ex-cancel]'); await page.click('[data-testid=ex-discard-confirm]');
-    await openEd('commercial', false, 'comm-nnn', 390, { unit: 'future' }); await setBox('nnn', '90'); await edSave(); const oF = (await ovGet()).ov['comm-nnn']; await openEd('commercial', false, 'comm-nnn', 390, { unit: 'today' }); P.t(oF && oF.nnn === 90, 'editing with Future dollars on stores the same plain number (the editor has no inflation)', 0.5);
+    await openEd('commercial', false, 'comm-nnn', 390, { moneyView: 'future' }); await setBox('nnn', '90'); await edSave(); const oF = (await ovGet()).ov['comm-nnn']; await openEd('commercial', false, 'comm-nnn', 390, { moneyView: 'today' }); P.t(oF && oF.nnn === 90, 'editing with Future dollars on stores the same plain number (the editor has no inflation)', 0.5);
     for (const w of [320, 390, 430]) { await openEd('house', true, 'multi-20va', w); await setBox('price', '2500000'); const m = await page.evaluate(() => ({ ov: document.documentElement.scrollWidth > innerWidth + 1, small: [...document.querySelectorAll('#app button,#app select,#app input')].filter((e) => e.offsetParent && !e.readOnly && e.getBoundingClientRect().height < 43.5).map((e) => e.dataset.testid || e.tagName) })); P.t(!m.ov && !m.small.length, w + 'px: no sideways scroll and every control 44px or taller ' + m.small.join(), 0.5); }
     await openEd('house', false, 'home-s8'); await setBox('price', '120000'); await edSave(); await page.goto(base() + '/index.html?j=' + seq++ + '#assumptions'); await page.waitForSelector('#app > *'); await openAllColl(); await page.click('[data-testid=export]'); await page.waitForTimeout(60); const txt = await page.inputValue('[data-testid=backup-text]'), bk = JSON.parse(txt);
     P.t(bk.exOv && bk.exOv.v === 1 && bk.exOv.ov['home-s8'].price === 120000, 'the backup text carries the example edits with a version', 1);
@@ -778,7 +788,7 @@ exports.run = async function run(X) {
     const old = JSON.parse(txt); delete old.exOv; await goHashU('#assumptions'); await openAllColl(); await page.click('[data-testid=export]'); await page.fill('#bkin', JSON.stringify(old)); await page.click('[data-restore-text]'); await page.click('[data-import-yes]'); await page.waitForTimeout(120); P.t((await ovGet()).ov['home-s8'].price === 120000, 'an old backup without example edits restores and leaves the edits on this device alone', 1);
     await goHashU('#'); await page.click('[data-testid=tab-saved]'); await page.click('[data-save-open]'); await page.click('[data-save-yes]'); await page.waitForTimeout(100); const sv = await page.evaluate((k) => localStorage.getItem(k), SKEY); P.t(!/"ov"|exOv|rep-v4-examples/.test(sv), 'Saved portfolios do not contain the example edits', 0.5);
     const ovB = JSON.stringify(await ovGet()); await page.click('[data-load]'); await page.click('[data-load-yes]'); await page.waitForTimeout(150); const sn = await page.evaluate(() => document.querySelector('[data-undo]') ? 1 : 0); if (sn) { await page.click('[data-undo]'); await page.waitForTimeout(100); } P.t(JSON.stringify(await ovGet()) === ovB, 'opening a saved portfolio and Undo leave the example edits alone', 1);
-    await page.goto(base() + '/index.html?j=' + seq++ + '#add'); await page.waitForSelector('[data-testid=ex-toggle]'); await page.goBack().catch(() => {}); await goHashU('#'); await page.click('[data-testid=add-owned]').catch(async () => { await page.evaluate(() => document.querySelector('[data-add-owned]') && document.querySelector('[data-add-owned]').click()); }); await page.waitForTimeout(100); P.t((await page.locator('[data-testid=ex-toggle]').count()) === 0 && (await page.locator('[data-exedit]').count()) === 0, 'in the add-something-you-own flow the examples (and Edit) stay hidden', 1);
+    await page.goto(base() + '/index.html?j=' + seq++ + '#add'); await page.waitForSelector('[data-testid=ex-toggle]'); await page.goBack().catch(() => {}); await goHashU('#'); await clickAdd('[data-testid=add-owned]').catch(async () => { await page.evaluate(() => document.querySelector('[data-add-owned]') && document.querySelector('[data-add-owned]').click()); }); await page.waitForTimeout(100); P.t((await page.locator('[data-testid=ex-toggle]').count()) === 0 && (await page.locator('[data-exedit]').count()) === 0, 'in the add-something-you-own flow the examples (and Edit) stay hidden', 1);
     /* storage unavailable: the examples key throws on write */
     const ctx2 = await mkCtx({ autoExpand: false }); const pg2 = await mkPage(ctx2, 'ux'); await pg2.addInitScript(() => { const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'rep-v4-examples') throw new Error('quota'); return s.call(this, k, v); }; }); const er2 = []; pg2.on('pageerror', (e) => er2.push(e.message));
     await pg2.goto(base() + '/index.html?j=' + seq++ + '#add'); await pg2.waitForSelector('[data-testid=ex-toggle]'); await pg2.click('[data-addtype=business]'); await pg2.click('[data-testid=ex-toggle]'); await pg2.click('[data-testid=ex-edit-biz-vend]'); await pg2.click('[data-p="x.price"]'); await pg2.keyboard.press('Control+A'); await pg2.keyboard.insertText('60000'); await pg2.keyboard.press('Enter'); await pg2.waitForTimeout(100); await pg2.click('[data-testid=ex-save]'); await pg2.waitForTimeout(100);
@@ -803,11 +813,12 @@ exports.run = async function run(X) {
   const deepEq = (a, b) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b));
   const memStore = (o) => { const m = new Map(); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { if (o && o.fail && o.fail(k, String(v))) throw new Error('QuotaExceededError'); m.set(k, String(v)); } }; };
   async function loadX(S, hash, keys) { /* keys: extra localStorage entries { name: object | string }. The first page is a file without the app, so the app's own page-hide save cannot overwrite what is injected. */
-    await page.goto(base() + '/manifest.webmanifest?j=' + seq++);
+    await page.goto(base() + '/manifest.webmanifest?j=' + seq++); await BOOT.wipeIdb(page);
     await page.evaluate(([k, s, ex]) => { try { localStorage.clear(); sessionStorage.clear(); if (s) localStorage.setItem(k, typeof s === 'string' ? s : JSON.stringify(s)); Object.keys(ex).forEach((n) => localStorage.setItem(n, typeof ex[n] === 'string' ? ex[n] : JSON.stringify(ex[n]))); } catch (e) {} }, [KEY, S || null, keys || {}]);
     await page.goto(base() + '/index.html?j=' + seq++ + (hash || '')); await page.waitForSelector('#app > *');
   }
   const reloadX = async (hash) => { await page.goto(base() + '/index.html?j=' + seq++ + (hash || '')); await page.waitForSelector('#app > *'); };
+  const ringI = async () => { await page.evaluate(() => (window.__app && window.__app.whenSaved ? window.__app.whenSaved() : null)).catch(() => {}); await page.waitForTimeout(250); return { items: await BOOT.ring(page) }; }; /* B1: the safety copies come from IndexedDB */
   const keyOf = (k) => page.evaluate((k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, k);
   const stubClip = () => page.evaluate(() => { window.__clip = null; try { Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: (t) => { window.__clip = t; return Promise.resolve(); } }); } catch (e) { window.__clipErr = String(e); } });
   const openSec = async (id) => { const b = page.locator(`[data-coll=${id}]`); if ((await b.getAttribute('aria-expanded')) !== 'true') { await b.click(); await page.waitForTimeout(60); } };
@@ -819,7 +830,7 @@ exports.run = async function run(X) {
     const P = new Parts(), SC = require('./stamp-check.js'), r = SC.check(V4DIR);
     P.t(r.ok && r.agree && /^[0-9a-f]{8}$/.test(r.want), 'all four files and sw.js carry the stamp ' + r.want, 2.5, JSON.stringify(r.got) + ' sw ' + r.sw);
     P.t(!!r.swName && r.swName.endsWith(r.want) && /^portfolio-v4-/.test(r.swName), 'the service worker cache name ends with the stamp (' + r.swName + ')', 1);
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stamp-')); ['app.js', 'engine.js', 'info.js', 'style.css', 'sw.js', 'stamp.py', 'build-artifact.py', 'index.html'].forEach((f) => fs.copyFileSync(path.join(V4DIR, f), path.join(tmp, f))); fs.cpSync(path.join(V4DIR, 'fonts'), path.join(tmp, 'fonts'), { recursive: true }); /* design v6: build-artifact.py inlines the bundled fonts, so the temp copy needs them */
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stamp-')); ['app.js', 'engine.js', 'info.js', 'style.css', 'fonts.css', 'themes.css', 'sw.js', 'stamp.py', 'build-artifact.py', 'index.html'] /* EXPECTATION CHANGE (TH1 merge): the temp copy also needs fonts.css and themes.css, which build-artifact.py now inlines */.forEach((f) => fs.copyFileSync(path.join(V4DIR, f), path.join(tmp, f))); fs.cpSync(path.join(V4DIR, 'fonts'), path.join(tmp, 'fonts'), { recursive: true }); /* design v6: build-artifact.py inlines the bundled fonts, so the temp copy needs them */
     const ok0 = SC.check(tmp).ok; fs.appendFileSync(path.join(tmp, 'info.js'), '\n/* an edit */\n'); const bad = SC.check(tmp), py0 = spawnSync('python3', ['stamp.py', '--check'], { cwd: tmp });
     P.t(ok0 && !bad.ok && bad.stale.length >= 3 && py0.status === 1, 'a file edited without restamping fails the check (node and python3 stamp.py --check)', 2.5, bad.stale.join());
     spawnSync('python3', ['stamp.py'], { cwd: tmp }); const fixed = SC.check(tmp), py1 = spawnSync('python3', ['stamp.py', '--check'], { cwd: tmp });
@@ -835,16 +846,16 @@ exports.run = async function run(X) {
     const P = new Parts(); const eng = fs.readFileSync(path.join(V4DIR, 'engine.js'), 'utf8'), stale = eng.replace(/\{engine:'[0-9a-f]{8}'\}/, "{engine:'deadbeef'}");
     const S1 = withV(E.seed()); S1.added = E.ADDITIONS.map((a) => a.key); const ids1 = S1.houses.map((h) => h.id).sort().join();
     const mkp = async (always) => { const { c, pg } = await rawCtx(); const st = { served: 0, loads: 0 }; pg.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === pg.mainFrame()) st.loads++; }); await pg.route('**/engine.js*', (r) => { st.served++; r.fulfill({ status: 200, contentType: 'text/javascript', body: always === 'never' ? eng : always === true || st.served === 1 ? stale : eng }); });
-      await pg.goto(base() + '/manifest.webmanifest'); await pg.evaluate(([k, s]) => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, S1]); st.loads = 0; return { c, pg, st }; };
+      await pg.goto(base() + '/manifest.webmanifest'); await BOOT.wipeIdb(pg); await pg.evaluate(([k, s]) => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, S1]); st.loads = 0; return { c, pg, st }; };
     { const { c, pg, st } = await mkp(false); await pg.goto(base() + '/index.html#'); await pg.waitForFunction(() => window.__app && window.__app.stamps.engine === window.__app.stamps.app, null, { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(900);
-      const d = await pg.evaluate((k) => ({ ev: (JSON.parse(localStorage.getItem('rep-v4-diag')) || { ev: [] }).ev, stamps: window.__app && window.__app.stamps, st: JSON.parse(localStorage.getItem(k)), rows: document.querySelectorAll('[data-testid=ledger-row]').length, note: !!document.querySelector('[data-testid=anomaly-note]') }), KEY);
+      const d = await pg.evaluate((k) => ({ ev: (JSON.parse(localStorage.getItem('rep-v4-diag')) || { ev: [] }).ev, stamps: window.__app && window.__app.stamps, st: JSON.parse(localStorage.getItem(k)), rows: (document.querySelectorAll('[data-testid=cat-header-house][aria-expanded=false],[data-testid=cat-header-owned-house][aria-expanded=false]').forEach((b) => b.click()), document.querySelectorAll('[data-testid=ledger-row]').length) /* DC1: houses start collapsed */, note: !!document.querySelector('[data-testid=anomaly-note]') }), KEY);
       const heals = d.ev.filter((e) => e.k === 'heal');
       P.t(st.loads === 2 && st.served === 2, 'old engine.js: the page loaded exactly twice (one self-heal reload) and engine.js was fetched twice', 3, 'loads ' + st.loads + ' served ' + st.served);
       P.t(d.stamps && d.stamps.engine === d.stamps.app && d.stamps.css === d.stamps.app && !d.note, 'after the reload all four stamps agree and no notice shows', 2, JSON.stringify(d.stamps));
       P.t(heals.length === 1 && /mixed versions/.test(heals[0].m) && /deadbeef/.test(heals[0].m), 'the heal is logged once in the event ring (' + (heals[0] ? heals[0].m.slice(0, 80) : 'none') + ')', 1.5);
       P.t(d.st && d.st.houses.map((h) => h.id).sort().join() === ids1 && d.st.v === DATA_V && d.rows > 0, 'the stored portfolio is exactly the one that was there (no replacement) and the page shows it', 2, d.st && d.st.houses.length); await c.close(); }
     { const { c, pg, st } = await mkp(true); await pg.goto(base() + '/index.html#'); await pg.waitForTimeout(2200);
-      const d = await pg.evaluate((k) => ({ ev: (JSON.parse(localStorage.getItem('rep-v4-diag')) || { ev: [] }).ev, mixed: window.__app && window.__app.mixed, st: JSON.parse(localStorage.getItem(k)), note: !!document.querySelector('[data-testid=anomaly-note]'), rows: document.querySelectorAll('[data-testid=ledger-row]').length, guard: sessionStorage.getItem('rep-v4-heal') }), KEY);
+      const d = await pg.evaluate((k) => ({ ev: (JSON.parse(localStorage.getItem('rep-v4-diag')) || { ev: [] }).ev, mixed: window.__app && window.__app.mixed, st: JSON.parse(localStorage.getItem(k)), note: !!document.querySelector('[data-testid=anomaly-note]'), rows: (document.querySelectorAll('[data-testid=cat-header-house][aria-expanded=false],[data-testid=cat-header-owned-house][aria-expanded=false]').forEach((b) => b.click()), document.querySelectorAll('[data-testid=ledger-row]').length) /* DC1: houses start collapsed */, guard: sessionStorage.getItem('rep-v4-heal') }), KEY);
       P.t(st.loads === 2, 'still mixed after the reload: NO second reload (2 loads in 2 seconds, not a loop)', 3, 'loads ' + st.loads);
       P.t(d.mixed === true && d.note && d.ev.some((e) => /still mixed/.test(e.m)) && !!d.guard, 'the notice "Something looked wrong" shows, the second start is logged and the loop guard is set', 1.5, JSON.stringify({ mixed: d.mixed, note: d.note }));
       P.t(d.st && d.st.houses.map((h) => h.id).sort().join() === ids1 && d.rows > 0, 'the app still works and the stored portfolio is untouched', 1); await c.close(); }
@@ -855,54 +866,53 @@ exports.run = async function run(X) {
     return P; });
 
   /* ---------- J46 safety copies ---------- */
-  await jcheck('J46', 'Safety copies are taken BEFORE a migration, an additions append, an unreadable save, loading a sample, Remove all planned, opening a Saved portfolio, a backup restore, removing an asset, and once a day; each copy equals the state just before; Restore brings back the exact copy (deep-equal), files the current state first and offers Undo', 16, 'inject states / click through each action and read rep-v4-safety', async () => {
+  await jcheck('J46', 'Safety copies are taken ONLY before a major change (a migration, an additions append, loading a sample, Remove all planned, opening a Saved portfolio, a backup restore, removing an asset; an unreadable save falls back to the old ring), never daily; each copy equals the state just before; Restore brings back the exact copy (deep-equal), files the current state first and offers Undo', 16, 'inject states / click through each action and read the IndexedDB safety copies', async () => {
     const P = new Parts(), S0 = withV(E.seedPlan());
-    const act = async (label, w, setup, run, re) => { await setup(); const before = await store(); await run(); await page.waitForTimeout(200); const ring = await keyOf(SAFEKEY), top = ring && ring.items && ring.items[0]; P.t(!!top && re.test(top.reason) && !!before && deepEq(top.state, before), label + ': a copy equal to the state before is on top of the ring (' + (top ? top.reason : 'none') + ')', w, top ? 'equal ' + deepEq(top.state, before) : 'no ring'); return before; };
+    const act = async (label, w, setup, run, re) => { await setup(); const before = await store(); await run(); await page.waitForTimeout(200); const ring = await ringI(), top = ring && ring.items && ring.items[0]; P.t(!!top && re.test(top.reason) && !!before && deepEq(top.state, before), label + ': a copy equal to the state before is on top of the ring (' + (top ? top.reason : 'none') + ')', w, top ? 'equal ' + deepEq(top.state, before) : 'no ring'); return before; };
     /* startup cases */
-    { const S19 = clone(S0); S19.v = 19; await loadX(S19, '#'); const ring = await keyOf(SAFEKEY), t = ring.items[0]; P.t(/migration from v19/.test(t.reason) && deepEq(t.state, S19), 'migration (v19 to current): the stored v19 state is filed untouched', 1.2, t.reason); }
-    { const S13 = withV(E.seed()); S13.v = 13; await loadX(S13, '#'); const ring = await keyOf(SAFEKEY), t = ring.items[0], now = await store(); P.t(/migration from v13/.test(t.reason) && deepEq(t.state, S13) && now.houses.length === E.seedPlan().houses.length, 'migration that switches to the default plan (v13): the old portfolio is filed first', 1.2, t.reason); }
-    { const ad = E.ADDITIONS[0], a = ad.make(), Sx = clone(S0); Sx.houses = Sx.houses.filter((h) => h.id !== a.id); Sx.added = (Sx.added || []).filter((k) => k !== ad.key); await loadX(Sx, '#'); const ring = await keyOf(SAFEKEY), t = ring.items[0], now = await store(); P.t(/additions/.test(t.reason) && deepEq(t.state, Sx) && now.houses.length === Sx.houses.length + 1, 'additions append: the state without the new asset is filed before it is added', 1.2, t.reason + ' ' + now.houses.length + '/' + Sx.houses.length); }
-    { await loadX('{ this is not json', '#'); const ring = await keyOf(SAFEKEY), t = ring.items[0], rows = await page.locator('[data-testid=ledger-row]').count(); P.t(/unreadable/.test(t.reason) && t.raw === '{ this is not json' && rows > 0, 'an unreadable save is filed as text before the default plan replaces it, and the app still opens', 1.2, t.reason); }
-    { await loadX(S0, '#'); const r1 = await keyOf(SAFEKEY); await reloadX('#'); const r2 = await keyOf(SAFEKEY); P.t(r1.items.length === 1 && /daily/.test(r1.items[0].reason) && r2.items.length === 1, 'a normal start files one daily copy, and a second start the same day adds none', 1, r1.items.length + ',' + r2.items.length); }
+    { const S19 = clone(S0); S19.v = 19; await loadX(S19, '#'); await openCats(); const ring = await ringI(), t = ring.items[0]; P.t(/migration from v19/.test(t.reason) && deepEq(t.state, S19), 'migration (v19 to current): the stored v19 state is filed untouched', 1.2, t.reason); }
+    { const S13 = withV(E.seed()); S13.v = 13; await loadX(S13, '#'); await openCats(); const ring = await ringI(), t = ring.items[0], now = await store(); P.t(/migration from v13/.test(t.reason) && deepEq(t.state, S13) && now.houses.length === E.seedPlan().houses.length, 'migration that switches to the default plan (v13): the old portfolio is filed first', 1.2, t.reason); }
+    { const ad = E.ADDITIONS[0], a = ad.make(), Sx = clone(S0); Sx.houses = Sx.houses.filter((h) => h.id !== a.id); Sx.added = (Sx.added || []).filter((k) => k !== ad.key); await loadX(Sx, '#'); await openCats(); const ring = await ringI(), t = ring.items[0], now = await store(); P.t(/additions/.test(t.reason) && deepEq(t.state, Sx) && now.houses.length === Sx.houses.length + 1, 'additions append: the state without the new asset is filed before it is added', 1.2, t.reason + ' ' + now.houses.length + '/' + Sx.houses.length); }
+    { await loadX('{ this is not json', '#'); await openCats(); const ring = await keyOf(SAFEKEY), t = ring.items[0], rows = await page.locator('[data-testid=ledger-row]').count(); P.t(/unreadable/.test(t.reason) && t.raw === '{ this is not json' && rows > 0, 'an unreadable save is filed as text before the default plan replaces it, and the app still opens', 1.2, t.reason); }
+    { await loadX(S0, '#'); await openCats(); const r1 = await ringI(); await reloadX('#'); const r2 = await ringI(); P.t(r1.items.length === 0 && r2.items.length === 0, 'a normal start files NO copy (no daily copy), also not on a second start the same day', 1, r1.items.length + ',' + r2.items.length); }
     /* user actions */
     await act('loading a sample', 1.2, () => loadX(S0, '#assumptions'), async () => { await openSec('samples'); await page.click('[data-testid=load-realistic]'); await page.click('[data-reset-yes]'); }, /sample/);
     await act('Remove all planned', 1.2, () => loadX(S0, '#'), async () => { await page.click('[data-testid=clear-plan-btn]'); await page.click('[data-clear-yes]'); }, /removing all planned/);
     const savedRec = { id: 's1', name: 'Old plan', ts: Date.now(), state: withV(E.seed()) };
     await act('opening a Saved portfolio', 1.2, () => loadX(S0, '#', null, null).then(async () => { await page.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [SKEY, [savedRec]]); await reloadX('#'); }), async () => { await page.click('[data-testid=tab-saved]'); await page.click('[data-testid=saved-open]'); await page.click('[data-testid=load-confirm]'); }, /opening a saved/);
     await act('restoring a backup', 1.2, () => loadX(S0, '#assumptions'), async () => { await openSec('backup'); await page.fill('#bkin', JSON.stringify(withV(E.seed()))); await page.click('[data-restore-text]'); await page.click('[data-import-yes]'); }, /restoring a backup/);
-    await act('removing one asset', 1.2, () => loadX(S0, '#'), async () => { await page.click('[data-row="maple"] [data-testid=row-toggle]'); await page.click('[data-del="maple"]'); await page.click('[data-del-yes="maple"]'); }, /removing an asset/);
+    await act('removing one asset', 1.2, () => loadX(S0, '#'), async () => { await openCats(); await page.click('[data-row="maple"] [data-testid=row-toggle]'); await page.click('[data-del="maple"]'); await page.click('[data-del-yes="maple"]'); }, /removing an asset/);
     /* restore */
-    await loadX(S0, '#'); const pre = await store(); await page.click('[data-testid=clear-plan-btn]'); await page.click('[data-clear-yes]'); await page.waitForTimeout(150);
+    await loadX(S0, '#'); await openCats(); const pre = await store(); await page.click('[data-testid=clear-plan-btn]'); await page.click('[data-clear-yes]'); await page.waitForTimeout(150);
     await page.goto(base() + '/index.html?j=' + seq++ + '#assumptions'); await page.waitForSelector('[data-coll=safety]'); await openSec('safety'); await page.waitForSelector('[data-testid=safety-item]');
     const info = await page.evaluate(() => [...document.querySelectorAll('[data-testid=safety-item]')].map((c) => ({ ts: c.dataset.ts, reason: c.querySelector('[data-testid=safety-reason]').textContent, date: c.querySelector('[data-testid=safety-date]').textContent, assets: c.querySelector('[data-testid=safety-assets]') && c.querySelector('[data-testid=safety-assets]').textContent, nw: c.querySelector('[data-testid=safety-nw]') && c.querySelector('[data-testid=safety-nw]').textContent })));
     const mine = info.find((x) => /removing all planned/i.test(x.reason));
     P.t(!!mine && !!mine.date && /\d+ assets? \(\d+ planned, \d+ bought\)/.test(mine.assets) && /Net worth \$/.test(mine.nw), 'the Safety copies list shows date, reason, asset counts and net worth', 1.5, JSON.stringify(mine || info[0]));
     const cur = await store(); await page.click(`[data-testid=safety-item][data-ts="${mine.ts}"] [data-testid=safety-restore]`); P.t((await page.locator('[data-testid=safety-restore-confirm]').count()) === 1 && deepEq(await store(), cur), 'Restore asks first and changes nothing until confirmed', 1);
     await page.click('[data-testid=safety-restore-confirm]'); await page.waitForTimeout(250);
-    const after = await store(), ring = await keyOf(SAFEKEY);
+    const after = await store(), ring = await ringI();
     P.t(deepEq(after, pre), 'Restore brings back the exact previous state (deep-equal)', 2.5, after ? after.houses.length + '/' + pre.houses.length : 'no state');
     P.t(/before restoring/.test(ring.items[0].reason) && deepEq(ring.items[0].state, cur), 'the state it replaced is filed in the ring first', 1);
     P.t((await page.locator('[data-testid=undo-banner]').count()) === 1, 'an Undo toast is shown', 0.5); await page.click('[data-undo]'); await page.waitForTimeout(150); P.t(deepEq(await store(), cur), 'Undo returns to the state before the restore', 1);
     return P; });
 
   /* ---------- J47 ring cap, size cap, quota, throwing storage ---------- */
-  await jcheck('J47', 'Safety ring limits: at most 5 copies, oldest dropped, size capped, newest first, quota errors and a throwing localStorage never throw and never lose the newest copy; the app still works and Undo still shows', 7, 'node: Engine.Diag with a stub storage; browser: setItem throws for rep-v4-safety', async () => {
+  await jcheck('J47', 'Safety copy limits: at most 3 copies, oldest dropped, newest first, only before a major change (the old-ring fallback: size capped, quota errors never throw); four major changes in the app leave exactly the 3 newest', 7, 'node: Engine.Diag with a stub storage; browser: setItem throws for rep-v4-safety', async () => {
     const P = new Parts(), st = memStore(); let threw = false;
     try { for (let i = 0; i < 8; i++) DG.safeAdd(st, withV(E.seedPlan()), 'copy ' + i, 'b', 1000 + i); } catch (e) { threw = true; }
     const it = DG.safeRead(st), raw = JSON.parse(st.getItem(SAFEKEY));
-    P.t(!threw && it.length === 5 && it[0].reason === 'copy 7' && it[4].reason === 'copy 3' && raw.v === 1 && Array.isArray(raw.items), 'after 8 copies exactly the last 5 remain, newest first, stored as {v:1, items:[...]}', 1.5, it.map((x) => x.reason).join());
+    P.t(!threw && it.length === 3 && it[0].reason === 'copy 7' && it[2].reason === 'copy 5' && raw.v === 1 && Array.isArray(raw.items), 'after 8 copies exactly the last 3 remain, newest first, stored as {v:1, items:[...]}', 1.5, it.map((x) => x.reason).join());
     const big = withV(E.seedPlan()); big.pad = 'x'.repeat(300000), st2 = memStore(); for (let i = 0; i < 5; i++) DG.safeAdd(st2, big, 'big ' + i, 'b', 2000 + i); const s2 = st2.getItem(SAFEKEY);
     P.t(s2.length <= DG.SAFE_BYTES && JSON.parse(s2).items[0].reason === 'big 4', 'a size cap drops the oldest: ' + s2.length + ' chars <= ' + DG.SAFE_BYTES, 1.2);
     const st3 = memStore({ fail: (k, v) => v.length > 10000 }); const r3 = DG.safeAdd(st3, withV(E.seedPlan()), 'a', 'b', 1); const r4 = DG.safeAdd(memStore({ fail: () => true }), withV(E.seedPlan()), 'a', 'b', 1);
     P.t(r3 === false && r4 === false, 'quota errors return false instead of throwing', 1);
     const st5 = memStore(); st5.setItem(SAFEKEY, '{garbage'); P.t(DG.safeRead(st5).length === 0 && !!DG.safeAdd(st5, withV(E.seedPlan()), 'ok', 'b', 1) && DG.safeRead(st5).length === 1, 'a damaged ring is ignored and replaced', 0.8);
-    const { c, pg } = await rawCtx(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
-    await pg.addInitScript(() => { const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'rep-v4-safety') throw new DOMException('quota', 'QuotaExceededError'); return s.call(this, k, v); }; });
-    await pg.goto(base() + '/manifest.webmanifest'); await pg.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, withV(E.seedPlan())]); await pg.goto(base() + '/index.html#'); await pg.waitForSelector('[data-testid=clear-plan-btn]');
-    await pg.click('[data-testid=clear-plan-btn]'); await pg.click('[data-clear-yes]'); await pg.waitForTimeout(250);
-    const d = await pg.evaluate((k) => ({ undo: !!document.querySelector('[data-testid=undo-banner]'), st: JSON.parse(localStorage.getItem(k)), ev: JSON.parse(localStorage.getItem('rep-v4-diag')).ev }), KEY);
-    P.t(!errs.length && d.undo && d.st.houses.every((h) => h.status === 'owned') && d.ev.some((e) => e.k === 'safety' && /could not be stored/.test(e.m)), 'with a throwing rep-v4-safety the action still works, Undo shows, no page error, and the failure is logged', 2.5, errs.join() + ' ' + JSON.stringify(d.ev.slice(-2)));
-    await c.close(); return P; });
+    await loadX(withV(E.seedPlan()), '#assumptions'); const kinds = [], counts = [];
+    for (let i = 0; i < 4; i++) { await page.evaluate(() => { location.hash = '#assumptions'; }); await page.waitForTimeout(150); await openSec('backup'); await page.fill('#bkin', JSON.stringify(withV(i % 2 ? E.seed() : E.seedPlan()))); await page.click('[data-restore-text]'); await page.click('[data-import-yes]'); await page.waitForTimeout(250); const r = await ringI(); counts.push(r.items.length); r.items.forEach((x) => kinds.push(x.reason)); }
+    const fin = await ringI();
+    P.t(counts.join() === '1,2,3,3' && fin.items.length === 3 && fin.items.every((x) => /restoring a backup/.test(x.reason)), 'four backup imports leave 1,2,3,3 copies and exactly the 3 newest, all filed before a backup restore', 2.5, counts.join() + ' ' + fin.items.map((x) => x.reason).join('|'));
+    P.t(new Set(fin.items.map((x) => x.ts)).size === 3 && fin.items[0].ts >= fin.items[1].ts && fin.items[1].ts >= fin.items[2].ts, 'the copies are newest first', 0.5);
+    return P; });
 
   /* ---------- J48 portfolio replaced ---------- */
   await jcheck('J48', 'Portfolio replaced: a start whose state is the default plan with other asset ids than the last-known fingerprint, with no logged migration / sample / restore explaining it, shows "may have been replaced" with Restore my previous portfolio; nothing is restored by itself; restore returns the earlier portfolio; explained or normal starts show nothing', 12, 'fake rep-v4-diag fingerprint + safety copy, then load the default plan', async () => {
@@ -947,7 +957,7 @@ exports.run = async function run(X) {
     P.t(!!cp.clip && /^<!-- rep-bug-report v1/.test(cp.clip) && /\[FAIL\] kpi-finite/.test(cp.clip) && /anomalies: kpi-nonfinite/.test(cp.clip) && /Copied/.test(cp.chip), 'one tap copies the report (numbers off) with the failed check in it and says Copied', 1.5, String(cp.chip));
     await page.click('[data-testid=anomaly-dismiss]'); await page.waitForTimeout(100); await page.evaluate(() => window.__app.check()); await page.waitForTimeout(100); P.t((await page.locator('[data-testid=anomaly-note]').count()) === 0, 'Dismiss hides it and the same problem does not bring it back', 0.7);
     /* read-back */
-    await loadX(S0, '#assumptions'); await page.waitForTimeout(300); await page.evaluate(() => { const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { const v = g.call(this, k); return k === 'rep-v4' && v ? v.slice(0, v.length - 3) : v; }; }); await page.click('[data-openon=real]'); await page.waitForTimeout(100); const rb = await page.evaluate(() => window.__app.check()); P.t(rb.indexOf('storage-readback') >= 0, 'page: a save that does not read back equal is flagged storage-readback', 1.2, JSON.stringify(rb));
+    await loadX(S0, '#assumptions'); await page.waitForTimeout(300); await page.evaluate(() => { const p = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v) { if (v && v.id === 'current') throw new DOMException('write failed', 'DataError'); return p.apply(this, arguments); }; }); await page.click('[data-openon=real]'); await page.waitForTimeout(100); const rb = await page.evaluate(() => window.__app.check()); P.t(rb.indexOf('storage-readback') >= 0, 'page: a save that does not reach the store (IndexedDB write fails; was: does not read back equal from localStorage) is flagged storage-readback', 1.2, JSON.stringify(rb));
     /* error ring */
     const { c, pg } = await rawCtx(); await pg.goto(base() + '/index.html#'); await pg.waitForSelector('#app > *'); await pg.waitForTimeout(300);
     await pg.evaluate(() => { setTimeout(() => { throw new Error('boom-sentinel'); }, 0); Promise.reject(new Error('rej-sentinel')); }); await pg.waitForTimeout(300);
@@ -955,7 +965,7 @@ exports.run = async function run(X) {
     P.t(ev1.some((e) => e.k === 'error' && /boom-sentinel/.test(e.m) && typeof e.t === 'number') && ev1.some((e) => e.k === 'unhandledrejection' && /rej-sentinel/.test(e.m) && e.s && e.s.split('\n').length <= 5), 'a thrown error and an unhandled rejection are captured with time, message and a trimmed stack', 1.5, JSON.stringify(ev1.slice(-2)).slice(0, 200));
     await pg.evaluate(() => { for (let i = 0; i < 90; i++) window.dispatchEvent(new ErrorEvent('error', { message: 'flood ' + i + ' ' + 'x'.repeat(300) })); }); await pg.waitForTimeout(200);
     const raw = await pg.evaluate(() => localStorage.getItem('rep-v4-diag')), dj = JSON.parse(raw); P.t(dj.ev.length <= 60 && raw.length <= 30000 && dj.ev.every((e) => e.m.length <= 200), 'the event ring keeps at most 60 events and stays under 30,000 characters (' + dj.ev.length + ' events, ' + raw.length + ' chars)', 1.2);
-    await pg.evaluate(() => { const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'rep-v4') throw new DOMException('quota', 'QuotaExceededError'); return s.call(this, k, v); }; }); await pg.click('[data-testid=settings-link]'); await pg.click('[data-openon=real]'); await pg.waitForTimeout(200);
+    await pg.evaluate(() => { const p = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v) { if (v && v.id === 'current') throw new DOMException('quota', 'QuotaExceededError'); return p.apply(this, arguments); }; }); await pg.click('[data-testid=settings-link]'); await pg.click('[data-openon=real]'); await pg.waitForTimeout(200);
     const ev3 = await pg.evaluate(() => JSON.parse(localStorage.getItem('rep-v4-diag')).ev); P.t(ev3.some((e) => e.k === 'storage' && /save failed/.test(e.m)), 'a storage failure is captured in the event ring', 0.8); await c.close();
     return P; });
 
@@ -963,7 +973,7 @@ exports.run = async function run(X) {
   await jcheck('J50', 'Bug report: 8 sections, parseable, <= 8,000 characters; with "Include my numbers" off no street names, addresses or dollar amounts (sentinel address and price), with it on prices and rents but still no address; Copy uses the clipboard with the select-by-hand fallback; the GitHub link is valid, <= 7,500 characters and says the full report was copied; the app makes no network request', 16, 'sentinel address 7731 Zebra Quartz Ln / $7,777,777; stub window.open and the clipboard; log page requests', async () => {
     const P = new Parts(), ADDR = '7731 Zebra Quartz Ln', S1 = withV(E.seedPlan()); const h0 = S1.houses.find((h) => h.id === 'maple'); h0.addr = ADDR; h0.price = 7777777; h0.rent = 54321;
     const { c, pg } = await rawCtx(); const reqs = []; pg.on('request', (r) => reqs.push(r.url())); await pg.addInitScript(() => { window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; });
-    await pg.goto(base() + '/manifest.webmanifest'); await pg.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, S1]); await pg.goto(base() + '/index.html#assumptions'); await pg.waitForSelector('[data-coll=report]');
+    await pg.goto(base() + '/manifest.webmanifest'); await BOOT.wipeIdb(pg); await pg.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, S1]); await pg.goto(base() + '/index.html#assumptions'); await pg.waitForSelector('[data-coll=report]');
     const stub = () => pg.evaluate(() => { window.__clip = null; Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: (t) => { window.__clip = t; return Promise.resolve(); } }); }); await stub();
     await pg.click('[data-coll=report]'); await pg.fill('#bugdesc', 'The total looks off near ' + ADDR + ' (down payment $5,000)'); const n0 = reqs.length;
     await pg.click('[data-testid=bug-copy]'); await pg.waitForTimeout(250);
@@ -1028,10 +1038,10 @@ exports.run = async function run(X) {
     await page.waitForTimeout(1200); const idle = await page.evaluate((s) => { const el = document.querySelector(s); return { mark: el && el.__mark, foc: document.activeElement === el, rn: window.__app.renders - window.__r0 }; }, sel);
     let st = await store(); P.t(st.houses[0].addr === name30 && idle.mark === 'kept' && idle.foc && idle.rn === 0, 'after a short pause the name is saved without redrawing or taking the focus away', 2, JSON.stringify(idle) + ' ' + st.houses[0].addr);
     await blur(); await page.waitForTimeout(150);
-    const title = await page.inputValue(sel); await page.click('[aria-label=Back]'); await page.waitForTimeout(150); const txt = await page.evaluate(() => document.getElementById('app').innerText);
+    const title = await page.inputValue(sel); await page.click('[aria-label=Back]'); await page.waitForTimeout(100); await openCats(); await page.waitForTimeout(150); const txt = await page.evaluate(() => document.getElementById('app').innerText);
     P.t(title === name30 && txt.indexOf(name30) >= 0, 'after leaving the box the name is on the asset page title and on the portfolio rows', 1.5);
     /* tapping Back in the middle of typing keeps the typed text */
-    await loadX(S0, '#house-' + hid); await box.click(); await page.keyboard.press('Control+A'); await page.keyboard.type('Quick Typed Name', { delay: 10 }); await page.click('[aria-label=Back]'); await page.waitForTimeout(250);
+    await loadX(S0, '#house-' + hid); await box.click(); await page.keyboard.press('Control+A'); await page.keyboard.type('Quick Typed Name', { delay: 10 }); await page.click('[aria-label=Back]'); await page.waitForTimeout(100); await openCats(); await page.waitForTimeout(250);
     st = await store(); const txt2 = await page.evaluate(() => document.getElementById('app').innerText); P.t(st.houses[0].addr === 'Quick Typed Name' && txt2.indexOf('Quick Typed Name') >= 0 && !/#house-/.test(await page.evaluate(() => location.hash)), 'tapping Back mid-typing keeps the last typed text (saved and on the row) and still goes back', 2, st.houses[0].addr);
     /* Escape reverts */
     await loadX(S0, '#house-' + hid); const orig = S0.houses[0].addr; await box.click(); await page.keyboard.press('Control+A'); await page.keyboard.type('Zzz Not Wanted', { delay: 5 }); await page.waitForTimeout(1100); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
@@ -1079,13 +1089,13 @@ exports.run = async function run(X) {
     P.t((await page.locator('[data-testid=jobmoney-warn]').count()) === 1, 'amounts above the job pay left after living costs show the warning on the asset page', 1);
     await goHashU('#finances'); P.t((await page.locator('[data-testid=jobmoney-shortfall]').count()) === 1, 'Finances shows the same warning', 1);
     await goHashU('#house-cedar'); await openJ(); await page.click('[data-testid=jobmoney-reset]'); await page.waitForTimeout(60); const st2 = await store(); P.t(st2.houses.find((h) => h.id === 'cedar').jobPay === null, 'Use the plan\'s split clears the amount', 0.5);
-    await load(withV(E.seedPlan()), '#add'); await page.click('[data-testid=add-more-toggle]'); await typeIn('[data-testid=add-job-money]', '250'); await blur(); await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]');
+    await load(withV(E.seedPlan()), '#add'); await page.click('[data-testid=add-more-toggle]'); await typeIn('[data-testid=add-job-money]', '250'); await blur(); await ADDFILL.click(page); await page.waitForSelector('[data-testid=asset-buy-no]');
     const st3 = await store(); P.t(st3.houses[st3.houses.length - 1].jobPay === 250, 'an amount typed under More details is stored on the new home', 0.5); return P; });
   await jcheck('J55', 'Nothing planned but one bought asset (98% debt): the Planned page is the neutral card with a Real link (no KPIs, "Can I afford this?", Checks, target line, "Not yet"); Real still shows the asset; Finances says "Nothing planned"; no assets = old note; default plan unchanged; Remove on bought + planned says "1 bought asset stays", ends neutral, Undo restores; fits 320/430 light and dark', 8, 'Planned page, Real, Finances', async () => {
     const P = new Parts(), base0 = withV(E.seedPlan());
     const own = (S) => { const h = S.houses[0]; Object.assign(h, { status: 'owned', price: 175000, dp: 2, rent: 1500, paid: 12 }); return h; };
     const SB = clone(base0); const h0 = own(SB); SB.houses = [h0]; SB.p = Object.assign({}, SB.p, { cash: 20000 });
-    await loadX(SB, '#'); await page.waitForSelector('[data-testid=summary],[data-testid=empty-note]');
+    await loadX(SB, '#'); await openCats(); await page.waitForSelector('[data-testid=summary],[data-testid=empty-note]');
     const cnt = async (q) => page.locator(q).count();
     const tx = async () => page.evaluate(() => document.getElementById('app').innerText);
     let t = await tx();
@@ -1093,18 +1103,18 @@ exports.run = async function run(X) {
     const note = (await cnt('[data-testid=empty-bought-note]')) ? await page.locator('[data-testid=empty-bought-note]').innerText() : '';
     P.t(/Nothing planned yet/.test((await cnt('[data-testid=empty-note]')) ? await page.locator('[data-testid=empty-note]').innerText() : '') && /1 bought asset is counted on Real/.test(note) && (await cnt('[data-testid=empty-real-link]')) === 1, 'the neutral card says nothing is planned and "1 bought asset is counted on Real" with a link', 1.5, note);
     const hb = await page.evaluate(() => { const e = document.querySelector('[data-testid=empty-real-link]'); return e ? e.getBoundingClientRect().height : 0; });
-    if (!(await cnt('[data-testid=empty-real-link]'))) return P; await page.click('[data-testid=empty-real-link]'); await page.waitForTimeout(80);
+    if (!(await cnt('[data-testid=empty-real-link]'))) return P; await page.click('[data-testid=empty-real-link]'); await page.waitForTimeout(100); await openCats(); await page.waitForTimeout(80);
     const rt = await tx(); P.t((await cnt('[data-testid=ledger-row]')) === 1 && /Bought/.test(rt) && !/Bought\s*0 assets/.test(rt), 'the link opens Real, which still lists the bought asset', 1, rt.slice(0, 120).replace(/\n/g, ' | '));
     for (const w of [320, 430]) for (const cs of ['light', 'dark']) { await page.setViewportSize({ width: w, height: 844 }); await page.emulateMedia({ colorScheme: cs }); await page.click('[data-testid=tab-planned]'); await page.waitForTimeout(40); const ov = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth); if (ov) P.t(false, 'overflow at ' + w + ' ' + cs, 1, ''); }
     await page.setViewportSize({ width: 390, height: 844 }); await page.emulateMedia({ colorScheme: 'light' });
     P.t(hb >= 44, 'the Open Real link is a 44px target', 0.5, String(hb));
     await page.goto(base() + '/index.html#finances'); await page.waitForSelector('[data-testid=verdict-chip]'); const vc = await page.locator('[data-testid=verdict-chip]').innerText(), vh = await page.locator('[data-testid=verdict-headline]').innerText();
     P.t(/Nothing planned/.test(vc) && !/Not yet|Tight/.test(vc + ' ' + vh) && (await cnt('.rsn.bad')) === 0, 'Finances shows "Nothing planned", not "Not yet"', 1, vc + ' / ' + vh);
-    const SA = clone(base0); SA.houses = []; await loadX(SA, '#'); await page.waitForSelector('[data-testid=empty-note]'); t = await tx();
+    const SA = clone(base0); SA.houses = []; await loadX(SA, '#'); await openCats(); await page.waitForSelector('[data-testid=empty-note]'); t = await tx();
     P.t(/Nothing added yet/.test(t) && (await cnt('[data-testid=empty-bought-note]')) === 0 && (await cnt('[data-testid=checks]')) === 0 && (await cnt('[data-testid=afford-chip]')) === 0, 'state A (no assets at all) is unchanged: old note, no bought-asset note, no verdict, no Checks', 1, t.slice(0, 80));
-    await loadX(base0, '#'); await page.waitForSelector('[data-testid=summary]'); const chip = await page.locator('[data-testid=afford-chip]').innerText().catch(() => ''); const ck = await page.locator('[data-testid=checks]').evaluate((e) => e.textContent); /* the list is folded: textContent, not innerText */
-    P.t(/Yes/.test(chip) && /All 10 checks are in the safe range/.test(ck) && (await cnt('[data-testid=cf-progress]')) === 1, 'state C (default 36 planned) unchanged: Yes, All 10 checks in the safe range, target line shown (the rows themselves are checked in L12.11)', 1.5, chip + ' | ' + ck.slice(0, 60));
-    const SM = clone(base0); own(SM); SM.houses = SM.houses.slice(0, 4); SM.p = Object.assign({}, SM.p, { cash: 20000 }); await loadX(SM, '#'); await page.waitForSelector('[data-testid=clear-plan-btn]'); await page.click('[data-testid=clear-plan-btn]');
+    await loadX(base0, '#'); await openCats(); await page.waitForSelector('[data-testid=summary]'); const chip = await page.locator('[data-testid=afford-chip]').innerText().catch(() => ''); const ck = await page.locator('[data-testid=checks]').evaluate((e) => e.textContent); /* the list is folded: textContent, not innerText */
+    P.t(/Yes/.test(chip) && /All 4 checks are in the safe range/.test(ck) && (await cnt('[data-testid=cf-progress]')) === 1, 'state C (default 36 planned) unchanged: Yes, All 4 checks in the safe range, target line shown (the rows themselves are checked in L12.11)', 1.5, chip + ' | ' + ck.slice(0, 60));
+    const SM = clone(base0); own(SM); SM.houses = SM.houses.slice(0, 4); SM.p = Object.assign({}, SM.p, { cash: 20000 }); await loadX(SM, '#'); await openCats(); await page.waitForSelector('[data-testid=clear-plan-btn]'); await page.click('[data-testid=clear-plan-btn]');
     const ct = await page.locator('[data-testid=clear-plan-confirm]').evaluate((e) => e.closest('.confirm').innerText);
     P.t(/1 bought asset stays/.test(ct), 'the Remove confirm says "1 bought asset stays"', 1, ct.slice(0, 100));
     await page.click('[data-testid=clear-plan-confirm]'); await page.waitForTimeout(100); t = await tx();
@@ -1184,7 +1194,7 @@ exports.run = async function run(X) {
     const P = new Parts(), hid = S56.houses[0].id, bad = [];
     const snap = () => page.evaluate(() => { const o = {}; document.querySelectorAll('#app [data-k]').forEach((el) => { o[el.dataset.k] = el.tagName === 'INPUT' ? el.value : el.textContent.replace(/\s+/g, ' ').trim(); }); return o; });
     const diff = (a, b, skip) => Object.keys(Object.assign({}, a, b)).filter((k) => k !== skip && a[k] !== b[k]).map((k) => k + ': live "' + a[k] + '" vs fresh "' + b[k] + '"');
-    const cases = [['price', '310000'], ['rent', '2450'], ['dp', '30'], ['down', '90000'], ['arv', '400000'], ['mgmtPct', '9'], ['rate', '6.75']];
+    const cases = [['price', '310000'], ['rent', '2450'], ['dp', '30'], ['down', '20000'] /* EXPECTATION CHANGE (bug-inputs-sold A1): was '90000', more than this home's price, which a down payment can no longer exceed */, ['arv', '400000'], ['mgmtPct', '9'], ['rate', '6.75']];
     for (const [k, v] of cases) {
       await loadX(S56, '#house-' + hid); await openAllColl(); const q = `#app input[data-p="h.${hid}.${k}"]`;
       if (!(await page.locator(q).count())) { bad.push(k + ' box missing'); continue; }
@@ -1221,6 +1231,184 @@ exports.run = async function run(X) {
       const a2 = await pg.evaluate(() => window.__alive === 1).catch(() => false); P.t(a2 === false, 'after leaving the box the pending update is applied (page reloads)', 2, String(a2));
     } finally { await c2.close(); }
     return P; });
+
+  await require('./uifeel-checks.js').run({ jcheck, Parts, mkCtx, mkPage, base, E, DATA_V, KEY, BOOT, withV, clone }); /* group D: how the app feels (tooltips, Saved banner, tabs, scroll, example plan, Merge / Sell, import, multi-unit labels) */
+  /* ---------- BUG REPORT (Austin, 12-02): number boxes, down payment, sold-home dollars, cash flow colours ---------- */
+  const val = (sel) => page.locator(sel).first().inputValue();
+  const stH = async (id) => (await store()).houses.find((x) => x.id === id);
+  const realKey = async (k, s) => { await page.locator(`#app input[data-p="${k}"]`).first().click(); await page.keyboard.press('Control+A'); await page.keyboard.insertText(s); await page.keyboard.press('Tab'); await page.waitForTimeout(450); };
+  await jcheck('J61', 'A number box behaves like a real keyboard user expects: tapping a box selects its whole value, typing REPLACES it (never appends: 3,325 then 20000 is 20000), commas never move the cursor or duplicate digits (also with a 900 ms pause mid-typing), Tab and Enter both commit', 14, 'tap every distinct number box on an asset page WITHOUT select-all and type 7 then 4; then price 3,325 + type 20000 (with and without a pause), Tab; then Enter', async () => {
+    const P = new Parts(); await load(withV(E.seedPlan()), '#house-maple'); await openAllColl();
+    const ps = await page.$$eval('#app input[data-num]', (els) => els.filter((e) => !e.readOnly && e.dataset.p).map((e) => e.dataset.p));
+    const seen = {}, todo = ps.filter((p) => { const k = p.replace(/^h\.[^.]+\./, ''); if (seen[k]) return false; seen[k] = 1; return true; });
+    let nSel = 0, nRep = 0, n = 0; const bad = [];
+    for (const p of todo) {
+      const loc = page.locator(`#app input[data-p="${p}"]`).first(); if (!(await loc.count())) continue;
+      await loc.scrollIntoViewIfNeeded(); await loc.click(); n++;
+      const s = await page.evaluate(() => { const e = document.activeElement; return { a: e.selectionStart, b: e.selectionEnd, l: e.value.length }; });
+      if (s.a === 0 && s.b === s.l) nSel++; else bad.push(p + ' sel ' + s.a + '-' + s.b + '/' + s.l);
+      await page.keyboard.type('7', { delay: 40 }); await page.keyboard.type('4', { delay: 40 });
+      const v = await page.evaluate(() => document.activeElement.value); if (v === '74') nRep++; else bad.push(p + ' typed 7,4 -> ' + v);
+      await blur();
+    }
+    P.t(n >= 20 && nSel === n, 'tapping a box selects its whole value in every box (' + nSel + ' of ' + n + ')', 5, bad.slice(0, 5).join(' | '));
+    P.t(n >= 20 && nRep === n, 'typing 7 then 4 in a freshly tapped box gives 74, not old value + 74 (' + nRep + ' of ' + n + ')', 5, bad.slice(0, 5).join(' | '));
+    await load(withV(E.seedPlan()), '#house-maple'); await openAllColl();
+    const q = '#app input[data-p="h.maple.capex"]';
+    await realKey('h.maple.capex', '3325'); P.t((await val(q)) === '3,325', 'a committed box shows its comma form (3,325)', 1, await val(q));
+    await page.locator(q).click(); await page.keyboard.type('20000', { delay: 60 }); const a = await val(q);
+    await page.keyboard.press('Tab'); await page.waitForTimeout(160); const a2 = await val(q), h1 = await stH('maple');
+    P.t(a === '20000' && a2 === '20,000' && h1.capex === 20000, 'typing 20000 over 3,325 gives 20000 while typing, 20,000 after Tab, stored 20000 (never 320,000,32): ' + a + ' / ' + a2 + ' / ' + h1.capex, 2, '');
+    await page.locator(q).click(); await page.keyboard.type('40', { delay: 60 }); await page.waitForTimeout(900); await page.keyboard.type('000', { delay: 60 });
+    const b = await val(q); await page.keyboard.press('Enter'); await page.waitForTimeout(160);
+    const b2 = await val(q), foc = await page.evaluate(() => !!(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.p)), h2 = await stH('maple');
+    P.t(b === '40000' && b2 === '40,000' && h2.capex === 40000 && !foc, 'typing 40, a 900 ms pause, then 000 gives 40000 (not 400,000 or a mix); Enter commits 40,000 and leaves the box: ' + b + ' / ' + b2 + ' / ' + h2.capex + ' focus ' + foc, 1, '');
+    return P; });
+
+  await jcheck('J62', 'Down payment: it can never be more than the price (live message, and the old value is kept), the down payment % shows at most 2 decimals, and a change that would silently turn the named loan into Custom says so first (while typing, never lands by itself) and again after it lands', 9, 'price 190,000, down $20,000 -> % rounded; down $400,000 on a 330,000 price kept; a new down payment on a named loan shows "Custom" before it lands', async () => {
+    const P = new Parts(); const S = withV(E.seedPlan()); await load(S, '#house-maple'); await openAllColl();
+    const hint = async () => (await page.locator('[data-testid=calc-hint]').first().textContent().catch(() => '')) || '';
+    await realKey('h.maple.price', '190000'); for (let i = 0; i < 40 && (await stH('maple')).price !== 190000; i++) await page.waitForTimeout(100); await realKey('h.maple.down', '20000'); for (let i = 0; i < 40 && Math.abs((await stH('maple')).down - 20000) > 1; i++) await page.waitForTimeout(100);
+    const dpv = await val('#app input[data-p="h.maple.dp"]'), dv = await val('#app input[data-p="h.maple.down"]');
+    P.t(/^\d+(\.\d{1,2})?$/.test(dpv) && dpv === '10.53' && dv === '20,000', 'down $20,000 on a 190,000 price shows 10.53 % (not 10.526315789473683): ' + dpv, 3, dpv);
+    await realKey('h.maple.dp', '10.526315789473683'); const dpv2 = await val('#app input[data-p="h.maple.dp"]');
+    P.t(/^\d+(\.\d{1,2})?$/.test(dpv2), 'a long % typed into the % box is shown with at most 2 decimals: ' + dpv2, 1, dpv2);
+    await realKey('h.maple.price', '330000'); for (let i = 0; i < 40 && (await stH('maple')).price !== 330000; i++) await page.waitForTimeout(100); /* wait for the price to land (loaded machine) before reading the baseline */ const before = await stH('maple');
+    await page.locator('#app input[data-p="h.maple.down"]').click(); await page.keyboard.type('400000', { delay: 20 }); const live = await hint();
+    await page.keyboard.press('Tab'); await page.waitForTimeout(250); const after = await stH('maple'), dv2 = await val('#app input[data-p="h.maple.down"]');
+    P.t(/more than the price/i.test(live), 'typing a down payment above the price shows "can\'t be more than the price" live: ' + live, 2, live);
+    P.t(Math.abs(after.dp - before.dp) < 0.001 && /^\d{1,3}(,\d{3})*$/.test(dv2) && num(dv2) <= 330000, 'the too-big down payment is not kept: dp stays ' + before.dp + ' (to the displayed dollar)' + ', box shows ' + dv2, 1, JSON.stringify([before.dp, after.dp, dv2]));
+    await load(withV(E.seedPlan()), '#house-maple'); await openAllColl(); const h0 = await stH('maple');
+    await page.locator('#app input[data-p="h.maple.dp"]').click(); await page.keyboard.type(String(h0.dp === 3 ? 7 : 3), { delay: 20 });
+    const live2 = await hint(); await page.waitForTimeout(1100); const mid = await stH('maple');
+    P.t(/custom/i.test(live2) && mid.loanId === h0.loanId, 'typing a new down payment on a named loan (' + h0.loanId + ') says "Custom" first and does not switch the loan by itself (still ' + mid.loanId + '): ' + live2, 1, live2);
+    await page.keyboard.press('Tab'); await page.waitForTimeout(250); const aft = await stH('maple'), live3 = await hint();
+    P.t(aft.loanId === 'custom' && /custom/i.test(live3), 'after Tab the loan is Custom and the box says so: ' + aft.loanId + ' / ' + live3, 1, live3);
+    await load(withV(E.seedPlan()), '#house-maple'); await openAllColl(); const h3 = await stH('maple');
+    await realKey('h.maple.dp', String(h3.dp)); const h4 = await stH('maple');
+    P.t(h4.loanId === h3.loanId, 'typing the SAME down payment again does not change the loan type (' + h3.loanId + ' -> ' + h4.loanId + ')', 1, h4.loanId);
+    return P; });
+
+  await jcheck('J63', 'Sold homes: the sale card says which dollars it shows (today\'s dollars by default, future dollars when you pick Future money), the Sold for figure is the engine\'s price in that unit, and the improvement-budget appraisal explains its 1.4 rule', 8, 'seed plan with birch sold at month 60; read Sold for under Today and Future money; read the arv-rule note with a 400,000 budget on 330,000', async () => {
+    const P = new Parts(); const S = withV(E.seedPlan()); S.houses.forEach((h) => { if (h.id === 'birch') { h.exit = 'sell'; h.exitMonth = 60; } });
+    const Sn = E.normalize(clone(S)), plT = E.planIn(Sn, 'today'), plF = E.planIn(Sn, 'future', Math.round(Sn.g.planYears || 20) * 12), raw = E.plan(Sn).exits.birch;
+    const read = async () => page.evaluate(() => { const c = document.querySelector('[data-testid=sale-profit]'); const f = c && c.querySelector('.f b'); const n = document.querySelector('[data-testid=sale-unit]'); return { price: f ? +f.textContent.replace(/[^\d.-]/g, '') : NaN, note: n ? n.textContent : '' }; });
+    await load(S, '#house-birch'); await openAllColl(); const a = await read();
+    P.t(Math.abs(a.price - Math.round(plT.exits.birch.price)) <= 1 && /today'?s dollars/i.test(a.note) && !/future dollars/i.test(a.note.replace(/future dollars you/i, '')), 'Today view: Sold for ' + a.price + ' = the engine\'s today-dollars price ' + Math.round(plT.exits.birch.price) + ', labelled today\'s dollars: ' + a.note.slice(0, 80), 3, JSON.stringify(a));
+    await load(S, '#house-birch', { moneyView: 'future' }); await openAllColl(); const f = await read();
+    P.t(Math.abs(f.price - Math.round(plF.exits.birch.price)) <= 1 && /future dollars/i.test(f.note), 'Future view: Sold for ' + f.price + ' = the engine\'s future-dollars price ' + Math.round(plF.exits.birch.price) + ', labelled future dollars: ' + f.note.slice(0, 80), 3, JSON.stringify(f));
+    P.t(Math.abs(raw.price - plT.exits.birch.price * Math.pow(1 + (Sn.p.inflation || 0) / 100, E.plan(Sn).sellAt.birch / 12)) <= 2, 'the today-dollars figure is the nominal sale price deflated by the cost increase over the months to the sale (the explanation the page gives)', 1, raw.price + ' vs ' + plT.exits.birch.price);
+    const S2 = withV(E.seedPlan()); S2.houses.forEach((h) => { if (h.id === 'maple') { h.price = 330000; h.capex = 400000; h.arvAuto = true; h.arv = E.autoArv(Object.assign({}, h, { price: 330000, capex: 400000 })); } });
+    await load(S2, '#house-maple'); await openAllColl(); const rule = (await page.locator('[data-testid=arv-rule]').first().textContent().catch(() => '')) || '';
+    P.t(/1\.4/.test(rule) && /\$890,000/.test(rule) && /\$560,000/.test(rule), 'the appraisal rule line explains price + 1.4 x budget with this home\'s numbers: ' + rule.slice(0, 120), 1, rule);
+    return P; });
+
+  await jcheck('J64', 'Cash flow colours: every cash flow figure on every screen is red (bad) when negative and never red when positive; a negative one is never green; the final "Cash flow after all expenses" line is green only when it is positive', 10, 'a portfolio with a negative-rent asset and the seed portfolio on Planned, Finances, Timeline and two asset pages; read the colour of every cash flow amount', async () => {
+    const P = new Parts();
+    const scan = () => page.evaluate(() => {
+      const col = (v) => { const t = document.createElement('i'); t.style.color = getComputedStyle(document.documentElement).getPropertyValue(v); document.body.appendChild(t); const c = getComputedStyle(t).color; t.remove(); return c; };
+      const ok = col('--ok'), bad = col('--bad'), out = { n: 0, neg: 0, pos: 0, wrong: [] };
+      document.querySelectorAll('#app *').forEach((el) => {
+        if (el.children.length || el.matches('small,.sub,.alt,.dh,.chint,.tip') || el.closest('.sub,.alt,small,.dh')) return;
+        const t = el.textContent.trim(); if (!/^[▼▲]?\s?[−+-]?\s?\$\s?[\d.,]+\s?[KM]?(\/mo)?$/.test(t)) return;
+        const box = el.closest('.f,tr,.kpi,.bkr,.tlrow,.imp,.by,.cfl,.cstrip,.sstat > span');
+        const ctx = box ? box.innerText : '';
+        const isCf = /cash ?flow/i.test(ctx) || el.matches('.cfl b,.ycf') || el.closest('[data-testid=cat-strip-house],[data-testid=cat-strip-commercial],[data-testid=cat-strip-business]');
+        if (!isCf || /cash flow (before|target)|cash flow reinvested|\bat year\b/i.test(ctx) && !el.matches('.cfl b')) { if (!el.matches('.cfl b,.ycf')) return; }
+        const neg = /[−-]/.test(t) || /^▼/.test(t), c = getComputedStyle(el).color; out.n++; neg ? out.neg++ : out.pos++;
+        if (neg && c !== bad) out.wrong.push('negative not red: ' + t + ' in "' + ctx.replace(/\s+/g, ' ').slice(0, 50) + '"');
+        if (!neg && c === bad && !/^\$0(\/mo)?$/.test(t)) out.wrong.push('positive red: ' + t);
+      });
+      out.fin = [...document.querySelectorAll('.bkr.fin b')].map((fin) => { const ng = /[−-]/.test(fin.textContent), c = getComputedStyle(fin).color; return (ng ? 'neg:' : 'pos:') + (c === ok ? 'ok' : c === bad ? 'bad' : 'other'); });
+      return out;
+    });
+    const neg = withV(E.seedPlan()); neg.houses.forEach((h) => { if ((h.type || 'house') === 'house') h.rent = 150; });
+    const routes = [['', null], ['#finances', null], ['#timeline', null], ['#house-maple', null], ['#house-birch', null]];
+    let nAll = 0, nNeg = 0; const wrong = [], fins = [];
+    for (const [nm, S] of [['neg', neg], ['seed', withV(E.seedPlan())]]) for (const [h] of routes) {
+      await load(clone(S), h); await openAllColl(); const r = await scan(); nAll += r.n; nNeg += r.neg; r.wrong.forEach((w) => wrong.push(nm + ' ' + (h || 'planned') + ': ' + w)); (r.fin || []).forEach((f) => fins.push(nm + ' ' + f));
+    }
+    P.t(nAll >= 40 && nNeg >= 8, 'the scan met ' + nAll + ' cash flow figures (' + nNeg + ' negative)', 2, '');
+    P.t(!wrong.length, 'no negative cash flow that is not red and no positive one that is red: ' + wrong.length + ' wrong' + (wrong.length ? ' e.g. ' + wrong.slice(0, 4).join(' | ') : ''), 5, wrong.slice(0, 6).join(' | '));
+    P.t(fins.some((x) => / neg:bad$/.test(x)) && !fins.some((x) => / neg:(ok|other)$/.test(x)) && !fins.some((x) => / pos:(bad|other)$/.test(x)) && fins.some((x) => / pos:ok$/.test(x)), 'the "Cash flow after all expenses" line: negative = red, positive = green: ' + fins.join(', '), 3, fins.join(', '));
+    return P; });
+
+  /* ---------- J65-J68: Austin's bug report part 2, group C (+B3): required Add fields, summaries that match the assets, one summary per question, validated ranges ---------- */
+  const mixS = (allPlanned) => { const S = E.normalize(E.seedPlan()); S.houses = []; const a = (t, l, o) => { const h = E.newAsset(t, l, o); E.register(S, h); S.houses.push(h); return h; };
+    a('house', undefined, Object.assign({ addr: 'Fourplex', kind: 'multi', units: 4 }, E.mfDefaults(4, false), allPlanned ? {} : { status: 'owned', paid: 12 }));
+    a('house', undefined, Object.assign({ addr: 'Duplex', kind: 'multi', units: 2 }, E.mfDefaults(2, false)));
+    a('house', undefined, Object.assign({ addr: 'Pack5', kind: 'multi', units: 5, pack: true }, E.mfDefaults(5, true)));
+    a('house', 'conv30', { addr: 'SFH', price: 200000, rent: 1800 }); a('business', 'sba7a', { addr: 'Laundromat', price: 300000 });
+    return withV(E.normalize(S)); };
+  const bodyText = () => page.evaluate(() => document.getElementById('app').innerText);
+  const cnt = (t, s) => t.split(s).length - 1;
+
+  await jcheck('J65', 'Add screen: Address, Price and Rent / profit must be typed (nothing is made from grey placeholders; the box says what is missing); a picked example needs nothing; Down payment, Closing cost, Rehab budget (and the bought / move-in date for something you own) can be typed under More details', 14, 'tap Add home with nothing typed; type only the price; fill everything; More details; Add something you own', async () => {
+    const P = new Parts(); await goAdd(); const n0 = (await store()).houses.length;
+    await page.click('[data-testid=confirm-add]'); await page.waitForTimeout(150);
+    const m1 = (await page.textContent('[data-testid=add-missing]').catch(() => '')) || '', st1 = await store();
+    P.t(st1.houses.length === n0 && (await page.locator('[data-testid=confirm-add]').count()) === 1 && /address|name/i.test(m1) && /price/i.test(m1) && /rent/i.test(m1), 'nothing typed: no asset is made (still ' + st1.houses.length + ' of ' + n0 + '), still on Add, and the box says what is missing: "' + m1.slice(0, 120) + '"', 4, m1);
+    await typeIn('[data-testid=add-price]', '250000'); await blur(); await page.click('[data-testid=confirm-add]'); await page.waitForTimeout(150);
+    const m2 = (await page.textContent('[data-testid=add-missing]').catch(() => '')) || '';
+    P.t((await store()).houses.length === n0 && !/price/i.test(m2) && /rent/i.test(m2) && /address|name/i.test(m2), 'with only the price typed the list drops the price and still asks for the address and the rent: "' + m2.slice(0, 120) + '"', 2, m2);
+    await typeIn('[data-testid=add-name]', '12 Oak Street'); await typeIn('[data-testid=add-rent]', '2100'); await blur(); await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]');
+    const a = (await store()).houses.slice(-1)[0]; P.t(a.addr === '12 Oak Street' && a.price === 250000 && a.rent === 2100, 'everything typed: the asset has exactly those numbers (' + a.addr + ' ' + a.price + ' ' + a.rent + ')', 2, '');
+    await goAdd(); await page.click('[data-testid=add-more-toggle]'); await page.waitForSelector('[data-testid=add-more]');
+    const have = await page.evaluate(() => ['add-down', 'add-closing', 'add-rehab'].map((t) => !!document.querySelector('[data-testid=' + t + ']')));
+    P.t(have.every(Boolean), 'More details has Down payment, Closing cost and Rehab budget boxes: ' + have.join(','), 2, '');
+    await typeIn('[data-testid=add-down]', '120'); await page.waitForTimeout(60); const hh = (await page.locator('[data-testid=calc-hint]').first().textContent().catch(() => '')) || ''; await blur();
+    P.t(/0 to 100|0-100/.test(hh) && !(await page.inputValue('[data-testid=add-down]')), 'a down payment of 120% is refused with a message ("' + hh + '")', 1, hh);
+    await typeIn('[data-testid=add-name]', '9 Elm'); await typeIn('[data-testid=add-price]', '250000'); await typeIn('[data-testid=add-rent]', '2100'); await typeIn('[data-testid=add-down]', '25'); await typeIn('[data-testid=add-closing]', '4500'); await typeIn('[data-testid=add-rehab]', '20000'); await blur();
+    await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]'); const b = (await store()).houses.slice(-1)[0];
+    P.t(b.dp === 25 && Math.abs((b.closingPct || 0) - 1.8) < 0.01 && b.capex === 20000 && b.price === 250000, 'down payment 25%, closing cost $4,500 (= 1.8% of the price) and rehab $20,000 land on the asset: dp ' + b.dp + ' closing% ' + b.closingPct + ' capex ' + b.capex, 2, '');
+    await goAdd(); await page.click('[data-testid=ex-toggle]'); await page.waitForSelector('[data-testid=ex-home-s8]'); await page.click('[data-testid=ex-home-s8]'); const n1 = (await store()).houses.length; await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]');
+    P.t((await store()).houses.length === n1 + 1, 'a picked example needs nothing typed', 0.5, '');
+    await load(withV(E.seedPlan()), ''); await page.click('[data-testid=tab-real]'); await page.click('[data-testid=add-owned]'); await page.waitForSelector('[data-testid=confirm-add]'); await page.click('[data-testid=add-more-toggle]');
+    const hasDate = (await page.locator('[data-testid=add-movein]').count()) === 1; P.t(hasDate, 'Add something you own: More details has the bought / move-in date', 1, '');
+    if (hasDate) { await typeIn('[data-testid=add-name]', '4 Pine'); await typeIn('[data-testid=add-price]', '180000'); await typeIn('[data-testid=add-rent]', '1700'); await blur(); await page.fill('[data-testid=add-movein]', '2025-03-01'); await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]'); const o = (await store()).houses.slice(-1)[0]; P.t(o.status === 'owned' && o.boughtOn === '2025-03-01', 'the date lands as the bought-on date: ' + o.status + ' ' + o.boughtOn, 0.5, ''); }
+    return P; });
+
+  await jcheck('J66', 'Summaries match the assets and loans: the Portfolio breakdown counts single-family homes, multi-family buildings and packs separately; its debt bar is the debt the Debt vs value check measures (not 0% while loans exist); Net worth says it is savings only when nothing is bought and shows the plan-end figure; an asset with a loan never says "Portfolio row: no loan" next to a payment', 12, 'fourplex + duplex + pack + home + SBA business, planned and bought', async () => {
+    const P = new Parts(), S = mixS(true); await load(S, ''); await openAllColl();
+    const want = E.kindGroups ? E.kindGroups(S, S.houses.map((h) => h.id)) : [], dom = await page.evaluate(() => [...document.querySelectorAll('[data-testid^=bd-kind-]')].map((r) => [r.dataset.testid.replace('bd-kind-', ''), +r.dataset.n, r.textContent]));
+    const bt = await bodyText();
+    P.t(want.length === 4 && dom.length === want.length && want.every((g, i) => dom[i] && dom[i][0] === g.key && dom[i][1] === g.n) && !/Single-family homes \((?!1\))/.test(bt), 'the breakdown rows are the engine kind groups ' + JSON.stringify(want.map((g) => [g.key, g.n])) + ' (page: ' + JSON.stringify(dom.map((x) => x.slice(0, 2))) + '); no "Single-family homes (N)" that includes buildings or packs', 4, bt.match(/Single-family homes \(\d+\)/) + '');
+    const cl = E.checkList(S, E.plan(S)).find((c) => /cltv/.test(c.key || c.id)), cv = cl ? parseInt(cl.value, 10) : NaN, dtxt = (await page.textContent('[data-k=cltv]').catch(() => '')) || '', dn = parseInt((/(\d+)\s*%/.exec(dtxt) || [])[1], 10);
+    P.t(isFinite(cv) && cv > 0 && dn === cv && /last asset|bought/i.test(dtxt), 'the debt bar says ' + dtxt + ' and the Debt vs value check says ' + (cl && cl.value) + ' (loans exist, so never 0%)', 4, dtxt);
+    const nwSub = (await page.textContent('[data-testid=nw-note]').catch(() => '')) || '', pe = await page.getAttribute('[data-testid=kpi-networth]', 'data-plan-end');
+    P.t(/savings/i.test(nwSub) && pe && nwSub.includes(pe) && /plan end/i.test(nwSub), 'nothing is bought: Net worth says "' + nwSub + '" (savings only, with the plan-end figure ' + pe + ')', 2, nwSub);
+    const bz = S.houses.find((h) => h.type === 'business'); await load(S, '#house-' + bz.id); await openAllColl();
+    const pay = num(await page.textContent('[data-testid=h-payment]')), share = (await page.textContent('[data-testid=asset-share]')) || '';
+    P.t(pay > 0 && !/no loan/i.test(share) && share.includes('Portfolio row'), 'the SBA business shows Payment now $' + pay + ' and its portfolio line does not say "no loan": "' + share + '"', 2, share);
+    return P; });
+
+  await jcheck('J67', 'One summary per question: "Can I buy this?" and "Can the plan buy it?" each appear once on an asset page; the Finances job-money sentence uses the same numbers as the monthly table and says how many of your assets it is split across', 10, 'planned asset pages (not possible and possible) and Finances', async () => {
+    const P = new Parts(), S = mixS(false), sfh = S.houses.find((h) => h.addr === 'SFH'), pk = S.houses.find((h) => h.pack);
+    for (const h of [sfh, pk]) { await load(S, '#house-' + h.id); await openAllColl(); const t = await bodyText(), a = cnt(t, 'Can I buy this?'), b = cnt(t, 'Can the plan buy it?'); P.t(a === 1 && b === 1, h.addr + ': "Can I buy this?" x' + a + ', "Can the plan buy it?" x' + b + ' (each once)', 3, ''); }
+    await load(S, '#finances'); await openAllColl();
+    const note = (await page.textContent('[data-testid=job-split]').catch(() => '')) || '', js = +(await page.getAttribute('[data-testid=job-split]', 'data-v')), left = await page.evaluate(() => { const r = [...document.querySelectorAll('[data-testid=monthly-picture] tr.tot td')]; return r.length ? r[r.length - 1].textContent : ''; });
+    const ln = Math.abs(num(left)), fmt = (n) => '$' + Math.round(n).toLocaleString('en-US'), pool = E.plan(S).poolAt(0).n, all = S.houses.length;
+    P.t(isFinite(ln) && ln > 0 && note.includes(fmt(ln)) && note.includes(fmt(js)), 'the sentence names both the job money ' + fmt(js) + ' and the table\'s left-over ' + left + ' (they are different bases and it says so): "' + note.slice(0, 220) + '"', 2, note);
+    P.t(pool < all ? new RegExp('\\b' + pool + ' of your ' + all + ' assets').test(note) : true, 'the split says how many of your ' + all + ' assets share it (' + pool + ' in the pool today): "' + note.slice(0, 220) + '"', 2, note);
+    return P; });
+
+  await jcheck('J68', 'Assumption ranges are checked with clear messages: Max loan vs value above 100%, a down payment (LTV) outside 0-100% and negative rates are refused; a job whose end is before its start is refused when typed and flagged when stored (never a silent $0)', 12, 'type 150 / 120 / -1 into the boxes; set a job to start 6 end 3; load a portfolio that has one', async () => {
+    const P = new Parts(), S = withV(E.seedPlan()), hint = async () => (await page.locator('[data-testid=calc-hint]').first().textContent().catch(() => '')) || '';
+    await load(S, '#assumptions'); await openAllColl(); const cap0 = (await store()).g.cap;
+    await typeIn('[data-p="g.cap"]', '150'); const h1 = await hint(); await blur(); const cap1 = (await store()).g.cap;
+    P.t(cap1 === cap0 && /0 to 100|0-100/.test(h1), 'Max loan vs value 150% is refused (stays ' + cap1 + '%): "' + h1 + '"', 3, h1);
+    await typeIn('[data-p="g.hrate"]', '-1'); const h2 = await hint(); await blur(); P.t(/negative/i.test(h2) && (await store()).g.hrate >= 0, 'a negative line-of-credit rate is refused: "' + h2 + '"', 1, h2);
+    await load(S, '#house-' + S.houses[0].id); await openAllColl(); const dp0 = (await store()).houses[0].dp;
+    await typeIn('[data-p="h.' + S.houses[0].id + '.dp"]', '120'); const h3 = await hint(); await blur(); const dp1 = (await store()).houses[0].dp;
+    P.t(dp1 === dp0 && /0 to 100|0-100/.test(h3), 'a down payment of 120% (LTV below 0) is refused (stays ' + dp1 + '%): "' + h3 + '"', 2, h3);
+    const jb = S.p.jobs[0]; await load(S, '#finances'); await openAllColl();
+    await typeIn('[data-p="j.' + jb.id + '.start"]', '6'); await blur(); await typeIn('[data-p="j.' + jb.id + '.end"]', '3'); const h4 = await hint(); await blur(); const j1 = (await store()).p.jobs[0];
+    P.t(j1.start === 6 && !(j1.end > 0 && j1.end <= 6) && /start/i.test(h4), 'ending in month 3 for a job that starts in month 6 is refused: "' + h4 + '" (start ' + j1.start + ', end ' + j1.end + ')', 3, h4);
+    const S2 = clone(S); S2.p.jobs[0].start = 6; S2.p.jobs[0].end = 3; S2.g.cap = 150; await load(S2, '#finances'); await openAllColl(); const f1 = (await page.textContent('[data-testid=assumption-issues]').catch(() => '')) || '';
+    await load(S2, '#assumptions'); await openAllColl(); const f2 = (await page.textContent('[data-testid=assumption-issues]').catch(() => '')) || '';
+    P.t(f1.includes(jb.name) && /150/.test(f2), 'a stored job that ends before it starts is flagged on Finances ("' + f1.slice(0, 120) + '") and a stored Max loan vs value of 150% on Assumptions ("' + f2.slice(0, 120) + '")', 3, f1 + ' | ' + f2);
+    return P; });
+
 
   await ctx.close();
   const earned = checks.reduce((a, c) => a + c.earned, 0), max = checks.reduce((a, c) => a + c.points, 0);

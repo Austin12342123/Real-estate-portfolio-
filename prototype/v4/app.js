@@ -1,6 +1,1081 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'1fc1e40b'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'05a43a82'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
-(function () {
+(async function () {
+/* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
+   toV22(legacy)  : the app's working portfolio ({ g, p, houses, v, ... }, money in dollars) -> a v22 Portfolio (money in cents).
+   fromV22(p)     : the exact inverse, so the engine keeps running on its own shape. toV22 then fromV22 returns the same portfolio (same figures).
+   Ids of existing records are KEPT (the engine refers to them: mergeInto, planned ids); only new records get UUIDs. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RepData = Object.assign(root.RepData || {}, api);
+})(typeof self !== 'undefined' ? self : this, function () {
+  const SCHEMA_V = 22;
+  const THEMES = ['oxford', 'clay', 'cottagecore', 'technoir', 'darkacademia', 'ember'];
+  const MONEY_VIEWS = ['today', 'future', 'todaySub'];
+  /* dollar fields that become cents. Ambiguous ones (percent-like: nnn, mipUp, mipAnn, liftIncome) are NOT converted. */
+  const ASSET_MONEY = ['price', 'liens', 'paid', 'buyIn', 'capex', 'arv', 'rent', 'tax', 'ins', 'hoa', 'mfRes', 'mfOther', 'revenue', 'extra', 'jobPay', 'jobSavedOverride', 'comp'];
+  const PERSONAL_MONEY = ['cash', 'living', 'housing', 'gmMonthly'];
+  const JOB_MONEY = ['gross', 'wage', 'tips'];
+  const CAP_MONEY = ['amount'];
+  const G_MONEY = ['p1', 'p2', 'otherDebt'];
+  const LEGACY_TOP = ['g', 'p', 'houses', 'notes']; /* these map to schema fields; EVERY other top-level key of the working portfolio (v, added, orderV, seq, ...) is kept in meta.legacyTop so a round trip loses nothing */
+  const uuid = () => {
+    const c = typeof crypto !== 'undefined' && crypto;
+    if (c && c.randomUUID) return c.randomUUID();
+    const b = new Uint8Array(16);
+    for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+    b[6] = (b[6] & 15) | 64;
+    b[8] = (b[8] & 63) | 128;
+    const h = Array.from(b, (x) => ('0' + x.toString(16)).slice(-2)).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  };
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const isNum = (v) => typeof v === 'number' && isFinite(v);
+  const toCents = (d) => Math.round(d * 100);
+  const fromCents = (c) => c / 100;
+  /* canonical text (sorted keys) and a 53-bit hash of it (cyrb53): the same portfolio always gives the same hash */
+  const canon = (v) => {
+    if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+    if (v && typeof v === 'object')
+      return '{' + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+    return JSON.stringify(v === undefined ? null : v);
+  };
+  const hash = (s) => {
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
+  };
+  const hashOf = (v) => hash(canon(v));
+  /* convert the listed dollar fields of o to cents in place; a value that is not an exact number of cents is kept verbatim in o.exact so nothing is rounded */
+  function moneyOut(o, fields) {
+    const exact = {};
+    fields.forEach((k) => {
+      if (!isNum(o[k])) return;
+      const c = toCents(o[k]);
+      if (fromCents(c) !== o[k]) exact[k] = o[k];
+      o[k] = c;
+    });
+    if (Object.keys(exact).length) o.exact = exact;
+  }
+  function moneyIn(o, fields) {
+    const exact = o.exact || {};
+    fields.forEach((k) => {
+      if (k in exact) o[k] = exact[k];
+      else if (isNum(o[k])) o[k] = fromCents(o[k]);
+    });
+    delete o.exact;
+  }
+  const mapNum = (arr, fields, fn) =>
+    Array.isArray(arr)
+      ? arr.map((x) => {
+          const y = clone(x);
+          fn(y, fields);
+          return y;
+        })
+      : arr;
+  function defaultMeta() {
+    return { goal: null, deviceId: uuid(), csvProfiles: [], lastBackupAt: null, theme: 'oxford', moneyView: 'today', futureYear: null, inflationMode: 'auto', learn: { done: [] }, legacyTop: {} };
+  }
+  function cleanNotes(arr, entityId, now) {
+    return (Array.isArray(arr) ? arr : [])
+      .filter((n) => n && typeof n.id === 'string' && typeof n.text === 'string')
+      .map((n) => ({ id: n.id, text: n.text, pinned: !!n.pinned, assetId: typeof n.assetId === 'string' && n.assetId ? n.assetId : null, entityId: entityId, createdAt: isNum(n.createdAt) ? n.createdAt : now, updatedAt: isNum(n.updatedAt) ? n.updatedAt : now }));
+  }
+  /* legacy = the working portfolio. opts = { ui: legacy UI object (unit), now, deviceId, entityId, id } */
+  function toV22(legacy, opts) {
+    opts = opts || {};
+    const L = clone(legacy), now = opts.now || Date.now();
+    const meta = Object.assign(defaultMeta(), opts.meta ? clone(opts.meta) : {});
+    meta.legacyTop = {};
+    if (opts.deviceId) meta.deviceId = opts.deviceId;
+    if (opts.ui && opts.ui.unit === 'future') meta.moneyView = 'future';
+    Object.keys(L).forEach((k) => {
+      if (LEGACY_TOP.indexOf(k) < 0) meta.legacyTop[k] = L[k];
+    });
+    const entityId = opts.entityId || 'ent-personal';
+    const units = [];
+    const assets = (L.houses || []).map((a) => {
+      a.entityId = entityId;
+      a.updatedAt = a.created || now;
+      moneyOut(a, ASSET_MONEY);
+      if (a.kind === 'multi' && a.units >= 2)
+        for (let i = 1; i <= a.units; i++) units.push({ id: a.id + '~u' + i, assetId: a.id, label: 'Unit ' + i, createdAt: a.created || now, updatedAt: a.created || now });
+      return a;
+    });
+    const personal = L.p ? clone(L.p) : null;
+    if (personal) {
+      moneyOut(personal, PERSONAL_MONEY);
+      personal.jobs = mapNum(personal.jobs, JOB_MONEY, moneyOut);
+      personal.capital = mapNum(personal.capital, CAP_MONEY, moneyOut);
+    }
+    const assumptions = L.g ? clone(L.g) : null;
+    if (assumptions) moneyOut(assumptions, G_MONEY);
+    return {
+      id: opts.id || 'current',
+      schemaVersion: SCHEMA_V,
+      updatedAt: now,
+      assumptions,
+      personal,
+      entities: [{ id: entityId, name: 'Me', kind: 'personal', createdAt: now, updatedAt: now }],
+      accounts: [],
+      assets,
+      units,
+      leases: [],
+      loans: [],
+      ledger: [],
+      rules: [],
+      notes: cleanNotes(L.notes, entityId, now) /* N1: user notes { id, text, pinned, assetId, entityId, createdAt, updatedAt }; additive, no version change */,
+      meta,
+    };
+  }
+  function fromV22(p) {
+    if (!p || p.schemaVersion !== SCHEMA_V) throw new Error('not a v22 portfolio');
+    const out = {};
+    const top = (p.meta && p.meta.legacyTop) || {};
+    Object.keys(top).forEach((k) => {
+      out[k] = clone(top[k]);
+    });
+    out.g = p.assumptions ? clone(p.assumptions) : undefined;
+    if (out.g) moneyIn(out.g, G_MONEY);
+    if (p.personal) {
+      out.p = clone(p.personal);
+      moneyIn(out.p, PERSONAL_MONEY);
+      out.p.jobs = mapNum(out.p.jobs, JOB_MONEY, moneyIn);
+      out.p.capital = mapNum(out.p.capital, CAP_MONEY, moneyIn);
+    }
+    if (Array.isArray(p.notes) && p.notes.length)
+      out.notes = p.notes.map((n) => {
+        const m = clone(n);
+        delete m.entityId;
+        return m;
+      });
+    out.houses = p.assets.map((a) => {
+      const h = clone(a);
+      delete h.entityId;
+      delete h.updatedAt;
+      moneyIn(h, ASSET_MONEY);
+      return h;
+    });
+    return out;
+  }
+  const countAssets = (p) => (p && Array.isArray(p.assets) ? p.assets.length : p && Array.isArray(p.houses) ? p.houses.length : 0);
+  function validate(p) {
+    const err = [];
+    if (!p || typeof p !== 'object') return ['not an object'];
+    if (p.schemaVersion !== SCHEMA_V) err.push('schemaVersion ' + p.schemaVersion);
+    ['entities', 'accounts', 'assets', 'units', 'leases', 'loans', 'ledger', 'rules', 'notes'].forEach((k) => {
+      if (!Array.isArray(p[k])) err.push(k + ' missing');
+    });
+    const m = p.meta || {};
+    if (MONEY_VIEWS.indexOf(m.moneyView) < 0) err.push('meta.moneyView');
+    if (THEMES.indexOf(m.theme) < 0) err.push('meta.theme');
+    if (['auto', 'custom'].indexOf(m.inflationMode) < 0) err.push('meta.inflationMode');
+    if (!('futureYear' in m)) err.push('meta.futureYear');
+    if (!m.learn || !Array.isArray(m.learn.done)) err.push('meta.learn');
+    return err;
+  }
+  return { SCHEMA_V, THEMES, MONEY_VIEWS, ASSET_MONEY, toV22, fromV22, validate, canon, hash, hashOf, countAssets, uuid, defaultMeta, toCents, fromCents };
+});
+/* IndexedDB store for the v22 portfolio (card B1). Browser global RepData.createStore, or require() in node (tests pass fake-indexeddb).
+   Stores: portfolio (one record 'current' { id, rev, hash, savedAt, data }), saved (saved portfolios), snapshots (safety copies, newest 3),
+   kv (flags and small values). Everything is injectable: createStore({ indexedDB, locks, BroadcastChannel, now, name }).
+   Rules:
+   - STALE GUARD (carried from A72F): a page remembers the rev it loaded; a save is refused (stale:true) when the stored rev differs, so a page that is
+     still open on old data can never overwrite a newer stored portfolio. The check and the write are ONE transaction.
+   - ONE WRITER: a tab saves only while it holds the Web Lock 'rep-v4-writer'. Other tabs are read-only and are told through a BroadcastChannel when the
+     writer saved (they must reload). When the writer closes, a waiting tab gets the lock, but must reload before its first save.
+   - SAFETY COPIES: only before a major change (MAJOR below). The copy and the change are one transaction; the 3 newest copies are kept and older ones are
+     deleted in that same transaction. There are no daily or weekly copies. */
+(function (root, factory) {
+  const api = factory(typeof require === 'function' && typeof module === 'object' ? require('./schema.js') : root.RepData);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RepData = Object.assign(root.RepData || {}, api);
+})(typeof self !== 'undefined' ? self : this, function (SCH) {
+  const DB_NAME = 'rep-v4-store', DB_VER = 1, SAFE_KEEP = 3, LOCK_BASE = 'rep-v4-writer', CHAN_BASE = 'rep-v4-store';
+  /* ACC1a: with a signed-in account every store, lock and channel name gets the account id, so each account has its own IndexedDB database. With no account
+     (guest, gate off) ACCT is '' and every name is exactly what it was. */
+  let ACCT = '';
+  const setAccount = (uid) => { ACCT = uid ? String(uid) : ''; };
+  const suffix = () => (ACCT ? '-' + ACCT : '');
+  /* the only reasons a safety copy may be taken (a reason must start with one of these) */
+  const MAJOR = ['data migration', 'backup import', 'restore', 'csv import', 'delete asset', 'delete entity'];
+  const isMajor = (r) => typeof r === 'string' && MAJOR.some((m) => r.indexOf(m) === 0);
+  const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const done = (tx) => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onabort = () => rej(tx.error || new Error('transaction aborted')); tx.onerror = () => rej(tx.error); });
+
+  function createStore(o) {
+    o = o || {};
+    const idb = o.indexedDB || (typeof indexedDB !== 'undefined' ? indexedDB : null);
+    const locks = o.locks !== undefined ? o.locks : typeof navigator !== 'undefined' && navigator.locks ? navigator.locks : null;
+    const BC = o.BroadcastChannel !== undefined ? o.BroadcastChannel : typeof BroadcastChannel !== 'undefined' ? BroadcastChannel : null;
+    const now = o.now || (() => Date.now());
+    const name = o.name || DB_NAME + suffix(), LOCK_NAME = LOCK_BASE + suffix(), CHAN_NAME = CHAN_BASE + suffix();
+    let db = null, rev = null, isWriter = !locks, needsReload = false, chan = null, releaseLock = null, listeners = [];
+    const st = {
+      get rev() { return rev; },
+      get isWriter() { return isWriter; },
+      get needsReload() { return needsReload; },
+      onChange(fn) { listeners.push(fn); },
+      async open() {
+        if (db) return st;
+        if (!idb) throw new Error('IndexedDB is not available');
+        db = await new Promise((res, rej) => {
+          const r = idb.open(name, DB_VER);
+          r.onupgradeneeded = () => {
+            const d = r.result;
+            d.createObjectStore('portfolio', { keyPath: 'id' });
+            d.createObjectStore('saved', { keyPath: 'id' });
+            d.createObjectStore('snapshots', { keyPath: 'seq', autoIncrement: true });
+            d.createObjectStore('kv', { keyPath: 'key' });
+          };
+          r.onsuccess = () => res(r.result);
+          r.onerror = () => rej(r.error);
+          r.onblocked = () => rej(new Error('open blocked'));
+        });
+        db.onversionchange = () => { db.close(); db = null; };
+        if (BC) {
+          chan = new BC(CHAN_NAME);
+          chan.onmessage = (e) => {
+            const m = e.data || {};
+            if (m.type === 'saved' && m.rev !== rev) { needsReload = true; listeners.forEach((f) => f({ type: 'stale', rev: m.rev })); }
+          };
+        }
+        return st;
+      },
+      close() {
+        if (releaseLock) releaseLock();
+        if (chan) chan.close();
+        if (db) db.close();
+        db = null; chan = null;
+      },
+      /* take the writer lock. Resolves true when this tab is the writer now, false when another tab is (this tab stays read-only and is promoted later: onChange gets {type:'writer'}) */
+      async claimWriter() {
+        if (!locks) { isWriter = true; return true; }
+        const got = await new Promise((resolve) => {
+          const hold = (granted) => {
+            if (!granted) { resolve(false); return undefined; }
+            resolve(true);
+            return new Promise((rel) => { releaseLock = rel; });
+          };
+          locks.request(LOCK_NAME, { ifAvailable: true }, hold).catch(() => resolve(false));
+        });
+        isWriter = got;
+        if (!got) {
+          locks.request(LOCK_NAME, () => {
+            isWriter = true; needsReload = true; /* the data this tab holds may be older than the stored one: reload before the first save */
+            listeners.forEach((f) => f({ type: 'writer' }));
+            return new Promise((rel) => { releaseLock = rel; });
+          }).catch(() => {});
+        }
+        return got;
+      },
+      /* read the working portfolio; remembers its rev for the stale guard */
+      async load() {
+        const tx = db.transaction('portfolio', 'readonly');
+        const r = await req(tx.objectStore('portfolio').get('current'));
+        rev = r ? r.rev : 0;
+        needsReload = false;
+        return r ? { portfolio: r.data, rev: r.rev, hash: r.hash } : null;
+      },
+      /* save the working portfolio. { ok:true, rev } | { ok:false, readonly | stale | error } ; never overwrites a newer stored portfolio */
+      async save(portfolio) { return st._write(portfolio, null); },
+      /* a major change: the stored portfolio is filed as a safety copy and the new one written in ONE transaction; the 3 newest copies are kept */
+      async saveMajor(reason, portfolio, build, label) {
+        if (!isMajor(reason)) return { ok: false, error: 'not a major change: ' + reason };
+        return st._write(portfolio, { reason, build, label });
+      },
+      /* a major change that is not a save (nothing new to write, e.g. before deleting rows elsewhere): file a copy of the stored portfolio now */
+      async snapshotNow(reason, build) {
+        if (!isMajor(reason)) return { ok: false, error: 'not a major change: ' + reason };
+        const tx = db.transaction(['portfolio', 'snapshots'], 'readwrite');
+        const cur = await req(tx.objectStore('portfolio').get('current'));
+        if (cur) addSnap(tx, cur, reason, build);
+        await done(tx);
+        return { ok: true };
+      },
+      /* file a copy of a portfolio the caller holds (the state BEFORE a major change, which may not be stored yet); prunes to the 3 newest in the same transaction */
+      async snapshotData(reason, portfolio, build, label) {
+        if (!isMajor(reason)) return { ok: false, error: 'not a major change: ' + reason };
+        const tx = db.transaction('snapshots', 'readwrite');
+        addSnap(tx, { hash: SCH.hashOf(portfolio), rev: rev || 0, data: portfolio }, reason, build, label);
+        await done(tx);
+        return { ok: true };
+      },
+      async _write(portfolio, major) {
+        if (!isWriter) return { ok: false, readonly: true };
+        if (needsReload) return { ok: false, stale: true };
+        const errs = SCH.validate(portfolio);
+        if (errs.length) return { ok: false, error: 'invalid portfolio: ' + errs.join(', ') };
+        const tx = db.transaction(['portfolio', 'snapshots'], 'readwrite');
+        const ps = tx.objectStore('portfolio');
+        const cur = await req(ps.get('current'));
+        if ((cur ? cur.rev : 0) !== rev) { try { tx.abort(); } catch (e) {} await done(tx).catch(() => {}); needsReload = true; return { ok: false, stale: true }; }
+        if (major && cur) addSnap(tx, cur, major.reason, major.build, major.label);
+        const next = rev + 1, data = Object.assign({}, portfolio, { updatedAt: now() });
+        ps.put({ id: 'current', rev: next, hash: SCH.hashOf(data), savedAt: now(), data });
+        await done(tx);
+        rev = next;
+        if (chan) chan.postMessage({ type: 'saved', rev });
+        return { ok: true, rev };
+      },
+      async snapshots() {
+        const tx = db.transaction('snapshots', 'readonly');
+        const all = await req(tx.objectStore('snapshots').getAll());
+        return all.sort((a, b) => b.seq - a.seq);
+      },
+      async restoreSnapshot(seq, build) { /* restoring is itself a major change: the current portfolio is filed first */
+        const tx0 = db.transaction('snapshots', 'readonly');
+        const s = await req(tx0.objectStore('snapshots').get(seq));
+        if (!s) return { ok: false, error: 'no such copy' };
+        return st.saveMajor('restore', Object.assign({}, s.data), build);
+      },
+      async getSaved() { return req(db.transaction('saved', 'readonly').objectStore('saved').getAll()); },
+      async putSaved(list) { /* replace the saved list */
+        const tx = db.transaction('saved', 'readwrite');
+        const s = tx.objectStore('saved');
+        s.clear();
+        (list || []).forEach((x) => s.put(x));
+        await done(tx);
+      },
+      async kvGet(key) { const r = await req(db.transaction('kv', 'readonly').objectStore('kv').get(key)); return r ? r.value : undefined; },
+      async kvSet(key, value) { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put({ key, value }); await done(tx); },
+      async kvDelete(key) { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(key); await done(tx); },
+      /* raw transaction for the migration (copy / verify / roll back) */
+      _db: () => db,
+      /* ask the browser not to evict this origin's storage; resolves true / false / null (unsupported) and records the answer */
+      async persist() {
+        try {
+          const s = typeof navigator !== 'undefined' ? navigator.storage : null;
+          if (!s || !s.persist) return null;
+          const ok = (s.persisted && (await s.persisted())) || (await s.persist());
+          await st.kvSet('persistGranted', !!ok);
+          return !!ok;
+        } catch (e) { return null; }
+      },
+    };
+    function addSnap(tx, cur, reason, build, label) {
+      const ss = tx.objectStore('snapshots');
+      ss.add({ ts: now(), kind: reason, reason: label || reason, build: build || '', hash: cur.hash, assets: SCH.countAssets(cur.data), rev: cur.rev, data: cur.data });
+      /* prune in the same transaction: keep the SAFE_KEEP newest by seq */
+      const k = ss.getAllKeys();
+      k.onsuccess = () => { const keys = k.result.slice().sort((a, b) => a - b); keys.slice(0, Math.max(0, keys.length - SAFE_KEEP)).forEach((x) => ss.delete(x)); };
+    }
+    return st;
+  }
+  /* CLAIM (ACC1a): copy the device's existing (legacy, unprefixed) IndexedDB portfolio into the account's own database. The legacy database is only READ
+     (plus one 'claimedBy' marker in its kv); it is never changed or emptied. Verifies the asset count and hash. Never overwrites a portfolio the account already holds. */
+  async function claimStore(o) {
+    const uid = String(o.uid || ''), idb = o.indexedDB || (typeof indexedDB !== 'undefined' ? indexedDB : null);
+    if (!uid || !idb) return { ok: false, error: 'no account or no IndexedDB' };
+    const src = createStore({ indexedDB: idb, name: DB_NAME, locks: null, BroadcastChannel: null }), dst = createStore({ indexedDB: idb, name: DB_NAME + '-' + uid, locks: null, BroadcastChannel: null });
+    try {
+      await src.open(); await dst.open();
+      const cur = await src.load(), have = await dst.load();
+      if (have) return { ok: true, already: true, assets: SCH.countAssets(have.portfolio) };
+      if (!cur) return { ok: true, empty: true, assets: 0 };
+      const saved = await src.getSaved(), snaps = await src.snapshots();
+      const tx = dst._db().transaction(['portfolio', 'saved', 'snapshots', 'kv'], 'readwrite');
+      tx.objectStore('portfolio').put({ id: 'current', rev: 1, hash: cur.hash, savedAt: Date.now(), data: cur.portfolio });
+      saved.forEach((x) => tx.objectStore('saved').put(x));
+      snaps.slice().reverse().forEach((x) => { const y = Object.assign({}, x); delete y.seq; tx.objectStore('snapshots').add(y); });
+      tx.objectStore('kv').put({ key: 'claimedFrom', value: { legacy: DB_NAME, at: Date.now() } });
+      await done(tx);
+      const back = await dst.load(), n = SCH.countAssets(cur.portfolio);
+      if (!back || SCH.countAssets(back.portfolio) !== n || SCH.hashOf(back.portfolio) !== SCH.hashOf(cur.portfolio)) {
+        try { const t2 = dst._db().transaction(['portfolio', 'saved', 'snapshots', 'kv'], 'readwrite'); t2.objectStore('portfolio').delete('current'); t2.objectStore('saved').clear(); t2.objectStore('snapshots').clear(); t2.objectStore('kv').delete('claimedFrom'); await done(t2); } catch (e) {} /* a bad copy is removed so a retry is not mistaken for 'already claimed' */
+        return { ok: false, error: 'claimed copy does not match' };
+      }
+      await src.kvSet('claimedBy', uid);
+      return { ok: true, assets: n };
+    } finally { src.close(); dst.close(); }
+  }
+  return { createStore, MAJOR, isMajor, SAFE_KEEP, DB_NAME, setAccount, claimStore };
+});
+/* localStorage -> IndexedDB migration (card B1). copy, verify (asset count + hash), then flag; roll back on any mismatch.
+   The old localStorage keys are NEVER written or removed here (they stay as the user's untouched fallback).
+   migrateFromLocalStorage({ ls, store, now, afterCopy }) resolves { status, ... } with status one of:
+     'already'    the flag is set: nothing to do
+     'nothing'    no portfolio in localStorage (fresh start: the app creates its first v22 portfolio itself)
+     'unreadable' the stored text is not a portfolio: left alone, no flag (the app's own recovery handles it)
+     'migrated'   copied, verified, flagged
+     'rolled-back' verification failed: everything written was removed, no flag, localStorage untouched (reason says why)
+   afterCopy (tests only) runs between copy and verify. */
+(function (root, factory) {
+  const isNode = typeof require === 'function' && typeof module === 'object';
+  const api = factory(isNode ? require('./schema.js') : root.RepData);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RepData = Object.assign(root.RepData || {}, api);
+})(typeof self !== 'undefined' ? self : this, function (SCH) {
+  const KEYS = { state: 'rep-v4', ui: 'rep-v4-ui', saved: 'rep-v4-saved', safety: 'rep-v4-safety', examples: 'rep-v4-examples', backup: 'rep-v4-backup', diag: 'rep-v4-diag' };
+  const FLAG = 'migratedFromLocalStorage';
+  const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const done = (tx) => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onabort = () => rej(tx.error || new Error('aborted')); tx.onerror = () => rej(tx.error); });
+  const readLS = (ls, k) => { try { return ls.getItem(k); } catch (e) { return null; } };
+  const parse = (t) => { try { return JSON.parse(t); } catch (e) { return null; } };
+  const okLegacy = (s) => !!(s && typeof s === 'object' && Array.isArray(s.houses) && s.g);
+
+  async function migrateFromLocalStorage(o) {
+    const { ls, store } = o, now = o.now || (() => Date.now());
+    await store.open();
+    if (await store.kvGet(FLAG)) return { status: 'already' };
+    const raw = readLS(ls, KEYS.state);
+    if (raw === null || raw === '') return { status: 'nothing' };
+    const legacy = parse(raw);
+    if (!okLegacy(legacy)) return { status: 'unreadable' };
+    const ui = parse(readLS(ls, KEYS.ui)) || {};
+    const savedList = (() => { const a = parse(readLS(ls, KEYS.saved)); return Array.isArray(a) ? a.filter((x) => x && x.id && okLegacy(x.state)) : []; })();
+    const safety = (() => { const j = parse(readLS(ls, KEYS.safety)); return j && Array.isArray(j.items) ? j.items.filter((x) => x && okLegacy(x.state)).slice(0, 3) : []; })();
+    const t = now();
+    const portfolio = SCH.toV22(legacy, { ui, now: t });
+    const want = { assets: SCH.countAssets(legacy), hash: SCH.hashOf(legacy) };
+    const savedRecs = savedList.map((x) => ({ id: String(x.id), name: x.name, ts: x.ts, data: SCH.toV22(x.state, { now: t, id: String(x.id) }), want: { assets: SCH.countAssets(x.state), hash: SCH.hashOf(x.state) } }));
+    const db = store._db();
+    const written = { portfolio: false, saved: [], snaps: [], kv: [] };
+    const rollback = async () => {
+      const tx = db.transaction(['portfolio', 'saved', 'snapshots', 'kv'], 'readwrite');
+      if (written.portfolio) tx.objectStore('portfolio').delete('current');
+      written.saved.forEach((id) => tx.objectStore('saved').delete(id));
+      written.snaps.forEach((s) => tx.objectStore('snapshots').delete(s));
+      written.kv.forEach((k) => tx.objectStore('kv').delete(k));
+      tx.objectStore('kv').delete(FLAG);
+      await done(tx);
+    };
+    try {
+      /* 1. copy, in one transaction (all or nothing) */
+      const tx = db.transaction(['portfolio', 'saved', 'snapshots', 'kv'], 'readwrite');
+      const ps = tx.objectStore('portfolio');
+      const existing = await req(ps.get('current'));
+      if (existing) { try { tx.abort(); } catch (e) {} await done(tx).catch(() => {}); return { status: 'rolled-back', reason: 'the store already holds a portfolio; not overwritten' }; }
+      ps.put({ id: 'current', rev: 1, hash: SCH.hashOf(portfolio), savedAt: t, data: portfolio });
+      written.portfolio = true;
+      savedRecs.forEach((r) => { tx.objectStore('saved').put({ id: r.id, name: r.name, ts: r.ts, data: r.data }); written.saved.push(r.id); });
+      for (const it of safety.slice().reverse()) {
+        const k = await req(tx.objectStore('snapshots').add({ ts: it.ts, reason: 'carried over: ' + (it.reason || 'safety copy'), build: it.build || '', hash: SCH.hashOf(SCH.toV22(it.state, { now: t })), assets: SCH.countAssets(it.state), rev: 0, data: SCH.toV22(it.state, { now: t }) }));
+        written.snaps.push(k);
+      }
+      [['lsSeen', SCH.hash(raw)], ['ui', ui], ['examples', parse(readLS(ls, KEYS.examples))], ['backupAt', readLS(ls, KEYS.backup)]].forEach(([k, v]) => {
+        if (v !== null && v !== undefined) { tx.objectStore('kv').put({ key: k, value: v }); written.kv.push(k); }
+      });
+      await done(tx);
+      if (o.afterCopy) await o.afterCopy(db);
+      /* 2. verify by reading everything back */
+      const rtx = db.transaction(['portfolio', 'saved'], 'readonly');
+      const back = await req(rtx.objectStore('portfolio').get('current'));
+      const backSaved = await req(rtx.objectStore('saved').getAll());
+      const bad = (what, got, w) => {
+        const g = { assets: SCH.countAssets(got), hash: SCH.hashOf(got) };
+        return g.assets !== w.assets ? what + ': asset count ' + g.assets + ' vs ' + w.assets : g.hash !== w.hash ? what + ': hash ' + g.hash + ' vs ' + w.hash : '';
+      };
+      let why = '';
+      if (!back) why = 'portfolio missing after copy';
+      else {
+        try { why = bad('portfolio', SCH.fromV22(back.data), want); } catch (e) { why = 'portfolio unreadable: ' + e.message; }
+      }
+      for (const r of savedRecs) {
+        if (why) break;
+        const b = backSaved.find((x) => x.id === r.id);
+        if (!b) why = 'saved ' + r.id + ' missing';
+        else { try { why = bad('saved ' + r.id, SCH.fromV22(b.data), r.want); } catch (e) { why = 'saved ' + r.id + ' unreadable'; } }
+      }
+      if (why) { await rollback(); return { status: 'rolled-back', reason: why }; }
+      /* 3. flag last */
+      await store.kvSet(FLAG, { at: t, assets: want.assets, hash: want.hash, saved: savedRecs.length });
+      return { status: 'migrated', assets: want.assets, hash: want.hash, saved: savedRecs.length, carriedCopies: safety.length };
+    } catch (e) {
+      try { await rollback(); } catch (e2) {}
+      return { status: 'rolled-back', reason: 'error: ' + ((e && e.message) || e) };
+    }
+  }
+  return { migrateFromLocalStorage, KEYS, FLAG };
+});
+/* TL1: the Timeline page's pure model (no DOM, no money math of its own). Every figure comes from the plan the engine built (E.plan / E.planIn):
+   purchase month, loan end month, trust 'ready' month, series.nw, series.cf, assetsAt(t).cf. This file only turns months-from-today into calendar years and lanes.
+   model(S, pl, today) -> { Y0, show, years:[{year,cfM,nw,cash}], assets:{id:{...}}, order:[ids by buy time], units:[{year,ids}], compact }
+   Purchase date rule: a MONTH, then part = 'early' (1st to 10th), 'mid' (11th to 20th) or 'late' (21st to the end of the month) inside it. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RepTimeline = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  const PARTS = ['early', 'mid', 'late'];
+  const PART_DAYS = { early: [1, 10], mid: [11, 20], late: [21, 31] };
+  const partOf = (day) => (day <= 10 ? 'early' : day <= 20 ? 'mid' : 'late');
+  const partName = (p) => ({ early: 'early', mid: 'mid', late: 'late' })[p] || 'early';
+  const partRange = (p, y, m) => {
+    const last = new Date(y, m + 1, 0).getDate(),
+      r = PART_DAYS[p] || PART_DAYS.early;
+    return [r[0], Math.min(r[1], last)];
+  };
+  /* calendar helpers against a fixed 'today' (month 0 = the month of today) */
+  const clock = (today) => {
+    const ty = today.getFullYear(),
+      tm = today.getMonth();
+    return {
+      ty,
+      tm,
+      yearOf: (m) => ty + Math.floor((tm + Math.max(0, m)) / 12),
+      monthOf: (m) => (tm + Math.max(0, m)) % 12,
+      endOf: (y) => (y - ty) * 12 + 11 - tm /* month index of December of year y */,
+      indexOf: (y, mo) => (y - ty) * 12 + mo - tm /* months from today of month mo (0-11) of year y */,
+    };
+  };
+  function model(S, pl, today, blocked) {
+    const c = clock(today),
+      hs = S.houses || [],
+      last = Math.max(0, Math.min(pl.T, pl.planM)),
+      Y0 = c.ty,
+      show = Math.max(Y0, c.yearOf(last));
+    const years = [];
+    for (let y = Y0; y <= show; y++) {
+      const t = Math.min(pl.T, Math.max(0, c.endOf(y))),
+        a = pl.at(t);
+      years.push({ year: y, t, cfM: a.cf, nw: a.nw, cash: a.cash });
+    }
+    const assets = {},
+      bought = [];
+    hs.forEach((h) => {
+      const owned = h.status === 'owned',
+        p = owned ? 0 : pl.purchase[h.id],
+        ok = isFinite(p),
+        le = pl.loanEnd[h.id],
+        tr = pl.trust && pl.trust[h.id],
+        r = {
+          id: h.id,
+          name: h.addr || 'Untitled asset',
+          owned,
+          buyMonth: ok ? p : null,
+          buyYear: ok ? (owned ? Y0 : c.yearOf(p)) : null,
+          buyMo: ok && !owned ? c.monthOf(p) : null,
+          part: h.buyPart && PARTS.indexOf(h.buyPart) >= 0 ? h.buyPart : 'early',
+          loanEndMonth: ok && isFinite(le) && le > 0 ? le : null,
+          payoffYear: ok && isFinite(le) && le > 0 ? c.yearOf(le) : null,
+          noLoan: ok && le === 0,
+          termM: +h.term > 0 ? +h.term : null,
+          /* the month the loan is due: the purchase month plus its term (payments run months p+1 .. p+term, so the last one is in month p+term, NOT p+term-1). An owned asset has no purchase month here, so its loan end month is used. */
+          matMonth: ok && le !== 0 && isFinite(le) ? (owned ? le : +h.term > 0 ? p + Math.round(+h.term) : le) : null,
+          offPlan: ok && !isFinite(le),
+          readyMonth: tr && isFinite(tr.ready) ? tr.ready : null,
+          held: !!(tr && tr.held),
+          funded: ok,
+          blocked: !!(blocked && blocked[h.id] && !owned), /* A5: the Plan marks this planned asset Not possible / lender rule not met: it stays on the Timeline, flagged */
+          cfM: {},
+        };
+      assets[h.id] = r;
+      if (ok) bought.push(r);
+    });
+    years.forEach((yr) => {
+      pl.assetsAt(yr.t).forEach((a) => {
+        if (assets[a.id]) assets[a.id].cfM[yr.year] = a.cf;
+      });
+    });
+    bought.sort((a, b) => a.buyMonth - b.buyMonth);
+    bought.forEach((r, i) => {
+      let nx = null;
+      for (let j = i + 1; j < bought.length; j++)
+        if (bought[j].buyMonth > r.buyMonth) {
+          nx = bought[j];
+          break;
+        }
+      r.nextId = nx ? nx.id : null;
+      r.nextYear = nx ? Math.max(r.buyYear, nx.readyMonth !== null ? c.yearOf(nx.readyMonth) : nx.buyYear) : null;
+    });
+    const order = bought.map((r) => r.id),
+      list = bought.slice(),
+      compact = list.length > 8,
+      units = [];
+    list.forEach((r) => {
+      const u = units[units.length - 1];
+      if (compact && u && u.year === r.buyYear) u.ids.push(r.id);
+      else units.push({ year: r.buyYear, ids: [r.id] });
+    });
+    return { Y0, show, years, assets, order, units, compact, unfunded: hs.filter((h) => !assets[h.id].funded).map((h) => h.id) };
+  }
+  /* debt rows at the end of year y: loan left, rate, payment, due month; only assets bought by then */
+  function debtRows(S, pl, M, y, today) {
+    const c = clock(today),
+      t = Math.max(0, c.endOf(y)); /* balAt clamps to the engine's own horizon */
+    return (S.houses || [])
+      .map((h) => {
+        const r = M.assets[h.id];
+        if (!r || !r.funded || r.buyYear > y || r.noLoan) return null;
+        const left = pl.balAt(h.id, t),
+          mm = r.matMonth;
+        return { id: h.id, name: r.name, left, rate: +h.rate, pay: pl.V[h.id].P, matYear: mm === null ? null : c.yearOf(mm), matMo: mm === null ? null : c.monthOf(mm), paid: left <= 0.005 };
+      })
+      .filter(Boolean);
+  }
+  return { model, debtRows, clock, partOf, partRange, partName, PARTS };
+});
+/* Accounts client (card ACC1a). Browser global RepData.accounts, or require() in node.
+   EVERY network call goes through createClient({ url, anonKey, fetch }), so the app and the tests can point it at the real Supabase project or at the local
+   stand-in (prototype/accounts-standin/server.js). Nothing here knows a real address or key: they come from the config switch (window.REP_ACCOUNTS).
+   Pure helpers (password rules, sign-in freshness, storage prefix) have no I/O and are unit tested.
+   Plan: docs/accounts-plan.md sections 3 to 7 (branch claude/plan-docs). */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RepData = Object.assign(root.RepData || {}, { accounts: api });
+})(typeof self !== 'undefined' ? self : this, function () {
+  const FRESH_MS = 15 * 60 * 1000, /* Owner changes need a full sign-in in the last 15 minutes (owner_fresh) */
+    LOCK_MS = 15 * 60 * 1000, /* sign-in page again after 15 minutes in the background */
+    FULL_MS = 30 * 24 * 3600 * 1000, /* a full sign-in is needed again 30 days after the last one */
+    TRIES = 5, WAIT_MS = 60 * 1000, /* 5 wrong passwords, then 60 seconds */
+    PERMS = ['assets', 'settings', 'importExport', 'saved', 'learn'];
+  const COMMON = ['password1234', 'passwordpassword', '123456789012', 'qwertyuiopas', 'letmein12345', 'iloveyou1234', 'welcome12345', 'administrator', 'changeme1234'];
+
+  /* ---------- pure helpers ---------- */
+  const isGmail = (e) => /@(gmail|googlemail)\.com$/i.test(String(e || '').trim());
+  const emailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || '').trim());
+  /* '' when fine, else the sentence to show */
+  function passwordProblem(pw) {
+    pw = String(pw || '');
+    if (pw.length < 12) return 'Use 12 characters or more.';
+    if (COMMON.indexOf(pw.toLowerCase()) >= 0 || /^(.)\1+$/.test(pw)) return 'That password is too common. Pick another.';
+    return '';
+  }
+  /* a full sign-in is password or Google; an emailed temporary-password session ('otp', 'recovery', 'magiclink') is not */
+  const fullSignin = (s) => !!(s && (s.method === 'password' || s.method === 'oauth'));
+  const ownerFresh = (s, now) => fullSignin(s) && now - (s.signedInAt || 0) <= FRESH_MS;
+  const needsFullSignin = (lastFull, now) => !lastFull || now - lastFull > FULL_MS;
+  const shouldLock = (hiddenSince, now) => hiddenSince != null && now - hiddenSince >= LOCK_MS;
+  /* wrong-password limiter: { n, until } in, { n, until } out */
+  const triesAfterFail = (t, now) => { const n = ((t && t.n) || 0) + 1; return n >= TRIES ? { n: 0, until: now + WAIT_MS } : { n, until: (t && t.until) || 0 }; };
+  const cleanName = (n, role) => { n = String(n || '').trim().slice(0, 60); return role !== 'owner' && /\bowner\b/i.test(n) ? '' : n; };
+  const cleanPerms = (p) => { const o = {}; PERMS.forEach((k) => { o[k] = !p || p[k] !== false; }); return o; };
+  /* per-account storage: every key the app keeps (they all start with rep-v4) is kept under rep-<uid>: for that account only */
+  const prefixOf = (uid) => 'rep-' + uid + ':';
+  const isAppKey = (k) => typeof k === 'string' && k.indexOf('rep-v4') === 0;
+  /* a localStorage look-alike: app keys are read and written under the account's prefix; other keys pass through. The legacy (unprefixed) rep-v4* keys are never visible through it. */
+  function storageShim(ls, uid) {
+    const pre = prefixOf(uid), map = (k) => (isAppKey(k) ? pre + k : k);
+    const mine = () => { const o = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.indexOf(pre) === 0) o.push(k.slice(pre.length)); else if (k && !isAppKey(k) && k.indexOf('rep-') !== 0) o.push(k); } return o; };
+    return {
+      getItem: (k) => ls.getItem(map(k)), setItem: (k, v) => ls.setItem(map(k), v), removeItem: (k) => ls.removeItem(map(k)),
+      key: (i) => mine()[i] === undefined ? null : mine()[i], get length() { return mine().length; }, clear() { mine().forEach((k) => ls.removeItem(map(k))); },
+    };
+  }
+  /* the legacy keys on this device (what a first Owner sign-in offers to claim) */
+  const legacyKeys = (ls) => { const o = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (isAppKey(k)) o.push(k); } return o; };
+  const legacyAssets = (ls) => { try { const o = JSON.parse(ls.getItem('rep-v4')); return o && Array.isArray(o.houses) ? o.houses.length : 0; } catch (e) { return 0; } };
+  /* copy every legacy localStorage key into the account's namespace. Never touches the old keys. Returns { ok, copied } and verifies each value after writing. */
+  function claimLocalStorage(ls, uid, opt) {
+    const pre = prefixOf(uid), keys = legacyKeys(ls);
+    if (ls.getItem(pre + '__claimed')) return { ok: true, copied: 0, already: true };
+    let n = 0;
+    for (const k of keys) {
+      if (ls.getItem(pre + k) !== null) continue; /* never overwrite what the account already holds */
+      const v = ls.getItem(k); ls.setItem(pre + k, v);
+      if (ls.getItem(pre + k) !== v) return { ok: false, error: 'verify failed for ' + k };
+      n++;
+    }
+    if (!(opt && opt.noMark)) ls.setItem(pre + '__claimed', String(Date.now()));
+    return { ok: true, copied: n };
+  }
+  /* claim BOTH stores of the device (localStorage keys and the IndexedDB portfolio). The __claimed marker is written only after both copies verified, so a failed
+     or interrupted claim is offered again and the legacy data is never touched. claimStoreFn is RepData.claimStore (injected so it can be tested). */
+  async function claimDevice(ls, uid, claimStoreFn) {
+    const pre = prefixOf(uid);
+    if (ls.getItem(pre + '__claimed')) return { ok: true, already: true };
+    let a; try { a = claimLocalStorage(ls, uid, { noMark: true }); } catch (e) { a = { ok: false, error: String(e && e.message || e) }; }
+    if (!a.ok) return { ok: false, error: a.error, step: 'localStorage' };
+    let b; try { b = await claimStoreFn({ uid }); } catch (e) { b = { ok: false, error: String(e && e.message || e) }; }
+    if (!b || !b.ok) return { ok: false, error: (b && b.error) || 'the saved portfolio did not copy', step: 'indexedDB' };
+    try { ls.setItem(pre + '__claimed', String(Date.now())); } catch (e) { return { ok: false, error: 'could not save the claim marker', step: 'marker' }; }
+    return { ok: true, copied: a.copied, assets: b.assets };
+  }
+
+  /* remove this account's data from the device. Order matters so an account is never half-wiped: the IndexedDB database is deleted FIRST; only when that has really
+     succeeded are the localStorage keys removed (beforeRemove runs just before, so the page can stop writing). If another tab holds the database the delete is
+     'blocked': nothing is removed now, and when the other tabs close the pending delete finishes the wipe by itself (onLate). Returns 'ok' | 'blocked' | 'error'. */
+  function wipeDevice(o) {
+    const ls = o.ls, pre = prefixOf(o.uid), idb = o.indexedDB || (typeof indexedDB !== 'undefined' ? indexedDB : null);
+    const removeKeys = () => { try { if (o.beforeRemove) o.beforeRemove(); } catch (e) {} const dead = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.indexOf(pre) === 0) dead.push(k); } dead.forEach((k) => ls.removeItem(k)); };
+    return new Promise((resolve) => {
+      if (!idb) { removeKeys(); return resolve('ok'); }
+      let q, settled = false, blocked = false;
+      const end = (r) => { if (!settled) { settled = true; resolve(r); } };
+      try { q = idb.deleteDatabase(o.dbName); } catch (e) { return end('error'); }
+      const t = setTimeout(() => { blocked = true; end('blocked'); }, o.timeoutMs || 4000);
+      q.onsuccess = () => { clearTimeout(t); try { removeKeys(); } catch (e) { return end('error'); } if (blocked || settled) { if (o.onLate) o.onLate(); } end('ok'); };
+      q.onerror = () => { clearTimeout(t); end('error'); };
+      q.onblocked = () => { blocked = true; clearTimeout(t); end('blocked'); };
+    });
+  }
+
+  /* ---------- passkeys (WebAuthn) behind feature detection. The browser prompts are NOT testable without a device. ---------- */
+  const b64 = (u8) => btoa(String.fromCharCode.apply(null, Array.from(u8)));
+  const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const passkey = {
+    async supported(w) {
+      w = w || (typeof window !== 'undefined' ? window : null);
+      try {
+        if (!w || !w.PublicKeyCredential || !w.crypto || !w.crypto.subtle) return false;
+        return !!(await w.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+      } catch (e) { return false; }
+    },
+    /* make a platform passkey and a vault key from its PRF output; seal the refresh token with it. Returns { ok, vault } or { ok:false, reason } */
+    async enrol(uid, name, refreshToken, w) {
+      w = w || window;
+      try {
+        const salt = w.crypto.getRandomValues(new Uint8Array(32));
+        const cred = await w.navigator.credentials.create({ publicKey: {
+          challenge: w.crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'Portfolio' }, user: { id: new TextEncoder().encode(uid), name: name || 'account', displayName: name || 'account' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+          extensions: { prf: { eval: { first: salt } } } } });
+        const ext = cred && cred.getClientExtensionResults && cred.getClientExtensionResults();
+        if (!ext || !ext.prf || !ext.prf.enabled) return { ok: false, reason: 'prf-unavailable' }; /* browser cannot give the key: password stays the default */
+        const key = await passkey._key(await passkey._prf(cred.rawId, salt, w), w), iv = w.crypto.getRandomValues(new Uint8Array(12));
+        const ct = await w.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(refreshToken));
+        return { ok: true, vault: { uid, credId: b64(new Uint8Array(cred.rawId)), salt: b64(salt), iv: b64(iv), ct: b64(new Uint8Array(ct)) } };
+      } catch (e) { return { ok: false, reason: (e && e.name) || 'error' }; }
+    },
+    async _prf(rawId, salt, w) {
+      const a = await w.navigator.credentials.get({ publicKey: { challenge: w.crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: rawId }], userVerification: 'required', extensions: { prf: { eval: { first: salt } } } } });
+      const r = a && a.getClientExtensionResults().prf; if (!r || !r.results || !r.results.first) throw new Error('no prf');
+      return r.results.first;
+    },
+    async _key(raw, w) { return w.crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']); },
+    /* ask for the passkey and decrypt the saved refresh token. { ok, refreshToken } | { ok:false } */
+    async unlock(vault, w) {
+      w = w || window;
+      try {
+        const key = await passkey._key(await passkey._prf(unb64(vault.credId), unb64(vault.salt), w), w);
+        const pt = await w.crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(vault.iv) }, key, unb64(vault.ct));
+        return { ok: true, refreshToken: new TextDecoder().decode(pt) };
+      } catch (e) { return { ok: false }; }
+    },
+  };
+
+  /* ---------- the client: the only place that touches the network ---------- */
+  function createClient(o) {
+    o = o || {};
+    const base = String(o.url || '').replace(/\/+$/, ''), key = o.anonKey || '', f = o.fetch || (typeof fetch !== 'undefined' ? fetch.bind(globalThis) : null), now = o.now || (() => Date.now());
+    let sess = null;
+    const call = async (path, opt) => {
+      opt = opt || {};
+      if (!f || !base) return { ok: false, status: 0, error: 'offline' };
+      const h = Object.assign({ apikey: key, 'Content-Type': 'application/json' }, opt.headers || {});
+      if (opt.auth !== false) h.Authorization = 'Bearer ' + ((sess && sess.access) || key);
+      try {
+        const r = await f(base + path, { method: opt.method || 'GET', headers: h, body: opt.body === undefined ? undefined : JSON.stringify(opt.body) });
+        let j = null; try { j = await r.json(); } catch (e) {}
+        return { ok: r.ok, status: r.status, data: j, error: r.ok ? null : (j && (j.msg || j.message || j.error_description || j.error)) || 'error ' + r.status };
+      } catch (e) { return { ok: false, status: 0, error: 'offline' }; }
+    };
+    const take = (d, method) => { if (!d || !d.access_token) return null; sess = { access: d.access_token, refresh: d.refresh_token, uid: d.user && d.user.id, email: d.user && d.user.email, method: method === 'refresh' && sess ? sess.method : method === 'refresh' ? 'password' : method, signedInAt: method === 'refresh' && sess ? sess.signedInAt : now() }; return sess; };
+    const c = {
+      get session() { return sess; },
+      get signedIn() { return !!sess; },
+      async reachable() { const r = await call('/auth/v1/health', { auth: false }); return r.status > 0; },
+      async signUp(name, email, pw) {
+        if (isGmail(email)) return { ok: false, message: 'For a Gmail address, tap Continue with Google.' };
+        if (!emailOk(email)) return { ok: false, message: 'Enter a valid email address.' };
+        const p = passwordProblem(pw); if (p) return { ok: false, message: p };
+        const r = await call('/auth/v1/signup', { method: 'POST', auth: false, body: { email: email.trim(), password: pw, data: { display_name: cleanName(name, 'member') } } });
+        if (!r.ok) return { ok: false, offline: r.status === 0, message: r.status === 0 ? 'No connection.' : "Couldn't create that account. If it's yours, sign in." };
+        if (!take(r.data, 'password')) return c.signIn(email, pw);
+        return { ok: true };
+      },
+      async signIn(email, pw) {
+        const r = await call('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email: String(email || '').trim(), password: pw } });
+        if (r.status === 0) return { ok: false, offline: true, message: 'No connection. Sign-in needs the internet (or a passkey saved on this device).' };
+        if (r.ok && take(r.data, 'password')) return { ok: true };
+        if (/^\d{8}$/.test(String(pw))) return c.verifyTemp(email, pw); /* an 8-digit entry may be the emailed temporary password */
+        return { ok: false, message: "That email and password don't match." };
+      },
+      async requestTemp(email) { if (isGmail(email)) return { ok: true, google: true }; await call('/auth/v1/recover', { method: 'POST', auth: false, body: { email: String(email || '').trim() } }); return { ok: true }; /* the same answer for unknown emails, 429 and failures */ },
+      async verifyTemp(email, code) {
+        const r = await call('/auth/v1/verify', { method: 'POST', auth: false, body: { type: 'recovery', email: String(email || '').trim(), token: code } });
+        if (r.ok && take(r.data, 'otp')) return { ok: true, mustSetPassword: true };
+        return { ok: false, message: "That email and password don't match." };
+      },
+      async setPassword(pw, email) {
+        const p = passwordProblem(pw); if (p) return { ok: false, message: p };
+        const r = await call('/auth/v1/user', { method: 'PUT', body: { password: pw } });
+        if (!r.ok) return { ok: false, message: 'Could not set the password. Try again.' };
+        sess = null; return c.signIn(email || (r.data && r.data.email), pw); /* sign in again with the new password; the code session is gone */
+      },
+      googleUrl(redirect) { return base + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(redirect || ''); },
+      /* a refresh token that came back from the passkey vault (resume) or from Google's redirect (adopt) */
+      async resume(rt) { sess = { access: null, refresh: rt, uid: null, method: 'refresh', signedInAt: 0 }; const r = await c.refresh(); if (!r.ok) sess = null; return r; },
+      async adopt(access, refresh) { sess = { access, refresh, uid: null, method: 'oauth', signedInAt: now() }; const r = await call('/auth/v1/user'); if (!r.ok || !r.data || !r.data.id) { sess = null; return { ok: false }; } sess.uid = r.data.id; sess.email = r.data.email; return { ok: true }; },
+      async refresh() { if (!sess) return { ok: false }; const r = await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: sess.refresh } }); if (r.ok && take(r.data, 'refresh')) return { ok: true }; sess = null; return { ok: false, suspended: r.status === 400 || r.status === 403 }; },
+      async signOut() { if (sess) await call('/auth/v1/logout', { method: 'POST' }); sess = null; },
+      /* the account row (never portfolio data) */
+      async me() { if (!sess) return null; const r = await call('/rest/v1/app_accounts?uid=eq.' + sess.uid + '&select=*'); return r.ok && r.data && r.data[0] ? r.data[0] : null; },
+      async renameMe(name) { if (String(name).trim() && !cleanName(name, 'member')) return { ok: false, message: "A name can't include the word Owner." }; const r = await call('/rest/v1/app_accounts?uid=eq.' + sess.uid, { method: 'PATCH', body: { display_name: cleanName(name, 'member') } }); return { ok: r.ok, message: r.error, confirm: r.status === 403 }; },
+      async deleteMe() { const r = await call('/functions/v1/delete-me', { method: 'POST', body: {} }); if (r.ok) sess = null; return { ok: r.ok, message: r.error, confirm: r.status === 403 }; },
+      /* Owner: every change needs a fresh full sign-in (the database checks too) */
+      fresh() { return ownerFresh(sess, now()); },
+      async listAccounts() { const r = await call('/rest/v1/app_accounts?select=*&order=created_at.desc'); return r.ok ? r.data : []; },
+      async accountEvents(uid) { const r = await call('/rest/v1/account_events?target_uid=eq.' + uid + '&order=at.desc'); return r.ok ? r.data : []; },
+      async setPerms(uid, perms) { if (!c.fresh()) return { ok: false, confirm: true }; const r = await call('/rest/v1/app_accounts?uid=eq.' + uid, { method: 'PATCH', body: { perms: cleanPerms(perms) } }); return { ok: r.ok, message: r.error, confirm: r.status === 403 }; },
+      async setRequireSetup(uid, v) { if (!c.fresh()) return { ok: false, confirm: true }; const r = await call('/rest/v1/app_accounts?uid=eq.' + uid, { method: 'PATCH', body: { require_setup: !!v } }); return { ok: r.ok, message: r.error, confirm: r.status === 403 }; },
+      async admin(action, uid) { if (!c.fresh()) return { ok: false, confirm: true }; const r = await call('/functions/v1/owner-admin', { method: 'POST', body: { action, uid } }); return { ok: r.ok, message: r.error, confirm: r.status === 403 }; }, /* suspend | restore | temp-password | remove */
+      async getSettings() { const r = await call('/rest/v1/app_settings?id=eq.1'); return r.ok && r.data && r.data[0] ? r.data[0] : null; },
+      async setSettings(p) { if (!c.fresh()) return { ok: false, confirm: true }; const r = await call('/rest/v1/app_settings?id=eq.1', { method: 'PATCH', body: p }); return { ok: r.ok, message: r.error, confirm: r.status === 403 }; },
+      /* notices (inside the app only; never emailed) */
+      async notices() { const r = await call('/rest/v1/notices?select=*&order=created_at.desc'); const rd = await call('/rest/v1/notice_reads?select=*'); const seen = {}; (rd.ok ? rd.data : []).forEach((x) => { seen[x.notice_id] = 1; }); return r.ok ? r.data.map((n) => Object.assign({}, n, { read: !!seen[n.id] })) : []; },
+      async markRead(id) { const r = await call('/rest/v1/notice_reads', { method: 'POST', body: { notice_id: id } }); return { ok: r.ok || r.status === 409 }; },
+      async sendNotice(n) {
+        if (!c.fresh()) return { ok: false, confirm: true };
+        const title = String(n.title || '').trim(), body = String(n.body || '').trim();
+        if (!title || title.length > 80) return { ok: false, message: 'Give it a title of up to 80 characters.' };
+        if (!body || body.length > 2000) return { ok: false, message: 'Write a message of up to 2,000 characters.' };
+        const some = Array.isArray(n.to) && n.to.length > 0, r = await call('/rest/v1/notices', { method: 'POST', headers: { Prefer: 'return=representation' }, body: { title, body, audience: some ? 'some' : 'all' } });
+        if (!r.ok) return { ok: false, message: r.error, confirm: r.status === 403 };
+        const id = (Array.isArray(r.data) ? r.data[0] : r.data).id;
+        if (some) { const q = await call('/rest/v1/notice_recipients', { method: 'POST', body: n.to.map((uid) => ({ notice_id: id, uid })) }); if (!q.ok) return { ok: false, message: q.error, confirm: q.status === 403 }; }
+        return { ok: true, id };
+      },
+      async takeBack(id) { if (!c.fresh()) return { ok: false, confirm: true }; const r = await call('/rest/v1/notices?id=eq.' + id, { method: 'DELETE' }); return { ok: r.ok, confirm: r.status === 403 }; },
+      async readCounts() { const r = await call('/rest/v1/notice_reads?select=notice_id'); const o = {}; (r.ok ? r.data : []).forEach((x) => { o[x.notice_id] = (o[x.notice_id] || 0) + 1; }); return o; },
+    };
+    return c;
+  }
+  return { createClient, passkey, isGmail, emailOk, passwordProblem, fullSignin, ownerFresh, needsFullSignin, shouldLock, triesAfterFail, cleanName, cleanPerms, prefixOf, isAppKey, storageShim, legacyKeys, legacyAssets, claimLocalStorage, claimDevice, wipeDevice, FRESH_MS, LOCK_MS, FULL_MS, PERMS };
+});
+/* Learn content: load + validate data/learn.json. Pure, no DOM, never throws on bad data.
+   validate(data) -> { ok, errors:[string], data }.  Browser global RepLearn.content; node require. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else { root.RepLearn = root.RepLearn || {}; root.RepLearn.content = api; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  const isStr = (s) => typeof s === 'string' && s.trim().length > 0;
+  const isHttps = (u) => typeof u === 'string' && /^https:\/\/[^\s/]+/i.test(u);
+  function checkLink(l, where, err) {
+    if (!l || typeof l !== 'object') { err.push(where + ': link is not an object'); return; }
+    if (!isHttps(l.url)) err.push(where + ': link url must be https (' + String(l.url) + ')');
+  }
+  function validate(data) {
+    const err = [];
+    if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { return { ok: false, errors: ['learn: not valid JSON'], data: null }; } }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, errors: ['learn: root must be an object'], data: null };
+    const mods = data.course && data.course.modules;
+    const vocab = Array.isArray(data.vocab) ? data.vocab : null;
+    if (!Array.isArray(mods)) err.push('course.modules must be an array');
+    if (!vocab) err.push('vocab must be an array');
+    if (!Array.isArray(data.board)) err.push('board must be an array');
+    const vocabIds = {};
+    (vocab || []).forEach((t, i) => {
+      const w = 'vocab[' + i + ']' + (t && t.id ? ' (' + t.id + ')' : '');
+      if (!t || typeof t !== 'object') { err.push(w + ': not an object'); return; }
+      if (!isStr(t.id)) err.push(w + ': missing id'); else if (vocabIds[t.id]) err.push(w + ': duplicate id'); else vocabIds[t.id] = 1;
+      if (!isStr(t.term)) err.push(w + ': missing term');
+      if (!isStr(t.definition)) err.push(w + ': missing definition');
+    });
+    const modIds = {};
+    (Array.isArray(mods) ? mods : []).forEach((m, i) => {
+      const w = 'module[' + i + ']' + (m && m.id ? ' (' + m.id + ')' : '');
+      if (!m || typeof m !== 'object') { err.push(w + ': not an object'); return; }
+      if (!isStr(m.id)) err.push(w + ': missing id'); else if (modIds[m.id]) err.push(w + ': duplicate id'); else modIds[m.id] = 1;
+      if (!isStr(m.title)) err.push(w + ': missing title');
+      if (!Array.isArray(m.keyPoints) || !m.keyPoints.length || !m.keyPoints.every(isStr)) err.push(w + ': needs at least one key point');
+      const c = m.check;
+      if (!c || typeof c !== 'object' || !isStr(c.question)) err.push(w + ': needs one check question');
+      else if (Array.isArray(c.choices) && (!Number.isInteger(c.answer) || c.answer < 0 || c.answer >= c.choices.length)) err.push(w + ': check answer index out of range');
+      (Array.isArray(m.vocab) ? m.vocab : []).forEach((id) => { if (vocab && !vocabIds[id]) err.push(w + ': unknown vocab id ' + id); });
+      (Array.isArray(m.links) ? m.links : []).forEach((l, j) => checkLink(l, w + ' link[' + j + ']', err));
+    });
+    (Array.isArray(data.board) ? data.board : []).forEach((l, i) => {
+      checkLink(l, 'board[' + i + ']', err);
+      if (l && typeof l === 'object' && !Array.isArray(l.tags)) err.push('board[' + i + ']: tags must be an array');
+    });
+    return { ok: err.length === 0, errors: err, data: data };
+  }
+  /* parse + validate a JSON string or object; modules/vocab/board are always arrays in the result */
+  function load(src) {
+    const r = validate(src);
+    const d = r.data || {};
+    return { ok: r.ok, errors: r.errors, modules: (d.course && Array.isArray(d.course.modules)) ? d.course.modules : [],
+      vocab: Array.isArray(d.vocab) ? d.vocab : [], board: Array.isArray(d.board) ? d.board : [] };
+  }
+  return { validate, load };
+});
+/* Learn progress: meta.learn.done (array of module ids, schema v22). Pure; every writer returns a NEW meta; no storage. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else { root.RepLearn = root.RepLearn || {}; root.RepLearn.progress = api; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  function doneList(meta) {
+    const d = meta && meta.learn && meta.learn.done;
+    return Array.isArray(d) ? d.filter((x) => typeof x === 'string') : [];
+  }
+  function isDone(meta, id) { return doneList(meta).indexOf(id) >= 0; }
+  function withDone(meta, list) {
+    const m = Object.assign({}, meta || {});
+    m.learn = Object.assign({}, m.learn, { done: list });
+    return m;
+  }
+  /* knownIds (optional array): when given, ids not in it are ignored */
+  function known(id, knownIds) { return typeof id === 'string' && id && (!Array.isArray(knownIds) || knownIds.indexOf(id) >= 0); }
+  function markDone(meta, id, knownIds) {
+    const l = doneList(meta);
+    if (!known(id, knownIds) || l.indexOf(id) >= 0) return withDone(meta, l);
+    return withDone(meta, l.concat([id]));
+  }
+  function markUndone(meta, id) { return withDone(meta, doneList(meta).filter((x) => x !== id)); }
+  /* { done, total, pct } over the given module ids (stale ids in meta are not counted) */
+  function summary(meta, moduleIds) {
+    const ids = Array.isArray(moduleIds) ? moduleIds : [];
+    const done = ids.filter((id) => isDone(meta, id)).length;
+    return { done, total: ids.length, pct: ids.length ? Math.round(100 * done / ids.length) : 0 };
+  }
+  return { doneList, isDone, markDone, markUndone, summary };
+});
+/* Learn board: filter resources by tag, search vocab. Pure, no DOM. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else { root.RepLearn = root.RepLearn || {}; root.RepLearn.board = api; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  const lc = (s) => String(s == null ? '' : s).toLowerCase();
+  /* tag empty/null/'all' -> every resource; else those whose tags include it (case-insensitive) */
+  function filterByTag(board, tag) {
+    const b = Array.isArray(board) ? board : [];
+    const t = lc(tag).trim();
+    if (!t || t === 'all') return b.slice();
+    return b.filter((r) => r && Array.isArray(r.tags) && r.tags.some((x) => lc(x) === t));
+  }
+  function tags(board) {
+    const s = {};
+    (Array.isArray(board) ? board : []).forEach((r) => (r && Array.isArray(r.tags) ? r.tags : []).forEach((x) => { s[x] = 1; }));
+    return Object.keys(s).sort();
+  }
+  /* term or definition contains the query, case-insensitive; empty query -> all, sorted by term */
+  function searchVocab(vocab, query) {
+    const v = (Array.isArray(vocab) ? vocab : []).filter((x) => x && typeof x === 'object');
+    const q = lc(query).trim();
+    const out = q ? v.filter((x) => lc(x.term).indexOf(q) >= 0 || lc(x.definition).indexOf(q) >= 0) : v.slice();
+    return out.sort((a, b) => lc(a.term).localeCompare(lc(b.term)));
+  }
+  return { filterByTag, tags, searchVocab };
+});
+/* generated from data/learn.json by build.py: edit the json, not this line */
+(self.RepLearn = self.RepLearn || {}).raw = {"version":1,"checkedOn":"2026-11-20","course":{"modules":[{"id":"m1-basics","title":"Money basics: how a rental makes you rich","minutes":7,"summary":"A rental pays you four ways: cash flow each month, tenants paying down your loan, appreciation over time, and tax breaks. Learn the core words first so every later lesson clicks. Think of the property as a small business with rent coming in and bills going out.","keyPoints":["Four profit engines: cash flow, loan paydown, appreciation, tax savings.","Equity = value minus loan. It grows from paydown and appreciation.","Gross rent is the top line; expenses and vacancy come out next.","Leverage magnifies gains and losses alike."],"vocab":["gross-rent","equity","appreciation","amortization","down-payment","ltv"],"links":[{"type":"official","title":"Mortgages key terms","author":"CFPB","url":"https://www.consumerfinance.gov/consumer-tools/mortgages/answers/key-terms/","why":"Neutral glossary for escrow, amortization, balloon and interest-only loans.","checked":"ok"},{"type":"book","title":"The Millionaire Real Estate Investor","author":"Gary Keller, Dave Jenks, Jay Papasan","url":"https://www.mheducation.com/highered/mhp/product/millionaire-real-estate-investor.html","why":"Big-picture mindset and long-term wealth models from a classic.","checked":"ok"},{"type":"video","title":"How To Buy Your First Rental Property (With Graham Stephan)","author":"Nate O'Brien","url":"https://www.youtube.com/watch?v=LxAniFgeCOg","why":"Beginner walkthrough of buying a first rental, start to finish.","checked":"ok"}],"check":{"question":"You owe $180,000 on a house worth $240,000. What is your equity?","choices":["$240,000","$60,000","$180,000","$420,000"],"answer":1}},{"id":"m2-analyze","title":"Analyze a deal in 10 minutes","minutes":10,"summary":"Run every property through the same funnel: quick screens first, then real math. Estimate rent, subtract vacancy and operating expenses to get NOI, then subtract the mortgage for cash flow. Cap rate compares properties; cash-on-cash shows your return; DSCR shows if a lender will like it.","keyPoints":["Screen fast: 1% rule and 50% rule weed out bad deals.","NOI = rent - vacancy - operating expenses (no mortgage).","Cap rate = NOI / price. Cash-on-cash = yearly cash flow / cash invested.","DSCR = NOI / yearly loan payments; aim for 1.2+.","Budget for CapEx even when nothing is broken."],"vocab":["noi","cap-rate","cash-flow","cash-on-cash","dscr","one-percent-rule","fifty-percent-rule","operating-expenses","vacancy-rate","capex"],"links":[{"type":"book","title":"What Every Real Estate Investor Needs to Know About Cash Flow","author":"Frank Gallinelli","url":"https://www.goodreads.com/book/show/996","why":"The reference for deal math: NOI, cap rate, DSCR and more.","checked":"ok"},{"type":"book","title":"The Book on Rental Property Investing","author":"Brandon Turner","url":"https://www.barnesandnoble.com/w/the-book-on-rental-property-investing-brandon-turner/1137246601","why":"The standard beginner playbook for buy-and-hold rentals.","checked":"ok"},{"type":"forum","title":"BiggerPockets Forums","author":"BiggerPockets community","url":"https://www.biggerpockets.com/forums","why":"Ask deal questions and read how others solved the same problem.","checked":"ok"}],"check":{"question":"NOI is $12,000 and the price is $200,000. What is the cap rate?","choices":["6%","12%","1.67%","16.7%"],"answer":0}},{"id":"m3-financing","title":"Financing and scaling: loans, refis, BRRRR","minutes":10,"summary":"Your loan shapes the deal more than almost anything. FHA allows 3.5% down if you live there; conventional needs PMI under 20% down. Avoid loan features that hide risk, like interest-only periods and balloons. Later, refinancing and BRRRR turn built-up equity into the down payment for the next property.","keyPoints":["FHA: 3.5% down, must live there, 1-4 units.","Conventional under 20% down adds PMI until equity builds.","Interest-only and balloon loans lower payments now, raise risk later.","Cash-out refi turns equity into cash for the next deal.","BRRRR: buy below value, rehab, rent, refi, repeat. LLCs come later."],"vocab":["fha-loan","conventional-loan","pmi","piti","escrow","interest-only-loan","balloon-payment","refinance","cash-out-refi","arv","brrrr","llc","appraisal"],"links":[{"type":"official","title":"Understand the different kinds of loans available","author":"CFPB","url":"https://www.consumerfinance.gov/owning-a-home/explore/understand-the-different-kinds-of-loans-available/","why":"Conventional vs FHA vs VA, fixed vs adjustable, side by side.","checked":"ok"},{"type":"official","title":"FHA loans","author":"CFPB","url":"https://www.consumerfinance.gov/owning-a-home/fha-loans/","why":"Low-down-payment loan most house hackers start with.","checked":"ok"},{"type":"book","title":"Buy, Rehab, Rent, Refinance, Repeat","author":"David Greene","url":"https://biggerpockets.com/brrrr-book","why":"Step-by-step guide to recycling cash into the next property.","checked":"ok"}],"check":{"question":"Which loan lets you buy with 3.5% down, as long as you live in the home?","choices":["Interest-only loan","FHA loan","Balloon loan","Cash-out refinance"],"answer":1}},{"id":"m4-house-hack","title":"Your first property: the house hack","minutes":8,"summary":"House hacking means you live in the home and rent the other rooms or units. Owner-occupied loans keep the down payment small, and roommates cover most of the mortgage. Get pre-approved, know your DTI, run the numbers with your own room left empty, and plan closing costs and reserves before you offer.","keyPoints":["Rent the other rooms; your housing cost drops toward zero.","Lenders check DTI; pay down debts before applying.","Run numbers as if you move out later: is it still a good rental?","Budget closing costs (a few % of price) on top of the down payment.","Get inspection and title checked before closing."],"vocab":["house-hacking","dti","closing-costs","title","lien","reserves"],"links":[{"type":"book","title":"The House Hacking Strategy","author":"Craig Curelop","url":"https://www.biggerpockets.com/house-hacking-book","why":"Whole book on your exact first move: live in it, rent rooms.","checked":"ok"},{"type":"podcast","title":"Real Estate Rookie","author":"BiggerPockets (Ashley Kehr, Tony J. Robinson)","url":"https://podcasts.apple.com/us/podcast/real-estate-rookie/id1499646507","why":"Built for people buying their first one or two properties.","checked":"ok"},{"type":"official","title":"What is a debt-to-income ratio?","author":"CFPB","url":"https://www.consumerfinance.gov/ask-cfpb/what-is-a-debt-to-income-ratio-why-is-the-43-debt-to-income-ratio-important-en-1791/","why":"The number lenders check first to see how much you can borrow.","checked":"ok"}],"check":{"question":"Your payment is $2,200 and you rent 3 rooms at $650. What do you pay to live there?","choices":["$2,200","$1,550","$250","$0"],"answer":2}},{"id":"m5-operations","title":"Tenants, operations and risk","minutes":9,"summary":"Good operations protect cash flow. Screen every applicant with the same written criteria and follow fair housing law. Use a written lease, collect a deposit, and track everyone on a rent roll. Fix small problems fast. Keep reserves and proper insurance, and do not borrow so much that one vacancy breaks you.","keyPoints":["Same written screening rules for everyone: income, history, references.","Fair Housing Act bans discrimination on 7 protected classes.","Lease + deposit + rent roll = clean records.","Reserves cover vacancy and repairs; aim for months, not weeks.","Over-leverage is the classic way investors lose properties."],"vocab":["rent-roll","security-deposit","property-manager","reserves","vacancy-rate","nnn"],"links":[{"type":"official","title":"Housing Discrimination Under the Fair Housing Act","author":"HUD","url":"https://hud.gov/helping-americans/fair-housing-act-overview","why":"The federal rules every landlord must follow when screening.","checked":"ok"},{"type":"podcast","title":"BiggerPockets Real Estate Podcast","author":"BiggerPockets","url":"https://podcasts.apple.com/us/podcast/biggerpockets-real-estate-podcast/id594419649","why":"Long-running show of real investors walking through real deals.","checked":"ok"},{"type":"channel","title":"Coach Carson","author":"Chad Carson","url":"https://www.youtube.com/channel/UCMB4AigBkfj-TFKLDsXcOTg","why":"Calm, numbers-first advice on small, low-stress rental portfolios.","checked":"search-only"}],"check":{"question":"Which is the best defense against a surprise $6,000 repair plus a vacant room?","choices":["A higher-LTV loan","Cash reserves","Raising rent mid-lease","Skipping insurance"],"answer":1}},{"id":"m6-taxes","title":"Taxes and records","minutes":8,"summary":"Rental income and expenses go on Schedule E. The building, not the land, is depreciated over 27.5 years, which can shelter cash flow on paper. When you rent rooms in your own home, split shared costs between personal and rental use. Keep receipts and mileage. A 1031 exchange can defer gains on investment property.","keyPoints":["Report rental income and expenses on Schedule E.","Depreciate the building over 27.5 years; land never depreciates.","Renting rooms in your home: split costs by the rented share.","Save every receipt, lease and mileage log.","1031 exchange: 45 days to identify, 180 to close."],"vocab":["schedule-e","depreciation","cost-basis","1031-exchange"],"links":[{"type":"official","title":"Publication 527: Residential Rental Property","author":"IRS","url":"https://www.irs.gov/publications/p527","why":"Primary source on rental income, expenses and renting part of your home.","checked":"ok"},{"type":"official","title":"Publication 946: How To Depreciate Property","author":"IRS","url":"https://www.irs.gov/publications/p946","why":"Official depreciation rules, including the 27.5-year schedule.","checked":"ok"},{"type":"official","title":"Instructions for Schedule E (Form 1040)","author":"IRS","url":"https://www.irs.gov/node/40046","why":"How rental income and expenses land on your tax return.","checked":"ok"}],"check":{"question":"Building value is $220,000 (land excluded). About how much depreciation per year?","choices":["$22,000","$8,000","$5,500","$27,500"],"answer":1}}]},"board":[{"type":"podcast","title":"BiggerPockets Real Estate Podcast","author":"BiggerPockets","url":"https://podcasts.apple.com/us/podcast/biggerpockets-real-estate-podcast/id594419649","why":"Long-running show of real investors walking through real deals.","checked":"ok","tags":["podcast","deals"]},{"type":"podcast","title":"Real Estate Rookie","author":"BiggerPockets (Ashley Kehr, Tony J. Robinson)","url":"https://podcasts.apple.com/us/podcast/real-estate-rookie/id1499646507","why":"Built for people buying their first one or two properties.","checked":"ok","tags":["podcast","beginner"]},{"type":"forum","title":"BiggerPockets Forums","author":"BiggerPockets community","url":"https://www.biggerpockets.com/forums","why":"Ask deal questions and read how others solved the same problem.","checked":"ok","tags":["community"]},{"type":"book","title":"The Book on Rental Property Investing","author":"Brandon Turner","url":"https://www.barnesandnoble.com/w/the-book-on-rental-property-investing-brandon-turner/1137246601","why":"The standard beginner playbook for buy-and-hold rentals.","checked":"ok","tags":["book","beginner"]},{"type":"book","title":"The House Hacking Strategy","author":"Craig Curelop","url":"https://www.biggerpockets.com/house-hacking-book","why":"Whole book on your exact first move: live in it, rent rooms.","checked":"ok","tags":["book","house-hacking"]},{"type":"book","title":"Buy, Rehab, Rent, Refinance, Repeat","author":"David Greene","url":"https://biggerpockets.com/brrrr-book","why":"Step-by-step guide to recycling cash into the next property.","checked":"ok","tags":["book","scaling"]},{"type":"book","title":"The Millionaire Real Estate Investor","author":"Gary Keller, Dave Jenks, Jay Papasan","url":"https://www.mheducation.com/highered/mhp/product/millionaire-real-estate-investor.html","why":"Big-picture mindset and long-term wealth models from a classic.","checked":"ok","tags":["book","mindset"]},{"type":"book","title":"What Every Real Estate Investor Needs to Know About Cash Flow","author":"Frank Gallinelli","url":"https://www.goodreads.com/book/show/996","why":"The reference for deal math: NOI, cap rate, DSCR and more.","checked":"ok","tags":["book","deal-math"]},{"type":"official","title":"Publication 527: Residential Rental Property","author":"IRS","url":"https://www.irs.gov/publications/p527","why":"Primary source on rental income, expenses and renting part of your home.","checked":"ok","tags":["official","taxes"]},{"type":"official","title":"Like-Kind Exchanges: Real Estate Tax Tips","author":"IRS","url":"https://www.irs.gov/businesses/small-businesses-self-employed/like-kind-exchanges-real-estate-tax-tips","why":"Plain IRS overview of the 1031 exchange.","checked":"ok","tags":["official","taxes"]},{"type":"official","title":"FHA loans","author":"CFPB","url":"https://www.consumerfinance.gov/owning-a-home/fha-loans/","why":"Low-down-payment loan most house hackers start with.","checked":"ok","tags":["official","financing"]},{"type":"official","title":"Housing Discrimination Under the Fair Housing Act","author":"HUD","url":"https://hud.gov/helping-americans/fair-housing-act-overview","why":"The federal rules every landlord must follow when screening.","checked":"ok","tags":["official","tenants"]},{"type":"channel","title":"BiggerPockets on YouTube","author":"BiggerPockets","url":"https://www.youtube.com/c/biggerpockets","why":"Free deal breakdowns, rookie episodes and strategy explainers.","checked":"search-only","tags":["video","beginner"]},{"type":"channel","title":"Graham Stephan","author":"Graham Stephan","url":"https://www.youtube.com/@GrahamStephan","why":"Agent-turned-investor; clear takes on rentals and personal finance.","checked":"search-only","tags":["video","personal-finance"]},{"type":"channel","title":"Coach Carson","author":"Chad Carson","url":"https://www.youtube.com/channel/UCMB4AigBkfj-TFKLDsXcOTg","why":"Calm, numbers-first advice on small, low-stress rental portfolios.","checked":"search-only","tags":["video","strategy"]}],"vocab":[{"id":"gross-rent","term":"Gross rent","definition":"All rent the property could collect in a period before any expenses or vacancy.","example":"3 rooms x $700 x 12 = $25,200 a year."},{"id":"vacancy-rate","term":"Vacancy rate","definition":"Share of time or rent lost because a unit or room sits empty.","example":"Empty 1 month out of 12 = 8.3% vacancy."},{"id":"operating-expenses","term":"Operating expenses","definition":"Costs to run the property: taxes, insurance, repairs, utilities, management. Mortgage payments are not included.","example":"$300 taxes + $150 insurance + $200 repairs = $650/mo."},{"id":"noi","term":"NOI (net operating income)","definition":"Income left after vacancy and operating expenses, before any loan payments.","example":"$24,000 rent - $9,600 expenses = $14,400 NOI."},{"id":"cash-flow","term":"Cash flow","definition":"Money left each month after every expense and the mortgage payment.","example":"$2,000 rent - $800 expenses - $1,000 mortgage = $200/mo."},{"id":"cap-rate","term":"Cap rate","definition":"NOI divided by price. Compares properties as if bought with all cash.","example":"$14,400 NOI / $240,000 price = 6%."},{"id":"cash-on-cash","term":"Cash-on-cash return","definition":"Yearly cash flow divided by the cash you actually put in.","example":"$2,400 a year / $30,000 invested = 8%."},{"id":"dscr","term":"DSCR (debt service coverage ratio)","definition":"NOI divided by yearly loan payments. Most lenders want at least 1.2 to 1.25.","example":"$14,400 NOI / $12,000 payments = 1.2."},{"id":"one-percent-rule","term":"1% rule","definition":"Quick screen: monthly rent should be at least 1% of the purchase price. A filter, not a verdict.","example":"$250,000 house should rent for $2,500+/mo."},{"id":"fifty-percent-rule","term":"50% rule","definition":"Rough guess that operating expenses eat about half of gross rent over time, excluding the mortgage.","example":"$2,400 rent -> plan on about $1,200 in expenses."},{"id":"capex","term":"CapEx (capital expenditures)","definition":"Big, infrequent replacements like a roof, HVAC or water heater. Save for them monthly.","example":"$12,000 roof / 20 years = $50/mo set aside."},{"id":"reserves","term":"Reserves","definition":"Cash kept aside for vacancies, repairs and surprises so one bad month does not sink you.","example":"6 months x $2,300 costs = $13,800 reserve."},{"id":"equity","term":"Equity","definition":"The part of the property you own: value minus what you owe.","example":"$260,000 value - $200,000 loan = $60,000 equity."},{"id":"appreciation","term":"Appreciation","definition":"Increase in a property's value over time. Nice when it happens, risky to count on.","example":"$250,000 -> $260,000 is 4% appreciation."},{"id":"ltv","term":"LTV (loan-to-value)","definition":"Loan balance divided by property value. Lower LTV means more equity and less risk for the lender.","example":"$200,000 loan / $250,000 value = 80% LTV."},{"id":"dti","term":"Debt-to-income ratio (DTI)","definition":"Monthly debt payments divided by gross monthly income. Lenders use it to cap how much you can borrow.","example":"$1,800 debts / $5,000 income = 36%."},{"id":"down-payment","term":"Down payment","definition":"Cash you pay upfront toward the price. The loan covers the rest.","example":"20% of $250,000 = $50,000."},{"id":"conventional-loan","term":"Conventional loan","definition":"Mortgage not backed by a government agency. Usually needs stronger credit; PMI applies under 20% down."},{"id":"fha-loan","term":"FHA loan","definition":"Government-insured mortgage with as little as 3.5% down. You must live in the home; 1-4 units allowed.","example":"3.5% of $300,000 = $10,500 down."},{"id":"pmi","term":"PMI (private mortgage insurance)","definition":"Insurance protecting the lender on conventional loans with under 20% down. You pay it until enough equity builds."},{"id":"amortization","term":"Amortization","definition":"Paying a loan down on a schedule. Early payments are mostly interest; later ones mostly principal.","example":"$200k at 6.5%: payment $1,264, first month $1,083 is interest."},{"id":"piti","term":"PITI","definition":"Principal, interest, taxes and insurance: the full monthly housing payment lenders look at.","example":"$1,264 + $300 tax + $150 insurance = $1,714."},{"id":"escrow","term":"Escrow","definition":"Account your lender uses to collect and pay your property taxes and insurance for you.","example":"$3,600 taxes + $1,800 insurance = $450/mo into escrow."},{"id":"interest-only-loan","term":"Interest-only loan","definition":"Loan where early payments cover only interest, so the balance does not shrink.","example":"$200,000 at 7% = $1,167/mo; still owe $200,000."},{"id":"balloon-payment","term":"Balloon payment","definition":"A large lump sum due at the end of a loan whose regular payments did not pay it off.","example":"5-year loan ends with $180,000 due at once."},{"id":"refinance","term":"Refinance","definition":"Replacing your loan with a new one, usually for a lower rate or different term.","example":"Drop 7% to 6% on $200k: saves about $130/mo."},{"id":"cash-out-refi","term":"Cash-out refinance","definition":"New, larger loan that pays off the old one and hands you the difference in cash.","example":"75% of $300k = $225k loan - $150k owed = $75k cash before costs."},{"id":"appraisal","term":"Appraisal","definition":"A licensed professional's estimate of a property's value, ordered for the lender."},{"id":"arv","term":"ARV (after-repair value)","definition":"What a property should be worth once renovations are done. The key number in BRRRR.","example":"Buy $150k + $40k rehab, ARV $250k."},{"id":"brrrr","term":"BRRRR","definition":"Buy, Rehab, Rent, Refinance, Repeat: add value, refinance to pull cash out, reuse it on the next deal.","example":"75% of $250k ARV = $187,500 back out."},{"id":"house-hacking","term":"House hacking","definition":"Living in a property you own while renting the other rooms or units to cover the mortgage.","example":"Rent 3 rooms at $700 vs $2,300 payment: you pay $200."},{"id":"rent-roll","term":"Rent roll","definition":"List of every tenant with rent, deposit, lease dates and balance owed."},{"id":"security-deposit","term":"Security deposit","definition":"Money a tenant pays upfront to cover damage or unpaid rent. State law sets limits and return deadlines.","example":"One month's rent: $700."},{"id":"property-manager","term":"Property manager","definition":"Person or company you pay to handle tenants, rent and repairs. Often 8-10% of rent.","example":"10% of $2,100 = $210/mo."},{"id":"lien","term":"Lien","definition":"A legal claim on property for a debt, such as a mortgage or unpaid taxes. It must be cleared to sell cleanly."},{"id":"title","term":"Title","definition":"Legal ownership of a property. A title search checks for liens or ownership problems before you buy."},{"id":"closing-costs","term":"Closing costs","definition":"Fees paid to finish a purchase or refinance: lender, title, appraisal, recording and prepaid items.","example":"3% of $300,000 = $9,000."},{"id":"cost-basis","term":"Cost basis","definition":"What you paid for a property plus certain purchase costs and improvements. Used for depreciation and gains."},{"id":"depreciation","term":"Depreciation","definition":"Yearly tax deduction for wear on the building, not the land: 27.5 years for rentals. Taxed back partly when you sell.","example":"$240,000 building / 27.5 = $8,727 a year."},{"id":"schedule-e","term":"Schedule E","definition":"The IRS form where you report rental income and expenses each year."},{"id":"1031-exchange","term":"1031 exchange","definition":"Swap one investment property for another and defer the tax on the gain, if strict deadlines are met.","example":"Name new property in 45 days, close within 180."},{"id":"llc","term":"LLC","definition":"A legal entity that can own property and may limit personal liability. Costs fees and can complicate loans."},{"id":"nnn","term":"Triple net (NNN)","definition":"Lease where the tenant pays rent plus taxes, insurance and maintenance. Common in commercial real estate."}]};
+  /* ---------- ACC1a: the sign-in gate (runs BEFORE any portfolio is read, so before the diagnostics, the state and the hash routing below).
+     OFF by default: window.REP_ACCOUNTS.enabled must be true (a config switch; nothing sets it in a normal build), so with no account the app starts
+     exactly as before, with no extra await. With it on, the gate shows inline screens (no modals) in #app and the rest of the app starts only after a
+     full sign-in; then localStorage and IndexedDB are namespaced to that account (data/accounts.js, data/store.js) and the Owner may claim the
+     device's existing portfolio (copied, verified, the old keys untouched). All network calls go through RepData.accounts.createClient. ---------- */
+  const ACFG = (typeof window !== 'undefined' && window.REP_ACCOUNTS) || {};
+  const ACCT = { on: ACFG.enabled === true, cfg: ACFG, client: null, acc: null, lastFull: 0, notices: [], note: '', ui: {} };
+  const AC = RepData.accounts;
+  const aEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const VAULT = 'rep-acct-vault'; /* not a rep-v4 key, so the account namespace never hides it */
+  const rawLS = typeof localStorage !== 'undefined' ? localStorage : null; /* the real localStorage (the app sees a namespaced one after sign-in) */
+  const vaultGet = () => { try { return JSON.parse(rawLS.getItem(VAULT)); } catch (e) { return null; } };
+  const gateScreen = (st) => {
+    const E1 = st.err ? `<div class="warnbox" role="alert" data-testid="gate-err">${aEsc(st.err)}</div>` : '';
+    const priv = '<p class="note" data-testid="gate-privacy">Your portfolio stays on this device. Never sold. No emails or texts, except a temporary password you ask for.</p>';
+    const head = '<h1 class="gtitle">Portfolio</h1>';
+    const inp = (id, t, l, ac) => `<label class="gl" for="${id}">${l}</label><input id="${id}" type="${t}" autocomplete="${ac || 'off'}" data-testid="${id}">`;
+    const g = ACFG.google ? '<button class="btn plain" data-ag="google" data-testid="gate-google">Continue with Google</button>' : '';
+    if (st.s === 'create') return `<div class="gate card" data-testid="gate">${head}<h2>Create an account</h2>${E1}${inp('g-name', 'text', 'Name', 'name')}${inp('g-email', 'email', 'Email', 'email')}${inp('g-pw', 'password', 'Password (12 or more characters)', 'new-password')}<button class="btn" data-ag="create" data-testid="gate-create">Create account</button>${g}<button class="btn plain" data-ag="to-signin">I have an account</button>${priv}</div>`;
+    if (st.s === 'forgot') return `<div class="gate card" data-testid="gate">${head}<h2>Forgot password?</h2>${E1}${inp('g-email', 'email', 'Email', 'email')}<button class="btn" data-ag="forgot-send" data-testid="gate-forgot-send">Email me a temporary password</button><button class="btn plain" data-ag="to-signin">Back</button></div>`;
+    if (st.s === 'temp') return `<div class="gate card" data-testid="gate">${head}<h2>Temporary password</h2><p class="note" data-testid="gate-forgot-note">${st.google ? 'Use Continue with Google for a Gmail address.' : "If there's an account with a password for that email, a temporary password is on its way. It works once, for 15 minutes."}</p>${E1}${inp('g-email', 'email', 'Email', 'email')}${inp('g-code', 'text', 'Temporary password (8 digits)', 'one-time-code')}<button class="btn" data-ag="temp-go" data-testid="gate-temp-go">Continue</button><button class="btn plain" data-ag="to-signin">Back</button></div>`;
+    if (st.s === 'newpw') return `<div class="gate card" data-testid="gate">${head}<h2>Set a new password</h2>${E1}${inp('g-pw', 'password', 'New password (12 or more characters)', 'new-password')}${inp('g-pw2', 'password', 'Type it again', 'new-password')}<button class="btn" data-ag="newpw-go" data-testid="gate-newpw-go">Save and sign in</button></div>`;
+    if (st.s === 'blocked') return `<div class="gate card" data-testid="gate">${head}<h2>This account is suspended</h2><p class="note">Ask the app's owner. Nothing on this device was changed.</p><button class="btn plain" data-ag="to-signin">Back</button></div>`;
+    if (st.s === 'claim') return `<div class="gate card" data-testid="gate-claim">${head}<h2>Make this portfolio yours?</h2><p>This device has a portfolio (${st.n} asset${st.n === 1 ? '' : 's'}). It is copied into your account, checked, and the original stays untouched here.</p>${E1}<a class="btn plain" download="portfolio-before-claim.json" href="data:application/json;charset=utf-8,${encodeURIComponent(st.backup || '')}" data-testid="gate-claim-backup">Save a backup file first</a><button class="btn" data-ag="claim-yes" data-testid="gate-claim-yes">Make it mine</button><button class="btn plain" data-ag="claim-no" data-testid="gate-claim-no">Not now</button></div>`;
+    if (st.s === 'passkey') return `<div class="gate card" data-testid="gate-passkey-offer">${head}<h2>Sign in with a passkey next time?</h2><p class="note">A passkey uses this device's own lock (Face ID, Touch ID, Windows Hello or the device PIN).</p>${E1}<button class="btn" data-ag="pk-yes" data-testid="gate-pk-yes">Use a passkey</button><button class="btn plain" data-ag="pk-no" data-testid="gate-pk-no">Not now</button></div>`;
+    const pk = st.vault ? `<button class="btn" data-ag="pk-go" data-testid="gate-pk-go">Continue with passkey</button><p class="note">Or use your password below.</p>` : '';
+    const off = st.offline ? '<div class="warnbox" data-testid="gate-offline">Offline: sign-in needs the internet, or a passkey saved on this device.</div>' : '';
+    return `<div class="gate card" data-testid="gate">${head}<h2>${st.vault ? 'Welcome back' : 'Sign in'}</h2>${E1}${off}${pk}${inp('g-email', 'email', 'Email', 'email')}${inp('g-pw', 'password', 'Password', 'current-password')}<button class="btn" data-ag="signin" data-testid="gate-signin">Sign in</button>${g}<button class="btn plain" data-ag="to-forgot" data-testid="gate-forgot">Forgot password?</button><button class="btn plain" data-ag="to-create" data-testid="gate-to-create">Create an account</button>${priv}</div>`;
+  };
+  async function acctGate() {
+    const root = document.getElementById('app');
+    const client = (ACCT.client = AC.createClient({ url: ACFG.url, anonKey: ACFG.anonKey, fetch: ACFG.fetch }));
+    const st = { s: 'signin', err: '', vault: null, offline: false };
+    if (ACFG.passkey !== false && vaultGet() && (await AC.passkey.supported())) st.vault = vaultGet();
+    let tries = { n: 0, until: 0 }, pending = null;
+    const draw = () => { root.innerHTML = gateScreen(st); const f = root.querySelector('input'); if (f && !st.keep) f.focus(); };
+    const val = (id) => { const e = root.querySelector('#' + id); return e ? e.value : ''; };
+    /* after a full sign-in: read the account row, refuse suspended accounts, namespace the storage, offer the claim, then let the app start */
+    const entered = async () => {
+      const me = await client.me();
+      if (!me) { st.s = 'signin'; st.err = 'Could not read your account. Try again.'; await client.signOut(); return draw(); }
+      if (me.status !== 'active') { await client.signOut(); st.s = 'blocked'; return draw(); }
+      ACCT.acc = me; ACCT.lastFull = Date.now();
+      const sh = AC.storageShim(rawLS, me.uid);
+      Object.defineProperty(window, 'localStorage', { configurable: true, get: () => sh });
+      RepData.setAccount(me.uid);
+      const legacy = AC.legacyAssets(rawLS);
+      let idbN = 0;
+      try { idbN = await legacyIdbAssets(); } catch (e) {}
+      if (me.role === 'owner' && (legacy || idbN) && !rawLS.getItem(AC.prefixOf(me.uid) + '__claimed') && !rawLS.getItem(AC.prefixOf(me.uid) + '__declined')) {
+        const bk = {}; AC.legacyKeys(rawLS).forEach((k) => { bk[k] = rawLS.getItem(k); });
+        st.s = 'claim'; st.n = Math.max(legacy, idbN); st.backup = JSON.stringify(bk); st.err = ''; return draw();
+      }
+      return finishAfterClaim();
+    };
+    const legacyIdbAssets = async () => { /* read-only look at the legacy IndexedDB portfolio */
+      if (typeof indexedDB === 'undefined') return 0;
+      const s = RepData.createStore({ name: RepData.DB_NAME, locks: null, BroadcastChannel: null });
+      try { await s.open(); const r = await s.load(); return r ? RepData.countAssets(r.portfolio) : 0; } finally { s.close(); }
+    };
+    let done;
+    const finish = () => { ACCT.session = client.session; root.innerHTML = ''; root.removeEventListener('click', onClick); acctWatch(client); done(); };
+    const fail = (m) => { st.err = m; draw(); };
+    const onClick = async (e) => {
+      const b = e.target.closest('[data-ag]'); if (!b) return;
+      const a = b.dataset.ag; st.err = ''; st.keep = false;
+      if (a === 'to-signin') { st.s = 'signin'; return draw(); }
+      if (a === 'to-create') { st.s = 'create'; return draw(); }
+      if (a === 'to-forgot') { st.s = 'forgot'; return draw(); }
+      if (a === 'signin') {
+        if (Date.now() < tries.until) return fail('Too many tries. Wait a minute, then try again.');
+        const r = await client.signIn(val('g-email'), val('g-pw'));
+        if (r.offline) { st.offline = true; return fail(r.message); }
+        if (!r.ok) { tries = AC.triesAfterFail(tries, Date.now()); return fail(r.message); }
+        tries = { n: 0, until: 0 }; pending = val('g-email');
+        if (r.mustSetPassword) { st.s = 'newpw'; return draw(); }
+        return afterFull();
+      }
+      if (a === 'create') { const r = await client.signUp(val('g-name'), val('g-email'), val('g-pw')); if (!r.ok) return fail(r.message); return afterFull(); }
+      if (a === 'forgot-send') { const em = val('g-email'); const r = await client.requestTemp(em); pending = em; st.s = 'temp'; st.google = !!r.google; return draw(); }
+      if (a === 'temp-go') { pending = val('g-email'); const r = await client.verifyTemp(pending, val('g-code')); if (!r.ok) return fail(r.message); st.s = 'newpw'; return draw(); }
+      if (a === 'newpw-go') {
+        if (val('g-pw') !== val('g-pw2')) return fail('The two passwords are different.');
+        const r = await client.setPassword(val('g-pw'), pending); if (!r.ok) return fail(r.message); return afterFull();
+      }
+      if (a === 'claim-yes') {
+        const r = await AC.claimDevice(rawLS, ACCT.acc.uid, RepData.claimStore);
+        if (!r.ok) return fail('Could not copy the portfolio (' + r.error + '). Nothing was changed; the original is still here. Try again.');
+        return finishAfterClaim();
+      }
+      if (a === 'claim-no') { try { rawLS.setItem(AC.prefixOf(ACCT.acc.uid) + '__declined', '1'); } catch (x) {} return finishAfterClaim(); }
+      if (a === 'pk-yes') { const r = await AC.passkey.enrol(ACCT.acc.uid, ACCT.acc.display_name, client.session.refresh); if (r.ok) { try { rawLS.setItem(VAULT, JSON.stringify(r.vault)); } catch (x) {} return finish(); } return fail("This browser can't keep a passkey here. Password stays your sign-in."); }
+      if (a === 'pk-no') return finish();
+      if (a === 'pk-go') { const r = await AC.passkey.unlock(st.vault); if (!r.ok) return fail('The passkey did not open. Use your password.'); const x = await client.resume(r.refreshToken); if (!x.ok) return fail('Sign in again with your password.'); return entered(); }
+      if (a === 'google') { window.location.href = client.googleUrl(location.origin + location.pathname); }
+    };
+    const finishAfterClaim = async () => { if (ACFG.passkey !== false && !st.vault && (await AC.passkey.supported())) { st.s = 'passkey'; st.err = ''; return draw(); } return finish(); };
+    const afterFull = () => entered();
+    root.addEventListener('click', onClick);
+    /* the Google redirect returns tokens in the address hash */
+    const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+    if (h.get('access_token') && h.get('refresh_token')) { const r = await client.adopt(h.get('access_token'), h.get('refresh_token')); history.replaceState(null, '', location.pathname + location.search); if (r.ok) { await new Promise((ok) => { done = ok; entered(); }); return; } }
+    draw();
+    await new Promise((ok) => { done = ok; });
+  }
+  /* sign back in after 15 minutes in the background: the in-memory sign-in is dropped and the page reloads onto the gate */
+  function acctWatch(client) {
+    let hid = null;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) hid = Date.now();
+      else { if (AC.shouldLock(hid, Date.now())) { client.signOut().catch(() => {}); location.reload(); } hid = null; }
+    });
+  }
+  if (ACCT.on) await acctGate();
   const E = window.Engine,
     KEY = 'rep-v4',
     UIKEY = 'rep-v4-ui',
@@ -174,6 +1249,7 @@
     MIXED = true;
     logEv('heal', 'still mixed after one reload (' + why + '): not reloading again');
   }
+  const OPENKEYS = ['coll', 'open', 'addLoanOpen', 'addMore']; /* DC1: open/closed state: never saved, never restored */
   let S,
     UI = {
       unit: 'today',
@@ -191,6 +1267,7 @@
       addPack: false,
       addEx: '',
       view: 'plan',
+      finView: 'plan',
       openOn: 'planned',
       addOwned: false,
     };
@@ -198,6 +1275,99 @@
   try {
     RAW0 = localStorage.getItem(KEY);
   } catch (e) {}
+  const LS0 = RAW0; /* the old localStorage text at start: never written by this version (it stays as the untouched fallback); a different text later means an older app version or a test wrote it */
+  /* ---------- IndexedDB boot (card B1): open the store, take the writer lock, copy localStorage -> IndexedDB once (verified, rolled back on mismatch), then read the portfolio from IndexedDB. Any failure falls back to the old localStorage path. ---------- */
+  const OKL = (o) => !!(o && typeof o === 'object' && Array.isArray(o.houses) && o.g);
+  const WALKEY = 'rep-v4-wal';
+  let WALT = 0;
+  let SAFE_CACHE = null; /* the safety copies shown in the app (declared here: the start-up migration files one before the rest of this module has run) */
+  let IDBS = null,
+    IDBMODE = false,
+    IDBMETA = null,
+    IDBSAFE0 = [],
+    IDBNOTE = '';
+  const idbMajor = (label) =>
+    /migration|additions|unreadable/.test(label) ? 'data migration' : /backup/.test(label) ? 'backup import' : /removing/.test(label) ? 'delete asset' : 'restore'; /* the only kinds of change that take a safety copy */
+  const idbSafeMap = (list) =>
+    list.map((x) => ({ ts: x.ts, reason: x.reason, build: x.build || '', state: RepData.fromV22(x.data) }));
+  try {
+    if (window.RepData && RepData.createStore && typeof indexedDB !== 'undefined') {
+      const st = RepData.createStore();
+      await st.open();
+      let got = await new Promise((res) => {
+        const t = setTimeout(() => res(false), 1500);
+        st.onChange((e) => {
+          if (e.type === 'writer') {
+            clearTimeout(t);
+            res(true);
+          }
+        });
+        st.claimWriter().then((g) => {
+          if (g) {
+            clearTimeout(t);
+            res(true);
+          }
+        });
+      }); /* a tab that opens while another still holds the lock (a reload) waits a moment for it; if it never gets the lock it stays read-only */
+      const mig = got ? await RepData.migrateFromLocalStorage({ ls: localStorage, store: st }) : { status: 'skipped' };
+      let ld = await st.load();
+      if (ld) {
+        let L = RepData.fromV22(ld.portfolio);
+        IDBMETA = ld.portfolio.meta;
+        /* write-ahead copy: every save first writes the newest portfolio to localStorage 'rep-v4-wal' (synchronous, so it survives a reload or close that tears the IndexedDB write down). If it is newer than what IndexedDB holds, it is the user's own last edit: adopt it (the old key rep-v4 is not touched). */
+        try {
+          const wal = JSON.parse(localStorage.getItem(WALKEY));
+          const have = (ld.portfolio.meta && ld.portfolio.meta.walT) || 0;
+          if (got && wal && wal.js && wal.t > have) {
+            const o = JSON.parse(wal.js);
+            if (OKL(o)) {
+              const m = Object.assign({}, IDBMETA, { walT: wal.t });
+              const r = await st.save(RepData.toV22(o, { meta: m, id: 'current' }));
+              if (r.ok) {
+                L = o;
+                IDBMETA = m;
+                WALT = wal.t;
+                IDBNOTE = 'recovered an edit that had not reached IndexedDB';
+              }
+            }
+          }
+        } catch (e) {}
+        const seen = await st.kvGet('lsSeen');
+        if (got && LS0 && RepData.hash(LS0) !== seen) {
+          /* localStorage changed outside this version (an older cached app in another tab, a restore by hand, a test): adopt it, after filing the stored portfolio as a safety copy */
+          let o = null;
+          try {
+            o = JSON.parse(LS0);
+          } catch (e) {}
+          if (OKL(o)) {
+            if (RepData.hashOf(o) !== RepData.hashOf(L)) {
+              const p = RepData.toV22(o, { meta: IDBMETA, id: 'current' });
+              const r = await st.saveMajor('data migration', p, STAMPS.app, 'migration: localStorage changed outside this version');
+              if (r.ok) {
+                L = o;
+                IDBNOTE = 'adopted localStorage';
+              }
+            }
+            await st.kvSet('lsSeen', RepData.hash(LS0));
+          }
+        }
+        RAW0 = JSON.stringify(L);
+        IDBMODE = true;
+      } else if (mig.status === 'nothing') {
+        IDBMODE = true;
+        RAW0 = null;
+      } else IDBNOTE = 'fallback: ' + mig.status + (mig.reason ? ' ' + mig.reason : '');
+      if (IDBMODE) {
+        IDBS = st;
+        if (!IDBMETA) IDBMETA = RepData.defaultMeta(); /* a fresh start has no stored portfolio yet, so no meta: without this the first save threw and nothing was ever stored */
+        IDBSAFE0 = idbSafeMap((await st.snapshots()).filter((x) => x.data && x.data.schemaVersion === 22));
+        st.persist(); /* ask the browser not to evict this origin's storage */
+      } else st.close();
+    }
+  } catch (e) {
+    IDBMODE = false;
+    IDBNOTE = 'fallback: ' + String((e && e.message) || e).slice(0, 80);
+  }
   const HAD0 = RAW0 != null && RAW0 !== '';
   try {
     S = JSON.parse(RAW0);
@@ -262,7 +1432,7 @@
         old = JSON.parse(RAW0);
       } catch (e) {}
       STARTSNAP = true;
-      const ok = D.safeAdd(localStorage, old, why, STAMPS.app, NOW(), RAW0);
+      const ok = IDBMODE ? safeCopy(why, old) : D.safeAdd(localStorage, old, why, STAMPS.app, NOW(), RAW0);
       logEv(
         !VALID0 || V0 !== DATA_V ? 'migration' : 'additions',
         why + (ok ? ': safety copy filed' : ': safety copy could not be stored'),
@@ -302,17 +1472,78 @@
     return s;
   }; /* list order = buy order, sorted once; after that the saved order is the truth */
   fixOrder(S);
+  /* D5: a device with nothing stored starts on the built-in example plan (36 assets). It is the same on every device and says so; once any asset is changed it is the user's own plan and the note is gone. */
+  const exSig = (s) => JSON.stringify(s, (k, v) => (k === 'created' || k === 'seq' ? undefined : v));
+  let EXDEF = null;
+  const isExample = () => {
+    try {
+      if (EXDEF === null) {
+        const d = E.seedPlan();
+        E.normalize(d);
+        if (!d.p) d.p = E.samplePersonal();
+        d.p = E.normalizePersonal(d.p);
+        d.v = DATA_V;
+        E.applyAdditions(d);
+        fixOrder(d);
+        EXDEF = exSig(d);
+      }
+      return exSig(S) === EXDEF;
+    } catch (e) {
+      return false;
+    }
+  };
   try {
     UI = Object.assign(UI, JSON.parse(localStorage.getItem(UIKEY)) || {});
+    OPENKEYS.forEach((k) => delete UI[k]);
+    UI.coll = { drivers: true }; /* DC1: open/closed state is never restored */
   } catch (e) {}
-  if (UI.unit !== 'future')
-    UI.unit = 'today'; /* Show figures in: today's dollars (default) or future dollars */
+  UI.notesOpen = false; /* N1: the Notes sheet is closed every time the page opens (UI is saved as a whole, so reset it here) */
+  UI.noteEdit = UI.noteDel = null;
+  /* C2 Money view: today (default) | future | todaySub (today's, with the future amount as a small line). UI.unit is derived from it (future or today) so every screen reads one switch. */
+  if (['today', 'future', 'todaySub'].indexOf(UI.moneyView) < 0) UI.moneyView = 'today';
+  if (!(UI.futureYear >= 1)) UI.futureYear = null; /* null = the plan's last year */
+  const syncMV = () => {
+    UI.unit = UI.moneyView === 'future' ? 'future' : 'today';
+  };
+  syncMV();
+  const FY = (s) => {
+    const last = Math.max(1, Math.round((s && s.g && s.g.planYears) || 20));
+    return UI.futureYear >= 1 && UI.futureYear < last ? Math.round(UI.futureYear) : last;
+  }; /* the year whose dollars Future money shows: next year .. the plan's last year */
+  if (UI.finView !== 'real') UI.finView = 'plan'; /* Finances: Planned (default) or Real (owned assets only) */
   const isToday = () => UI.unit !== 'future';
+  const THEMES = [
+    ['oxford', 'Oxford', 'light'],
+    ['clay', 'Clay', 'light'],
+    ['cottagecore', 'Cottagecore', 'light'],
+    ['technoir', 'Tech Noir', 'dark'],
+    ['darkacademia', 'Dark Academia', 'dark'],
+    ['ember', 'Ember', 'dark'],
+  ]; /* TH1: six themes; UI.theme '' = follow the system (Oxford light, Tech Noir dark) */
+  if (!UI.theme)
+    try {
+      UI.theme = localStorage.getItem('rep-theme') || '';
+    } catch (e) {}
+  if (!THEMES.some((t) => t[0] === UI.theme)) UI.theme = '';
+  const applyTheme = () => {
+    const el = document.documentElement;
+    if (UI.theme) el.setAttribute('data-theme', UI.theme);
+    else el.removeAttribute('data-theme');
+    try {
+      if (UI.theme) localStorage.setItem('rep-theme', UI.theme);
+      else localStorage.removeItem('rep-theme');
+    } catch (e) {} /* the inline script in the page head reads this key for the first paint, so there is no flash */
+  };
+  const themeNow = () =>
+    UI.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'technoir' : 'oxford');
+  applyTheme();
+  const isSub = () => UI.moneyView === 'todaySub';
   const PLAN = (s) =>
     E.planIn(
       s,
       UI.unit,
-    ); /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars) */
+      FY(s) * 12,
+    ); /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */
   const UNIT = () => (isToday() ? "today's dollars" : 'future dollars');
   const PAGES = ['planned', 'real', 'saved'];
   if (PAGES.indexOf(UI.openOn) < 0) UI.openOn = 'planned';
@@ -357,11 +1588,140 @@
     chars: 0,
     err: '',
   }; /* did the last save read back exactly as written? (an invariant the anomaly monitor checks) */
+  let STALEKIND = '';
+  let STALE = false; /* another tab changed the stored portfolio: this page keeps skipping saves and shows the Reload line */
+  let LASTJS = RAW0; /* the last text of the portfolio this page read or wrote: a save never replaces a stored portfolio that differs from it (another tab, a restore or a test changed it): the stale page would overwrite newer data with its own copy */
+  /* IndexedDB save: serialised (one write at a time, the latest state wins), refused when this tab is stale or read-only */
+  let IDB_BUSY = false,
+    IDB_DIRTY = false,
+    IDBP = Promise.resolve();
+  const goStale = (why, kind) => {
+    logEv('stale', why);
+    if (STALEKIND !== 'stale') STALEKIND = kind || 'stale'; /* 'stale' (another tab changed the stored portfolio) wins over 'readonly' (another tab holds the write lock) */
+    if (!STALE) STALE = true;
+    try {
+      injectNotes();
+    } catch (e) {}
+  };
+  const idbPump = () => {
+    IDB_BUSY = true;
+    IDB_DIRTY = false;
+    let p,
+      walPut = 0;
+    try {
+      IDBMETA.moneyView = UI.moneyView;
+      IDBMETA.futureYear = UI.futureYear;
+      IDBMETA.theme = themeNow();
+      IDBMETA.walT = WALT;
+      p = RepData.toV22(S, { meta: IDBMETA, id: 'current' });
+      walPut = WALT;
+    } catch (e) {
+      IDB_BUSY = false;
+      storageOK = false;
+      RW.ok = false;
+      RW.err = String((e && e.message) || e).slice(0, 80);
+      logEv('storage', 'save failed: ' + RW.err);
+      return;
+    }
+    IDBP = IDBS.save(p)
+      .then((r) => {
+        if (r.ok) {
+          storageOK = true;
+          RW.ok = true;
+          RW.err = '';
+          try {
+            if (walPut === WALT) localStorage.removeItem(WALKEY); /* landed, and nothing newer is waiting */
+          } catch (e) {}
+        } else if (r.stale || r.readonly) goStale(r.readonly ? 'save skipped: another tab is the writer; this page is read-only' : 'save skipped: the stored portfolio was changed elsewhere; this page keeps it', r.readonly ? 'readonly' : 'stale');
+        else {
+          storageOK = false;
+          RW.ok = false;
+          RW.err = String(r.error || 'save failed').slice(0, 80);
+          logEv('storage', 'save failed: ' + RW.err);
+        }
+      })
+      .catch((e) => {
+        storageOK = false;
+        RW.ok = false;
+        RW.err = String((e && e.message) || e).slice(0, 80);
+        logEv('storage', 'save failed: ' + RW.err);
+      })
+      .then(() => {
+        IDB_BUSY = false;
+        if (IDB_DIRTY && !STALE) idbPump();
+      });
+  };
+  const saveIdb = () => {
+    if (STALE) return;
+    try {
+      const cur = localStorage.getItem(KEY);
+      if (cur !== null && cur !== '' && cur !== LS0) {
+        const o = JSON.parse(cur);
+        if (OKL(o)) {
+          goStale('save skipped: the stored portfolio was changed elsewhere; this page keeps it');
+          return;
+        }
+      }
+    } catch (e) {}
+    try {
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
+    } catch (e) {}
+    if (IDBS.isWriter && !IDBS.needsReload) {
+      try {
+        WALT = Math.max(NOW(), WALT + 1);
+        localStorage.setItem(WALKEY, JSON.stringify({ t: WALT, js: JSON.stringify(S) }));
+      } catch (e) {} /* a full or blocked localStorage only loses this safety net */
+    }
+    RW.chars = 0;
+    IDB_DIRTY = true;
+    if (!IDB_BUSY) idbPump();
+  };
+  const idbFlush = () => {
+    /* best effort when the page is hidden or closing: start the write now if one is waiting (the write-ahead copy already holds the latest edit) */
+    if (IDBMODE && IDB_DIRTY && !IDB_BUSY && !STALE) idbPump();
+  };
+  window.addEventListener('pagehide', idbFlush);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) idbFlush();
+  });
+  if (IDBMODE)
+    IDBS.onChange((e) => {
+      if (e.type === 'stale') goStale('another tab saved the portfolio; this page keeps what is stored');
+    });
   const save = () => {
+    if (IDBMODE) return saveIdb();
     try {
       const js = JSON.stringify(S);
+      const cur = localStorage.getItem(KEY);
+      let foreign = false;
+      if (cur !== null && cur !== '' && cur !== LASTJS && cur !== js) {
+        try {
+          const o = JSON.parse(cur);
+          foreign = !!(o && Array.isArray(o.houses));
+        } catch (e) {}
+      } /* only a readable portfolio counts: an unreadable or damaged value is still replaced by a good save */
+      if (foreign) {
+        logEv('stale', 'save skipped: the stored portfolio was changed elsewhere; this page keeps it');
+        if (!STALE) {
+          STALE = true;
+          try {
+            injectNotes();
+          } catch (e) {}
+        }
+        storageOK = true;
+        RW.ok = true;
+        RW.err = '';
+        return;
+      }
       localStorage.setItem(KEY, js);
-      localStorage.setItem(UIKEY, JSON.stringify(UI));
+      LASTJS = js;
+      localStorage.setItem(
+        UIKEY,
+        JSON.stringify(Object.fromEntries(Object.entries(UI).filter(([k]) => OPENKEYS.indexOf(k) < 0))),
+      );
       storageOK = true;
       RW.ok = localStorage.getItem(KEY) === js;
       RW.chars = js.length;
@@ -384,9 +1744,23 @@
     }
   };
   /* safety copies: a snapshot of the working portfolio in the ring (rep-v4-safety) taken BEFORE anything that could replace it */
-  let SAFE_CACHE = null;
-  const safeList = () => SAFE_CACHE || (SAFE_CACHE = D ? D.safeRead(localStorage) : []);
+  function safeList() {
+    return SAFE_CACHE || (SAFE_CACHE = IDBMODE ? IDBSAFE0 : D ? D.safeRead(localStorage) : []);
+  }
   function safeCopy(reason, st) {
+    if (IDBMODE) {
+      /* a copy of the state BEFORE a major change, in IndexedDB, the 3 newest kept (pruned in the same transaction) */
+      try {
+        const state = JSON.parse(JSON.stringify(st || S));
+        SAFE_CACHE = [{ ts: NOW(), reason: String(reason).slice(0, 80), build: STAMPS.app, state }].concat(safeList()).slice(0, 3);
+        IDBS.snapshotData(idbMajor(reason), RepData.toV22(state, { meta: IDBMETA, id: 'current' }), STAMPS.app, String(reason).slice(0, 80)).catch((e) => logEv('safety', 'copy could not be stored: ' + String((e && e.message) || e).slice(0, 80)));
+        logEv('safety', reason + ': copy filed');
+        return true;
+      } catch (e) {
+        logEv('safety', reason + ': copy could not be stored');
+        return false;
+      }
+    }
     SAFE_CACHE = null;
     if (!D) return false;
     const r = D.safeAdd(localStorage, st || S, reason, STAMPS.app, NOW());
@@ -420,13 +1794,19 @@
             ? '#import-' + p.slice(7)
             : p.startsWith('assets/')
               ? '#assets-' + p.slice(7)
+              : ACCT.on && (p === 'account' || p === 'notices' || p === 'owner')
+                ? '#' + p
               : p === 'add'
               ? '#add'
               : p === 'finances'
                 ? '#finances'
                 : p === 'order'
                   ? '#order'
-                  : '#';
+                  : p === 'learn'
+                    ? '#learn'
+                    : p === 'timeline'
+                      ? '#timeline'
+                      : '#';
   const routeOf = () => {
     const h = location.hash.slice(1);
     return h === 'assumptions'
@@ -437,13 +1817,19 @@
           ? 'import/' + h.slice(7)
           : h.startsWith('assets-')
             ? 'assets/' + h.slice(7)
-            : h === 'add'
-            ? 'add'
+            : ACCT.on && (h === 'account' || h === 'notices' || h === 'owner')
+              ? h
+              : h === 'add'
+                ? 'add'
             : h === 'finances'
               ? 'finances'
               : h === 'order'
                 ? 'order'
-                : '';
+                : h === 'learn'
+                  ? 'learn'
+                  : h === 'timeline'
+                    ? 'timeline'
+                    : '';
   };
   const goto = (p) => {
     location.hash = hashOf(p);
@@ -480,6 +1866,8 @@
           ? (n < 0 ? '−' : '') + '$' + (a / 1e6).toFixed(2) + 'M'
           : $f(n);
   };
+  /* A8: the class for ANY cash flow figure: red (bad) when it is negative or its verdict failed, amber (warn) when its verdict is tight, green (ok) when it is positive; exactly zero stays plain */
+  const cfc = (n, vd) => (n < -0.5 || vd === 'bad' ? 'bad' : vd === 'warn' ? 'warn' : Math.abs(n) < 0.5 ? '' : 'ok');
   const $cs = (n) => (n < -0.5 ? '−' : '+') + $c(Math.abs(n));
   /* ONE rounded source for a sale: every line is whole dollars, net proceeds is the rounded proceeds, the loan payoff and the cash put in are the remainders, so the card, the note and the proceeds field agree to the dollar and the card adds up exactly */
   const saleParts = (ex) => {
@@ -874,13 +2262,13 @@
       : '';
   };
   const kpi = (id, label, val, sub, cls, sm, alt, pe) =>
-    `<div class="kpi ${sm ? 'sm' : ''}"><small>${kpiLbl(label, infoBtn(GL.LABEL[label]))}</small><b class="${cls || ''}" data-testid="${id}" data-k="${id}"${pe ? ' data-plan-end="' + pe + '"' : ''}>${val}</b>${sub ? `<span class="sub">${sub}</span>` : ''}${alt ? `<span class="alt" data-testid="alt-${id}">${alt}</span>` : ''}</div>`;
+    `<div class="kpi ${sm ? 'sm' : ''}"><small>${kpiLbl(label, infoBtn(GL.LABEL[label]))}</small><b class="${cls || ''}" data-testid="${id}" data-k="${id}"${pe ? ' data-plan-end="' + pe + '"' : ''}>${val}</b>${sub ? `<span class="sub">${sub}</span>` : ''}${alt && isSub() ? `<span class="alt" data-testid="alt-${id}">${alt}</span>` : ''}</div>`;
   const altLbl = () => (isToday() ? 'future dollars' : "today's dollars");
 
   const CDEF = {};
   const colSec = (id, title, sum, inner, defCollapsed) => {
-    CDEF[id] = !!defCollapsed;
-    const open = !(UI.coll[id] === undefined ? !!defCollapsed : UI.coll[id]);
+    CDEF[id] = true; /* DC1: every section starts collapsed (defCollapsed ignored) */
+    const open = !(UI.coll[id] === undefined ? true : UI.coll[id]);
     return `<div class="sec cs" data-coll="${id}" role="button" tabindex="0" aria-expanded="${open}"><span>${title}</span><span class="cx">${open ? 'Hide ▾' : esc(sum) + ' ▸'}</span></div>${open ? inner : ''}`;
   };
   const confirmBox = (msg, yesAttr, yesLabel) =>
@@ -890,7 +2278,7 @@
   function timeline(pl) {
     const steps = pl.rows.filter((x) => H(x.id));
     if (!steps.length)
-      return '<p class="note">No planned assets yet. Add one and the trust works out when it can pay for it.</p>';
+      return '<p class="note">No planned assets yet.</p>';
     const fin = steps.filter((x) => x.ok).map((x) => x.end),
       max = Math.max(12, ...fin) * 1.06,
       pc = (m) => (m / max) * 100;
@@ -988,10 +2376,14 @@
     tip.style.left = left + 'px';
     tip.style.top = Math.max(cy * sc - tip.offsetHeight - 12, 0) + 'px';
   }
-  function nwLeave(e) {
-    const svg = e.target && e.target.closest && e.target.closest('svg.nw');
-    if (!svg) return;
-    ['#nwx', '#nwd'].forEach((q) => svg.querySelector(q).setAttribute('visibility', 'hidden'));
+  /* D1: the readout stays open when the pointer leaves the chart or the page scrolls; it closes on a tap or click outside the chart, on Escape, or when the page is redrawn */
+  function nwHide() {
+    document.querySelectorAll('svg.nw').forEach((svg) =>
+      ['#nwx', '#nwd'].forEach((q) => {
+        const n = svg.querySelector(q);
+        if (n) n.setAttribute('visibility', 'hidden');
+      }),
+    );
     const tip = document.getElementById('nwtip');
     if (tip) tip.hidden = true;
   }
@@ -1009,6 +2401,12 @@
     }
     return m;
   }
+  /* A3: the one-line explanation of the DSCR every screen shows */
+  function dscrBasisLine() {
+    return E.dscrBasisOf(S) === 'noi'
+      ? 'DSCR = income after costs / loan payment (principal, interest, mortgage insurance), for every asset. Change the basis in Assumptions.'
+      : 'DSCR = rent / full payment (loan, mortgage insurance, tax, insurance, HOA) for homes, which is how DSCR lenders count; commercial and business use income after costs / loan payment. Change the basis in Assumptions.';
+  }
   function verdictFor(pl, h) {
     const tr = pl.trust[h.id],
       A = feasFor(pl).fe.assets[h.id];
@@ -1016,8 +2414,8 @@
       const cls = A.verdict === 'no' ? 'bad' : A.verdict === 'tight' ? 'warn' : 'ok';
       return {
         cls,
-        word: cls === 'bad' ? 'Not possible' : cls === 'warn' ? 'Possible, tight' : 'Possible',
-        why: A.short ? A.short.replace(/^(Not possible|Tight|Late) - /, '') : '',
+        word: cls === 'bad' ? (A.kind === 'nolender' ? 'Lender rule not met' : A.kind === 'nocashflow' && A.monthly && A.monthly.covered ? 'Plan rule not met' : 'Not possible') : cls === 'warn' ? 'Possible, tight' : 'Possible', /* A5: a lender rule is not the same as the plan not affording it */
+        why: A.short ? A.short.replace(/^(Not possible|Lender rule|Plan rule|Tight|Late) - /, '') : '',
         verdict: A.verdict,
         kind: A.kind,
       };
@@ -1042,7 +2440,16 @@
     return { cls: 'ok', word: 'Possible', why: '' };
   }
   /* the shortfall panel (planned assets that are not 'yes') and the 'Can I buy this?' scorecard (every planned asset): both read E.feasible / E.shortfall for the live plan */
+  /* stored values that break the allowed ranges (an old or imported portfolio): shown, never silently clamped or turned into $0 */
+  const issuesBox = () => {
+    const l = E.assumptionIssues(S);
+    return l.length
+      ? `<div class="warnbox" role="status" data-testid="assumption-issues">${l.map((x) => esc(x.msg)).join('<br>')}</div>`
+      : '';
+  };
   const LVC = { ok: 'ok', caution: 'warn', fail: 'bad' };
+  /* BC2: these checks still run in E.feasible (they drive the verdict, the tag and the why line) but are not listed as rows in Details */
+  const HIDE_CHK = { ltv: 1, loanmax: 1, dti: 1, carry: 1, cap: 1, balloon: 1, 'stress-vac': 1, 'stress-rate': 1, concentration: 1 };
   function buyPanel(pl, h) {
     const m = feasFor(pl),
       A = m.fe.assets[h.id];
@@ -1061,20 +2468,20 @@
       const c = sf.cash,
         mo = sf.monthly,
         top = A.top;
-      panel = `<section class="card sfp ${vd.cls}" data-testid="shortfall-panel" data-verdict="${A.verdict}" data-kind="${A.kind}"><div class="f head"><span class="lb"><b>Can I buy this?</b>${infoBtn('buyscore')}</span><span class="vchip ${vd.cls}" data-testid="sf-verdict">${vd.word}</span></div>
-        <p class="note sfwhy" data-testid="sf-why">${esc(top ? top.text : '')}</p>
-        <div class="sfh">Cash to close · ${mondH(c.month)}${c.closest ? ' (closest the plan gets)' : ''}</div>
-        ${ln('cashNeeded', '')}${ln('savings', '')}${ln('trustCash', '')}${ln('room', '')}${ln('pull', '')}${ln('downShort', c.short > 0.5 ? 'bad' : 'ok', 'sf-downShort')}${ln('uncovered', c.uncovered > 0.5 ? 'bad' : 'ok')}
-        <div class="sfh">Every month · today's dollars</div>
-        ${ln('payment', '')}${ln('available', '')}${ln('monthShort', mo.covered ? 'ok' : 'bad')}
-        <div class="sfh">What needs to change</div>${sf.changes.length ? `<ol class="sfch" data-testid="sf-changes">${sf.changes.map((x) => `<li data-testid="sf-change-${x.id}">${esc(x.text)}</li>`).join('')}</ol>` : '<p class="note" data-testid="sf-changes">Nothing in the numbers is short. The note above says what is tight.</p>'}
-        <p class="note">Worked out from your live plan each time. Cash amounts are the plan's own, at the month it buys this (prices are today's, nothing is inflated); monthly amounts are in today's dollars.</p></section>`;
+      panel = `<section class="card sfp" data-vd="${vd.cls}" data-testid="shortfall-panel" data-verdict="${A.verdict}" data-kind="${A.kind}"><div class="f head"><span class="lb"><b>What it takes to buy this</b>${infoBtn('buyscore')}</span><span class="vchip ${vd.cls}" data-testid="sf-verdict">${vd.word}</span></div>
+        <p class="note sfwhy" data-testid="sf-why">${esc(top ? top.text || top.short || top.how : '')}</p>
+        <div class="sfh">Cash to close${c.month > 0 || !isFinite(c.month) ? ' · ' + mondH(c.month) : ''}${c.closest ? ' (closest the plan gets)' : ''}</div>
+        ${ln('cashNeeded', '')}${ln('savings', '')}${ln('trustCash', '')}${c.short > 0.5 ? ln('downShort', 'bad', 'sf-downShort') : ''}
+        <div class="sfh">Every month</div>
+        ${ln('payment', '')}${ln('available', cfc(sf.lines.available.value))}${ln('monthShort', mo.covered ? 'ok' : 'bad')}
+        <div class="sfh">What needs to change</div>${sf.changes.length ? `<ol class="sfch" data-testid="sf-changes">${sf.changes.map((x) => `<li data-testid="sf-change-${x.id}">${esc(x.text)}${x.apply ? ` <button type="button" class="chip" data-apply="${h.id}" data-key="${x.apply.key}" data-val="${x.apply.value}" data-testid="sf-apply-${x.id}">Apply</button>` : ''}${(x.options || []).map((o) => ` <button type="button" class="chip" data-apply="${h.id}" data-key="loan" data-val="${esc(o.apply.loan)}" data-testid="sf-apply-${x.id}-${esc(o.apply.loan)}">Use ${esc(o.label)}</button>`).join('')}</li>`).join('')}</ol>` : '<p class="note" data-testid="sf-changes">Nothing in the numbers is short. The note above says what is tight.</p>'}
+        <p class="note">Worked out from your live plan each time.</p></section>`;
     }
-    const cs = A.criteria,
+    const cs = A.criteria.filter((x) => !HIDE_CHK[x.id]),
       worst = cs.reduce((a2, x) => Math.max(a2, x.status === 'fail' ? 2 : x.status === 'caution' ? 1 : 0), 0),
-      open = !(UI.coll.score === undefined ? worst === 0 : UI.coll.score),
+      open = !(UI.coll.score === undefined ? (CDEF.score = true) : UI.coll.score),
       nBad = cs.filter((x) => x.status !== 'ok').length;
-    const card = `<section class="card checks ${worst === 0 ? 'safe' : worst === 2 ? 'over' : 'caution'}" data-testid="scorecard" data-verdict="${A.verdict}"><div class="chkh"><h2 class="chkt">Can I buy this?${infoBtn('buyscore')}</h2><button type="button" class="chip link chkbtn" data-coll="score" aria-expanded="${open}" data-testid="scorecard-details">Details ${open ? '▾' : '▸'}</button></div>${A.verdict === 'yes' ? '<p class="chkok" data-testid="scorecard-ok">✓ Possible. Every test passes</p>' : `<p class="chkflag ${A.verdict === 'no' ? 'bad' : 'warn'}" data-testid="scorecard-flag">${A.verdict === 'no' ? 'Not possible' : 'Possible, tight'}: ${esc(vd.why || (A.top ? A.top.text : ''))}${nBad > 1 ? ' (' + nBad + ' to look at)' : ''}</p>`}${open ? `<div class="chklist" data-testid="scorecard-list">${cs.map((x) => `<div class="chk lv-${LVC[x.status]}" data-testid="sc-${x.id}" data-lvl="${LVC[x.status]}" data-status="${x.status}"><div class="ct"><b>${esc(x.label)}</b><span class="cv lv-${LVC[x.status]}">${esc(x.measured)}</span></div><small>${esc(x.how)}${x.limit ? ' · limit: ' + esc(x.limit) : ''}</small></div>`).join('')}</div>` : ''}</section>`;
+    const card = `<section class="card checks ${worst === 0 ? 'safe' : worst === 2 ? 'over' : 'caution'}" data-testid="scorecard" data-verdict="${A.verdict}"><div class="chkh"><h2 class="chkt">Can I buy this?${infoBtn('buyscore')}</h2><button type="button" class="chip link chkbtn" data-coll="score" aria-expanded="${open}" data-testid="scorecard-details">Details ${open ? '▾' : '▸'}</button></div>${A.verdict === 'yes' ? '<p class="chkok" data-testid="scorecard-ok">✓ You can afford this asset. Every test passes</p>' : `<p class="chkflag ${A.verdict === 'no' ? 'bad' : 'warn'}" data-testid="scorecard-flag">${A.verdict === 'no' ? 'Not affordable' : 'Tight'}: ${esc(vd.why || (A.top ? A.top.text : ''))}${nBad > 1 ? ' (' + nBad + ' to look at)' : ''}</p>`}${open ? `<div class="chklist" data-testid="scorecard-list">${cs.map((x) => `<div class="chk lv-${LVC[x.status]}" data-testid="sc-${x.id}" data-lvl="${LVC[x.status]}" data-status="${x.status}"><div class="ct"><b>${esc(x.label)}</b><span class="cv lv-${LVC[x.status]}">${x.id === 'cashflow' ? '<span class="' + (/^[−-]/.test(String(x.measured)) ? 'bad' : x.status === 'ok' ? 'ok' : '') + '">' + esc(x.measured) + '</span>' : esc(x.measured)}</span></div><small>${esc(x.how)}${x.limit ? ' · limit: ' + esc(x.limit) : ''}</small></div>`).join('')}</div>` : ''}</section>`;
     return panel + card;
   }
   /* the one-line math under a planned row: what it needs, what the pool has, and the month (full numbers are in the row's panel and on the asset page) */
@@ -1120,6 +2527,47 @@
     return `needs ${$f(need)} cash · pool of ${tr.n}: borrowing room ${$f(tr.room)} + cash ${$f(tr.heldCash)} = ${$f(tr.have)} · +${$f(tr.cf)}/mo reinvested · funded by the trust ${at(tr.ready)}${tr.held ? ', held until your date (' + mond(tr.buyIn) + ')' : ''}`;
   }
 
+  /* MF1 manager fee: inline cards (never a modal). A card shows while an asset has no chosen manager percent and was not dismissed. Nothing changes until the user taps Use. */
+  const mfCard = (h) => {
+    const id = h.id,
+      biz = (h.type || 'house') === 'business',
+      chosen = biz ? h.managerPct : h.mgmtPct;
+    if (chosen != null && !biz && h.mgmtSrc === 'blank') {
+      const sg0 = E.managerFeeSuggest(h);
+      return `<div class="note" data-testid="mf-blank"><p>Manager fee is 0% because you left it blank. Please fill in what you pay your manager (percent of rent)${sg0.pct != null ? `, or use the area average of <b>${r(sg0.pct, 2)}%</b> (${esc(sg0.label)})` : ''}.</p>${sg0.pct != null ? `<button type="button" class="btn" data-mf-accept="${id}" data-testid="mf-accept">Use ${r(sg0.pct, 2)}%</button>` : ''}</div>`;
+    }
+    if (chosen != null) {
+      return `<p class="note" data-testid="mf-src" data-src="${h.mgmtSrc || 'typed'}">Manager pay: ${r(chosen, 2)}% of ${biz ? 'revenue' : 'rent'} (${h.mgmtSrc === 'area' ? 'area average, accepted by you' : 'set by you'}). <button type="button" class="btn plain" data-mf-reset="${id}" data-testid="mf-reset">Reset to auto</button></p>`;
+    }
+    if (h.mgmtDismissed) return '';
+    if (biz && (S.p || {}).gmMonthly > 0 && E.revOf(h) > 0) {
+      const eq = Math.round(((S.p || {}).gmMonthly / E.revOf(h)) * 10000) / 100;
+      return `<div class="note" data-testid="mf-card" data-mfkind="legacy"><p>${$f((S.p || {}).gmMonthly)} a month is about <b>${r(eq, 2)}%</b> of this business's revenue. Your money stays exactly as it is until you use it.</p><button type="button" class="btn" data-mf-usebiz="${id}" data-pct="${eq}" data-testid="mf-use-legacy">Use ${r(eq, 2)}%</button> <button type="button" class="btn plain" data-mf-dismiss="${id}" data-testid="mf-dismiss">Keep as is</button></div>`;
+    }
+    const sg = E.managerFeeSuggest(h);
+    const ask = biz
+      ? 'Type what you pay your manager as a percent of this business\'s revenue. There is no published average.'
+      : sg.pct == null
+        ? 'No published manager fee for this kind of asset yet. Type the percent you pay.'
+        : `Suggested manager fee: <b>${r(sg.pct, 2)}%</b> of rent (${esc(sg.label)}). Until you accept it the plan uses the Assumptions rate (${r(S.g.mgmt, 1)}%).`;
+    return `<div class="note" data-testid="mf-card" data-mfkind="${sg.kind}"><p>${ask}</p>${!biz && sg.pct != null ? `<button type="button" class="btn" data-mf-accept="${id}" data-testid="mf-accept">Use ${r(sg.pct, 2)}%</button> ` : ''}<button type="button" class="btn plain" data-mf-dismiss="${id}" data-testid="mf-dismiss">Not now</button></div>`;
+  };
+  /* the dismissed cards come back only at named moments: once per device after this update, and whenever an asset is added */
+  const mfRearm = () => S.houses.forEach((h) => (h.mgmtDismissed = false));
+  try {
+    if (localStorage.getItem('mf1.prompted') !== '1') {
+      mfRearm();
+      localStorage.setItem('mf1.prompted', '1');
+    }
+  } catch (e) {}
+  /* Finances: one inline card counting assets still without a chosen percent, with the legacy flat pay called out */
+  const mfFinCard = () => {
+    const ps = E.managerFeePrompts(S);
+    if (!ps.length) return '';
+    const nSug = ps.filter((x) => x.suggest.pct != null).length,
+      nBiz = ps.filter((x) => x.biz).length;
+    return `<div class="note" data-testid="mf-fin-card"><p>${ps.length} asset${ps.length === 1 ? '' : 's'} still use the old manager setting${nBiz ? ' (' + nBiz + ' business' + (nBiz === 1 ? '' : 'es') + ' on the flat pay above)' : ''}. Manager pay is a percent of each asset's revenue: open an asset to set it.${nSug ? ` <button type="button" class="btn" data-mf-acceptall="1" data-testid="mf-accept-all">Use area averages for ${nSug} propert${nSug === 1 ? 'y' : 'ies'}</button>` : ''}</p></div>`;
+  };
   /* ---------- main page ---------- */
   function main() {
     const pl = PLAN(S);
@@ -1159,7 +2607,7 @@
         return o;
       },
       sn = subOwn(pl),
-      snAlt = subOwn(isToday() ? pl.raw : E.realPlan(S, pl)),
+      snAlt = subOwn(isToday() ? E.realPlan(S, pl.raw || pl, FY(S) * 12) : E.realPlan(S, pl.raw || pl)),
       snapBy = {};
     pl.snap.forEach((x) => (snapBy[x.id] = x));
     const tot = S.houses.reduce((s, h) => s + E.view(S, h).X, 0),
@@ -1246,7 +2694,7 @@
         h.status !== 'owned' &&
         vis.length > 1; /* only planned assets have an order that matters; owned ones sit oldest first */
       return `<div class="panel" data-testid="asset-panel" data-for="${h.id}">
-        ${soldBy ? '<p class="note" style="margin:0 0 6px">Sold in this plan, so there is no extra payment to set.</p>' : `<label class="f ex"><span class="lb">Extra payment / month${infoBtn('extra')}</span><span class="iw"><em>$</em><input inputmode="text" data-num="1" data-pre="$" data-suf="" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" data-testid="extra-input" data-p="${P}extra" data-k="x-${h.id}" aria-label="Extra monthly payment for ${esc(h.addr)}" value="${grp(X)}"></span></label>`}
+        ${soldBy ? '<p class="note" style="margin:0 0 6px">Sold in this plan; no extra payment.</p>' : `<label class="f ex"><span class="lb">Extra payment / month${infoBtn('extra')}</span><span class="iw"><em>$</em><input inputmode="text" data-num="1" data-pre="$" data-suf="" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" data-testid="extra-input" data-p="${P}extra" data-k="x-${h.id}" aria-label="Extra monthly payment for ${esc(h.addr)}" value="${grp(X)}"></span></label>`}
         ${eff}
         ${!soldBy && h.status !== 'owned' ? field('Buy position', P + 'pos', bno[h.id], { info: 'buypos' }) : ''}
         <div class="pact">${mv ? `<button class="pbtn" data-move="${h.id}:-1" data-testid="move-up" ${ci === 0 ? 'disabled' : ''}>↑ Move up</button><button class="pbtn" data-move="${h.id}:1" data-testid="move-down" ${ci === vis.length - 1 ? 'disabled' : ''}>↓ Move down</button>` : ''}<button class="pbtn" data-dup="${h.id}" data-testid="row-duplicate">Duplicate</button><button class="pbtn" data-go="h/${h.id}" data-testid="open-details">Open details ›</button></div>
@@ -1344,7 +2792,7 @@
         pl,
         sn2.map((x) => x.id),
       ); /* today's terms (2026*): the assets' own numbers, nothing grown */
-      return `<span class="cstrip" data-testid="cat-strip-${key}"><b data-testid="cat-count-${key}">${n2}</b> ${nn} · <b class="${tt.cf < -0.5 ? 'bad' : ''}" data-testid="cat-cf-${key}">${$s(tt.cf)}/mo</b> · <span data-testid="cat-price-${key}">${$k(tt.price)}</span></span>`;
+      return `<span class="cstrip" data-testid="cat-strip-${key}"><b data-testid="cat-count-${key}">${n2}</b> ${nn} · <b class="${cfc(tt.cf)}" data-testid="cat-cf-${key}">${$s(tt.cf)}/mo</b> · <span data-testid="cat-price-${key}">${$k(tt.price)}</span></span>`;
     };
     /* income and expenses per month for a list of assets, in today's terms (month 0): every line is summed from the assets' own numbers and the last line equals the sum of the "now" cash flows on the rows */
     const costBreakdown = (list, tid) => {
@@ -1401,8 +2849,8 @@
         T.mip += v.mip;
         T.cf += v.cf;
       });
-      const L = (label, val, cls, tip) =>
-          `<div class="bkr ${cls || ''}"><span>${label}</span><b>${val}</b></div>`,
+      const L = (label, val, cls, bc) =>
+          `<div class="bkr ${cls || ''}"><span>${label}</span><b${bc ? ' class="' + bc + '"' : ''}>${val}</b></div>`,
         m = (x) => '−' + $f(Math.abs(x)),
         inc = T.rent + T.reimb;
       const allBiz =
@@ -1435,22 +2883,22 @@
           : '',
         T.res > 0.5 ? L('Replacement reserves', m(T.res)) : '',
         T.oth > 0.5 ? L('Other owner-paid costs', m(T.oth)) : '',
-        L('Cash flow before the loan payment', $s(T.noi), 'tot'),
+        L('Cash flow before the loan payment', $s(T.noi), 'tot', cfc(T.noi)),
         T.pay > 0.5 ? L('Loan payment (principal and interest)', m(T.pay)) : L('Loan payment', 'none'),
         T.mip > 0.5 ? L('Mortgage insurance', m(T.mip)) : '',
-        L('Cash flow after all expenses', $s(T.cf), 'tot fin'),
+        L('Cash flow after all expenses', $s(T.cf), 'tot fin', cfc(T.cf)),
       ].join('');
       return `<div class="bk" data-testid="cat-breakdown"><h4>Monthly income and expenses <small>today</small></h4>${rows}</div>`;
     };
     const secOf = (id, title, list, tp, pre) => {
-      CDEF[id] = id === 'cat-house' || id === 'cat-owned-house' || empty ? false : true;
+      CDEF[id] = true; /* DC1 */
       const open = !(UI.coll[id] === undefined ? CDEF[id] : UI.coll[id]),
         tid = (pre || '') + (tp || 'sold'),
         lt = E.latestOf(list);
       const nn = tp ? NOUN[tp] : ['sold', 'sold'],
         sub = list.length ? statStrip(tp, list, tid) : 'None yet';
       return `<section class="card cat${open ? ' open' : ''}${tp ? '' : ' soldcat'}" data-testid="cat-${tid}"><div class="cathw"><div class="cath" data-coll="${id}" role="button" tabindex="0" aria-expanded="${open}" data-testid="cat-header-${tid}"><span class="catt"><b>${title}</b></span><span class="chev" aria-hidden="true">›</span></div><div class="cats" data-testid="cat-sub-${tid}" aria-label="Latest added, for information only">${sub}</div></div>
-        ${open && tp && !pre ? `<div class="catbody" data-catbody="${tid}">${afCatBody(tp, pl, bno)}</div>` : open ? `<div class="catbody" data-catbody="${tid}">${list.length ? list.map((h, i) => rowOf(h, list, i)).join('') : `<p class="none" data-testid="cat-empty-${tid}">None yet</p>`}${tp && !pre ? `<button class="addrow" data-add="${tp}" data-testid="add-${tp}">+ Add ${ADD[tp]}</button>` : ''}${list.length && tp ? costBreakdown(list, tid) : ''}${!tp && list.length ? '<p class="note" data-testid="sold-note">Numbers follow purchase order, counted from 1 on this page only (Planned and Real number their own assets). A sold asset keeps its place in that order, so its number is missing from the other lists here. Cash profit is after selling costs, the loan, tax and the cash you put in.</p>' : ''}${list.length > 1 && tp && !pre ? '<p class="note hold">Hold and drag ⋮⋮ to reorder. An asset is never bought before the ones above it, and they fund it.</p>' : ''}</div>` : ''}</section>`;
+        ${open && tp && !pre ? `<div class="catbody" data-catbody="${tid}">${afCatBody(tp, pl, bno)}</div>` : open ? `<div class="catbody" data-catbody="${tid}">${list.length ? list.map((h, i) => rowOf(h, list, i)).join('') : `<p class="none" data-testid="cat-empty-${tid}">None yet</p>`}${tp && !pre ? `<button class="addrow" data-add="${tp}" data-testid="add-${tp}">+ Add ${ADD[tp]}</button>` : ''}${list.length && tp ? costBreakdown(list, tid) : ''}${!tp && list.length ? '<p class="note" data-testid="sold-note">Numbers follow purchase order on this page only; a sold asset keeps its number.</p>' : ''}${list.length > 1 && tp && !pre ? '<p class="note hold">Hold and drag ⋮⋮ to reorder. An asset is never bought before the ones above it, and they fund it.</p>' : ''}</div>` : ''}</section>`;
     };
     const CATS = [
       ['house', 'Homes'],
@@ -1483,11 +2931,6 @@
       0,
       ...ownedAll.filter((h) => pl.V[h.id].B0 > 0.5).map((h) => pl.loanEnd[h.id]),
     );
-    const tdAll = E.todayTotals(S, pl),
-      pcard =
-        page === 'planned'
-          ? `<section class="card pcard" data-testid="portfolio-card"><div class="kg"><div class="kpi"><small>Net worth ${infoBtn('networth')}</small><b data-testid="pc-nw">${$f(tdAll.nw)}</b></div><div class="kpi"><small>Trust savings ${infoBtn('tsave')}</small><b data-testid="pc-trust">${$f(tdAll.trust)}</b></div></div></section>`
-          : '';
     const head = `<div class="mast"><span class="kick"><span class="kl">The </span>Portfolio<span class="kl"> Review</span></span><span class="hb">${page === 'planned' && S.houses.filter((x) => x.status !== 'owned').length > 1 ? '<button type="button" class="btn reorderbtn" data-go="order" data-testid="reorder-main-btn" aria-label="Reorder the buy order"><span class="ri" aria-hidden="true">⇅</span><span class="rl">Reorder</span></button>' : ''}<button class="txtbtn" data-go="finances" data-testid="finances-link">Finances</button><button class="ic" data-go="settings" aria-label="Settings" data-testid="settings-link">⚙</button></span></div><h1 class="disp sr">Portfolio</h1>
         ${storageOK ? '' : '<div class="warnbox">⚠ Storage is unavailable, so changes will not be saved. Export a backup from Assumptions.</div>'}
     <div class="seg pagetabs pill" role="tablist" aria-label="Portfolio pages" data-testid="page-tabs">${[
@@ -1501,7 +2944,7 @@
       )
       .join(
         '',
-      )}</div>${pcard}${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
+      )}</div>${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid="example-note"><b>Built-in example plan, not your data.</b> Every device starts with this same plan. Change anything and it becomes your own plan, kept only on this device.</p>' : ''}${userNotesBtn()}${userNotesSheet()}${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
     /* the quiet group at the bottom of Planned: the actions that are not the plan itself */
     const manage =
       page === 'planned'
@@ -1521,7 +2964,7 @@
           pay: 0,
           cf: 0,
         }),
-        plAlt = isToday() ? pl.raw : E.realPlan(S, pl),
+        plAlt = isToday() ? E.realPlan(S, pl.raw || pl, FY(S) * 12) : E.realPlan(S, pl.raw || pl),
         rsA = plAlt.snap
           .filter((x) => ownedAll.some((h) => h.id === x.id))
           .reduce((a, x) => ({ nw: a.nw + x.equity, pay: a.pay + x.payment, cf: a.cf + x.cf }), {
@@ -1542,12 +2985,12 @@
             0,
           ); /* the engine's extra now for the bought assets, so Planned + Real = the whole plan */
       const y28 = isToday() ? rsA : rs,
-        y28inc = ((pl.raw || pl).snap || [])
+        y28inc = ((isToday() ? plAlt : pl).snap || [])
           .filter((x) => ownedAll.some((h) => h.id === x.id))
           .reduce((a, x) => a + x.income, 0),
         y28ds = y28inc - y28.cf,
         y28dscr =
-          y28ds > 0.5 ? y28inc / y28ds : null; /* year-28 amounts in future dollars (the small lines) */
+          y28ds > 0.5 && E.dscrBasisOf(S) === 'noi' ? y28inc / y28ds : null; /* year-28 amounts in future dollars (the small lines) */
       const signR = tdR.cf < -0.5 ? 'Negative income' : 'Positive total income',
         fut = ' (future dollars)';
       const badOwn = ownedAll.filter((h) => (h.type || 'house') === 'house' && pl.V[h.id].cf < 0);
@@ -1559,11 +3002,12 @@
       return (
         head +
         `<section class="card" data-testid="summary"><div class="kg">
-        ${kpi('kpi-networth', 'Net worth', $f(tdR.nw), `${ownedAll.length} bought asset${ownedAll.length === 1 ? '' : 's'}`, '', 0, `${$f(rsA.nw)} at year ${endYr}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(rs.nw))}
+        ${kpi('kpi-networth', 'Net worth', $f(isToday() ? tdR.nw : rs.nw), `${ownedAll.length} bought asset${ownedAll.length === 1 ? '' : 's'}`, '', 0, `${$f(rsA.nw)} at year ${endYr}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(rs.nw))}
         ${kpi('kpi-monthly', 'Total monthly payments', $f(tdR.payment), signR, '', 0, `${$f(y28.pay)}/mo at year ${endYr}${fut}`)}
-        ${kpi('kpi-cashflow', 'Cash flow / mo', $s(tdR.cf), signR, tdR.cf < 0 ? 'bad' : '', 1, `${$s(y28.cf)}/mo at year ${endYr}${fut}`)}
+        ${kpi('kpi-cashflow', 'Cash flow / mo', $s(tdR.cf), signR, cfc(tdR.cf), 1, `${$s(y28.cf)}/mo at year ${endYr}${fut}`)}
         ${kpi('kpi-dscr', 'DSCR', tdR.dscr !== null ? r(tdR.dscr, 2) : '—', tdR.dscr !== null ? signR : 'no loan left', tdR.dscr !== null && tdR.dscr < 1 ? 'bad' : '', 1, y28dscr !== null ? `${r(y28dscr, 2)} at year ${endYr}${fut}` : '')}</div>
-        <p class="plan-line" data-testid="real-loans">Loans due today <b data-testid="real-due">${$f(dueTot)}</b> · credit line <b data-testid="real-line">${$f(lineTot)}</b>${infoBtn('creditline')} · ${payTxt}.</p><p class="note unitnote" data-testid="unit-note">${isToday() ? "2026*: net worth is in today's dollars (no inflation); payments, cash flow and DSCR are today's. The small lines are the year-" + endYr + ' amounts.' : "Net worth is in future dollars; payments, cash flow and DSCR are today's. The small lines are the year-" + endYr + ' amounts.'}</p></section>
+       <p class="note" data-testid="dscr-basis">${esc(dscrBasisLine())}${infoBtn('dscr')}</p>
+        <p class="plan-line" data-testid="real-loans">Loans due today <b data-testid="real-due">${$f(dueTot)}</b> · credit line <b data-testid="real-line">${$f(lineTot)}</b>${infoBtn('creditline')} · ${payTxt}.</p><p class="note unitnote" data-testid="unit-note">${isToday() ? "2026*: net worth is in today's dollars (no inflation); payments, cash flow and DSCR are today's." + (isSub() ? ' The small lines are the year-' + endYr + ' amounts.' : '') : "Net worth is in the dollars of year " + FY(S) + "; payments, cash flow and DSCR are today's."}</p></section>
       <section class="card" id="ledger" style="margin-top:10px" data-testid="ledger"><div class="row totrow" data-testid="ledger-total"><div class="r1"><span class="nm"><span class="addr">Bought total</span><div class="pay">${$f(tdR.payment)}/mo payments<br><span data-testid="total-extra" data-k="tot">${$f(xOwn)}/mo extra now</span></div></span><span class="cfl ${tdR.cf < 0 ? 'bad' : 'ok'}"><b data-testid="total-cf">${$s(tdR.cf)}/mo</b><small>${tdR.cf < -0.5 ? 'Negative income' : 'Positive income'}</small></span></div></div></section>
       ${badOwn.length ? `<div class="warnbox" data-testid="home-warning">⚠ Homes must cash flow positive. Losing money each month at today's terms: ${badOwn.map((h) => esc(h.addr)).join(', ')}.</div>` : ''}
       <div class="sech" data-testid="sec-bought"><b>Bought</b><span class="sechs" data-testid="bought-sum">${ownedAll.length} asset${ownedAll.length === 1 ? '' : 's'} · loans due <b>${$f(dueTot)}</b> · credit line <b>${$f(lineTot)}</b></span></div>${ownedSecs}${ownedAll.length ? '<button class="addrow" data-add-owned data-testid="add-owned">+ Add something you already own</button>' : ''}${soldSecO}`
@@ -1575,7 +3019,7 @@
     if (empty || nOwn0 === S.houses.length)
       return (
         head +
-        `<section class="card" data-testid="saved-now">${field('How much do you have saved now?', 'p.cash', grp(S.p.cash), { pre: '$' })}<p class="note">Before your first home this pays its down payment and closing costs (the part above your cash cushion). You can change it later under Finances, "Savings you have now".</p></section><p class="note" style="margin:0 4px 8px" data-testid="empty-note">${empty ? 'Nothing added yet.' : 'Nothing planned yet.'} Add a home, a commercial property or a business to see your plan.</p>${nOwn0 ? `<p class="note" style="margin:0 4px 8px" data-testid="empty-bought-note">${nOwn0} bought asset${nOwn0 === 1 ? ' is' : 's are'} counted on Real. <button type="button" class="linkbtn" data-page="real" data-testid="empty-real-link">Open Real</button></p>` : ''}${sections}${manage}`
+        `<section class="card" data-testid="saved-now">${field('How much do you have saved now?', 'p.cash', grp(S.p.cash), { pre: '$' })}<p class="note">Before your first home this pays its down payment and closing costs (the part above your cash cushion). You can change it later under Finances, "Savings you have now".</p></section><p class="note" style="margin:0 4px 8px" data-testid="empty-note">${empty ? 'Nothing added yet.' : 'Nothing planned yet.'}</p>${nOwn0 ? `<p class="note" style="margin:0 4px 8px" data-testid="empty-bought-note">${nOwn0} bought asset${nOwn0 === 1 ? ' is' : 's are'} counted on Real. <button type="button" class="linkbtn" data-page="real" data-testid="empty-real-link">Open Real</button></p>` : ''}${sections}${manage}`
       );
     const c3 = (label, a, b, c, f, cls) =>
       `<tr><td>${label}</td><td data-k="c-${label}-a">${f(a)}</td><td data-k="c-${label}-b">${f(b)}</td><td class="${cls || ''}" data-k="c-${label}-c"><b>${f(c)}</b></td></tr>`;
@@ -1585,8 +3029,8 @@
         pl,
         restSn.map((x) => x.id),
       ),
-      bt = (tp) => {
-        const rs2 = restSn.filter((x) => x.type === tp),
+      bt = (ids) => {
+        const rs2 = restSn.filter((x) => ids.includes(x.id)),
           o = rs2.reduce((a, x) => ({ n: a.n + 1, value: a.value + x.value, equity: a.equity + x.equity }), {
             n: 0,
             value: 0,
@@ -1599,14 +3043,14 @@
         ).cf;
         return o;
       }; /* value and equity are at the plan end (2026* dollars); cash flow is today's (2026*) */
-    const bRow = (label, o, cls) =>
-      `<tr class="${cls || ''}"><td>${label}</td><td>${$c(o.value)}</td><td>${$c(o.equity)}</td><td class="${o.cf < 0 ? 'bad' : ''}">${$cs(o.cf)}</td></tr>`;
+    const bRow = (label, o, cls, attrs) =>
+      `<tr class="${cls || ''}"${attrs || ''}><td>${label}</td><td>${$c(o.value)}</td><td>${$c(o.equity)}</td><td><span class="${cfc(o.cf)}">${$cs(o.cf)}</span></td></tr>`;
     const breakdown = `<table class="cmp" data-testid="breakdown"><thead><tr><th></th><th>Value</th><th><span class="nw">Equity${infoBtn('equity')}</span></th><th><span class="nw">Cash flow/mo</span></th></tr></thead><tbody>
-      ${['house', 'commercial', 'business']
-        .map((tp) => {
-          const o = bt(tp);
-          return o.n ? bRow(TPL[tp] + ' (' + o.n + ')', o) : '';
-        })
+      ${E.kindGroups(
+        S,
+        restSn.filter((x) => x.type !== 'cash').map((x) => x.id),
+      )
+        .map((g) => bRow(g.label + ' (' + g.n + ')', bt(g.ids), '', ` data-testid="bd-kind-${g.key}" data-n="${g.n}"`))
         .join('')}
       ${Math.abs(sn.sav || 0) > 0.5 ? bRow('Your savings', { value: sn.sav, equity: sn.sav, cf: 0 }) : ''}
       ${sn.cash > 0.5 ? bRow('Trust cash', { value: sn.cash, equity: sn.cash, cf: 0 }) : ''}
@@ -1640,12 +3084,18 @@
         sub: `<b class="cst" data-testid="${c.id}-status">${STW[c.status]}</b>${c.limit ? ' · limit: <span data-testid="' + c.id + '-limit">' + esc(c.limit) + '</span>' : ''} · ${esc(c.how)}`,
       }),
     );
-    const chkWorst = Math.max(0, ...chkRows.map((x) => LV[x.lvl])),
+    /* HP1: the Health line never contradicts the plan verdict (the chip). When the engine's plan verdict is Tight / Not yet, the line says so with the engine's own why text, even if all 4 rows are safe. */
+    const vRs = fin && fin.feas && !fin.feas.none ? fin.feas.reasons[0] || null : null,
+      vLv = fin && fin.feas && !fin.feas.none ? (affS === 'no' ? 2 : affS === 'tight' ? 1 : 0) : 0,
+      rowsWorst = Math.max(0, ...chkRows.map((x) => LV[x.lvl])),
+      vWhy = vLv > rowsWorst ? (vRs ? (vLv === 2 ? vRs.text : vRs.short || vRs.text) : vLv === 2 ? 'the plan does not work yet' : 'it works, but with thin margins') : '';
+    const chkWorst = Math.max(rowsWorst, vLv),
       chkAll = chkWorst === 0,
-      chkCollapsed = UI.coll.checks === undefined ? chkAll : UI.coll.checks,
+      chkTop = chkRows.find((x) => LV[x.lvl] === chkWorst) || chkRows[0], /* DC1: the worst row's own engine label and value, no money computed here */
+      chkCollapsed = UI.coll.checks === undefined ? true : UI.coll.checks,
       chkOpen = !chkCollapsed;
     CDEF.checks =
-      chkAll; /* all safe: the rows stay folded behind Details; something to look at: they start open. The Details button is there in both states and never moves. */
+      true; /* all safe: the rows stay folded behind Details; something to look at: they start open. The Details button is there in both states and never moves. */
     const nFlag = chkRows.filter((x) => x.lvl !== 'ok').length;
     const chkList = chkRows
       .map(
@@ -1653,7 +3103,7 @@
           `<div class="chk lv-${x.lvl}" data-testid="${x.id}" data-lvl="${x.lvl}"><div class="ct"><b>${x.label}</b>${infoBtn(x.info)}<span class="cv lv-${x.lvl}">${x.val}</span></div><small>${x.sub}</small></div>`,
       )
       .join('');
-    const checks = `<section class="card checks ${chkAll ? 'safe' : chkWorst === 2 ? 'over' : 'caution'}" data-testid="checks" data-n="${chkRows.length}"><div class="chkh"><h2 class="chkt">Health${infoBtn('checks')}</h2><button type="button" class="chip link chkbtn" data-coll="checks" aria-expanded="${chkOpen}" data-testid="checks-details">Details ${chkOpen ? '▾' : '▸'}</button></div>${chkAll ? `<p class="chkok" data-testid="checks-ok">✓ All ${chkRows.length} checks are in the safe range</p>` : `<p class="chkflag ${chkWorst === 2 ? 'bad' : 'warn'}" data-testid="checks-flag">${nFlag} of ${chkRows.length} to look at</p>`}${chkOpen ? `<div class="chklist" data-testid="checks-list">${chkList}</div>` : ''}${fin ? '<button type="button" class="linkbtn leftbtn" data-go="finances" data-testid="checks-finances">Open Finances ›</button>' : ''}</section>`;
+    const checks = `<section class="card checks ${chkAll ? 'safe' : chkWorst === 2 ? 'over' : 'caution'}" data-testid="checks" data-n="${chkRows.length}"><div class="chkh"><h2 class="chkt">Health${infoBtn('checks')}</h2><button type="button" class="chip link chkbtn" data-coll="checks" aria-expanded="${chkOpen}" data-testid="checks-details">Details ${chkOpen ? '▾' : '▸'}</button></div>${chkAll ? `<p class="chkok" data-testid="checks-ok">✓ You can afford this portfolio. All ${chkRows.length} checks are in the safe range</p>` : `<p class="chkflag ${chkWorst === 2 ? 'bad' : 'warn'}" data-testid="checks-flag">${chkWorst === 2 ? 'Not affordable' : 'Tight'}: ${vWhy ? esc(vWhy.replace(/\.$/, '')) : `${chkTop.label}, ${chkTop.val} (${nFlag} of ${chkRows.length} to look at)`}</p>`}${chkOpen ? `<div class="chklist" data-testid="checks-list">${chkList}</div>` : ''}${fin ? '<button type="button" class="linkbtn leftbtn" data-go="finances" data-testid="checks-finances">Open Finances ›</button>' : ''}</section>`;
     const badHomes = S.houses.filter((h) => (h.type || 'house') === 'house' && pl.V[h.id].cf < 0);
     const homeWarn = badHomes.length
       ? `<div class="warnbox" data-testid="home-warning">⚠ Homes must cash flow positive. Losing money each month at today's terms: ${badHomes.map((h) => esc(h.addr)).join(', ')}.</div>`
@@ -1698,7 +3148,9 @@
             )}<p class="note">Equity = value − loans − credit lines drawn. A sample like this leans on a few fast-growing businesses; check the growth rate on each.</p></div>`
         : ''
     }`;
-    const bar = `<div class="bar"><i class="${sn.cltv > g.cap ? 'over' : ''}" style="width:${Math.min(100, (sn.cltv / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">Debt ${r(sn.cltv)}% of value</span><span>cap ${g.cap}%</span></div>`;
+    const dM = nPl > 0 && isFinite(pl.lastBuy) && pl.unfunded.length < nPl ? Math.min(pl.lastBuy, pl.T == null ? pl.lastBuy : pl.T) : 0,
+      dPct = (pl.at ? pl.at(dM) : sn).cltv; /* the debt the Debt vs value check measures: all debt / all value when the last planned asset is bought (today when nothing is planned); the plan end is years later, when loans are mostly paid */
+    const bar = `<div class="bar"><i class="${dPct > g.cap ? 'over' : ''}" style="width:${Math.min(100, (dPct / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">Debt ${r(dPct, 0)}% of value ${dM > 0 ? 'when the last asset is bought (' + dtm(dM) + ')' : 'today'}</span><span>cap ${g.cap}%</span></div>`;
     const nwNow = E.todayTotals(
       S,
       pl,
@@ -1712,10 +3164,11 @@
       head +
       `
     <div class="pg"><aside class="side">
-    <section class="card hero" data-testid="summary"><p class="plantarget" data-testid="plan-target"><b data-testid="unit-label">${isToday() ? '2026*' : 'Future dollars'}</b>${infoBtn('units')}${isToday() ? '' : '<span class="note" data-testid="unit-foot"> each figure in the dollars of its own year</span>'}</p>
+    <section class="card hero" data-testid="summary"><p class="plantarget" data-testid="plan-target"><b data-testid="unit-label">${isToday() ? '2026*' : 'Future dollars, year ' + FY(S)}</b>${infoBtn('units')}${isToday() ? '' : '<span class="note" data-testid="unit-foot"> every figure in the dollars of that year</span>'}</p>
       <div class="kg herokg">
-      ${kpi('kpi-networth', 'Net worth', $f(nwNow), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
-      ${kpi('kpi-cashflow', 'Cash flow / mo', $s(td.cf), td.cf < -0.5 ? 'Negative income' : 'Positive total income', td.cf < -0.5 ? 'bad' : '', 1, '')}</div>
+      ${kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
+      ${kpi('kpi-cashflow', 'Cash flow / mo', $s(td.cf), td.cf < -0.5 ? 'Negative income' : 'Positive total income', cfc(td.cf), 1, '')}</div>
+      <p class="note" data-testid="nw-note">${n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' : 'Net worth today is your savings only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>
       ${fin ? `<div class="vrow big ${affS}" data-go="finances" data-testid="afford-line" role="link"><span class="vq"><b>Can I afford this?</b><span class="note">${esc(affS !== fin.status ? 'Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : fin.headline.replace(/^(Yes|Tight|Not yet)\.\s*/, ''))}</span></span><span class="vgo"><span class="vchip ${affS}" data-testid="afford-chip" data-lvl="${affS === 'yes' ? 'ok' : affS === 'tight' ? 'warn' : 'bad'}">${VL[affS]}</span> ›</span></div>` : ''}
       ${(() => {
         CDEF.afford = true;
@@ -1735,6 +3188,7 @@
       })()}<div class="kg">
       ${kpi('kpi-monthly', 'Total monthly payments', $f(td.payment), td.cf < -0.5 ? 'Negative income' : 'Positive total income', '', 0, '')}
       ${kpi('kpi-dscr', 'DSCR', td.dscr !== null ? r(td.dscr, 2) : '—', td.cf < -0.5 ? 'Negative income' : 'Positive total income', td.dscr !== null && td.dscr < 1 ? 'bad' : '', 1)}</div>
+      <p class="note" data-testid="dscr-basis">${esc(dscrBasisLine())}${infoBtn('dscr')}</p>
       ${(() => {
         const pp = S.p || {},
           inf = +pp.inflation || 0,
@@ -1749,7 +3203,7 @@
     <div class="listh"><h2>The buy order</h2></div>
     ${plannedSecs}
     <section class="card" data-testid="plan-card"><b>Portfolio breakdown</b> <span class="note">${nPl} asset${nPl === 1 ? '' : 's'} · ${noStart ? 'no purchase can be funded' : 'last purchase ' + mond(pl.lastBuy)}${infoBtn('planpace')}</span>
-      ${bar}<p class="note" data-testid="bd-unit">${isToday() ? '2026*' : 'Future dollars'}: value and equity at the end of the plan (${dtm(pl.planM)}); cash flow today. Planned prices are today's prices; nothing is inflated.</p>${breakdown}
+      ${bar}<p class="note" data-testid="bd-unit">${isToday() ? '2026*' : 'Future dollars, year ' + FY(S)}: value and equity at the end of the plan (${dtm(pl.planM)}); cash flow today. Planned prices are today's prices; nothing is inflated.</p>${breakdown}
       ${homeWarn}${sn.cash > 0.5 ? `<p class="note" data-testid="cash-note">Trust cash = cash the trust holds: what is kept after selling costs and the loan payoff, and pooled cash flow not yet spent${infoBtn('cashfromselling')}. It counts in net worth.</p>` : ''}${drivers}
       <div class="seg" role="tablist"><button data-tab="timeline" class="${tab === 'timeline' && UI.open ? 'on' : ''}" data-testid="timeline-toggle">Timeline</button><button data-tab="nw" class="${tab === 'nw' && UI.open ? 'on' : ''}" data-testid="networth-toggle">Net worth</button><button data-tab="hide" class="${!UI.open ? 'on' : ''}">Hide</button></div>
       ${UI.open ? (tab === 'nw' ? nwChart(pl) : timeline(pl)) : ''}</section>
@@ -1779,14 +3233,135 @@
       .join('');
     return `<div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="order-back">‹</button><h2>Buy order</h2></div>
     <section class="card" data-testid="order-intro"><p class="note" style="margin:0">The first asset is bought first, paid for by the trust from everything above it. Drag a row, use the arrows or type a number. Assets you already own are not in this list.</p></section>
-    ${n > 1 ? '<p class="note hold ordhint" data-testid="order-hint">Drag a row to move it (on a phone or tablet: press and hold first)</p>' : ''}
+    ${n > 1 ? '<p class="note hold ordhint" data-testid="order-hint">On a phone or tablet, press and hold a row before dragging.</p>' : ''}
     ${n ? `<section class="card ordlist" data-testid="order-list">${rows}</section>` : '<section class="card"><p class="note" style="margin:0" data-testid="order-empty">Nothing is planned yet.</p></section>'}`;
   }
 
+  /* ---------- N1: your notes. Stored in S.notes (saved as the portfolio's top-level notes[] by data/schema.js, so a backup carries them). The sheet is never saved open. ---------- */
+  const NOTE_MAX = 2000;
+  const userNotes = () =>
+    Array.isArray(S.notes) ? S.notes.filter((n) => n && typeof n.id === 'string' && typeof n.text === 'string') : [];
+  const sortedNotes = (list) =>
+    list
+      .map((n, i) => [n, i])
+      .sort((a, b) => (b[0].pinned ? 1 : 0) - (a[0].pinned ? 1 : 0) || b[1] - a[1])
+      .map((x) => x[0]); /* pinned first, then newest first */
+  const noteAssetName = (id) => {
+    if (!id) return '';
+    const h = S.houses.find((x) => x.id === id);
+    return h ? h.addr || 'Untitled asset' : 'an asset that was removed';
+  };
+  function noteForm(n) {
+    const id = n ? n.id : '';
+    const opts = S.houses
+      .map((h) => `<option value="${esc(h.id)}"${n && n.assetId === h.id ? ' selected' : ''}>${esc(h.addr || 'Untitled asset')}</option>`)
+      .join('');
+    return `<div class="nform" data-testid="note-form"><textarea rows="3" maxlength="${NOTE_MAX}" data-note-text aria-label="Note text" placeholder="Write a note">${n ? esc(n.text) : ''}</textarea>
+      <label class="note">Link to an asset (optional)<select data-note-asset aria-label="Link this note to an asset" data-testid="note-asset"><option value="">None</option>${opts}</select></label>
+      <div><button type="button" class="btn" data-note-save="${esc(id)}" data-testid="note-save">${n ? 'Save note' : 'Add note'}</button>${n ? '<button type="button" class="chip" data-note-cancel data-testid="note-cancel">Cancel</button>' : ''}</div></div>`;
+  }
+  function userNotesSheet() {
+    if (!UI.notesOpen) return '';
+    const list = sortedNotes(userNotes());
+    const rows = list
+      .map((n) => {
+        if (UI.noteEdit === n.id) return `<div class="card nitem" data-testid="note-item" data-note-id="${esc(n.id)}">${noteForm(n)}</div>`;
+        const nm = noteAssetName(n.assetId);
+        return `<div class="card nitem" data-testid="note-item" data-note-id="${esc(n.id)}">${n.pinned ? '<span class="tag" style="margin:0">Pinned</span>' : ''}<p class="ntext" data-testid="note-text">${esc(n.text)}</p>${nm ? `<p class="note">About: ${esc(nm)}</p>` : ''}
+        <div><button type="button" class="chip" data-note-pin="${esc(n.id)}" aria-pressed="${n.pinned ? 'true' : 'false'}" data-testid="note-pin">${n.pinned ? 'Unpin' : 'Pin'}</button><button type="button" class="chip" data-note-edit="${esc(n.id)}" data-testid="note-edit">Edit</button><button type="button" class="chip dng" data-note-del="${esc(n.id)}" data-testid="${UI.noteDel === n.id ? 'note-del-yes' : 'note-del'}">${UI.noteDel === n.id ? 'Tap again to delete' : 'Delete'}</button></div></div>`;
+      })
+      .join('');
+    return `<section class="card notesheet" data-testid="notes-sheet" aria-label="Notes"><div class="nhead"><b>Notes</b><button type="button" class="chip" data-notes-close data-testid="notes-close" aria-label="Close notes">Close</button></div>
+      ${UI.noteEdit ? '' : noteForm(null)}
+      ${list.length ? `<div class="nlist" data-testid="notes-list">${rows}</div>` : '<p class="note" data-testid="notes-empty">No notes yet.</p>'}</section>`;
+  }
+  const userNotesBtn = () =>
+    `<button type="button" class="chip" data-notes-open data-testid="notes-link" aria-expanded="${UI.notesOpen ? 'true' : 'false'}">Notes${userNotes().length ? ' (' + userNotes().length + ')' : ''}</button><button type="button" class="chip" data-go="timeline" data-testid="timeline-link">Timeline</button>`;
+  function assetNotesHtml(h) {
+    const list = sortedNotes(userNotes().filter((n) => n.assetId === h.id));
+    if (!list.length) return '';
+    return `<section class="card" data-testid="asset-notes"><b>Notes</b><div class="nlist">${list.map((n) => `<div class="card nitem"><p class="ntext">${esc(n.text)}</p></div>`).join('')}</div><p class="note">Edit notes from the Notes button on the main page.</p></section>`;
+  }
+  /* returns true when the click was a notes action */
+  function notesClick(t) {
+    const d = t.dataset;
+    const find = (id) => (Array.isArray(S.notes) ? S.notes.find((n) => n && n.id === id) : null);
+    const now = Date.now();
+    if (d.notesOpen !== undefined || d.notesClose !== undefined) {
+      UI.notesOpen = d.notesOpen !== undefined ? !UI.notesOpen : false;
+      UI.noteEdit = null;
+      UI.noteDel = null;
+      render();
+      return true;
+    }
+    if (d.noteSave !== undefined) {
+      const box = t.closest('.nform');
+      const text = String((box.querySelector('[data-note-text]') || {}).value || '').trim().slice(0, NOTE_MAX);
+      const sel = box.querySelector('[data-note-asset]');
+      const assetId = sel && sel.value && S.houses.some((h) => h.id === sel.value) ? sel.value : null;
+      if (!text) return true;
+      if (d.noteSave) {
+        const n = find(d.noteSave);
+        if (n) Object.assign(n, { text, assetId, updatedAt: now });
+      } else {
+        if (!Array.isArray(S.notes)) S.notes = [];
+        S.notes.push({ id: RepData.uuid(), text, pinned: false, assetId, createdAt: now, updatedAt: now });
+      }
+      UI.noteEdit = null;
+      save();
+      render();
+      return true;
+    }
+    if (d.noteCancel !== undefined || d.noteEdit !== undefined) {
+      UI.noteEdit = d.noteEdit !== undefined ? d.noteEdit : null;
+      UI.noteDel = null;
+      render();
+      return true;
+    }
+    if (d.notePin !== undefined) {
+      const n = find(d.notePin);
+      if (n) {
+        n.pinned = !n.pinned;
+        n.updatedAt = now;
+        save();
+      }
+      render();
+      return true;
+    }
+    if (d.noteDel !== undefined) {
+      if (UI.noteDel !== d.noteDel) UI.noteDel = d.noteDel;
+      else {
+        S.notes = (S.notes || []).filter((n) => n && n.id !== d.noteDel);
+        UI.noteDel = null;
+        save();
+      }
+      render();
+      return true;
+    }
+    return false;
+  }
   /* ---------- Saved page: portfolios kept on this device ---------- */
   const savedMemo = new Map();
+  /* D1: the green Saved / Duplicated / Renamed banner leaves by itself (same idea as the 'Kept $3,600' note) */
+  let savedMsgT = null,
+    savedMsgSeen = '';
+  const armSavedMsg = () => {
+    if (!savedMsg) {
+      savedMsgSeen = '';
+      return;
+    }
+    if (savedMsgSeen === savedMsg && savedMsgT) return;
+    savedMsgSeen = savedMsg;
+    clearTimeout(savedMsgT);
+    savedMsgT = setTimeout(() => {
+      savedMsgT = null;
+      savedMsg = '';
+      savedMsgSeen = '';
+      document.querySelectorAll('[data-testid=saved-msg]').forEach((n) => n.remove());
+    }, 4000);
+  };
   const statsOf = (rec) => {
-    const k = rec.id + ':' + rec.ts + ':' + UI.unit;
+    const k = rec.id + ':' + rec.ts + ':' + UI.unit + ':' + FY(rec.state);
     let m = savedMemo.get(k);
     if (!m) {
       try {
@@ -1795,8 +3370,9 @@
         st.p = E.normalizePersonal(st.p);
         const p = E.plan(st),
           q = E.realPlan(st, p),
-          pf = UI.unit === 'future' ? p : q,
-          pa = UI.unit === 'future' ? q : p;
+          qf = E.realPlan(st, p, FY(st) * 12),
+          pf = UI.unit === 'future' ? qf : q,
+          pa = UI.unit === 'future' ? q : qf;
         m = {
           n: st.houses.length,
           nw: pf.horizon.nw,
@@ -1830,12 +3406,12 @@
       return `<section class="card scard" data-testid="saved-card" data-sid="${id}">
         ${ask === 'ren:' + id ? `<label class="f"><span class="lb">Name</span><span class="iw"><input type="text" data-renamed-name autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" data-testid="rename-input" maxlength="60" aria-label="New name" value="${esc(renameName)}"></span></label><button class="btn" data-ren-yes="${id}" data-testid="rename-confirm">Save name</button><button class="btn plain" data-ask-cancel>Cancel</button>` : `<b class="sname" data-testid="saved-name">${esc(rec.name)}</b>`}
         <div class="smeta" data-testid="saved-date">Saved ${isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
-        ${m ? `<div class="sstat"><span data-testid="saved-assets"><b>${m.n}</b> asset${m.n === 1 ? '' : 's'}</span><span data-testid="saved-nw">Net worth <b>${$f(m.nw)}</b></span><span data-testid="saved-cf">Cash flow <b>${$s(m.cf)}/mo</b></span></div><div class="smeta" data-testid="saved-alt">${$f(m.nwA)} and ${$s(m.cfA)}/mo ${altLbl()}</div><div class="smeta" data-testid="saved-scope">whole portfolio (planned and bought) · numbers at year ${m.yrs}, in ${UNIT()}</div>` : '<p class="note">This saved portfolio could not be read.</p>'}
+        ${m ? `<div class="sstat"><span data-testid="saved-assets"><b>${m.n}</b> asset${m.n === 1 ? '' : 's'}</span><span data-testid="saved-nw">Net worth <b>${$f(m.nw)}</b></span><span data-testid="saved-cf">Cash flow <b class="${cfc(m.cf)}">${$s(m.cf)}/mo</b></span></div><div class="smeta" data-testid="saved-alt">${$f(m.nwA)} and ${$s(m.cfA)}/mo ${altLbl()}</div><div class="smeta" data-testid="saved-scope">whole portfolio (planned and bought) · numbers at year ${m.yrs}, in ${UNIT()}</div>` : '<p class="note">This saved portfolio could not be read.</p>'}
         ${ask === 'load:' + id ? confirmBox('Replace your working portfolio with “' + esc(rec.name) + '”? Tap Undo afterwards to get your current one back.', 'data-load-yes="' + id + '" data-testid="load-confirm"', 'Yes, open it') : ask === 'sdel:' + id ? confirmBox('Delete “' + esc(rec.name) + '”? This cannot be undone.', 'data-sdel-yes="' + id + '" data-testid="delete-confirm"', 'Yes, delete') : `<div class="sact"><button class="btn" data-load="${id}" data-testid="saved-open">Open</button><button class="pbtn" data-rename="${id}" data-testid="saved-rename">Rename</button><button class="pbtn" data-sdup="${id}" data-testid="saved-duplicate">Duplicate</button><button class="pbtn" data-sdel="${id}" data-testid="saved-delete">Delete</button></div>`}</section>`;
     }).join('');
-    return `<div class="sec">Saved portfolios${infoBtn('saved')}</div><section class="card" data-testid="save-card"><p class="note" style="margin:4px 0 8px" data-testid="save-now">Working portfolio now (whole portfolio, planned and bought): ${S.houses.length} asset${S.houses.length === 1 ? '' : 's'} · net worth ${$f(th.nw)} · cash flow ${$s(th.cf)}/mo in year ${yrs} (${UNIT()}). The Planned and Real pages each show their own part of this.</p>${savedMsg ? `<div class="warnbox okbox" data-testid="saved-msg">${esc(savedMsg)}</div>` : ''}${form}</section>
-      ${SAVED.length ? cards : '<p class="note" style="margin:8px 4px" data-testid="saved-empty">Nothing saved yet. Tap Save current portfolio to keep a copy of your assets and numbers here, then open it again any time.</p>'}
-      ${SAVED.length ? '<p class="note" style="margin:0 4px">Saved portfolios stay on this device and are included in the backup under Assumptions. Opening one replaces your working portfolio; Undo brings it back.</p>' : ''}<section class="card" data-testid="clear-card"><b class="sn">Planned portfolio</b><p class="note" style="margin:4px 0 8px">${planCount()} planned asset${planCount() === 1 ? '' : 's'} in the working portfolio.</p>${ask === 'clearplan' ? clearBox() : `<button class="btn danger-o" data-clear-ask data-testid="saved-clear-plan">Remove every planned asset</button>`}</section>`; /* the saved list comes before the destructive clear-the-plan card */
+    return `<div class="sec">Saved portfolios${infoBtn('saved')}</div><section class="card" data-testid="save-card"><p class="note" style="margin:4px 0 8px" data-testid="save-now">${isExample() ? 'Built-in example plan, not your data. ' : ''}Working portfolio now (whole portfolio, planned and bought): ${S.houses.length} asset${S.houses.length === 1 ? '' : 's'} · net worth ${$f(th.nw)} · cash flow ${$s(th.cf)}/mo in year ${yrs} (${UNIT()}). The Planned and Real pages each show their own part of this.</p>${savedMsg ? `<div class="warnbox okbox" data-testid="saved-msg">${esc(savedMsg)}</div>` : ''}${form}</section>
+      ${SAVED.length ? cards : '<p class="note" style="margin:8px 4px" data-testid="saved-empty">Nothing saved yet.</p>'}
+      ${SAVED.length ? '<p class="note" style="margin:0 4px">Stays on this device and in your backup. Opening one replaces your portfolio; Undo brings it back.</p>' : ''}<section class="card" data-testid="clear-card"><b class="sn">Planned portfolio</b><p class="note" style="margin:4px 0 8px">${planCount()} planned asset${planCount() === 1 ? '' : 's'} in the working portfolio.</p>${ask === 'clearplan' ? clearBox() : `<button class="btn danger-o" data-clear-ask data-testid="saved-clear-plan">Remove every planned asset</button>`}</section>`; /* the saved list comes before the destructive clear-the-plan card */
   }
 
   /* ---------- house page ---------- */
@@ -1855,7 +3431,7 @@
       nxSooner = nx && isFinite(nxOpen) ? nxOpen - monthWith(h, v.X + 100, nx.id) : 0,
       tr = pl.trust[h.id],
       debt = v.debtNow;
-    const LB = {
+    const LB0 = {
       house: { rent: 'Monthly rent', sec: 'Rent & expenses', growth: 'Appreciation / yr', price: 'Price' },
       commercial: {
         rent: 'Monthly rent (all tenants)',
@@ -1870,15 +3446,22 @@
         price: 'Purchase price',
       },
     }[type];
+    const LB = E.isMulti(h) ? Object.assign({}, LB0, { sec: 'Operating costs', growth: 'Value growth / yr', price: 'Purchase price', rent: 'Total rent / mo' }) : LB0;
     const capN = v.capNow,
-      dscrH =
-        v.P > 0
-          ? v.noi / v.P
-          : NaN; /* cap rate = a year of income after costs (NOI) / value, on every asset type */
+      dd = E.dscrOf(S, h) /* A3: the ONE DSCR (rent / full payment for a home; income / loan payment otherwise): E.dscrOf */,
+      dscrH = dd.value === null ? NaN : dd.value; /* cap rate = a year of income after costs (NOI) / value, on every asset type */
+    const clLo = E.loanById(h.loanId),
+      clSrc =
+        h.closingPct == null
+          ? { k: 'auto', reset: false }
+          : clLo && +h.closingPct === +clLo.closing
+            ? { k: 'loan', name: clLo.name.replace(/\s*\([^()]*\)\s*$/, ''), reset: false }
+            : { k: 'own', reset: true }; /* CC1: where the closing % comes from */
     const lo = E.loanById(h.loanId),
       multi = E.isMulti(h),
       mf = multi ? E.mfInfo(S, h) : null,
       mfFits = multi ? E.mfLoans(mf.units, !!h.pack) : null;
+    const stateSel = `<div class="f stack"><span class="lb">State</span><select class="loansel" data-state="${h.id}" aria-label="State" data-testid="state-sel"><option value="">Not set</option>${Object.keys(E.STATE_NAMES).map((k) => `<option value="${k}"${h.state === k ? ' selected' : ''}>${esc(E.STATE_NAMES[k])}</option>`).join('')}</select></div><p class="note" data-testid="state-note">${E.stateDefaults(h.state, h.price) ? (h.taxAuto || h.insAuto ? 'Property tax' + (E.stateDefaults(h.state, h.price).ins === null ? '' : ' and insurance') + ' follow the ' + esc(E.STATE_NAMES[h.state]) + ' average and the price until you type your own.' + (E.stateDefaults(h.state, h.price).ins === null ? ' No published insurance average was found for this state, so insurance stays as typed.' : '') : 'You typed your own tax or insurance; the ' + esc(E.STATE_NAMES[h.state]) + ' average is not applied.') : 'Pick a state to start property tax from its published average (Tax Foundation); you can type your own.'}</p>`;
     const loanSel = `<div class="f stack"><span class="lb">Loan option${infoBtn('loanoption')}</span><select class="loansel" data-loan="${h.id}" aria-label="Loan option">${
       multi
         ? mfFits
@@ -1906,7 +3489,7 @@
             ? 'improve ' + $c(h.capex)
             : 'none planned',
       `<section class="card" data-testid="exit-section">
-      ${field('Improvement budget', P + 'capex', grp(h.capex), { pre: '$' })}${h.finCapex ? '<p class="note" data-testid="rehab-financed">Financed in your loan, so nothing extra is due at closing.</p>' : ''}${field('Months to finish', P + 'capexMonths', h.capexMonths)}${field('New appraised value', P + 'arv', grp(h.arv), { pre: '$', calc: arvAuto && (h.capex > 0 || h.comp > 0) ? 1 : 0 })}${field('Average comp value', P + 'comp', h.comp > 0 ? grp(h.comp) : '', { pre: '$', ph: 'optional', info: 'comp' })}${field('Value gained (vs price + rehab)', P + 'gain', h.arv > 0 ? grp(v.valueGain) : '', { pre: '$', calc: 1 })}<p class="note" data-testid="arv-note" data-auto="${arvAuto && (h.capex > 0 || h.comp > 0) ? 1 : 0}">${h.capex > 0 || h.comp > 0 ? (arvAuto ? 'Auto: the new appraisal is ' + (h.comp > 0 ? 'the middle of ' + (h.capex > 0 ? (h.finCapex ? 'price + rehab + 15%' : 'price + 1.4 × the budget') : 'the price') + ' and the average comp value' : h.finCapex ? 'price + rehab + 15%' : 'price + 1.4 × the budget') + ' = ' + $f(E.autoArv(h)) + ', and it follows the budget. Type your own appraisal to override it.' : 'You set this appraisal, so changing the budget will not change it.') : 'Enter a budget and the appraisal fills in (price + 1.4 × the budget). Or type the new appraisal, or the value you expect to gain.'} No appraisal means the value does not change.${infoBtn('arv')}</p>${(h.capex > 0 || h.comp > 0) && !arvAuto ? `<button class="btn plain" data-arv-auto="${h.id}" data-testid="arv-use-auto">Use auto (${$f(E.autoArv(h))})</button>` : ''}${h.arv > 0 && h.arv < h.price + (h.capex || 0) ? '<p class="note" data-testid="arv-low">⚠ That appraisal is below price + rehab, so the work loses money.</p>' : ''}${field(type === 'business' ? 'Profit increase' : 'Rent increase', P + 'liftIncome', r(h.liftIncome, 1), { suf: '%' })}<p class="note" data-testid="rent-lift" data-before="${Math.round(h.rent)}" data-after="${Math.round(h.rent * (1 + (h.liftIncome || 0) / 100))}">${type === 'business' ? 'Profit' : 'Rent'} ${$f(h.rent)}/mo now → ${$f(h.rent * (1 + (h.liftIncome || 0) / 100))}/mo after the work${h.liftIncome ? '' : ' (no increase set)'}.</p>
+      ${field('Improvement budget', P + 'capex', grp(h.capex), { pre: '$' })}${field('Months to finish', P + 'capexMonths', h.capexMonths)}${field('New appraised value', P + 'arv', grp(h.arv), { pre: '$', calc: arvAuto && (h.capex > 0 || h.comp > 0) ? 1 : 0 })}${field('Average comp value', P + 'comp', h.comp > 0 ? grp(h.comp) : '', { pre: '$', ph: 'optional', info: 'comp' })}${field('Value gained (vs price + rehab)', P + 'gain', h.arv > 0 ? grp(v.valueGain) : '', { pre: '$', calc: 1 })}<p class="note" data-testid="arv-note" data-auto="${arvAuto && (h.capex > 0 || h.comp > 0) ? 1 : 0}">${h.capex > 0 || h.comp > 0 ? (arvAuto ? 'Auto: the new appraisal is ' + (h.comp > 0 ? 'the middle of ' + (h.capex > 0 ? (h.finCapex ? 'price + rehab + 15%' : 'price + 1.4 × the budget') : 'the price') + ' and the average comp value' : h.finCapex ? 'price + rehab + 15%' : 'price + 1.4 × the budget') + ' = ' + $f(E.autoArv(h)) + ', and it follows the budget. Type your own appraisal to override it.' : 'You set this appraisal, so changing the budget will not change it.') : 'Enter a budget and the appraisal fills in (price + 1.4 × the budget). Or type the new appraisal, or the value you expect to gain.'} No appraisal means the value does not change.${infoBtn('arv')}</p>${(h.capex > 0 || h.comp > 0) && !arvAuto ? `<button class="btn plain" data-arv-auto="${h.id}" data-testid="arv-use-auto">Use auto (${$f(E.autoArv(h))})</button>` : ''}${arvAuto && h.capex > 0 && !h.finCapex && !(h.comp > 0) ? `<p class="note" data-testid="arv-rule">The 1.4 is the app's rule of thumb: every $1 of work is assumed to add $1.40 of value, so ${$f(h.capex)} of work on ${$f(h.price)} adds ${$f(Math.round(E.ARV_K * h.capex))} (${$f(h.price)} + ${$f(Math.round(E.ARV_K * h.capex))} = ${$f(E.autoArv(h))}). Type your own appraisal if your work will not add that much.</p>` : ''}${h.arv > 0 && h.arv < h.price + (h.capex || 0) ? '<p class="note" data-testid="arv-low">⚠ That appraisal is below price + rehab, so the work loses money.</p>' : ''}${field(type === 'business' ? 'Profit increase' : 'Rent increase', P + 'liftIncome', r(h.liftIncome, 1), { suf: '%' })}<p class="note" data-testid="rent-lift" data-before="${Math.round(h.rent)}" data-after="${Math.round(h.rent * (1 + (h.liftIncome || 0) / 100))}">${type === 'business' ? 'Profit' : 'Rent'} ${$f(h.rent)}/mo now → ${$f(h.rent * (1 + (h.liftIncome || 0) / 100))}/mo after the work${h.liftIncome ? '' : ' (no increase set)'}.</p>
       
       ${
         h.exit === 'sell'
@@ -1931,10 +3514,10 @@
               )
               .join(
                 '',
-              )}</select></div>${field('Synergy lift', P + 'exitLift', r(h.exitLift, 1), { suf: '%' })}<p class="note">When merged, value and income rise by the synergy lift. It stays in your totals.</p>`
+              )}</select></div>${field('Synergy lift', P + 'exitLift', r(h.exitLift, 1), { suf: '%' })}`
           : ''
       }
-      <p class="note">Improvements are paid from sale cash first, then outside money.</p></section>`,
+      </section>`,
       !(h.capex > 0 || h.arv > 0 || h.exit !== 'hold'),
     );
     const homeLoses =
@@ -1954,7 +3537,7 @@
         k = af - bf - o,
         parts = [fmt(bf) + ' without it', $s(o) + ' this asset'];
       if (ownV !== null && Math.abs(k) >= 1) parts.push($s(k) + ' other assets (timing, trust cash)');
-      return `<div class="imp" data-testid="impact-${id}" data-before="${bf}" data-own="${o}" data-other="${ownV === null ? 0 : k}" data-after="${af}"><div class="f"><span class="lb">${lab}</span><span>${fmt(bf)} → <b>${fmt(af)}</b></span></div><p class="note imp-eq" data-testid="impact-${id}-sum" data-short="${esc(short)}">${esc(short.charAt(0).toUpperCase() + short.slice(1))}: ${parts.join(' · ')} = <b>${fmt(af)}</b> with it</p></div>`;
+      return `<div class="imp" data-testid="impact-${id}" data-before="${bf}" data-own="${o}" data-other="${ownV === null ? 0 : k}" data-after="${af}"><div class="f"><span class="lb">${lab}</span><span>${fmt(bf)} → <b${id === 'cf' ? ' class="' + cfc(af) + '"' : ''}>${fmt(af)}</b></span></div><p class="note imp-eq" data-testid="impact-${id}-sum" data-short="${esc(short)}">${esc(short.charAt(0).toUpperCase() + short.slice(1))}: ${parts.join(' · ')} = <b>${fmt(af)}</b> with it</p></div>`;
     };
     const impRows = [
       [
@@ -2046,15 +3629,15 @@
               : 'A large building: agency, HUD or CMBS debt, an on-site manager and a maintenance tech.'
       : '';
     const mgmtNow = mf ? E.mgmtOf(S, h) : 0,
-      dscrNeed = lo && lo.dscr > 0 ? lo.dscr : 0;
+      dscrNeed = dd.tested ? dd.min : 0;
     const unitsSec = mf
       ? colSec(
           'units',
-          'Units',
-          mf.units + ' units · ' + $f(mf.rentUnit) + ' each',
+          'Units & rent',
+          mf.units + ' units · ' + $f(mf.rentUnit) + ' each · ' + $f(h.rent) + '/mo',
           `<section class="card" data-testid="units-section">
       <div class="f head"><span class="lb">Building or pack${infoBtn('mfpack')}</span></div><div class="seg" role="tablist" data-testid="pack-seg"><button data-pack="0" class="${h.pack ? '' : 'on'}" aria-pressed="${!h.pack}">Building</button><button data-pack="1" class="${h.pack ? 'on' : ''}" aria-pressed="${!!h.pack}">Pack of houses</button></div>
-      ${field('Number of units', P + 'units', mf.units)}${field('Rent per unit / mo', P + 'rentUnit', grp(mf.rentUnit), { pre: '$' })}${field('Total rent / mo', P + 'rent', grp(h.rent), { pre: '$', calc: 1 })}
+      ${field('Number of units', P + 'units', mf.units)}${field('Rent per unit / mo', P + 'rentUnit', grp(mf.rentUnit), { pre: '$' })}${field('Total rent, all units / mo', P + 'rent', grp(h.rent), { pre: '$', calc: 1 })}
       <p class="note" data-testid="units-note">${h.pack ? 'Pack of ' + mf.units + ' houses' : mf.units + ' units'}. Changing the count keeps every per-unit amount and scales the totals.</p></section>`,
           false,
         )
@@ -2082,16 +3665,16 @@
         : `${field('Property manager $ / mo', P + 'mgmtAmt', grp(v.mgmtAmt), { pre: '$', calc: 1, ro: 1, info: 'mgmt' })}<p class="note" data-testid="mgmt-note" data-own="${h.mgmtPct != null ? 1 : 0}">${h.mgmtPct != null ? 'Set for this asset only.' : 'Starts at the Assumptions rate (' + r(g.mgmt, 1) + '%); type a number to set it for this asset only.'} It comes out of the rent collected and counts in the cash flow, the plan and the cost breakdown on the main page.</p>`;
     const income =
       type === 'business'
-        ? `${field('Total revenue', P + 'revenue', grp(Math.round(E.revOf(h) * 100) / 100), { pre: '$', suf: '/mo', per: 1 })}${field('Profit margin', P + 'margin', r(E.marginOf(h), 2), { suf: '%' })}${field(LB.rent, P + 'profit', grp(h.rent), { pre: '$', calc: 1, ro: 1, info: 'ownerprofit' })}${field('Owner profit / year', P + 'profityr', grp(h.rent * 12), { pre: '$', calc: 1, ro: 1, info: 'ownerprofit' })}<p class="note" data-testid="rev-note">Revenue is what the business takes in each month. You keep the margin of it as owner profit, before this loan. Price ÷ yearly profit is ${r(v.multiple, 1)}×. Type revenue per month or per year, like 1,200,000/yr or 100k/mo.${infoBtn('calc')}</p><p class="note" data-testid="mgmt-note-biz">No property manager: the profit above is already after the people who run it. A manager you pay when you do not run it is set in Finances (${$f(pp0.gmMonthly)}/mo each).</p>`
-        : `${multi ? '' : field(LB.rent, P + 'rent', grp(h.rent), { pre: '$' })}${field('Property tax / mo', P + 'tax', grp(h.tax), { pre: '$' })}${field('Insurance / mo', P + 'ins', grp(h.ins), { pre: '$' })}${field(type === 'commercial' ? 'CAM & operating / mo' : 'HOA / mo', P + 'hoa', grp(h.hoa), { pre: '$' })}${type === 'commercial' ? field('Tenants pay costs (NNN)', P + 'nnn', r(h.nnn, 0), { suf: '%' }) + `<p class="note" data-testid="nnn-note">Tenants repay ${r(h.nnn, 0)}% of tax, insurance and CAM (${$f(v.reimb)}/mo) on top of rent. Homes use 0%.</p>` : ''}
-      ${multi ? mfCosts : `${field('Property manager (of rent)', P + 'mgmtPct', r(E.mgmtOf(S, h), 2), { suf: '%', info: 'mgmt' })}${mgrAmt}<button class="chip link" data-go="settings">Vacancy ${g.vac}%</button><button class="chip link" data-go="settings">Mgmt ${r(E.mgmtOf(S, h), 2)}%</button><button class="chip link" data-go="settings">Repairs ${g.maint}%/yr</button>`}
+        ? `${field('Total revenue', P + 'revenue', grp(Math.round(E.revOf(h) * 100) / 100), { pre: '$', suf: '/mo', per: 1 })}${field('Profit margin', P + 'margin', r(E.marginOf(h), 2), { suf: '%' })}${field(LB.rent, P + 'profit', grp(h.rent), { pre: '$', calc: 1, ro: 1, info: 'ownerprofit' })}${field('Owner profit / year', P + 'profityr', grp(h.rent * 12), { pre: '$', calc: 1, ro: 1, info: 'ownerprofit' })}<p class="note" data-testid="rev-note">Revenue is what the business takes in each month. You keep the margin of it as owner profit, before this loan. Price ÷ yearly profit is ${r(v.multiple, 1)}×. Type revenue per month or per year, like 1,200,000/yr or 100k/mo.${infoBtn('calc')}</p><p class="note" data-testid="mgmt-note-biz">No property manager: the profit above is already after the people who run it. A manager you pay when you do not run it is a percent of this business's revenue, set below; until you set it, the flat Finances pay (${$f(pp0.gmMonthly)}/mo) is used.</p>${field('Manager pay (of revenue)', P + 'managerPct', h.managerPct == null ? '' : r(h.managerPct, 2), { suf: '%' })}${mfCard(h)}`
+        : `${multi ? '' : field(LB.rent, P + 'rent', grp(h.rent), { pre: '$' })}${type === 'house' ? stateSel : ''}${field('Property tax / mo', P + 'tax', grp(h.tax), { pre: '$' })}${field('Insurance / mo', P + 'ins', grp(h.ins), { pre: '$' })}${field(type === 'commercial' ? 'CAM & operating / mo' : 'HOA / mo', P + 'hoa', grp(h.hoa), { pre: '$' })}${type === 'commercial' ? field('Tenants pay costs (NNN)', P + 'nnn', r(h.nnn, 0), { suf: '%' }) + `<p class="note" data-testid="nnn-note">Tenants repay ${r(h.nnn, 0)}% of tax, insurance and CAM (${$f(v.reimb)}/mo) on top of rent. Homes use 0%.</p>` : ''}
+      ${multi ? mfCosts + mfCard(h) : `${field('Property manager (of rent)', P + 'mgmtPct', r(E.mgmtOf(S, h), 2), { suf: '%', info: 'mgmt' })}${mgrAmt}${mfCard(h)}<button class="chip link" data-go="settings">Vacancy ${g.vac}%</button><button class="chip link" data-go="settings">Mgmt ${r(E.mgmtOf(S, h), 2)}%</button><button class="chip link" data-go="settings">Repairs ${g.maint}%/yr</button>`}
       <p class="note">Net operating income ${$f(v.noi)}/mo: rent${v.reimb > 0 ? ' plus tenant repayments' : ''} minus operating costs, before the loan.${infoBtn('noi')}</p>
       <p class="note" data-testid="dep-note">${depNote}</p>`;
     const loanLines = `<div class="loanlines" data-testid="loan-lines"><div class="f"><span class="lb">${type === 'business' ? 'Owner profit' : 'Income after operating costs'}</span><b data-testid="rent-noi" data-k="rent-noi">${$s(v.noi)}</b></div>
       <div class="f"><span class="lb">Loan payment${v.mip > 0 ? ' (P&amp;I + mortgage insurance)' : h.io ? ' (interest only)' : ' (P&amp;I)'}</span><b data-testid="rent-loan" data-k="rent-loan">${v.P + v.mip > 0.5 ? '−' + $f(v.P + v.mip) : 'no loan'}</b></div>
       ${v.X > 0.5 ? `<div class="f"><span class="lb">Extra payment</span><b data-testid="rent-extra" data-k="rent-extra">−${$f(v.X)}</b></div>` : ''}
-      <div class="f totl"><span class="lb">Cash flow after the loan</span><b data-testid="rent-cf" data-k="rent-cf" class="${v.cf < 0 ? 'bad' : ''}">${$s(v.cf)}</b></div>
-      ${v.X > 0.5 ? `<div class="f"><span class="lb">After the extra payment too</span><b data-testid="rent-cf-x" data-k="rent-cf-x">${$s(v.cf - v.X)}</b></div>` : ''}
+      <div class="f totl"><span class="lb">Cash flow after the loan</span><b data-testid="rent-cf" data-k="rent-cf" class="${cfc(v.cf)}">${$s(v.cf)}</b></div>
+      ${v.X > 0.5 ? `<div class="f"><span class="lb">After the extra payment too</span><b data-testid="rent-cf-x" data-k="rent-cf-x" class="${cfc(v.cf - v.X)}">${$s(v.cf - v.X)}</b></div>` : ''}
       <p class="note">Rent and costs alone are not what you keep: the loan payment comes out of them. These match Payment now and Cash flow now at the top of this page.</p></div>`;
     /* money that goes into this loan on its own: the asset's own profit, and your job money left after living costs. One clock: months from today. */
     const life = lifeOf(pl, h),
@@ -2197,7 +3780,7 @@
           );
     const statusCard =
       h.status === 'owned'
-        ? `<section class="card" data-testid="payoff-card"><div class="f" data-testid="bought-on"><span class="lb">Bought on${infoBtn('boughton')}</span><span class="iw"><input type="date" data-bought="${h.id}" value="${h.boughtOn || ''}" max="${isoToday()}" aria-label="Bought on" data-testid="bought-on-input"></span></div><p class="note" data-testid="bought-on-note" data-date="${h.boughtOn || ''}">${h.boughtOn ? 'Bought on ' + isoLong(h.boughtOn) + '.' : 'Date not recorded. Pick the day you bought it.'}</p><div class="f"><span class="lb">Loan still due</span><b data-testid="h-loan-due" data-k="h-loan-due">${$f(v.B0)}</b></div>
+        ? `<section class="card" data-testid="payoff-card"><div class="f" data-testid="bought-on"><span class="lb">Bought on${infoBtn('boughton')}</span><span class="iw"><input type="date" data-bought="${h.id}" value="${h.boughtOn || ''}" max="${isoToday()}" aria-label="Bought on" data-testid="bought-on-input"></span></div><div class="f"><span class="lb">Loan still due</span><b data-testid="h-loan-due" data-k="h-loan-due">${$f(v.B0)}</b></div>
         <div class="f"><span class="lb">Line of credit you can take against it</span><b data-testid="h-line" data-k="h-line">${$f(v.head0)}</b></div>
         <div class="f"><span class="lb">Paid off in</span><b data-testid="h-payoff" data-k="h-payoff" data-months="${isFinite(life) ? life : ''}">${v.B0 <= 0.5 ? 'no loan' : isFinite(life) ? ym(life) : 'not within the plan'}</b></div>
         <p class="note">Line of credit = ${v.cap}% of its value today (${$f(v.valueNow)})${S.g.haircut ? ' less the ' + S.g.haircut + '% appraisal cut' : ''}, minus the loan and other liens.${v.B0 > 0.5 ? ' The payoff time counts your extra payment and the automatic extra payments below.' : ''}</p>${splitLines}</section>`
@@ -2220,14 +3803,22 @@
               sp0.I; /* every line is rounded to whole dollars once (saleParts), so the card adds up exactly to the cash profit shown everywhere else */
           return `<div class="sec" data-testid="sale-heading">Sale</div><section class="card" data-testid="sale-profit" data-profit="${sF}"><div class="f"><span class="lb">Sold for<small class="dh">${mond(pl.sellAt[h.id])}</small></span><b>${$f(sP)}</b></div>
       <div class="f"><span class="lb">Selling costs (${r(h.sellCost, 1)}%)</span><b>−${$f(sC)}</b></div><div class="f"><span class="lb">Loan and liens paid off</span><b>−${$f(sL)}</b></div><div class="f"><span class="lb">Net proceeds before tax</span><b>${$f(sN)}</b></div><div class="f"><span class="lb">Tax on the sale</span><b>−${$f(sT)}</b></div><div class="f"><span class="lb">Cash you put in${infoBtn('cashin')}</span><b>−${$f(sI)}</b></div>
-      <div class="f totl"><span class="lb">Cash profit after tax${infoBtn('cashprofit')}</span><b class="sold-profit${exS.profit < 0 ? ' neg' : ''}" data-testid="sale-cash-profit">${$s(sF)}</b></div><p class="note">Cash profit = net proceeds before tax (price − selling costs − the loan and liens paid off), minus the tax on the sale, minus the cash you put in (down payment, closing costs and improvements paid in cash).</p></section>`;
+      <div class="f totl"><span class="lb">Cash profit after tax${infoBtn('cashprofit')}</span><b class="sold-profit${exS.profit < 0 ? ' neg' : ''} ${cfc(sF)}" data-testid="sale-cash-profit">${$s(sF)}</b></div><p class="note">Cash profit = net proceeds before tax (price − selling costs − the loan and liens paid off), minus the tax on the sale, minus the cash you put in (down payment, closing costs and improvements paid in cash).</p>${(() => {
+            const sm = pl.sellAt[h.id],
+              inf = (S.p && S.p.inflation) || 0;
+            return `<p class="note" data-testid="sale-unit" data-unit="${isToday() ? 'today' : 'future'}">${
+              isToday()
+                ? "Every figure here is in today's dollars (2026*): the sale price at " + mond(sm) + ' after appreciation, divided by ' + r(inf, 1) + '% a year of cost increase over ' + r(sm / 12, 1) + ' years, so it reads in what money buys today. To see the dollars you would actually receive, pick Future money in Assumptions.'
+                : 'Every figure here is in future dollars (year ' + FY(S) + '): the dollars you would actually receive at the sale. To compare with prices today, pick Today\'s money in Assumptions.'
+            }</p>`;
+          })()}</section>`;
         })()
       : '';
     const NUMB = E.numbering(S, pl);
-    return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2><input class="t" data-p="${P}addr" type="text" autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" value="${esc(h.addr)}" aria-label="Name or address"></h2><span class="tag" style="margin:0" data-testid="asset-buy-no" data-no="${NUMB.num[h.id]}" data-nview="${NUMB.view[h.id]}" aria-label="${NUMB.view[h.id] === 'owned' ? 'Bought' : 'Planned'} asset number ${NUMB.num[h.id]}">#${NUMB.num[h.id]} ${NUMB.view[h.id] === 'owned' ? 'bought' : 'planned'} · ${TL[type]}${multi ? ' · ' + (h.pack ? 'pack of ' + mf.units : mf.units + ' units') : ''}</span></div>${String(h.addr).length > 19 ? `<p class="fulladdr" data-testid="full-addr">${esc(h.addr)}</p>` : ''}
+    return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2><input class="t" data-p="${P}addr" type="text" autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" value="${esc(h.addr)}" aria-label="Name or address"></h2><span class="tag" style="margin:0" data-testid="asset-buy-no" data-no="${NUMB.num[h.id]}" data-nview="${NUMB.view[h.id]}" aria-label="${NUMB.view[h.id] === 'owned' ? 'Bought' : 'Planned'} asset number ${NUMB.num[h.id]}">#${NUMB.num[h.id]} ${NUMB.view[h.id] === 'owned' ? 'bought' : 'planned'} · ${multi ? 'Multi-family' : TL[type]}${multi ? ' · ' + (h.pack ? 'pack of ' + mf.units : mf.units + ' units') : ''}</span></div>${String(h.addr).length > 19 ? `<p class="fulladdr" data-testid="full-addr">${esc(h.addr)}</p>` : ''}
     ${saleCard}
     ${homeLoses}
-    ${h.status !== 'owned' && !exSold ? buyPanel(pl, h) : ''}
+    ${assetNotesHtml(h)}
     ${h.fresh && type === 'house' && !multi ? `<section class="card"><b>Have a Zillow listing?</b><p class="note">Fill in price, rent, taxes and insurance from a file.</p><button class="btn plain" data-go="import/${h.id}" data-testid="import-listing">Import from listing file</button></section>` : ''}
     <section class="card"><div class="kg">${kpi(
       'h-payment',
@@ -2241,8 +3832,8 @@
         if (v.mip > 0) parts.push('mortgage insurance ' + $f(v.mip));
         return parts.length > 1 ? (v.escrow > 0 ? 'includes ' : '') + parts.join(' + ') : '';
       })(),
-    )}${kpi('h-cf', exS ? 'Cash flow while held' : 'Cash flow now', $s(v.cf), v.X > 0.5 ? `${$s(v.cf - v.X)} after extra` : '', v.cf < 0 ? 'bad' : '')}
-      ${kpi('h-dscr', exS ? 'DSCR while held' : 'DSCR now', r(dscrH, 2), isFinite(dscrH) ? (dscrH >= 1.2 ? 'income covers the loan' : dscrH >= 1 ? 'thin cushion' : 'below 1.0') : 'no loan payment', isFinite(dscrH) && dscrH < 1 ? 'bad' : '', 1)}${kpi('h-cap', exS ? 'Cap rate while held' : 'Cap rate now', isFinite(capN) ? r(capN, 1) + '%' : '—', capChip(h, capN) + (type === 'business' ? 'yearly owner profit ÷ value' : 'yearly income after costs ÷ value'), capN < 0 ? 'bad' : '', 1)}</div>
+    )}${kpi('h-cf', exS ? 'Cash flow while held' : 'Cash flow now', $s(v.cf), v.X > 0.5 ? `${$s(v.cf - v.X)} after extra` : '', cfc(v.cf))}
+      ${kpi('h-dscr', exS ? 'DSCR while held' : 'DSCR now', r(dscrH, 2), isFinite(dscrH) ? (!dd.tested ? (h.ownerOcc ? 'not tested: you live here' : 'no lender minimum') : dscrH >= dd.min ? 'meets the lender minimum ' + r(dd.min, 2) : 'below the lender minimum ' + r(dd.min, 2)) : 'no loan payment', isFinite(dscrH) && dd.tested && dscrH < dd.min ? 'bad' : '', 1)}${kpi('h-cap', exS ? 'Cap rate while held' : 'Cap rate now', isFinite(capN) ? r(capN, 1) + '%' : '—', capChip(h, capN) + (type === 'business' ? 'yearly owner profit ÷ value' : 'yearly income after costs ÷ value'), capN < 0 ? 'bad' : '', 1)}</div>${isFinite(dscrH) ? `<p class="note" data-testid="dscr-line">${esc(dd.line)}${infoBtn('dscr')}</p>` : ''}
       ${h.capex > 0 ? `<p class="note" data-testid="reno-note">Renovation ${$f(h.capex)}${h.finCapex ? ' (financed in the loan)' : ', paid in cash'}, done ${h.capexMonths} month${h.capexMonths === 1 ? '' : 's'} after it is bought${h.arv > 0 ? ': new appraisal ' + $f(h.arv) : ''}${h.liftIncome ? ', rent +' + r(h.liftIncome, 1) + '%' : ''}.</p>` : ''}
       <p class="note share" data-testid="asset-share">${(() => {
         const sp = pl.snap.find((x) => x.id === h.id),
@@ -2270,12 +3861,29 @@
           'Price ' +
           $c(h.price).replace(/\.0M$/, 'M') +
           '. Portfolio row: ' +
-          (sp.payment > 0.5 ? $f(sp.payment) + '/mo' : 'no loan') +
+          (v.payment > 0.5 ? $f(v.payment) + '/mo now' : 'no loan now') +
+          (sp.payment > 0.5
+            ? ', ' + $f(sp.payment) + '/mo at plan end (year ' + yr + ')'
+            : v.payment > 0.5
+              ? ', paid off by plan end (year ' + yr + ')'
+              : '') +
           '.'
         );
       })()}</p>
       <div class="f" style="border-top:0;min-height:36px"><span class="lb">Plan for this asset${infoBtn('exit')}</span></div><div class="seg" style="margin-top:0" role="tablist"><button data-exit="hold" class="${h.exit === 'hold' ? 'on' : ''}">Hold</button><button data-exit="sell" class="${h.exit === 'sell' ? 'on' : ''}" data-testid="exit-sell">Sell</button><button data-exit="merge" class="${h.exit === 'merge' ? 'on' : ''}">Merge</button></div>
+      <p class="note" data-testid="exit-explain">${(() => {
+        const sa = pl.sellAt[h.id],
+          ma = pl.mergeAt[h.id];
+        if (h.exit === 'sell')
+          return '<b>Sell:</b> ' + (isFinite(sa) ? 'sold ' + mond(sa) + ' (' + mm(sa) + ' from now)' : 'sold once you own it and the month you set below arrives') + '. The loan is paid off and the selling costs come out; what is left goes to your cash and counts in net worth, and later purchases use that cash first. Set the month and the selling costs under Value-add &amp; exit below.';
+        if (h.exit === 'merge') {
+          const t2 = H(h.mergeInto);
+          return '<b>Merge:</b> ' + (isFinite(ma) ? 'in ' + mond(ma) : 'in the month you set below') + ' this asset is folded into ' + (t2 ? '<b>' + esc(t2.addr) + '</b>' : 'the asset you choose below') + ': it stops being a separate asset and its value and income get the synergy lift (' + r(h.exitLift, 1) + '%). ' + (t2 ? '' : 'Nothing is chosen yet, so pick one under Value-add &amp; exit below.');
+        }
+        return '<b>Hold:</b> you keep this asset. It earns its rent and pays its loan as planned. Choose Sell or Merge to plan an exit.';
+      })()}</p>
       ${exS ? `<div class="f" style="border-top:0;min-height:30px" data-testid="sold-status"><span class="lb">Status</span><b>Sold in ${mond(pl.sellAt[h.id])}</b></div><div class="f" style="border-top:0;min-height:30px"><span class="lb">Until the sale it is</span></div>` : `<div class="f" style="border-top:0;min-height:30px"><span class="lb">Status</span></div>`}<div class="seg" style="margin-top:0"><button class="${h.status === 'owned' ? 'on' : ''}" data-status="owned">Owned</button><button class="${h.status === 'planned' ? 'on' : ''}" data-status="planned">Planned</button></div>${h.status === 'planned' ? field('Buy position', P + 'pos', NUMB.num[h.id], { info: 'buypos' }) : ''}${timing}</section>
+    ${h.status !== 'owned' && !exSold ? buyPanel(pl, h) : ''}
     ${h.listingUrl ? `<p class="note" style="margin:10px 4px 0">Imported from a listing${h.info && h.info.beds ? ' · ' + h.info.beds + ' bd / ' + h.info.baths + ' ba · ' + (h.info.sqft || '?') + ' sqft' : ''}.</p>` : ''}
     ${statusCard}
     ${unitsSec}
@@ -2291,10 +3899,10 @@
         r(h.term / 12, 0) +
         ' yr' +
         (lo ? '' : ' · tap to pick a loan'),
-      `<section class="card">${loanSel}${lo || h.io ? `<p class="note">${lo ? esc(lo.note) + ' ' : ''}${h.io ? 'Interest-only: extra payments reduce the balance. At maturity the balance is refinanced (see below).' : ''}</p>` : '<p class="note">Custom terms. Pick a loan option to auto-fill them.</p>'}${multi && lo && lo.info ? `<p class="note" data-testid="loan-info-only">Info only. Modelled as ${esc(lo.modelledAs)}. See the (i) for what is left out.${infoBtn(GL.LOAN[lo.id])}</p>` : ''}${multi && lo && lo.multi && !E.mfFit(lo, mf.units, !!h.pack).ok ? `<div class="warnbox" data-testid="loan-nofit">⚠ ${esc(lo.name)} is not for ${mf.units} units: ${esc(lo.only.charAt(0).toLowerCase() + lo.only.slice(1))}. Pick another loan option.</div>` : ''}${multi && dscrNeed > 0 && v.P > 0 ? `<p class="note" data-testid="mf-dscr">Lenders usually want a DSCR of ${r(dscrNeed, 2)} or more for this loan. Yours is <b class="${dscrH >= dscrNeed ? '' : 'warn'}">${r(dscrH, 2)}</b>${dscrH >= dscrNeed ? '' : ': too low, so a lender may ask for a bigger down payment'}.${infoBtn('dscr')}</p>` : ''}${h.ownerOcc ? '<span class="chip warnchip" data-testid="owner-occ">You must live here (owner-occupied)</span>' + infoBtn('ownerocc') : ''}${h.loanId === 'k203' && h.capex > 75000 ? '<p class="note" data-testid="k203-cap">⚠ Over the $75,000 Limited 203(k) cap. This rehab needs a Standard 203(k) with a HUD consultant.</p>' : ''}
-      ${field('Interest rate', P + 'rate', r(h.rate, 3), { suf: '%' })}${field('Term (years)', P + 'termY', r(h.term / 12, 2))}${field('Closing costs', P + 'closingPct', r(h.closingPct == null ? g.closing : h.closingPct, 2), { suf: '%' })}${field('Extra / month', P + 'extra', grp(v.X), { pre: '$' })}${extraBreak}${field('Paid off in (months)', P + 'payoff', isFinite(v.payoff) ? v.payoff : '', { calc: 1 })}${field('Other liens', P + 'liens', grp(h.liens), { pre: '$' })}
+      `<section class="card">${loanSel}${lo || h.io ? `<p class="note">${lo ? esc(lo.note) + ' ' : ''}${h.io ? 'Interest-only: extra payments reduce the balance. At maturity the balance is refinanced (see below).' : ''}</p>` : '<p class="note">Custom terms. Pick a loan option to auto-fill them.</p>'}${multi && lo && lo.info ? `<p class="note" data-testid="loan-info-only">Info only. Modelled as ${esc(lo.modelledAs)}. See the (i) for what is left out.${infoBtn(GL.LOAN[lo.id])}</p>` : ''}${multi && lo && lo.multi && !E.mfFit(lo, mf.units, !!h.pack).ok ? `<div class="warnbox" data-testid="loan-nofit">⚠ ${esc(lo.name)} is not for ${mf.units} units: ${esc(lo.only.charAt(0).toLowerCase() + lo.only.slice(1))}. Pick another loan option.</div>` : ''}${multi && dd.tested && v.P > 0 ? `<p class="note" data-testid="mf-dscr">Lenders usually want a DSCR of ${r(dd.min, 2)} or more for this loan. Yours is <b class="${dscrH >= dd.min ? '' : 'warn'}">${r(dscrH, 2)}</b>${dscrH >= dd.min ? '' : ': too low, so a lender may ask for a bigger down payment'}.${infoBtn('dscr')}</p>` : ''}${h.ownerOcc ? '<span class="chip warnchip" data-testid="owner-occ">You must live here (owner-occupied)</span>' + infoBtn('ownerocc') : ''}${h.ownerOcc && multi ? field('Units you live in', P + 'liveUnits', h.liveUnits === null || h.liveUnits === undefined ? '' : r(E.liveUnitsOf(h), 0), { info: 'ownerocc', ph: 'how many?' }) + (h.liveUnits === null || h.liveUnits === undefined ? '<div class="warnbox" data-testid="live-ask">⚠ How many of the ' + mf.units + ' units will you live in? Type a number (0 if none). Until you do, no rent is left out of income.</div>' : '<p class="note" data-testid="live-note">The rent of the unit(s) you live in (' + $f(E.liveRentOf(h)) + '/mo) is left out of income. Lenders do not test DSCR on a loan you live in.</p>') : ''}${h.loanId === 'k203' && h.capex > 75000 ? '<p class="note" data-testid="k203-cap">⚠ Over the $75,000 Limited 203(k) cap. This rehab needs a Standard 203(k) with a HUD consultant.</p>' : ''}
+      ${field('Interest rate', P + 'rate', r(h.rate, 3), { suf: '%' })}${field('Term (years)', P + 'termY', r(h.term / 12, 2))}${field('Closing costs', P + 'closingPct', r(h.closingPct == null ? g.closing : h.closingPct, 2), { suf: '%', calc: clSrc.k === 'auto' ? 1 : 0 })}<p class="note" data-testid="closing-note" data-src="${clSrc.k}">${clSrc.k === 'loan' ? 'From the loan: ' + r(h.closingPct, 2) + '% (' + clSrc.name + ')' : clSrc.k === 'auto' ? 'Portfolio setting: ' + r(g.closing, 2) + '%' : 'You set this: ' + r(h.closingPct, 2) + '%'}${clSrc.k === 'own' ? '. Assumptions does not change it.' : '.'}</p>${clSrc.reset ? `<button class="btn plain" data-closing-auto="${h.id}" data-testid="closing-reset">Reset to auto</button>` : ''}${field('Extra / month', P + 'extra', grp(v.X), { pre: '$' })}${extraBreak}${field('Paid off in (months)', P + 'payoff', isFinite(v.payoff) ? v.payoff : '', { calc: 1 })}${field('Other liens', P + 'liens', grp(h.liens), { pre: '$' })}
       ${field('Loan comes due in (months)', P + 'mat', E.matOf(h) || '', { ph: 'never', info: 'refi' })}${E.matOf(h) > 0 ? field('Refinance rate', P + 'refiRate', h.refiRate == null ? '' : r(h.refiRate, 2), { suf: '%', ph: 'auto ' + r(g.refiRate, 2), info: 'refi' }) + field('Refinance term (years)', P + 'refiTermY', h.refiTerm == null ? '' : r(h.refiTerm / 12, 1), { ph: 'auto ' + r(g.refiTerm / 12, 1), info: 'refi' }) : ''}
-      ${v.refi ? `<p class="note" data-testid="refi-note">Comes due in ${v.refi.month} month${v.refi.month === 1 ? '' : 's'} with ${$f(v.refi.balance)} left. That balance is refinanced at ${r(v.refi.rate, 2)}% over ${r(v.refi.termMonths / 12, 1)} year${r(v.refi.termMonths / 12, 1) === '1' ? '' : 's'}, so the payment becomes ${$f(v.refi.payment)}/mo (DSCR then ${r(v.noi / Math.max(1, v.refi.payment + v.mip), 2)}). Cash flow now is shown before this change.</p>` : ''}
+      ${v.refi ? `<p class="note" data-testid="refi-note">Comes due in ${v.refi.month} month${v.refi.month === 1 ? '' : 's'} with ${$f(v.refi.balance)} left. That balance is refinanced at ${r(v.refi.rate, 2)}% over ${r(v.refi.termMonths / 12, 1)} year${r(v.refi.termMonths / 12, 1) === '1' ? '' : 's'}, so the payment becomes ${$f(v.refi.payment)}/mo (DSCR then ${r(dd.num / Math.max(1, dd.den - dd.pay + v.refi.payment + v.mip), 2)}). Cash flow now is shown before this change.</p>` : ''}
       <p class="note">${isFinite(v.payoff) ? `Paid off in ${mo(v.payoff)} with your scheduled payment and extra` : h.io ? 'Not paid off until you refinance or sell' : 'Payment does not cover interest'}${v.L > 0 && isFinite(life) && Math.abs(life - v.payoff) > 0.5 ? `; ${ym(life)} with the automatic extra from its own profit and your job` : ''}. ${v.mip > 0 ? 'Includes ' + $f(v.mip) + '/mo mortgage insurance' + infoBtn('mip') + '. ' : ''}${h.io ? 'Interest-only' + infoBtn('interestonly') + '. ' : ''}Debt now: ${$f(debt)} (${r((debt / (v.valueNow || h.price)) * 100)}% of today's value).${tr && tr.pooled && tr.draw > 0.5 && h.status !== 'owned' ? ' Its down payment includes ' + $f(tr.draw) + " drawn on the trust's line of credit; that counts in the portfolio debt, not in this loan." : ''}</p></section>`,
       true,
     )}
@@ -2335,7 +3943,7 @@
       false,
     )}
     ${exitSec}
-    ${colSec('impact', 'Impact on your plan', impactLines.length ? impactLines.length + ' changes to this plan' : 'no change', `<section class="card" data-testid="impact">${impactLines.length ? impactLines.join('') : '<p class="note" style="margin:0">Adding or removing this does not change the numbers below.</p>'}<p class="note" data-testid="impact-note">The whole portfolio (planned and bought), without this asset → with it: the Planned page plus the Real page. Cash flow and payments are in today\'s terms (2026*), like those pages; net worth is at the plan end.${infoBtn('impact')}</p></section>`, true)}
+    ${colSec('impact', 'Impact on your plan' + infoBtn('impact'), impactLines.length ? impactLines.length + ' changes to this plan' : 'no change', `<section class="card" data-testid="impact">${impactLines.length ? impactLines.join('') : '<p class="note" style="margin:0">Adding or removing this does not change the numbers below.</p>'}</section>`, true)}
     ${ask === 'del:' + h.id ? confirmBox('Remove ' + esc(h.addr) + '? The trust re-works the funding of every asset after it.', 'data-del-yes="' + h.id + '"', 'Yes, remove') : `<button class="btn plain" data-dup="${h.id}" data-testid="h-duplicate">Duplicate this ${TL[type].toLowerCase()}</button><button class="btn ghost" data-del="${h.id}" data-testid="h-delete">Remove</button>`}`;
   }
 
@@ -2369,12 +3977,26 @@
       <line class="ax" x1="${pad}" x2="${W - pad}" y1="${y(0)}" y2="${y(0)}"/><path class="rs" d="${path(rsv)}"/><path class="ln" d="${path(tot)}"/>${mm0}${ticks}
       <text x="${pad}" y="12">${$f(max)}</text>${min < 0 ? `<text x="${pad}" y="${y(min) - 4}">${$f(min)}</text>` : ''}
       <line class="xh" id="nwx" y1="14" y2="${Hh - 24}" x1="0" x2="0" visibility="hidden"/><circle class="hv" id="nwd" r="5.5" cx="0" cy="0" visibility="hidden"/><rect class="hit" x="0" y="0" width="${W}" height="${Hh}"/></svg>
-      <div class="tip" id="nwtip" hidden></div></div><p class="note">Solid line = your cash (savings plus cash from sales). Dashed line = the emergency reserve you want to keep. Hover or drag to read it.</p>`;
+      <div class="tip" id="nwtip" hidden></div></div><p class="note">Solid line: your cash. Dashed line: the reserve you want to keep.</p>`;
   }
   function finances() {
     if (!S.p) S.p = E.samplePersonal();
-    const pl = PLAN(S),
-      f = E.finance(S, pl),
+    const real = UI.finView === 'real',
+      SF = real ? E.realOnly(S) : S; /* the Real view runs the plan and finance on a copy with only the owned assets; S is never changed */
+    const topbar = '<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2>Finances</h2></div>',
+      finToggle = `<div class="seg" role="radiogroup" aria-label="Finances view" data-testid="fin-view">${[
+        ['plan', 'Planned'],
+        ['real', 'Real'],
+      ]
+        .map(
+          ([k, l]) =>
+            `<button type="button" role="radio" data-finview="${k}" class="${real === (k === 'real') ? 'on' : ''}" aria-checked="${real === (k === 'real')}" data-testid="finview-${k}">${l}</button>`,
+        )
+        .join('')}</div><p class="note" data-testid="fin-view-note">${real ? 'Only what you own, no planned buys.' : 'What you own plus every planned buy.'}</p>`;
+    if (real && !SF.houses.length)
+      return `${topbar}${finToggle}<section class="card realempty" data-testid="real-empty"><b data-testid="bought-empty">Nothing bought yet</b><p class="note">This page shows what you have really bought: the loan still due, the line of credit it opens and when each loan is paid off. Add something you already own to see it here. Your plan on the Planned page does not need anything bought.</p><button class="btn" data-add-owned data-testid="add-owned" aria-label="Add something you already own">+ Add owned</button></section>`;
+    const pl = PLAN(SF),
+      f = E.finance(SF, pl),
       p = S.p,
       g = S.g,
       k = f.kpis,
@@ -2408,16 +4030,16 @@
       })
       .join('');
     const row = (label, v, cls, bold) =>
-      `<tr class="${bold ? 'tot' : ''}"><td>${label}</td><td class="${cls || ''}">${bold ? '<b>' + $s(v) + '</b>' : $s(v)}</td></tr>`;
+      `<tr class="${bold ? 'tot' : ''}"><td>${label}</td><td>${cls ? '<span class="' + cls + '">' : ''}${bold ? '<b>' + $s(v) + '</b>' : $s(v)}${cls ? '</span>' : ''}</td></tr>`;
     const picture = `<table class="cmp" data-testid="monthly-picture"><tbody>
-      ${row('Your take-home pay', k.takeHome)}${row('Portfolio cash flow', k.portfolioAfterTax, k.portfolioAfterTax < 0 ? 'bad' : '')}${row('Managers (not you)', -k.managerCost0)}${row('Extra payments', -k.extra)}${row('Living costs', -k.living)}${row('Other debts', -k.debts)}${row('Left over each month', k.net0, k.net0 < 0 ? 'bad' : '', true)}</tbody></table>`;
+      ${row('Your take-home pay', k.takeHome)}${row('Portfolio cash flow', k.portfolioAfterTax, cfc(k.portfolioAfterTax))}${row('Managers (not you)', -k.managerCost0)}${row('Extra payments', -k.extra)}${row('Living costs', -k.living)}${row('Other debts', -k.debts)}${row('Left over each month', k.net0, k.net0 < 0 ? 'bad' : '', true)}</tbody></table>`;
     /* where your job money goes: pay minus living costs, other debts and your extra payments is the job surplus; it is split across the assets (the trust while something is waiting, then the loans equally) and never takes your cash below the cushion */
     const jobNote = (() => {
       if (!p.jobs.length || !(R.income[0] > 0))
         return '<p class="note" data-testid="job-split">You have no job income right now, so no job money is split between your assets.</p>';
       const js = k.jobSurplus0,
-        waiting = S.houses.some((h) => h.status !== 'owned' && isFinite(pl.purchase[h.id])),
-        nLoans = S.houses.filter((h) => h.status === 'owned' && pl.balAt(h.id, 0) > 0.005).length,
+        waiting = SF.houses.some((h) => h.status !== 'owned' && isFinite(pl.purchase[h.id])),
+        nLoans = SF.houses.filter((h) => h.status === 'owned' && pl.balAt(h.id, 0) > 0.005).length,
         nPool = pl.poolAt(0).n;
       if (g.autoPay === false)
         return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Of your job income, ${$f(js)}/mo is left after living costs. Automatic payments are switched off in Assumptions, so it stays in your cash.</p>`;
@@ -2432,15 +4054,15 @@
               (k.jobSplit0 > 0.5
                 ? ` and only ${$f(k.jobSplit0)}/mo is split now.`
                 : ', so nothing is split yet.')
-            : k.jobSplit0 < js - 0.5
+            : k.jobSplit0 < js - 0.5 && (waiting || !real)
               ? 'It stays in your cash for now: it builds up toward the first purchase, which is paid from your savings above the cushion plus this money. It is split across the trust and the loans once nothing is waiting on it.' +
                 tail
               : waiting
-                ? `It is split across ${nPool} asset${nPool === 1 ? '' : 's'} (the trust's pool): first it pays down the trust's line of credit, then it builds cash for the next planned purchase. After the last purchase it is split equally across the loans of ${nLoans || 'your'} asset${nLoans === 1 ? '' : 's'}.` +
+                ? `It goes to the trust's pool, which holds ${nPool} of your ${SF.houses.length} asset${SF.houses.length === 1 ? '' : 's'} today (it grows as each planned asset is bought): first it pays down the trust's line of credit, then it builds cash for the next planned purchase. After the last purchase it is split equally across the loans of ${nLoans || 'your'} asset${nLoans === 1 ? '' : 's'}.` +
                   tail
                 : `It is split equally across ${nLoans} asset${nLoans === 1 ? '' : 's'} with a loan, as extra payments.` +
                   tail;
-      return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Of your job income, <b>${$f(js)}/mo</b> is left after living costs. ${body}</p>`;
+      return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Of your job income, <b>${$f(js)}/mo</b> is left after living costs, other debts and extra payments. With the portfolio's after-tax cash flow (less managers) that is the <b>${$s(k.net0)}</b> left over each month in the table above. ${body}</p>`;
     })();
     const taxEff = R.taxable[0] > 0 ? (R.portTax[0] / R.taxable[0]) * 100 : 0;
     const calls = f.calls
@@ -2450,8 +4072,9 @@
           `<div class="drv"><span>${cap(mond(c.month))}${c.assets.length ? ' · ' + esc(c.assets.join(', ')) : ''}</span><span><b>${$f(c.amount)}</b></span></div>`,
       )
       .join('');
-    return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2>Finances</h2></div>
-    <section class="card vcard ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-card"><div class="vrow" style="cursor:default"><span class="vchip ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-chip">${f.feas && f.feas.none ? 'Nothing planned' : VL[vS]}</span><b data-testid="verdict-headline">${esc(f.feas && f.feas.none ? 'Nothing planned yet. Add an asset to see whether you can afford it.' : vS !== f.status ? 'Not yet. Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : f.headline)}</b></div>
+    /* CO1 hook: the "never bought" note under the chart belongs to the Planned view only; show it when !real */
+    return `${topbar}${finToggle}${issuesBox()}
+    <section class="card vcard ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-card"><div class="vrow" style="cursor:default"><span class="vchip ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-chip">${f.feas && f.feas.none ? (real ? 'Owned only' : 'Nothing planned') : VL[vS]}</span><b data-testid="verdict-headline">${esc(f.feas && f.feas.none ? (real ? 'Only what you own is counted here.' : 'Nothing planned yet. Add an asset to see whether you can afford it.') : vS !== f.status ? 'Not yet. Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : f.headline)}</b></div>
       ${
         f.feas && f.feas.none
           ? ''
@@ -2477,7 +4100,7 @@
           : ''
       }
       ${(() => {
-        const jm = E.jobMoney(S, pl);
+        const jm = E.jobMoney(SF, pl);
         return jm.over || jm.shortMonths > 0
           ? `<div class="rsn warn" data-testid="jobmoney-shortfall"><span aria-hidden="true">!</span><span>Job money you set for your homes: ${$f(jm.assigned)} a month, but your job leaves ${$f(jm.surplus0)} after living costs${jm.shortMonths ? ', so ' + jm.shortMonths + ' month' + (jm.shortMonths === 1 ? '' : 's') + ' of the plan cannot pay the full amount' : ''}. Lower an amount on a home page or raise your pay.</span></div>`
           : '';
@@ -2492,7 +4115,7 @@
     </div>`;
     })()}</section>
     ${colSec('fin-inc', 'Your income', p.jobs.length + (p.jobs.length === 1 ? ' job' : ' jobs') + ' · ' + $f(p.jobs.reduce((s0, j) => s0 + E.jobMonthly(j, 0) * (1 - E.taxPctFor(j) / 100), 0)) + '/mo', `${jobs}<button class="addrow cardbtn" data-addjob="salary" data-testid="add-job">+ Add a salaried job</button><button class="addrow cardbtn" data-addjob="hourly" data-testid="add-hourly-job">+ Add an hourly job (wage and tips)</button>`, true)}
-    ${colSec('fin-cash', 'Your cash and expenses', $f(p.cash) + ' saved', `<section class="card">${field('Savings you have now', 'p.cash', grp(p.cash), { pre: '$' })}${field('Cash interest', 'p.cashApy', r(p.cashApy, 2), { suf: '%' })}${field('Cash cushion (months)', 'p.emergencyMonths', r(p.emergencyMonths, 1))}${field('Living costs / month', 'p.living', grp(p.living), { pre: '$' })}${field('Your own rent or mortgage / month', 'p.housing', grp(p.housing), { pre: '$' })}<p class="note">Already part of living costs. Lenders count it as a debt when they work out your debt-to-income.</p>${field('Cost increases / year', 'p.inflation', r(p.inflation, 1), { suf: '%' })}${field('Other debts / month', 'g.otherDebt', grp(g.otherDebt), { pre: '$' })}</section>`, true)}
+    ${colSec('fin-cash', 'Your cash and expenses', $f(p.cash) + ' saved', `<section class="card">${field('Savings you have now', 'p.cash', grp(p.cash), { pre: '$' })}${field('Cash interest', 'p.cashApy', r(p.cashApy, 2), { suf: '%' })}${field('Cash cushion (months)', 'p.emergencyMonths', r(p.emergencyMonths, 1))}${field('Living costs / month', 'p.living', grp(p.living), { pre: '$' })}${field('Your own rent or mortgage / month', 'p.housing', grp(p.housing), { pre: '$' })}<p class="note">Already part of living costs.</p>${field('Cost increases / year', 'p.inflation', r(p.inflation, 1), { suf: '%' })}${field('Other debts / month', 'g.otherDebt', grp(g.otherDebt), { pre: '$' })}</section>`, true)}
     <div class="sec">Cash over time</div><section class="card" data-testid="cash-card"><p class="note" data-testid="fin-unit">Amounts for later months are in ${UNIT()}; amounts for today are the same in both. Change this in Assumptions.</p>${finChart(f)}
       <div class="f"><span class="lb">Lowest cash</span><b data-testid="lowest-cash">${$f(k.minLiquid)} · ${mond(k.minLiquidMonth)}</b></div>
       <div class="f stack"><span class="lb">Months you could last without a paycheck</span><b>${isFinite(k.minRunway) ? r(k.minRunway, 1) : 'No limit — portfolio income covers it'}</b></div>
@@ -2523,9 +4146,9 @@
       <p class="note">Worked out: profit = net operating income - loan interest - depreciation. Homes are written off over 27.5 years and commercial buildings over 39 (land excluded); a business price is split into goodwill (15 years) and equipment (7 years). Tax is the extra federal tax your wages plus this profit owe (2026 single brackets), plus 3.8% on rental profit above $200,000 of income. A loss pays no tax. Sales: long-term gains 0/15/20%, depreciation on buildings taxed up to 25%, business depreciation as ordinary income, 3.8% on property gains above $200,000. Short holds are ordinary income. Type a rate to use your own flat rate instead.</p></section>`,
       true,
     )}
-    ${colSec('fin-time', 'Time and managers', p.operating + ' run by you', `<section class="card">${field('Businesses you run yourself', 'p.operating', p.operating)}${field('Hours / week each takes', 'p.bizHours', r(p.bizHours, 0))}${field('Manager pay per other business / mo', 'p.gmMonthly', grp(p.gmMonthly), { pre: '$' })}<p class="note">A business profit figure assumes the owner does the work. Businesses beyond the ones you run need a paid manager.</p></section>`, true)}
-    ${colSec('fin-planned', 'Money going out', p.planned.length ? p.planned.length + ' planned' : 'none planned', `<section class="card"><div class="subh"><h3>Planned one-time expenses</h3>${infoBtn('planned')}</div>${p.planned.length ? p.planned.map((it) => listRow('pl', it, 'Expense')).join('') : '<p class="note" style="margin:0">Things like a wedding, a car or tuition. They come out of your cash.</p>'}<button class="addrow" data-addplanned data-testid="add-planned">+ Add an expense</button></section>`, true)}
-    ${colSec('fin-capital', 'Money coming in', p.capital.length ? p.capital.length + ' lined up' : 'none lined up', `<section class="card"><div class="subh"><h3>Outside capital you have lined up</h3>${infoBtn('capital')}</div>${p.capital.length ? p.capital.map((it) => listRow('cap', it, 'Capital')).join('') : '<p class="note" style="margin:0">Partners, investors or family who will put money in. It is added to your cash that month.</p>'}<button class="addrow" data-addcap data-testid="add-capital">+ Add capital</button></section>`, true)}`;
+    ${colSec('fin-time', 'Time and managers', p.operating + ' run by you', `<section class="card">${field('Businesses you run yourself', 'p.operating', p.operating)}${field('Hours / week each takes', 'p.bizHours', r(p.bizHours, 0))}${field('Manager pay per other business / mo', 'p.gmMonthly', grp(p.gmMonthly), { pre: '$' })}<p class="note">A business profit figure assumes the owner does the work. Businesses beyond the ones you run need a paid manager.</p>${mfFinCard()}</section>`, true)}
+    ${colSec('fin-planned', 'Money going out', p.planned.length ? p.planned.length + ' planned' : 'none planned', `<section class="card"><div class="subh"><h3>Planned one-time expenses</h3>${infoBtn('planned')}</div>${p.planned.length ? p.planned.map((it) => listRow('pl', it, 'Expense')).join('') : ''}<button class="addrow" data-addplanned data-testid="add-planned">+ Add an expense</button></section>`, true)}
+    ${colSec('fin-capital', 'Money coming in', p.capital.length ? p.capital.length + ' lined up' : 'none lined up', `<section class="card"><div class="subh"><h3>Outside capital you have lined up</h3>${infoBtn('capital')}</div>${p.capital.length ? p.capital.map((it) => listRow('cap', it, 'Capital')).join('') : ''}<button class="addrow" data-addcap data-testid="add-capital">+ Add capital</button></section>`, true)}`;
   }
 
   /* ---------- add page: pick a type, then a loan option that auto-fills the terms ---------- */
@@ -2784,7 +4407,7 @@
     const phP = exm ? exm.price : dfl.price,
       phR = exm ? exm.rent || (exm.revenue * (exm.margin || 0)) / 100 : dfl.rent;
     const ef = (lab, p, val, ph, pre, info, tid) =>
-      `<label class="f lf"><span class="lb">${lblOf(lab, info)}</span><span class="iw">${pre ? `<em>${pre}</em>` : ''}<input inputmode="text" data-num="1" data-pre="${esc(pre || '')}" data-suf="" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" data-p="${p}" data-k="${p}" data-testid="${tid}" aria-label="${esc(lab)}" placeholder="${esc(ph)}" value="${val === undefined ? '' : grp(val)}"></span></label>`;
+      `<label class="f lf"><span class="lb">${lblOf(lab, info)}</span><span class="iw">${pre ? `<em>${pre}</em>` : ''}<input inputmode="${p === 'a.add.mgr' ? 'decimal' : 'text'}" data-num="1" data-pre="${esc(pre || '')}" data-suf="" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" data-p="${p}" data-k="${p}" data-testid="${tid}" aria-label="${esc(lab)}" placeholder="${esc(ph)}" value="${val === undefined ? '' : grp(val)}"></span></label>`;
     const nmPh = {
       house: '12 Oak Street',
       commercial: 'Corner retail building',
@@ -2799,9 +4422,21 @@
         : tp === 'commercial'
           ? 'Add a commercial property'
           : 'Add a business';
-    const job = UI.addOwned
-      ? ''
-      : `<div class="moreb"><button type="button" class="rowbtn" data-addmore aria-expanded="${moreOpen}" data-testid="add-more-toggle"><span>More details</span><span class="chev" aria-hidden="true">›</span></button>${moreOpen ? `<div class="moreg" data-testid="add-more"><div class="subh"><h3>Your job money in the trust</h3>${infoBtn('jobmoney')}</div>${ef('Job money to this loan / month', 'a.add.job', AF.job, 'Plan decides', '$', null, 'add-job-money')}<p class="note">Leave blank and the plan decides how much of your pay left after living costs goes to this loan. Type an amount to fix it. Everything else (tax, insurance, vacancy, loan terms) is on the next screen.</p></div>` : ''}</div>`;
+    const closePh = Math.round(
+        (phP * (dfl.closingPct == null || !isFinite(+dfl.closingPct) ? S.g.closing : +dfl.closingPct)) / 100,
+      ),
+      moreFields = `${ef('Down payment (%)', 'a.add.dp', AF.dp, grp(dfl.dp), '', null, 'add-down')}${ef('Closing cost', 'a.add.closing', AF.closing, grp(closePh), '$', null, 'add-closing')}${ef('Rehab budget', 'a.add.rehab', AF.rehab, '0', '$', null, 'add-rehab')}<p class="note">Blank down payment and closing cost = what the loan you picked uses. Blank rehab = none.</p>`,
+      moveIn = UI.addOwned
+        ? `<label class="f lf"><span class="lb">Bought / move-in date</span><span class="iw"><input type="date" data-addmovein max="${isoToday()}" value="${esc(AF.movein || '')}" aria-label="Bought or move-in date" data-testid="add-movein"></span></label>`
+        : '',
+      jobBox = UI.addOwned
+        ? ''
+        : `<div class="subh"><h3>Your job money in the trust</h3>${infoBtn('jobmoney')}</div>${ef('Job money to this loan / month', 'a.add.job', AF.job, 'Plan decides', '$', null, 'add-job-money')}<p class="note">Leave blank and the plan decides how much of your pay left after living costs goes to this loan. Type an amount to fix it. Everything else (tax, insurance, vacancy, loan terms) is on the next screen.</p>`,
+      job = `<div class="moreb"><button type="button" class="rowbtn" data-addmore aria-expanded="${moreOpen}" data-testid="add-more-toggle"><span>More details</span><span class="chev" aria-hidden="true">›</span></button>${moreOpen ? `<div class="moreg" data-testid="add-more">${moreFields}${moveIn}${jobBox}</div>` : ''}</div>`;
+    const miss = UI.addTried ? E.addMissing(tp, AF, !UI.addOwned && !!exSel) : [],
+      missBox = miss.length
+        ? `<div class="warnbox" role="alert" data-testid="add-missing">Still needed before this can be added: <b>${miss.map(esc).join(', ')}</b>. Type them in the boxes above (the grey numbers are only examples).</div>`
+        : '';
     return `<div class="mast"><button class="ic back" data-go="" aria-label="Cancel and go back">‹</button><span class="kick">New entry</span></div>
     <h1 class="disp" data-testid="add-title">${title}</h1><p class="dek">${UI.addOwned ? 'It goes on the Real page. Next you set the loan and how many months you have already paid.' : 'Four facts are enough to begin.'}</p>${UI.addOwned ? '<span data-testid="add-owned-note" hidden></span>' : ''}
     <div class="seg pill" role="tablist">${['house', 'commercial', 'business'].map((x) => `<button data-addtype="${x}" class="${x === tp ? 'on' : ''}">${TL[x]}</button>`).join('')}</div>${typeCard}${multiCard}
@@ -2817,11 +4452,11 @@
       .replace('data-num="1" ', '')
       .replace('inputmode="text"', 'type="text" inputmode="text" autocapitalize="words"')
       .replace(/value="[^"]*"/, 'value="' + esc(AF.addr || '') + '"')}
-      ${ef(type_price(tp), 'a.add.price', AF.price, grp(phP), '$', null, 'add-price')}${ef(tp === 'business' ? 'Owner profit / month' : 'Rent / month', 'a.add.rent', AF.rent, grp(phR), '$', null, 'add-rent')}
+      ${ef(type_price(tp), 'a.add.price', AF.price, grp(phP), '$', null, 'add-price')}${ef(tp === 'business' ? 'Owner profit / month' : 'Rent / month', 'a.add.rent', AF.rent, grp(phR), '$', null, 'add-rent')}${ef(tp === 'business' ? 'Manager pay (% of revenue)' : 'Manager fee (% of rent)', 'a.add.mgr', AF.mgr, tp === 'business' ? 'Type a percent' : 'Area average', '', null, 'add-mgr')}
       <button type="button" class="rowbtn lrowb" data-loanopen aria-expanded="${loanOpen}" data-testid="loan-row"><span class="k">Loan</span><span class="v">${esc(selLoan.name.replace(/\s*\(you live there\)/i, ''))}</span><span class="chev" aria-hidden="true">›</span></button></section>
     ${loanOpen ? `<div class="sec">Pick a loan option</div><section class="card" data-testid="loan-options">${loanHtml}</section>` : ''}
     ${job}${exHtml}
-    <button class="btn lgbtn" data-confirm-add="${tp}|${sel}" data-testid="confirm-add">Add ${multi ? esc(mfName(un, pack)) : TL[tp].toLowerCase()}</button>${tp === 'house' && !multi ? '<button class="linkbtn quiet" data-go="import/new">Have a Zillow listing? Import it</button>' : ''}`;
+    ${missBox}<button class="btn lgbtn" data-confirm-add="${tp}|${sel}" data-testid="confirm-add">Add ${multi ? esc(mfName(un, pack)) : TL[tp].toLowerCase()}</button>${tp === 'house' && !multi ? '<button class="linkbtn quiet" data-go="import/new">Have a Zillow listing? Import it</button>' : ''}`;
   }
 
   /* ---------- Add an asset deck: the card list (from docs/asset-flow/src/data.js, unchanged order and wording). kind mc = one pick, multi = chips and boxes, input = boxes, review. ---------- */
@@ -3000,27 +4635,57 @@
     render();
     window.scrollTo(0, 0);
   }
+  /* AL1: job money per owned asset (Paying loans down). Reads the same plan engine as the asset page (month 0); box = h.jobPay, empty = Auto. */
+  function jobAllocUI(g) {
+    if (g.autoPay === false) return '';
+    const pl = PLAN(S),
+      own = S.houses.filter((h) => h.status === 'owned'),
+      waiting = S.houses.some((h) => h.status === 'planned'),
+      avail = (pl.jobs && pl.jobs.avail && pl.jobs.avail[0]) || 0;
+    if (!own.length) return '';
+    let used = 0;
+    const rows = own
+      .map((h) => {
+        const cf = pl.jobCfAt(h.id, 0),
+          got = pl.jobGivenAt(h.id, 0),
+          set = h.jobPay !== null && h.jobPay !== undefined,
+          after = cf + got;
+        used += got;
+        return `<div data-testid="ja-row" data-id="${esc(h.id)}" style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0">${field(h.name || h.id, 'h.' + h.id + '.jobPay', set ? grp(h.jobPay) : '', { pre: '$', ph: grp(Math.round(pl.jobWantAt(h.id, 0))) })}</div><b class="${after >= 0 ? 'ok' : 'bad'}" data-testid="ja-after" style="white-space:nowrap">${after >= 0 ? '+' : '-'}${$f(Math.abs(after))}/mo</b></div>`;
+      })
+      .join('');
+    const short = (pl.jobs.short && pl.jobs.short[0]) || 0,
+      left = Math.max(0, avail - used);
+    return `<div class="f" style="border-top:0"><span class="lb">Job money to each asset</span><button class="chip" data-testid="ja-auto" data-jaauto="1">Auto</button></div>${rows}<p class="note" data-testid="ja-total" data-left="${Math.round(left)}">Your income left each month: <b>${$f(left)}</b> ${waiting ? "to the trust's line and cash" : 'split across your loans'}.</p>${short > 0.5 ? `<p class="note bad" data-testid="ja-short">Short ${$f(short)}/mo to reach +$50 on every asset</p>` : ''}`;
+  }
   /* ---------- settings ---------- */
   function settings() {
     const g = S.g,
       F = (l, k, o) => field(l, 'g.' + k, o && o.pre === '$' ? grp(g[k]) : g[k], o);
     return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2>Assumptions</h2></div>
-    <p class="note" style="margin:0 4px 6px">Defaults work for most people. Change them when you know your lender. You can type simple math in any number box, like 650*3.${infoBtn('calc')} Keyboard shortcuts${infoBtn('shortcuts')}</p>
-    <div class="sec">Borrowing</div><section class="card">${F('Max loan vs value', 'cap', { suf: '%' })}${F('Max loan vs value (business)', 'capBiz', { suf: '%' })}${F('Appraisal cut', 'haircut', { suf: '%' })}${F('Closing costs', 'closing', { suf: '%' })}${F('Line of credit rate', 'hrate', { suf: '%' })}${F('Refinance rate', 'refiRate', { suf: '%' })}${field('Refinance term (years)', 'g.refiTermY', r(g.refiTerm / 12, 1), { info: 'refi' })}<p class="note">Appraisal cut: what lenders subtract from a home's value. Rent counted: the share of rent lenders accept as income.</p></section>
-    ${colSec('set-pay', 'Paying loans down', g.autoPay === false ? 'off' : 'on', `<section class="card" data-testid="autopay-card"><div class="subh"><h3>Paying loans down</h3>${infoBtn('autopay')}</div><div class="f" style="border-top:0;min-height:36px"><span class="lb">Send profit and job money to loans</span></div><div class="seg" style="margin-top:0" role="tablist" aria-label="Send profit and job money to loans"><button data-autopay="on" class="${g.autoPay !== false ? 'on' : ''}" data-testid="autopay-on">On</button><button data-autopay="off" class="${g.autoPay === false ? 'on' : ''}" data-testid="autopay-off">Off</button></div><p class="note">On: while a planned asset is waiting, the pooled cash flow (and your job money left after living costs and your cash cushion) pays the trust's line of credit and builds cash for it. Once nothing is left to buy, each asset's profit pays down its own loan, and your job money is split equally across the loans. Off: the old behavior, where only your typed extra payments reduce a loan.</p></section>`, true)}
-    ${colSec('set-qual', 'Who helps you qualify', 'DTI limit ' + g.dti + '%', `<section class="card"><div class="subh"><h3>Who helps you qualify</h3>${infoBtn('qualifying')}</div>${F('Co-signer 1 / yr', 'p1', { pre: '$' })}${F('Co-signer 2 / yr', 'p2', { pre: '$' })}<p class="note">Leave 0 if none. Co-signers help you qualify for loans. Their income counts toward the lender's limit.</p>${F('Debt-to-income limit', 'dti', { suf: '%' })}${F('Rent counted', 'rentCount', { suf: '%' })}${F('Other monthly debts', 'otherDebt', { pre: '$' })}</section>`, true)}
-    ${colSec('set-ops', 'Operating costs', 'vacancy ' + g.vac + '%', `<section class="card">${F('Vacancy', 'vac', { suf: '%' })}${F('Management (of rent)', 'mgmt', { suf: '%' })}${F('Repairs / yr', 'maint', { suf: '%' })}${F('Growth / yr', 'appr', { suf: '%' })}${F('Projection length (years)', 'planYears', {})}</section>`, true)}
-    <div class="sec">Show figures in${infoBtn('units')}</div><section class="card" data-testid="unit-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Show figures in">${[
-      ['today', "Today's dollars"],
-      ['future', 'Future dollars'],
+    <p class="note" style="margin:0 4px 6px">Defaults work for most people. Change them when you know your lender. You can type simple math in any number box, like 650*3.${infoBtn('calc')} Keyboard shortcuts${infoBtn('shortcuts')}</p>${issuesBox()}
+    <div class="sec">Borrowing</div><section class="card">${F('Max loan vs value', 'cap', { suf: '%' })}${F('Max loan vs value (business)', 'capBiz', { suf: '%' })}${F('Appraisal cut', 'haircut', { suf: '%' })}${F('Closing costs', 'closing', { suf: '%' })}<p class="note" data-testid="closing-g-note">Used by homes with no loan picked (${S.houses.filter((x) => x.closingPct == null).length} use it). A home with a loan uses that loan's own closing %.</p>${F('Line of credit rate', 'hrate', { suf: '%' })}${F('Refinance rate', 'refiRate', { suf: '%' })}${field('Refinance term (years)', 'g.refiTermY', r(g.refiTerm / 12, 1), { info: 'refi' })}<p class="note">Appraisal cut: what lenders subtract from a home's value. Rent counted: the share of rent lenders accept as income.</p></section>
+    ${colSec('set-pay', 'Paying loans down', g.autoPay === false ? 'off' : 'on', `<section class="card" data-testid="autopay-card"><div class="subh"><h3>Paying loans down</h3>${infoBtn('autopay')}</div><div class="f" style="border-top:0;min-height:36px"><span class="lb">Send profit and job money to loans</span></div><div class="seg" style="margin-top:0" role="tablist" aria-label="Send profit and job money to loans"><button data-autopay="on" class="${g.autoPay !== false ? 'on' : ''}" data-testid="autopay-on">On</button><button data-autopay="off" class="${g.autoPay === false ? 'on' : ''}" data-testid="autopay-off">Off</button></div>${jobAllocUI(g)}</section>`, true)}
+    ${colSec('set-qual', 'Who helps you qualify', 'DTI limit ' + g.dti + '%', `<section class="card"><div class="subh"><h3>Who helps you qualify</h3>${infoBtn('qualifying')}</div>${F('Co-signer 1 / yr', 'p1', { pre: '$' })}${F('Co-signer 2 / yr', 'p2', { pre: '$' })}${F('Debt-to-income limit', 'dti', { suf: '%' })}${F('Rent counted', 'rentCount', { suf: '%' })}${F('Other monthly debts', 'otherDebt', { pre: '$' })}</section>`, true)}
+    ${colSec('set-ops', 'Operating costs', 'vacancy ' + g.vac + '%', `<section class="card">${F('Vacancy', 'vac', { suf: '%' })}${F('Management (of rent)', 'mgmt', { suf: '%' })}${F('Repairs / yr', 'maint', { suf: '%' })}${F('Growth / yr', 'appr', { suf: '%' })}${F('Projection length (years)', 'planYears', {})}<div class="f stack"><span class="lb">DSCR basis${infoBtn('dscr')}</span><select class="loansel" data-dscrbasis aria-label="DSCR basis" data-testid="dscr-basis-sel"><option value="lender"${E.dscrBasisOf(S) === 'lender' ? ' selected' : ''}>Lender: rent / full payment (homes)</option><option value="noi"${E.dscrBasisOf(S) === 'noi' ? ' selected' : ''}>Income after costs / loan payment</option></select></div></section>`, true)}
+    <div class="sec">Money view${infoBtn('units')}</div><section class="card" data-testid="unit-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Money view">${[
+      ['today', "Today's money only"],
+      ['future', 'Future money only'],
+      ['todaySub', "Today's, with future below"],
     ]
       .map(
         ([k, l]) =>
-          `<button type="button" role="radio" data-unit="${k}" class="${isToday() === (k === 'today') ? 'on' : ''}" aria-checked="${isToday() === (k === 'today')}" data-testid="unit-${k}">${l}</button>`,
+          `<button type="button" role="radio" data-mv="${k}" class="${UI.moneyView === k ? 'on' : ''}" aria-checked="${UI.moneyView === k}" data-testid="mv-${k}">${l}</button>`,
       )
       .join(
         '',
-      )}</div><p class="note" data-testid="unit-help">${isToday() ? 'Every figure at the end of the plan is divided by the cost increase of those years, so it reads in what money buys today; the future-dollar amount is shown smaller.' : "Every figure at the end of the plan is shown in the dollars of that year (rents, values and costs have grown). Today's-dollar amounts are shown smaller."} Prices of planned assets are today's prices; nothing is inflated.</p></section>
+      )}</div><div class="f stack"><span class="lb">Future year</span><select class="loansel" data-fyear aria-label="Future year" data-testid="future-year">${Array.from({ length: Math.max(1, Math.round(g.planYears || 20)) }, (_, i) => i + 1)
+      .map((n) => `<option value="${n}"${n === FY(S) ? ' selected' : ''}>${new Date().getFullYear() + n} (year ${n})</option>`)
+      .join('')}</select></div><p class="note" data-testid="unit-help">Today's money: every figure at the end of the plan is divided by the cost increase of those years, so it reads in what money buys today. Future money: the same figures in the dollars of the year you pick, using the Cost increase per year you typed. Changing this changes no saved number. Prices of planned assets are today's prices; nothing is inflated.</p></section>
+    <div class="sec">Display</div><section class="card" data-testid="theme-card"><div class="swgrid" role="radiogroup" aria-label="Theme">${THEMES.map(
+      ([k, l, m]) =>
+        `<button type="button" role="radio" class="sw thp-${k}${themeNow() === k ? ' on' : ''}" data-theme-pick="${k}" aria-checked="${themeNow() === k}" data-testid="theme-${k}"><b>${l}</b><span class="n">$12,345</span><span class="dots"><i></i><i></i><i></i><i></i></span><small>${m === 'dark' ? 'Dark' : 'Light'}</small></button>`,
+    ).join('')}</div><p class="note">Looks only; no figure changes. Oxford is the default in light mode, Tech Noir in dark mode.</p></section>
     <div class="sec">Open the app on${infoBtn('openon')}</div><section class="card" data-testid="openon-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Open the app on">${[
       ['planned', 'Planned'],
       ['real', 'Real'],
@@ -3032,7 +4697,7 @@
       )
       .join(
         '',
-      )}</div><p class="note">The page you see first when you open the app. Planned is the default. You can switch pages with the buttons at the top of the main screen.</p></section>
+      )}</div><p class="note">Planned is the default.</p></section>
     <details class="card" data-testid="model-notes" style="margin:0 0 8px;padding:10px 12px"><summary style="cursor:pointer;font-weight:600">How the numbers are built</summary><ul class="note" style="margin:8px 0 0 16px;padding:0">
       <li>The main screen has three pages. Planned is the plan and its math (net worth and cash flow at the end of the plan, every planned asset). Real is only what you have already bought: its totals are the sum of its rows. Saved holds copies of whole portfolios (assets, assumptions and finances) that you can open later; they are kept on this device and are part of the backup. Choose which page opens first at the top of this screen.</li>
       <li>Any number box accepts simple math: type 650*3 or (2000-300)/2 and the box shows the answer when you leave it. Every month number is counted from today (month 0), and the date it falls on is shown beside it.</li>
@@ -3053,7 +4718,7 @@
       <button class="btn plain" data-export data-testid="export">${exportOpen ? 'Hide backup' : 'Show backup to copy'}</button>
       ${exportOpen ? `<textarea readonly rows="5" id="bkout" aria-label="Backup data" data-testid="backup-text">${esc(backupJson())}</textarea><button class="btn plain" data-copybackup>Copy backup</button><p class="note" id="cbm">Save this text somewhere safe, such as a note or file. Paste it below to restore.</p>` : ''}
       <label class="btn plain filebtn">Restore from backup file<input type="file" accept="application/json,.json,text/plain" hidden id="imp" aria-label="Choose backup file" data-testid="import-file"></label>
-      <textarea rows="2" id="bkin" aria-label="Or paste backup text" placeholder="…or paste backup text here"></textarea><button class="btn plain" data-restore-text>Restore from pasted text</button>
+      <textarea rows="2" id="bkin" aria-label="Or paste backup text" placeholder="…or paste backup text here">${esc(bkText)}</textarea><button class="btn plain" data-restore-text>Restore from pasted text</button>
       ${pendingImport ? confirmBox('Replace all current data with this backup?', 'data-import-yes', 'Yes, replace') : ''}
       <p class="note">${(() => {
         try {
@@ -3075,7 +4740,9 @@
       <p class="note">Loading one files your current plan in Saved first (as “Portfolio N (before …)”) and shows an Undo, so nothing is lost. The samples keep a few assets already bought, to show the Real page; your default plan starts with nothing bought. Every scenario is funded by the trust: an asset is bought when the pooled cash flow and borrowing room of the assets before it can pay for it. None of them needs outside money for the purchases.</p></section>`,
       true,
     )}
+    ${ACCT.on ? acctSettingsHtml() : ''}
     ${D ? lazySec('safety', 'Safety copies', safeList().length + (safeList().length === 1 ? ' copy' : ' copies'), safetyCard, true) : ''}
+    <button type="button" class="scn" data-go="learn" data-testid="learn-row"><b>Learn</b><span>Short lessons, key words and resources</span></button>
     ${D ? lazySec('report', 'Report a problem', 'copy a bug report', reportCard, true) : ''}`;
   }
 
@@ -3100,6 +4767,119 @@ Reply with JSON only, in exactly this format:
 }
 
 Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR; rentMonthly and hoaMonthly are per MONTH. Do not include interest rate or down payment.`;
+  /* D4: the pasted text is kept (a failed read never clears it) and the error says where the text is wrong */
+  let impText = '',
+    bkText = '';
+  /* where does JSON.parse stop? (the engine message does not always carry a position, so the text is scanned the same way) */
+  const jsonErrPos = (t) => {
+    let i = 0;
+    const n = t.length,
+      ws = () => {
+        while (i < n && ' \t\r\n'.indexOf(t[i]) >= 0) i++;
+      },
+      fail = (p) => {
+        throw p;
+      },
+      str = () => {
+        i++;
+        while (i < n && t[i] !== '"') {
+          if (t[i] === '\\') i++;
+          if (t[i] === '\n') fail(i);
+          i++;
+        }
+        if (i >= n) fail(n);
+        i++;
+      },
+      val = () => {
+        ws();
+        const c = t[i];
+        if (c === '{') {
+          i++;
+          ws();
+          if (t[i] === '}') {
+            i++;
+            return;
+          }
+          for (;;) {
+            ws();
+            if (t[i] !== '"') fail(i);
+            str();
+            ws();
+            if (t[i] !== ':') fail(i);
+            i++;
+            val();
+            ws();
+            if (t[i] === ',') {
+              i++;
+              continue;
+            }
+            if (t[i] === '}') {
+              i++;
+              return;
+            }
+            fail(i);
+          }
+        }
+        if (c === '[') {
+          i++;
+          ws();
+          if (t[i] === ']') {
+            i++;
+            return;
+          }
+          for (;;) {
+            val();
+            ws();
+            if (t[i] === ',') {
+              i++;
+              continue;
+            }
+            if (t[i] === ']') {
+              i++;
+              return;
+            }
+            fail(i);
+          }
+        }
+        if (c === '"') return str();
+        const m = /^(-?\d+(\.\d+)?([eE][+-]?\d+)?|true|false|null)/.exec(t.slice(i, i + 40));
+        if (!m) fail(i);
+        i += m[0].length;
+      };
+    try {
+      val();
+      ws();
+      return i < n ? i : -1;
+    } catch (p) {
+      return typeof p === 'number' ? p : -1;
+    }
+  };
+  const jsonWhere = (text, err) => {
+    const m = String((err && err.message) || ''),
+      lc = /line (\d+) column (\d+)/.exec(m),
+      ps = /position (\d+)/.exec(m),
+      lines = text.split('\n');
+    let pos = jsonErrPos(text);
+    if (pos < 0) {
+      pos = text.length;
+      if (lc) pos = lines.slice(0, +lc[1] - 1).reduce((a, l) => a + l.length + 1, 0) + (+lc[2] - 1);
+      else if (ps) pos = +ps[1];
+    }
+    pos = Math.max(0, Math.min(pos, text.length));
+    const head = text.slice(0, pos).split('\n'),
+      line = head.length,
+      col = head[head.length - 1].length + 1,
+      snip = (lines[line - 1] || '').trim().slice(0, 60),
+      end = pos >= text.length && text.trim() !== '';
+    return {
+      pos,
+      msg: end
+        ? 'The text ends too early (line ' + line + ', column ' + col + '): a closing } or ] or quote is missing.'
+        : 'Line ' + line + ', column ' + col + (snip ? ', near “' + snip + '”' : '') + ': a quote, comma or bracket is wrong or missing here.',
+    };
+  };
+  const listingWhere = (m) =>
+    /schema/i.test(m) ? ' (look at the "schema" line)' : /price/i.test(m) ? ' (look at "price" and its "value")' : '';
   function importPage(id) {
     const target = id === 'new' ? null : H(id),
       res = imp && imp.res;
@@ -3112,26 +4892,64 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       <button class="btn" style="width:100%;margin-top:8px" data-apply-listing="${id}" data-testid="import-apply">${target ? 'Fill this house' : 'Add it, then review'}</button></section>`
         : `<div class="warnbox" data-testid="import-error">⚠ ${esc(res.error)}</div>`;
     return `<div class="top"><button class="ic" data-go="${target ? 'h/' + id : ''}" aria-label="Back">‹</button><h2>Import from listing</h2></div>
-    <section class="card"><p class="note" style="margin:0 0 6px">Takes about a minute. Claude reads the listing for you.</p><ol class="steps"><li>Copy the prompt.</li><li>Paste it into a Claude chat with your Zillow link. If Claude cannot open the page, paste the listing text or screenshots instead.</li><li>Save Claude's reply as a <code>.json</code> file and choose it below.</li></ol>
+    <section class="card"><p class="note" style="margin:0 0 6px">Takes about a minute.</p><ol class="steps"><li>Copy the prompt.</li><li>Paste it into a Claude chat with your Zillow link. If Claude cannot open the page, paste the listing text or screenshots instead.</li><li>Paste Claude's reply into the box below, or drop the <code>.json</code> file on this page. It is read as soon as it lands.</li></ol>
       <button class="btn plain" data-copyprompt data-testid="copy-prompt">Copy Claude prompt</button><p class="note" id="cpm"></p>
       <details><summary class="note" style="font-size:14px;padding:8px 0">Show the prompt</summary><pre class="pre">${esc(PROMPT)}</pre></details>
       <label class="btn ${res && res.ok ? 'plain ' : ''}filebtn" style="margin-top:8px">${res && res.ok ? 'Choose a different file' : 'Choose listing file'}<input type="file" accept=".json,application/json,text/plain" hidden data-listing-file data-testid="import-listing-file" aria-label="Choose listing file"></label>
-      <button class="linkbtn" data-togglepaste>${UI.paste ? 'Hide pasted text' : 'Or paste the file contents'}</button>
-      ${UI.paste ? `<textarea data-listing-text id="lt" rows="4" aria-label="Paste the listing file contents" placeholder="Paste the JSON Claude gave you"></textarea><button class="btn plain" data-read-listing>Read pasted text</button>` : ''}</section>${preview}`;
+      <textarea data-listing-text id="lt" rows="5" aria-label="Paste the listing file contents" ${res && !res.ok ? 'aria-invalid="true"' : ''} placeholder="Paste listing JSON here">${esc(impText)}</textarea><button class="btn plain" data-read-listing>Read pasted text</button></section>${preview}`;
   }
   function readListing(text) {
-    let o = null;
+    let o = null,
+      w = null;
+    impText = text;
     try {
       o = JSON.parse(text);
     } catch (e) {
       o = null;
+      w = jsonWhere(text, e);
     }
-    imp = {
-      name: impName,
-      res: o === null ? { ok: false, error: 'That text is not valid JSON.' } : E.fromListing(o),
-    };
+    const r0 = o === null ? { ok: false, error: 'That text is not valid JSON. ' + w.msg } : E.fromListing(o);
+    if (!r0.ok && o !== null) r0.error += listingWhere(r0.error);
+    imp = { name: impName, res: r0 };
     render();
+    const ta = document.querySelector('[data-listing-text]');
+    if (ta && w) {
+      try {
+        ta.setSelectionRange(w.pos, Math.min(ta.value.length, w.pos + 1));
+      } catch (e) {}
+    }
   }
+  /* D4: paste or drop a listing straight onto the page: no copy-prompt / save-file / upload round trip needed */
+  document.getElementById('app').addEventListener('paste', (e) => {
+    const t = e.target;
+    if (!(t && t.dataset && t.dataset.listingText !== undefined)) return;
+    const txt = e.clipboardData && e.clipboardData.getData('text');
+    if (!txt) return;
+    e.preventDefault();
+    readListing(txt);
+  });
+  document.getElementById('app').addEventListener('input', (e) => {
+    const t = e.target;
+    if (t && t.dataset && t.dataset.listingText !== undefined) impText = t.value;
+    else if (t && t.id === 'bkin') bkText = t.value;
+  });
+  document.addEventListener('dragover', (e) => {
+    if (routeOf().startsWith('import/')) e.preventDefault();
+  });
+  document.addEventListener('drop', (e) => {
+    if (!routeOf().startsWith('import/')) return;
+    e.preventDefault();
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) {
+      impName = f.name;
+      const rd = new FileReader();
+      rd.onload = () => readListing(String(rd.result));
+      rd.readAsText(f);
+    } else {
+      const txt = e.dataTransfer && e.dataTransfer.getData('text');
+      if (txt) readListing(txt);
+    }
+  });
   function applyListing(id) {
     if (!imp || !imp.res || !imp.res.ok) return;
     const x = imp.res,
@@ -3144,6 +4962,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       S.houses.push(h);
     }
     imp = null;
+    impText = '';
     save();
     goto('h/' + h.id);
   }
@@ -3156,20 +4975,652 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       notice = '';
     } catch (x) {
       pendingImport = null;
-      notice = 'That is not a valid backup. Nothing was changed.';
+      let wh = '';
+      try {
+        JSON.parse(text);
+        wh = ' The text is JSON but is not a backup (it needs "houses" and "g").';
+      } catch (e2) {
+        wh = ' ' + jsonWhere(text, e2).msg;
+      }
+      notice = 'That is not a valid backup. Nothing was changed.' + wh;
     }
+    bkText = text; /* D4: the pasted text stays in the box */
     render();
   }
+  /* ---------- TL1: the Timeline page (#timeline). Boxes by year, three lines per box, labels, a year column with cash flow and net worth, a pane for the picked asset with what-if controls. Every figure comes from the plan the engine built; the pure model is data/timeline.js (RepTimeline). Selection, what-ifs and the Lines/Details switch are never saved. A what-if changes a COPY of the portfolio, never the real one. Moving a box (drag, or Alt + arrow) sets the asset's real "Not before (months)" like typing it. ---------- */
+  const TLS = { sel: null, year: null, pane: 0, wi: {}, tip: null, rf: { ltv: 75, season: 6, rate: null, reinvest: true } };
+  const TL_WI = [
+    { k: 'buyIn', label: 'Not before (months)', min: 0, max: 240, step: 1 },
+    { k: 'rent', label: 'Rent a month', min: 0, max: 20000, step: 25 },
+    { k: 'rate', label: 'Loan rate %', min: 0, max: 15, step: 0.125 },
+    { k: 'dp', label: 'Down payment %', min: 0, max: 100, step: 1 },
+    { k: 'extra', label: 'Extra loan payment a month', min: 0, max: 5000, step: 25 },
+  ];
+  const tlPhone = () => window.innerWidth < 700;
+  const tlClone = (over) => {
+    const C = JSON.parse(JSON.stringify(S));
+    C.houses.forEach((h) => Object.assign(h, over[h.id] || {}));
+    return C;
+  };
+  const tlWhatIf = () => Object.keys(TLS.wi).some((id) => Object.keys(TLS.wi[id]).length);
+  /* A5: the Timeline never schedules a planned asset the Plan marks 'no' (Not possible / lender rule not met): they are listed as not scheduled */
+  const tlBlocked = (Sx, plx) => {
+    const o = {};
+    try {
+      const F = Sx === S && plx === PLAN(S) ? feasFor(plx).fe : E.feasible(Sx, plx.raw || plx, null);
+      Object.keys(F.assets).forEach((id) => {
+        if (F.assets[id].verdict === 'no') o[id] = 1;
+      });
+    } catch (e) {}
+    return o;
+  };
+  const tlModel = () => {
+    const C = tlWhatIf() ? tlClone(TLS.wi) : S,
+      pl = tlWhatIf() ? E.planIn(C, UI.unit, FY(S) * 12) : PLAN(S);
+    return RepTimeline.model(C, pl, TODAY0, tlBlocked(C, pl));
+  };
+  const tlBase = () => RepTimeline.model(S, PLAN(S), TODAY0, tlBlocked(S, PLAN(S)));
+  const tlName = (r) => esc(r.name);
+  const tlWhen = (r) => (r.owned ? 'Owned' : r.buyMo === null ? '' : MON[r.buyMo] + ' ' + r.buyYear);
+  const tlTip = (t, x) => {
+    TLS.tips.push([t, x]);
+    return ' data-tl-tip="' + (TLS.tips.length - 1) + '"';
+  };
+  TLS.tips = [];
+  const tlUnits = (M) => M.units.filter((u) => u.ids.every((id) => M.assets[id].buyYear !== null));
+  /* can the asset be bought in year Y? Try it on a copy: the engine decides. */
+  function tlTry(id, y) {
+    const c = RepTimeline.clock(TODAY0),
+      n = Math.max(0, c.indexOf(y, 0)),
+      C = tlClone(Object.assign({}, TLS.wi, { [id]: Object.assign({}, TLS.wi[id] || {}, { buyIn: n }) })),
+      pl2 = E.planIn(C, UI.unit, FY(S) * 12),
+      M = RepTimeline.model(C, pl2, TODAY0, tlBlocked(C, pl2)),
+      r = M.assets[id];
+    return { ok: !!r && r.buyYear === y, got: r ? r.buyYear : null, n };
+  }
+  function tlToast(m) {
+    let t = document.getElementById('tl-toast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'tl-toast';
+      t.className = 'toast tl-toast';
+      t.setAttribute('role', 'status');
+      t.setAttribute('aria-live', 'polite');
+      t.setAttribute('data-testid', 'tl-toast');
+      document.body.appendChild(t);
+    }
+    t.textContent = m;
+    clearTimeout(t._t);
+    t._t = setTimeout(() => t.remove(), 4500);
+  }
+  function tlMove(id, y) {
+    const h = H(id),
+      M = tlBase(),
+      v = tlTry(id, y);
+    if (!h || h.status === 'owned') return;
+    if (!v.ok) {
+      tlToast((h.addr || 'This asset') + ' cannot be bought in ' + y + (v.got ? '; the earliest the plan allows near then is ' + v.got + '.' : ': the trust cannot fund it.'));
+      return;
+    }
+    h.buyIn = v.n;
+    save();
+    TLS.sel = id;
+    render();
+    tlToast((h.addr || 'Asset') + ' moved to ' + y + ' (not before month ' + v.n + ').');
+  }
+  /* labels: placed on the picked box's lines, dropped when they would cover a box or another label */
+  function tlLabels(M, pos, U, sel, geo) {
+    const rects = [],
+      out = [];
+    U.forEach((u, i) => rects.push({ x: pos[i].x, y: geo.top(u.year), w: geo.boxW, h: geo.rowH }));
+    const place = (cls, x, y, txt, tipHtml) => {
+      const w = txt.replace(/<[^>]*>/g, '').length * 7 + 18;
+      for (const x0 of [x, x - w - 20, x + 40]) {
+        if (x0 < 2 || x0 + w > geo.lim) continue;
+        if (rects.some((b) => x0 < b.x + b.w && x0 + w > b.x && y < b.y + b.h && y + 22 > b.y)) continue;
+        rects.push({ x: x0, y, w, h: 22 });
+        out.push(`<button type="button" class="lbl ${cls}" style="left:${x0}px;top:${y}px"${tipHtml}>${txt}</button>`);
+        return;
+      }
+    };
+    const iu = U.findIndex((u) => u.ids.indexOf(sel) >= 0);
+    if (iu < 0) return '';
+    const u = U[iu],
+      p = pos[iu],
+      r = M.assets[sel],
+      c = RepTimeline.clock(TODAY0);
+    p.L.forEach((l) => {
+      const lx = p.x + geo.off[l.k],
+        yc = (yy) => geo.top(yy) + geo.rowH / 2 - 11;
+      if (l.cf) {
+        for (let yy = l.from; yy <= l.to; yy++)
+          if ((yy - l.from) % 5 === 0 || yy === l.to) {
+            const cm = r.cfM[yy] || 0;
+            place('c3', lx + 8, yc(yy), '<span class="' + cfc(cm) + '">' + (cm < 0 ? '▼ −' : '▲ +') + $k(Math.abs(cm)) + '/mo</span>', tlTip('Cash flow, ' + yy, esc(r.name) + (cm < 0 ? ' loses ' : ' brings in ') + $f(Math.abs(cm)) + ' a month in ' + yy + ', after every cost and the loan payment.'));
+          }
+      } else if (l.k === 0 && !l.off) {
+        place('c1', lx + 10, geo.top(l.to) + geo.rowH / 2 - 11, '✔ Paid off ' + l.to, tlTip('Paid off, ' + l.to, esc(r.name) + '’s loan reaches $0 in ' + l.to + '. The loan payment stops and cash flow rises.'));
+      } else if (l.k === 1) {
+        const nx = r.nextId ? M.assets[r.nextId] : null;
+        if (nx) place('c2', lx + 10, geo.top(l.to) + geo.rowH / 2 - 11, '➜ Can buy ' + nx.name.slice(0, 18), tlTip('Can buy ' + nx.name, 'By ' + l.to + ', the trust (borrowing room plus cash from every asset before it) can pay for the next buy.'));
+        else
+          for (let yy = l.from + 1; yy <= l.to; yy += 5) {
+            const room = PLAN(S).poolAt(Math.min(PLAN(S).T, c.endOf(yy))).room;
+            if (room >= 1000) place('c2 po', lx + 10, yc(yy), 'Pull out ' + $k(room), tlTip('Pull out, ' + yy, 'In ' + yy + ', the trust has about ' + $f(room) + ' of borrowing room across every asset it holds (a cash-out refinance or a draw on the line could free it).'));
+          }
+      }
+    });
+    return out.join('');
+  }
+  /* the quick tour: shown on 1 in 10 opens (random per open) unless turned off for good (UI.tlCoachOff, saved with the other settings; storage errors are caught inside save()). ?tl_coach=1 forces it, ?tl_coach=0 never, so tests are deterministic. */
+  const tlRoll = () => {
+    let q = null;
+    try {
+      q = new URLSearchParams(location.search).get('tl_coach');
+    } catch (e) {}
+    return q === '1' ? true : q === '0' ? false : Math.random() < 0.1;
+  };
+  window.addEventListener('hashchange', () => {
+    if (routeOf() !== 'timeline') TLS.opened = false;
+  });
+  const tlCoachHtml = () =>
+    TLS.coach
+      ? `<section class="card tlcoach" role="dialog" aria-label="Quick tour" data-testid="tl-coach"><b>Quick tour</b><ol><li>Each box is an asset, placed on the year it is bought.</li><li>Tap a box to see its lines and details. The dashed line is the loan, the hollow line runs until you can buy the next one, the solid line is cash flow.</li><li>Hold a box and drag it up or down to try another buy year. Tap a label or an (i) for what it means.</li></ol><div><button type="button" class="chip" data-tl-coach-ok data-testid="tl-coach-ok">Got it</button><button type="button" class="chip" data-tl-coach-off data-testid="tl-coach-off">Do not show this again</button></div></section>`
+      : '';
+  function timelinePage() {
+    TLS.tips = [];
+    if (!TLS.opened) {
+      TLS.opened = true;
+      TLS.coach = !UI.tlCoachOff && tlRoll();
+    }
+    const M = tlModel(),
+      B = tlBase();
+    if (!TLS.sel || !M.assets[TLS.sel] || !M.assets[TLS.sel].funded) TLS.sel = M.order[0] || null;
+    const sel = TLS.sel,
+      ph = tlPhone(),
+      first = M.years[0],
+      lastY = M.years[M.years.length - 1],
+      wi = tlWhatIf();
+    const planned = S.houses.filter((h) => h.status !== 'owned'),
+      next = planned.map((h) => M.assets[h.id]).filter((r) => r.funded).sort((a, b) => a.buyMonth - b.buyMonth)[0];
+    const hero = `<h1 class="hero c-hero" data-testid="tl-hero">Cash flow grows from ${$s(first.cfM)}/mo in ${M.Y0} to ${$s(lastY.cfM)}/mo by ${M.show}.</h1>`;
+    const sub = `<p class="sub" data-testid="tl-sub">${next ? 'Next buy: ' + tlName(next) + ' in ' + tlWhen(next) + '.' : 'No planned buys.'}${M.unfunded.length ? ' ' + M.unfunded.length + (M.unfunded.length === 1 ? ' asset is' : ' assets are') + ' not funded within the plan.' : ''} Figures are in ${UNIT()}.${wi ? ' <b>What-if on:</b> your portfolio is not changed. <button type="button" class="chip link" data-tl-reset data-testid="tl-reset">Reset what-ifs</button>' : ''}</p>${tlCoachHtml()}`;
+    /* ONE scroll only (the page): the board is as wide as its column, never a scroller of its own. Lanes and boxes shrink to fit; many assets share a box per year. */
+    const appEl = document.getElementById('app'),
+      acs = appEl ? getComputedStyle(appEl) : null,
+      appW = appEl ? appEl.clientWidth - parseFloat(acs.paddingLeft) - parseFloat(acs.paddingRight) : window.innerWidth - 40,
+      yw = ph ? 92 : 118,
+      avail = Math.max(160, (window.innerWidth >= 900 ? appW - 340 - 14 : appW) - 2 - yw),
+      U = tlUnits(M),
+      rowH = 44,
+      boxW0 = ph ? 96 : 120,
+      step = ph ? 62 : 88,
+      rows = M.show - M.Y0 + 1,
+      top = (y) => (y - M.Y0) * rowH;
+    let fullW = 8,
+      pu = null;
+    U.forEach((u) => {
+      if (pu) fullW += pu.year === u.year ? boxW0 + 8 : step;
+      pu = u;
+    });
+    fullW += boxW0 + 8;
+    const compact = M.compact || fullW > avail;
+    let boxW = boxW0,
+      off = ph ? [12, 24, 36] : [14, 28, 42];
+    const linesOf = (u, full) => {
+      const r = M.assets[u.ids.indexOf(sel) >= 0 ? sel : u.ids[0]],
+        f = M.assets[u.ids[0]],
+        L = [{ k: 1, from: u.year, to: f.nextId ? Math.min(f.nextYear, M.show) : M.show, cls: 'l2' }];
+      if (full) {
+        if (r.payoffYear !== null || r.offPlan) L.unshift({ k: 0, from: u.year, to: Math.min(r.payoffYear || M.show, M.show), cls: 'l1', off: r.payoffYear === null || r.payoffYear > M.show });
+        L.push({ k: 2, from: u.year, to: M.show, cls: 'l3', cf: r.id });
+      }
+      return L;
+    };
+    const lanes = [],
+      pos = [];
+    let x = 8,
+      prev = null;
+    U.forEach((u, i) => {
+      const full = !compact || u.ids.indexOf(sel) >= 0,
+        L = linesOf(u, full),
+        nu = U[i + 1];
+      let end = u.year;
+      if (compact && !full && nu) L.forEach((l) => { if (l.k === 1 && l.to >= nu.year) l.to = nu.year > l.from ? nu.year : l.from; });
+      L.forEach((l) => { if (l.to > end) end = l.to; });
+      if (compact) {
+        let li = 0;
+        while (li < lanes.length && !(lanes[li] < u.year)) li++;
+        lanes[li] = Math.max(end, u.year);
+        pos.push({ li, L, full });
+      } else {
+        if (prev) x += prev.year === u.year ? boxW + 8 : step;
+        prev = u;
+        pos.push({ x, L, full });
+      }
+    });
+    if (compact) {
+      boxW = Math.max(48, Math.min(boxW0, Math.floor((avail - 8) / Math.max(1, lanes.length)) - 8));
+      if (boxW < 80) off = [10, 22, 34];
+      pos.forEach((p) => (p.x = 8 + p.li * (boxW + 8)));
+    }
+    const lim = avail;
+    let h = `<div class="tlp" data-testid="timeline-page" data-pane="${TLS.pane}"><div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="tl-back">‹</button><h2>Timeline</h2></div>${hero}${sub}`;
+    h += `<details class="tlkey" data-testid="tl-key"><summary class="chip">Show key</summary><div class="legend c-leg" data-testid="tl-legend"><span><i class="sw2 l1"></i>Loan, until paid off ${infoBtn('tllines')}</span><span><i class="sw2 l2"></i>Until you can buy the next one</span><span><i class="sw2 l3"></i>Cash flow a month, by year</span><span><i class="ptl"></i>Pull out (borrowing room) ${infoBtn('tlpull')}</span><span>⠿ Hold a box and drag up or down to move its buy year ${infoBtn('tldrag')}</span><span><button type="button" class="chip" data-tl-coach-show data-testid="tl-coach-show">Show the quick tour</button></span><span>Not shown: auto-buy, refinance and spare-cash markers. This plan buys through the trust, which draws on its line and sweeps cash flow by itself.</span></div></details>`;
+    if (compact) h += '<p class="note c-note" data-testid="tl-compact-note">To fit the screen, only the box you pick shows its loan and cash flow lines.</p>';
+    h += `<div class="tlseg" role="group" aria-label="Show"><button type="button" class="chip${TLS.pane ? '' : ' on'}" data-tl-pane="0" aria-pressed="${!TLS.pane}" data-testid="tl-seg-lines">Lines</button><button type="button" class="chip${TLS.pane ? ' on' : ''}" data-tl-pane="1" aria-pressed="${!!TLS.pane}" data-testid="tl-seg-details">Details</button></div><div class="tlsplit"><div class="tlbd">`;
+    h += `<div class="board" id="tl-board" data-testid="tl-board"><div class="cgrid" style="grid-template-columns:minmax(0,1fr) ${yw}px"><div class="canvas" style="height:${rows * rowH}px">`;
+    if (TLS.year !== null && TLS.year >= M.Y0 && TLS.year <= M.show) h += `<div class="rsel" style="top:${top(TLS.year)}px"></div>`;
+    for (let y = M.Y0; y <= M.show; y++) h += `<div class="rhit" data-tl-year="${y}" style="top:${top(y)}px" aria-hidden="true"></div>`;
+    U.forEach((u, i) => {
+      const p = pos[i],
+        isSel = u.ids.indexOf(sel) >= 0,
+        many = u.ids.length > 1,
+        bid = isSel ? sel : u.ids[0],
+        r0 = M.assets[u.ids[0]],
+        dimc = !compact && !isSel ? ' dim' : '';
+      h += `<div class="ug" data-ids="${u.ids.map(esc).join(' ')}">`;
+      p.L.forEach((l) => {
+        const lx = p.x + off[l.k],
+          y1 = top(l.from) + rowH - 4,
+          y2 = Math.max(top(l.to) + rowH / 2, y1 + rowH * 0.6);
+        if (l.cf) {
+          const cr = M.assets[l.cf].cfM;
+          let s = l.from,
+            neg = (cr[s] || 0) < 0;
+          for (let yy = l.from + 1; yy <= l.to + 1; yy++) {
+            const n2 = yy <= l.to ? (cr[yy] || 0) < 0 : !neg;
+            if (n2 !== neg) {
+              const a1 = s === l.from ? y1 : top(s),
+                a2 = yy - 1 === l.to ? top(l.to) + rowH : top(yy);
+              h += `<i class="ln l3${dimc}${neg ? ' neg' : ''}" style="left:${lx}px;top:${a1}px;height:${a2 - a1}px"></i>`;
+              s = yy;
+              neg = n2;
+            }
+          }
+          return;
+        }
+        h += `<i class="ln ${l.cls}${dimc}${l.off ? ' off' : ' en'}" style="left:${lx}px;top:${y1}px;height:${y2 - y1 + (l.off ? rowH / 2 : 0)}px"></i>`;
+      });
+      const name = many ? u.ids.length + ' assets' : tlName(r0),
+        tag = many ? (isSel ? tlName(M.assets[sel]) : '') : r0.owned ? '✔ Owned' : (r0.blocked ? '⚠ ' : '◷ ') + tlWhen(r0), /* A5: ⚠ = the Plan marks it Not possible */
+        drg = !many && !r0.owned ? ' data-tl-drag="1"' : '';
+      h += `</div><button class="box${isSel ? ' on' : ''}" data-tl-sel="${esc(bid)}"${drg} data-testid="tl-box"${!many && r0.blocked ? ' data-blocked="1"' : ''} aria-pressed="${isSel}" style="left:${p.x}px;top:${top(u.year) + (ph ? 0 : 3)}px;width:${boxW}px;height:${ph ? rowH : rowH - 6}px" title="${esc(r0.name)}${drg ? '. Hold and drag up or down to change the buy year, or press Alt with the up or down arrow.' : ''}">${drg ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="tbn">${name}</span><span class="tbt">${tag}</span></button>`;
+    });
+    h += tlLabels(M, pos, U, sel, { top, rowH, boxW, off, lim });
+    h += `</div><div class="ycol${ph ? ' sm' : ''}">`;
+    M.years.forEach((Y, i) => {
+      const dcf = Y.cfM - (B.years[i] ? B.years[i].cfM : Y.cfM),
+        chg = wi && Math.abs(dcf) >= 1;
+      h += `<button class="by${Y.year === TLS.year ? ' sel' : ''}${chg ? ' chg' : ''}" data-tl-year="${Y.year}" data-testid="tl-year" aria-label="${Y.year} details: cash flow ${$s(Y.cfM)} a month, net worth ${$f(Y.nw)}${chg ? ', changed by your what-if ' + Math.round(dcf) + ' a month' : ''}"><b class="num">${chg ? '✎ ' : ''}${Y.year}</b><span class="ycf ${cfc(Y.cfM)}">${Math.abs(Y.cfM) >= 1e5 ? (Y.cfM < 0 ? '−' : '+') + $k(Math.abs(Y.cfM)) : $s(Y.cfM)}/mo</span><span class="dl">NW ${$k(Y.nw)}</span></button>`;
+    });
+    h += '</div></div></div></div>' + tlPane(M, sel) + '</div></div>';
+    return h;
+  }
+  const tlSlider = (r, w) => {
+    const hh = H(r.id),
+      cur = TLS.wi[r.id] && TLS.wi[r.id][w.k] !== undefined ? TLS.wi[r.id][w.k] : +hh[w.k] || 0,
+      id = 'tlw-' + w.k;
+    return `<div class="tlsl"><label for="${id}">${w.label}</label><input type="range" min="${w.min}" max="${w.max}" step="${w.step}" value="${cur}" data-tl-wi="${w.k}" data-tl-lnk="${id}" aria-label="${w.label}"><input id="${id}" class="tlnum" inputmode="decimal" value="${cur}" data-tl-wi="${w.k}" aria-label="${w.label}, type a value"></div>`;
+  };
+  /* the buy date: a month, then early (1st to 10th), mid (11th to 20th) or late (21st to the end) inside it. The engine counts whole months from today (no day of the month), so the month sets the real 'Not before (months)' and the part is a saved, displayed field (h.buyPart); it moves no figure. */
+  function tlPick(mo, yr, part) {
+    const id = TLS.sel,
+      h = id && H(id),
+      M = tlBase(),
+      r = M.assets[id];
+    if (!h || h.status === 'owned' || !r) return;
+    const c = RepTimeline.clock(TODAY0),
+      y = yr !== null ? yr : r.buyYear,
+      m = mo !== null ? mo : r.buyMo === null ? 0 : r.buyMo;
+    h.buyIn = Math.max(0, c.indexOf(y, m));
+    h.buyPart = RepTimeline.PARTS.indexOf(part || h.buyPart) >= 0 ? part || h.buyPart : 'early';
+    save();
+    render();
+    const r2 = tlBase().assets[id],
+      pr = RepTimeline.partRange(h.buyPart, y, m);
+    tlToast((h.addr || 'Asset') + ': ' + MON[m] + ' ' + y + ', ' + h.buyPart + ' (' + pr[0] + 'th to ' + pr[1] + 'th). The plan buys it ' + (r2 ? tlWhen(r2) : '') + '.');
+  }
+  function tlWhenPicker(r) {
+    const c = RepTimeline.clock(TODAY0),
+      h = H(r.id),
+      part = h.buyPart && RepTimeline.PARTS.indexOf(h.buyPart) >= 0 ? h.buyPart : 'early',
+      yrs = [];
+    for (let y = c.ty; y <= c.ty + 40; y++) yrs.push(y);
+    const rg = RepTimeline.partRange(part, r.buyYear, r.buyMo || 0),
+      nm = { early: 'Early', mid: 'Mid', late: 'Late' };
+    return `<details class="tlwhen" data-testid="tl-when"><summary class="chip">Buy date: ${tlWhen(r)}, ${part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div><div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note">${nm[part]} means the ${rg[0]}th to the ${rg[1]}th. The plan counts whole months, so this sets the month the plan starts looking and keeps the part with the asset. The plan can buy it later if the money is not there.</p></details>`;
+  }
+  /* the picked year: cash flow, cash and net worth from the plan, and the debt at the end of that year with each loan's due month */
+  function tlYearPane(M) {
+    if (TLS.year === null || TLS.year < M.Y0 || TLS.year > M.show) return '';
+    const Y = M.years[TLS.year - M.Y0],
+      rows = RepTimeline.debtRows(S, PLAN(S), M, TLS.year, TODAY0);
+    const tb = rows.length
+      ? `<table class="tlt" data-testid="tl-debt"><thead><tr><th>Asset</th><th>Loan left</th><th>Rate</th><th>Due</th></tr></thead><tbody>${rows.map((q) => `<tr><td>${esc(q.name)}</td><td class="num">${q.paid ? 'Paid off' : $f(q.left)}</td><td class="num">${r1(q.rate)}%</td><td class="num">${q.matYear === null ? '–' : MON[q.matMo] + ' ' + q.matYear}</td></tr>`).join('')}</tbody></table>`
+      : '<p class="note">No loans yet.</p>';
+    return `<section class="card tlyr" data-testid="tl-yearpane"><h3>${TLS.year}</h3><div class="tlrow"><span>Cash flow a month</span><b class="num ${cfc(Y.cfM)}">${$s(Y.cfM)}</b></div><div class="tlrow"><span>Net worth</span><b class="num">${$f(Y.nw)}</b></div><div class="tlrow"><span>Cash in the trust</span><b class="num">${$f(Y.cash)}</b></div><details class="tldebt"><summary class="chip">Debt, end of ${TLS.year}</summary>${tb}</details></section>`;
+  }
+  const r1 = (n) => (isFinite(n) ? String(+(+n).toFixed(3)) : '–');
+  /* TL2: cash-out refinance what-if + BRRRR ranking for the picked asset. Read-only: E.cashOutRefi / E.rankRefi never change the portfolio or the plan; nothing is saved. */
+  const tlMonthName = (m) => {
+    const c = RepTimeline.clock(TODAY0);
+    return MON[c.monthOf(m)] + ' ' + c.yearOf(m);
+  };
+  const tlRfOpts = (r) => {
+    const f = TLS.rf,
+      p = PLAN(S),
+      o = { ltv: f.ltv, reinvest: f.reinvest, _pl: p, month: (r.owned ? 0 : r.buyMonth) + f.season };
+    if (f.rate !== null) o.rate = f.rate;
+    return o;
+  };
+  function tlRefiOut(r) {
+    const rf = E.cashOutRefi(S, r.id, tlRfOpts(r)),
+      row = (k, v) => `<div class="tlrow"><span>${k}</span><b class="num">${v}</b></div>`;
+    if (rf.month === undefined || !isFinite(rf.value))
+      return `<p class="note" data-testid="tl-refi-msg">${esc(rf.reason || 'Nothing to show.')}</p>`;
+    let h = row('Refinance month', tlMonthName(rf.month)) + row('Home worth then', $f(rf.value)) + row('Old loan paid off', $f(rf.payoff)) + row('New loan', $f(rf.newLoan)) + row('Costs', $f(rf.costs)) + row('Cash you receive', $f(rf.proceeds));
+    h += row('Loan payment a month', $f(rf.oldPay) + ' to ' + $f(rf.newPay)) + row('Cash flow a month', $s(rf.cfBefore) + ' to ' + $s(rf.cfAfter));
+    if (!rf.ok) h += `<p class="note" data-testid="tl-refi-msg">${esc(rf.reason)}</p>`;
+    if (rf.next)
+      h += row('Next purchase: ' + esc(rf.next.name), tlMonthName(rf.next.monthBefore) + (rf.next.monthsEarlier > 0 ? ', with this cash ' + tlMonthName(rf.next.monthAfter) + ' (' + rf.next.monthsEarlier + ' months earlier)' : ', no earlier'));
+    if (rf.ok)
+      h += `<button type="button" class="chip" data-tl-rf-apply data-testid="tl-refi-apply">Apply to plan</button><p class="note" data-testid="tl-refi-honest">Apply writes this refinance into your plan for this asset only: its loan is replaced in ${tlMonthName(rf.month)} (new loan ${$f(rf.newLoan)} at ${r1(rf.rate)}% over ${Math.round(rf.term / 12)} years, payment ${$f(rf.oldPay)} to ${$f(rf.newPay)}) and the ${$f(rf.proceeds)} cash goes to the trust for your next purchases${rf.next ? '; ' + esc(rf.next.name) + ' goes from ' + tlMonthName(rf.next.monthBefore) + ' to ' + tlMonthName(rf.next.monthAfter) : ''}. You can undo it here. Mortgage insurance loans (FHA) cannot be applied.</p>`;
+    h += `<p class="note">Your plan already borrows against your properties up to ${S.g.cap}% of their value, so a refinance only adds money for the next purchase above that. This is a re-run of your plan on a copy; nothing changes until you tap Apply to plan.</p>`;
+    return h;
+  }
+  function tlRankTable() {
+    const rows = E.rankRefi(S, { ltv: TLS.rf.ltv, seasoning: TLS.rf.season, _pl: PLAN(S) }).filter((x) => x.ok).slice(0, 8);
+    if (!rows.length) return '<p class="note">No asset can cash out at this loan size.</p>';
+    return `<table class="tlt" data-testid="tl-rank"><thead><tr><th>#</th><th>Asset</th><th>Cash left in</th><th>Return</th></tr></thead><tbody>${rows.map((x) => `<tr><td class="num">${x.rank}</td><td>${esc(x.name)}</td><td class="num">${x.cashLeft > 0.5 ? $f(x.cashLeft) : 'None'}</td><td class="num">${isFinite(x.coc) ? x.coc.toFixed(1) + '%' : 'All cash back'}</td></tr>`).join('')}</tbody></table>`;
+  }
+  function tlRefiApplied(r) {
+    const h = H(r.id),
+      c = h.cashOut,
+      start = r.owned ? 0 : r.buyMonth;
+    return `<div class="tlwi" data-testid="tl-refi-applied"><div class="tlrow"><span>Cash-out refinance applied</span><b class="num">${tlMonthName(start + c.after)}</b></div><div class="tlrow"><span>New loan</span><b class="num">${r1(c.ltv)}% of the value, ${r1(c.rate)}% over ${Math.round(c.term / 12)} years</b></div><p class="note">Your plan uses this refinance now: this asset's loan is replaced in that month and the cash goes to the trust.</p><button type="button" class="chip" data-tl-rf-undo data-testid="tl-refi-undo">Undo refinance</button></div>`;
+  }
+  function tlRefiApply() {
+    const id = TLS.sel,
+      h = id && H(id),
+      r = id && tlBase().assets[id];
+    if (!h || !r) return;
+    const a = E.applyCashOut(S, id, tlRfOpts(r));
+    if (!a.ok) return tlToast(a.reason);
+    safeCopy('before a cash-out refinance');
+    logEv('refi-apply', 'applied a cash-out refinance');
+    h.cashOut = a.cashOut;
+    save();
+    render();
+    tlToast((h.addr || 'Asset') + ': refinance applied to your plan. Use Undo refinance in its pane to remove it.');
+  }
+  function tlRefiUndo() {
+    const h = TLS.sel && H(TLS.sel);
+    if (!h || !h.cashOut) return;
+    safeCopy('before undoing a cash-out refinance');
+    logEv('refi-undo', 'undid a cash-out refinance');
+    delete h.cashOut;
+    save();
+    render();
+    tlToast((h.addr || 'Asset') + ': refinance removed. Your plan is back to before.');
+  }
+  function tlRefiPane(r) {
+    if (H(r.id) && H(r.id).cashOut) return tlRefiApplied(r);
+    const f = TLS.rf,
+      nb = (k, label, v, hint) => `<div class="tlsl"><label for="tlrf-${k}">${label}</label><input id="tlrf-${k}" class="tlnum" inputmode="decimal" value="${v}" data-tl-rf="${k}" aria-label="${label}${hint ? ', ' + hint : ''}"></div>`;
+    return `<details class="tlwi" data-testid="tl-refi"><summary class="chip">Cash-out refinance (what if, does not change your portfolio)</summary>${nb('season', 'Refinance this many months after buying', f.season, 'months')}${nb('ltv', 'New loan as % of the home value', f.ltv, 'percent')}${nb('rate', 'New loan rate % (blank = Assumptions)', f.rate === null ? '' : f.rate, 'percent')}<button type="button" class="chip" data-tl-rf-re aria-pressed="${f.reinvest}" data-testid="tl-refi-reinvest">Cash goes to the next down payment: ${f.reinvest ? 'Yes' : 'No'}</button><div data-tl-rf-out data-testid="tl-refi-out">${tlRefiOut(r)}</div><h4>Rank by return (BRRRR)</h4><div data-tl-rf-rank data-testid="tl-refi-rank">${tlRankTable()}</div></details>`;
+  }
+  function tlPane(M, sel) {
+    const r = sel ? M.assets[sel] : null;
+    if (!r) return '<aside class="tlpane card" data-testid="tl-pane"><p class="note">Nothing to show yet.</p></aside>';
+    const hh = H(sel),
+      V = PLAN(S).V[sel],
+      tr = PLAN(S).trust[sel];
+    const row = (k, v, i, c) => `<div class="tlrow"><span>${k}${i ? ' ' + infoBtn(i) : ''}</span><b class="num${c ? ' ' + c : ''}">${v}</b></div>`;
+    const cf = r.cfM[M.show] || 0;
+    let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${r.blocked ? '<div class="warnbox" data-testid="tl-blocked">⚠ The Plan marks this asset Not possible (see Can I buy this? on its page). It is shown here, not dropped.</div>' : ''}${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.held ? ' (held to your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf), '', cfc(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
+    if (!r.owned)
+      h += `<details class="tlwi" data-testid="tl-whatif"><summary class="chip">What if? (does not change your portfolio)</summary>${TL_WI.map((w) => tlSlider(r, w)).join('')}<button type="button" class="chip" data-tl-reset data-testid="tl-reset2">Reset what-ifs</button></details>`;
+    if (!r.owned) h += tlWhenPicker(r);
+    if (r.buyMonth !== null) h += tlRefiPane(r);
+    return h + '</aside>' + tlYearPane(M);
+  }
+  function timelineClick(t) {
+    if (t.closest('[data-tl-coach-ok],[data-tl-coach-show],[data-tl-coach-off]')) {
+      const off = t.closest('[data-tl-coach-off]');
+      TLS.coach = !!t.closest('[data-tl-coach-show]');
+      if (off) {
+        UI.tlCoachOff = true;
+        save();
+      }
+      render();
+      return true;
+    }
+    if (t.closest('[data-tl-rf-apply]')) {
+      tlRefiApply();
+      return true;
+    }
+    if (t.closest('[data-tl-rf-undo]')) {
+      tlRefiUndo();
+      return true;
+    }
+    if (t.closest('[data-tl-rf-re]')) {
+      TLS.rf.reinvest = !TLS.rf.reinvest;
+      const b = t.closest('[data-tl-rf-re]');
+      b.setAttribute('aria-pressed', TLS.rf.reinvest);
+      b.textContent = 'Cash goes to the next down payment: ' + (TLS.rf.reinvest ? 'Yes' : 'No');
+      tlRfRefresh();
+      return true;
+    }
+    const mp = t.closest('[data-tl-part]');
+    if (mp) {
+      tlPick(null, null, mp.dataset.tlPart);
+      return true;
+    }
+    const tip = t.closest('[data-tl-tip]');
+    document.querySelectorAll('.tlpop').forEach((n) => n.remove());
+    if (tip && TLS.tips[+tip.dataset.tlTip]) {
+      const [tt, tx] = TLS.tips[+tip.dataset.tlTip],
+        d = document.createElement('div'),
+        rc = tip.getBoundingClientRect();
+      d.className = 'tlpop';
+      d.setAttribute('role', 'dialog');
+      d.setAttribute('data-testid', 'tl-pop');
+      d.innerHTML = `<b>${tt}</b><p>${tx}</p>`;
+      d.style.top = Math.min(window.innerHeight - 120, rc.bottom + 6) + 'px';
+      d.style.left = Math.max(8, Math.min(window.innerWidth - 268, rc.left)) + 'px';
+      document.body.appendChild(d);
+      return true;
+    }
+    const sg = t.closest('[data-tl-pane]');
+    if (sg) {
+      TLS.pane = +sg.dataset.tlPane;
+      render();
+      return true;
+    }
+    if (t.closest('[data-tl-reset]')) {
+      TLS.wi = {};
+      render();
+      return true;
+    }
+    if (TLS.dragged) {
+      TLS.dragged = false;
+      return true;
+    }
+    const b = t.closest('[data-tl-sel]');
+    if (b) {
+      TLS.sel = b.dataset.tlSel;
+      render();
+      return true;
+    }
+    const y = t.closest('[data-tl-year]');
+    if (y) {
+      TLS.year = TLS.year === +y.dataset.tlYear ? null : +y.dataset.tlYear;
+      render();
+      return true;
+    }
+    return false;
+  }
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (!t.dataset || (t.dataset.tlMo === undefined && t.dataset.tlYr === undefined) || routeOf() !== 'timeline') return;
+    const mo = document.getElementById('tl-mo'),
+      yr = document.getElementById('tl-yr');
+    tlPick(+mo.value, +yr.value, null);
+  });
+  /* refinance boxes: update the result and the ranking in place (the box being typed in is never replaced) */
+  function tlRfRefresh() {
+    const r = TLS.sel && tlBase().assets[TLS.sel],
+      o = document.querySelector('[data-tl-rf-out]'),
+      k = document.querySelector('[data-tl-rf-rank]');
+    if (!r || !o) return;
+    o.innerHTML = tlRefiOut(r);
+    if (k) k.innerHTML = tlRankTable();
+  }
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (!t.dataset || t.dataset.tlRf === undefined) return;
+    const raw = String(t.value).replace(/[^0-9.\-]/g, ''),
+      v = raw === '' ? null : +raw;
+    if (t.dataset.tlRf === 'rate') TLS.rf.rate = v !== null && isFinite(v) ? v : null;
+    else if (v !== null && isFinite(v)) TLS.rf[t.dataset.tlRf] = t.dataset.tlRf === 'season' ? Math.max(0, Math.round(v)) : Math.max(0, Math.min(100, v));
+    tlRfRefresh();
+  });
+  /* what-if boxes and sliders (a copy of the portfolio, never saved) */
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (!t.dataset || t.dataset.tlWi === undefined || !TLS.sel) return;
+    const v = +String(t.value).replace(/[^0-9.\-]/g, '');
+    if (!isFinite(v)) return;
+    (TLS.wi[TLS.sel] = TLS.wi[TLS.sel] || {})[t.dataset.tlWi] = v;
+    if (t.type === 'range') {
+      const n = document.getElementById(t.dataset.tlLnk);
+      if (n) n.value = v;
+    }
+    clearTimeout(TLS.rt);
+    TLS.rt = setTimeout(() => {
+      const open = document.querySelector('.tlwi') && document.querySelector('.tlwi').open,
+        ae = document.activeElement && document.activeElement.id;
+      render();
+      const d = document.querySelector('.tlwi');
+      if (d && open) d.open = true;
+      if (ae) {
+        const el = document.getElementById(ae);
+        if (el) el.focus();
+      }
+    }, 250);
+  });
+  /* hold a box and drag up or down to another year; ok / no tooltip while dragging; Alt + arrow moves one year */
+  let tlDrag = null;
+  const tlYearAt = (b0, dy) => {
+    const M = tlBase();
+    return Math.max(M.Y0 + 1, Math.min(M.show, M.Y0 + Math.round((b0 + dy) / 44)));
+  };
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest && e.target.closest('[data-tl-drag]');
+    if (!b || routeOf() !== 'timeline') return;
+    const id = b.dataset.tlSel,
+      y0 = e.clientY,
+      top0 = parseFloat(b.style.top) || 0;
+    tlDrag = { id, y0, x0: e.clientX, top0, on: false, b, pid: e.pointerId };
+    tlDrag.t = setTimeout(() => {
+      if (!tlDrag) return;
+      tlDrag.on = true;
+      b.classList.add('drag');
+      document.body.classList.add('tl-dragging');
+      try {
+        b.setPointerCapture(tlDrag.pid);
+      } catch (x) {}
+      try {
+        if (navigator.vibrate) navigator.vibrate(15);
+      } catch (x) {}
+    }, e.pointerType === 'mouse' ? 120 : 450);
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!tlDrag) return;
+    if (!tlDrag.on) {
+      if (Math.abs(e.clientY - tlDrag.y0) > 8 || Math.abs(e.clientX - tlDrag.x0) > 8) {
+        clearTimeout(tlDrag.t);
+        tlDrag = null;
+      }
+      return;
+    }
+    e.preventDefault();
+    const y = tlYearAt(tlDrag.top0, e.clientY - tlDrag.y0),
+      v = tlTry(tlDrag.id, y);
+    tlDrag.year = y;
+    tlDrag.b.style.transform = 'translateY(' + (e.clientY - tlDrag.y0) + 'px)';
+    let d = document.getElementById('tl-dtip');
+    if (!d) {
+      d = document.createElement('div');
+      d.id = 'tl-dtip';
+      d.className = 'tlpop';
+      d.setAttribute('data-testid', 'tl-dtip');
+      document.body.appendChild(d);
+    }
+    d.textContent = v.ok ? '✔ ' + y + ': release to move here' : '✖ ' + y + ': not possible (' + (v.got ? 'earliest is near ' + v.got : 'not funded') + ')';
+    d.style.top = Math.max(8, e.clientY - 56) + 'px';
+    d.style.left = Math.max(8, Math.min(window.innerWidth - 268, e.clientX - 60)) + 'px';
+  }, { passive: false });
+  /* once the long press has fired, a touch move must not scroll the page: non-passive listener */
+  document.addEventListener('touchmove', (e) => {
+    if (tlDrag && tlDrag.on && e.cancelable) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('contextmenu', (e) => {
+    if (e.target.closest && e.target.closest('[data-tl-drag]')) e.preventDefault();
+  });
+  const tlDragEnd = (e) => {
+    if (!tlDrag) return;
+    if (e && e.type === 'pointercancel') {
+      clearTimeout(tlDrag.t);
+      const b = tlDrag.b;
+      tlDrag = null;
+      document.body.classList.remove('tl-dragging');
+      const dd = document.getElementById('tl-dtip');
+      if (dd) dd.remove();
+      b.classList.remove('drag');
+      b.style.transform = '';
+      return;
+    }
+    const d0 = tlDrag;
+    tlDrag = null;
+    clearTimeout(d0.t);
+    document.body.classList.remove('tl-dragging');
+    const d = document.getElementById('tl-dtip');
+    if (d) d.remove();
+    d0.b.classList.remove('drag');
+    d0.b.style.transform = '';
+    if (d0.on && d0.year) {
+      TLS.dragged = true;
+      setTimeout(() => (TLS.dragged = false), 400);
+      tlMove(d0.id, d0.year);
+    }
+  };
+  document.addEventListener('pointerup', tlDragEnd);
+  document.addEventListener('pointercancel', tlDragEnd);
+  document.addEventListener('keydown', (e) => {
+    const b = e.target.closest && e.target.closest('[data-tl-drag]');
+    if (!b || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const id = b.dataset.tlSel,
+      r = tlBase().assets[id];
+    if (r && r.buyYear) tlMove(id, r.buyYear + (e.key === 'ArrowDown' ? 1 : -1));
+  });
   /* ---------- router + render ---------- */
   let prev = {};
   let inRender = false; /* a box removed by a re-render fires focusout: that is not the user leaving it */
+  let keepScrollY = null; /* D3: set by Duplicate on an asset page: the copy opens at the same scroll position */
   function render() {
+    /* D3: a redraw of the same page never moves the scroll position (the page shrinks for a moment while it is rebuilt, and a click-away commit or Duplicate used to land somewhere else) */
+    const y = window.scrollY,
+      k0 = routeOf() + '|' + page;
     inRender = true;
     try {
       render0();
     } finally {
       inRender = false;
     }
+    if (y > 0 && k0 === routeOf() + '|' + page && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   }
   /* A number or text box that has the focus is NEVER replaced: replacing it dismisses the phone keyboard and brings back the letter layer, even when the new box is given the focus again. So while a box in the page is focused (typing, or tapping from one box to the next) the page is redrawn "softly": the new page is built off-screen and the live page is patched to match it, node by node, leaving the focused box (and the box you just tapped) exactly as it is. A full redraw only happens when no box is focused or when the screen itself changes. */
   const syncAttrs = (a, b) => {
@@ -3226,7 +5677,15 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       flushText(
         false,
       ); /* a pending name always lands before anything is redrawn (route change, Back, another control) */
-    const route = routeOf(),
+    const route = routeOf();
+    if (window.__dc1Route !== undefined && window.__dc1Route !== route + '|' + UI.view) {
+      UI.coll = { drivers: true };
+      UI.open = false;
+      UI.addLoanOpen = false;
+      UI.addMore = false;
+    } /* DC1: leaving a page folds everything */
+    window.__dc1Route = route + '|' + UI.view;
+    const
       a = document.activeElement,
       app = document.getElementById('app');
     if (selId && !H(selId)) selId = null;
@@ -3259,6 +5718,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       RN++;
       app.innerHTML = '';
     }
+    if (route !== 'add') UI.addTried = false; /* the 'still needed' list of the Add screen shows only after a tap on Add */
     host.innerHTML =
       route === 'finances'
         ? finances()
@@ -3272,9 +5732,15 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
               : afPage()
             : route.startsWith('import/')
               ? importPage(route.slice(7))
+              : ACCT.on && (route === 'account' || route === 'notices' || route === 'owner')
+                ? acctPage(route)
               : route === 'settings'
                 ? settings()
-                : route.startsWith('h/') && H(route.slice(2))
+                : route === 'learn'
+                  ? learnPage()
+                  : route === 'timeline'
+                    ? timelinePage()
+                    : route.startsWith('h/') && H(route.slice(2))
                   ? wide
                     ? `<div class="mdw"><div class="mdl">${main()}</div><div class="mdd" data-testid="md-detail">${house(H(route.slice(2)))}</div></div>`
                     : house(H(route.slice(2)))
@@ -3309,6 +5775,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         .forEach((el) => el.classList.add('cur'));
     placeHint();
     placeInfo();
+    armSavedMsg();
+    if (ACCT.on) acctDecorate();
     const cur = {};
     app.querySelectorAll('[data-k]').forEach((el) => {
       const k = el.dataset.k,
@@ -3318,6 +5786,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         (el.closest('label,.kpi,tr') || el).classList.add('flash');
     });
     prev = cur;
+    injectStale();
     scheduleMonitor();
   }
   /* ---------- anomaly monitor, notices, safety copies and the bug report. Cheap, debounced after each render, never throws; nothing leaves this device. ---------- */
@@ -3411,6 +5880,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         const k = localStorage.key(i);
         if (k && k.indexOf('rep-v4') === 0) keys.push([k, (localStorage.getItem(k) || '').length]);
       }
+      if (IDBMODE && !keys.some((k) => k[0] === 'rep-v4-safety')) keys.push(['rep-v4-safety', JSON.stringify(safeList()).length]); /* B1: the safety copies live in IndexedDB; their size is reported under the old name */
       keys.sort((a, b) => (a[0] < b[0] ? -1 : 1));
     } catch (e) {
       ls = false;
@@ -3453,6 +5923,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       saved: SAVED.length,
       exov: exCount(),
       unit: UI.unit,
+      moneyView: UI.moneyView,
+      futureYear: UI.futureYear,
       page,
       sold: pl ? S.houses.filter((h) => pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM).length : null,
       nw: pl ? pl.horizon.nw : null,
@@ -3653,8 +6125,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       (c) => !ANOMDIS[c] && !(c === 'state-replaced' && DG.flags.replaced),
     ); /* the replaced banner already says it */
   const notesHtml = () => {
-    if (!D) return '';
     let h = '';
+    if (!D) return h;
     if (DG.flags.replaced) {
       const cand = D.restoreCandidate(safeList(), S);
       h += `<div class="warnbox" role="status" data-testid="replaced-note"><b>Your portfolio may have been replaced by the default plan.</b> ${cand ? 'A safety copy from ' + fmtDT(cand.ts) + ' is ready.' : 'No safety copy was found.'}<div class="chips">${cand ? '<button type="button" class="chip link" data-replaced-restore data-testid="replaced-restore">Restore my previous portfolio</button>' : ''}<button type="button" class="chip link" data-replaced-dismiss data-testid="replaced-dismiss" aria-label="Dismiss this note">Dismiss</button></div></div>`;
@@ -3663,7 +6135,29 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       h += `<div class="migrate" role="status" data-testid="anomaly-note"><span><button type="button" class="chip link" data-anom-copy data-testid="anomaly-copy">${ANOMCOPIED ? 'Copied. Paste it into your Claude chat.' : 'Something looked wrong. Tap to copy a bug report'}</button></span><button type="button" class="chip link" data-anom-dismiss data-testid="anomaly-dismiss" aria-label="Dismiss this note">Dismiss</button></div>`;
     return h;
   };
+  /* the stale / read-only line: shown at the top of the app on EVERY page (any page can save), outside #app so no redraw touches it. Same testids and text as before; a read-only tab (another tab holds the write lock) says what to do. */
+  function injectStale() {
+    let el = document.getElementById('stale-host');
+    if (!STALE) {
+      if (el) el.remove();
+      return;
+    }
+    const ap = document.getElementById('app');
+    if (!ap || !ap.parentNode) return;
+    const msg = STALEKIND === 'readonly' ? 'Close the other tab, then reload.' : 'Another tab changed your portfolio.';
+    const h = `<div class="migrate" role="status" data-testid="stale-note"><span>${msg}</span><button type="button" class="chip link" data-stale-reload data-testid="stale-reload">Reload</button></div>`;
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'stale-host';
+      el.addEventListener('click', (e) => {
+        if (e.target.closest && e.target.closest('[data-stale-reload]')) location.reload();
+      }); /* outside #app, so the app's own click handler does not see it */
+      ap.parentNode.insertBefore(el, ap);
+    }
+    if (el.innerHTML !== h) el.innerHTML = h;
+  }
   function injectNotes() {
+    injectStale();
     if (routeOf() !== '' || page !== 'planned') return;
     const ap = document.getElementById('app'),
       tabs = ap && ap.querySelector('[data-testid=page-tabs]');
@@ -3720,13 +6214,6 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
           dgSave();
         }
       } /* the last-known fingerprint: asset ids hash, counts, time */
-      if (NOW() - lastDailyChk > 1800000) {
-        lastDailyChk = NOW();
-        if (!DG.flags.replaced && D.safeDaily(localStorage, S, STAMPS.app, NOW())) {
-          SAFE_CACHE = null;
-          logEv('safety', 'daily copy: copy filed');
-        }
-      }
       refreshSW();
       injectNotes();
     } catch (e) {}
@@ -3768,16 +6255,27 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   );
   window.addEventListener('hashchange', () => act('route ' + routeSafe()));
   window.addEventListener('pagehide', dgSave);
+  window.addEventListener('storage', (e) => {
+    /* another tab saved the portfolio: say so now, before this page edits anything (this page's saves are skipped from here on) */
+    try {
+      if (e.key !== KEY || !e.newValue || e.newValue === LASTJS) return;
+      const o = JSON.parse(e.newValue);
+      if (o && Array.isArray(o.houses) && !STALE) {
+        STALE = true;
+        injectNotes();
+      }
+    } catch (x) {}
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) dgSave();
   });
   /* Assumptions: Safety copies and Report a problem */
-  const isOpenSec = (id, def) => !(UI.coll[id] === undefined ? !!def : UI.coll[id]);
+  const isOpenSec = (id, def) => !(UI.coll[id] === undefined ? true : UI.coll[id]);
   const lazySec = (id, title, sum, fn, def) => colSec(id, title, sum, isOpenSec(id, def) ? fn() : '', def);
   const safeStats = (it) => (it.state ? statsOf({ id: 'sc' + it.ts, ts: it.ts, state: it.state }) : null);
   function safetyCard() {
     const items = safeList();
-    const head = `<section class="card" data-testid="safety-card"><p class="note" style="margin:0">The app keeps its last ${D ? D.SAFE_MAX : 5} copies of your portfolio here, taken before anything that could replace it.${infoBtn('safety')}</p>${items.length ? '' : '<p class="note" data-testid="safety-empty">No copies yet. The first one is taken before your next change.</p>'}</section>`;
+    const head = `<section class="card" data-testid="safety-card"><p class="note" style="margin:0">The app keeps its last ${D ? D.SAFE_MAX : 3} copies here, each taken just before a major change: an update, a restore, an import or a delete.${infoBtn('safety')}</p>${items.length ? '' : '<p class="note" data-testid="safety-empty">No copies yet. The first one is taken before your next change.</p>'}</section>`;
     return (
       head +
       items
@@ -3810,6 +6308,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       ${bugShown ? `<textarea readonly rows="6" id="bugout" aria-label="Bug report" data-testid="bug-text">${esc(bugText)}</textarea><p class="note" id="bugmsg" data-testid="bug-msg">${esc(bugMsg)}</p>` : ''}</section>`;
   }
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') nwHide();
     if (e.key === 'Escape' && infoKey) {
       closeInfo();
     } else if (e.key === 'Escape' && exEdit && routeOf() === 'add' && !UI.addOwned) {
@@ -3875,7 +6374,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     pendingImport = null;
     exportOpen = false;
     notice = '';
-    window.scrollTo(0, 0);
+    window.scrollTo(0, keepScrollY == null ? 0 : keepScrollY);
+    keepScrollY = null;
     render();
   });
 
@@ -3902,7 +6402,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       UI.addF.addr = String(s).slice(0, 80);
       return true;
     } /* the Add screen's name / address draft */
-    if (t === 'a' && (k === 'price' || k === 'rent' || k === 'job')) {
+    if (t === 'a' && (k === 'price' || k === 'rent' || k === 'job' || k === 'mgr' || k === 'dp' || k === 'closing' || k === 'rehab')) {
       UI.addF = UI.addF || {};
       if (String(s).trim() === '') {
         delete UI.addF[k];
@@ -3955,12 +6455,33 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       S.p = E.normalizePersonal(S.p);
       return true;
     }
+    if (t === 'h' && k === 'liveUnits' && String(s).trim() === '') {
+      const hl = H(x);
+      if (!hl) return false;
+      hl.liveUnits = null; /* blank = not answered: asked again, nothing is left out */
+      return true;
+    }
     if (t === 'h' && k === 'mgmtPct' && String(s).trim() === '') {
       const hm = H(x);
       if (!hm || (hm.type || 'house') === 'business') return false;
       hm.mgmtPct = null;
+      hm.mgmtSrc = null;
       return true;
-    } /* blank = back to the Assumptions rate */
+    }
+    if (t === 'h' && k === 'managerPct' && String(s).trim() === '') {
+      const hb = H(x);
+      if (!hb || (hb.type || 'house') !== 'business') return false;
+      hb.managerPct = null;
+      hb.mgmtSrc = null;
+      return true;
+    } /* MF1: blank = back to the flat Finances manager pay */ /* blank = back to the Assumptions rate */
+    if (t === 'h' && k === 'closingPct' && String(s).trim() === '') {
+      const hc = H(x),
+        lc = hc && E.loanById(hc.loanId);
+      if (!hc) return false;
+      hc.closingPct = lc ? lc.closing : null;
+      return true;
+    } /* blank = back to the loan's own closing % (or the Assumptions % with no loan) */
     if (t === 'h' && (k === 'refiRate' || k === 'refiTermY') && String(s).trim() === '') {
       H(x)[k === 'refiRate' ? 'refiRate' : 'refiTerm'] = null;
       return true;
@@ -4019,6 +6540,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (k === 'mgmtAmt') return false;
     if (k === 'mgmtPct') {
       if ((h.type || 'house') === 'business') return false;
+    } else if (k === 'managerPct') {
+      if ((h.type || 'house') !== 'business') return false;
     } else if (k === 'units' || k === 'rentUnit' || k === 'maintPct') {
       if (!E.isMulti(h)) return false;
     }
@@ -4045,8 +6568,15 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       h.rent = Math.max(0, n) * E.unitsOf(h);
     } else if (k === 'mgmtPct') {
       h.mgmtPct = Math.min(30, Math.max(0, n));
+      h.mgmtSrc = 'typed';
+    } else if (k === 'managerPct') {
+      h.managerPct = Math.min(100, Math.max(0, n));
+      h.mgmtSrc = 'typed';
     } else if (k === 'maintPct') {
       h.maintPct = Math.min(10, Math.max(0, n));
+    } else if (k === 'liveUnits') {
+      if (!E.isMulti(h) || n !== Math.round(n) || n < 0 || n > E.unitsOf(h)) return false;
+      h.liveUnits = n; /* A4: the units you live in; their rent is not income */
     } else if (k === 'extra') {
       h.extra = Math.max(0, n);
       h.driver = 'extra';
@@ -4142,7 +6672,14 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         0,
         Math.round(h.price + (h.capex || 0) + h.gain),
       ); /* a typed gain keeps the appraisal in step */
-    if (['dp', 'down', 'rate', 'termY'].indexOf(k) >= 0) h.loanId = 'custom';
+    if (k === 'tax') h.taxAuto = false; /* A7: a typed tax / insurance stops following the state */
+    if (k === 'ins') h.insAuto = false;
+    if (k === 'price' && (h.taxAuto || h.insAuto)) E.applyStateDefaults(h);
+    if (['dp', 'down', 'rate', 'termY'].indexOf(k) >= 0) {
+      /* A1: only a figure that really differs from the named loan's own turns it into Custom (retyping the same number changes nothing); A3: custom terms, no program: no mortgage insurance */
+      const lo = h.loanId && h.loanId !== 'custom' ? E.loanById(h.loanId) : null;
+      if (!(lo && Math.abs(h.dp - lo.dp) < 0.005 && Math.abs(h.rate - lo.rate) < 0.005 && h.term === lo.term)) E.applyLoan(h, 'custom');
+    }
     return true;
   }
   /* the Undo toast: set it here so it always has its 10-second timer; clearing it (an edit, Undo, the timer) takes the toast off the screen */
@@ -4196,13 +6733,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     );
     dgSave();
   }
-  if (D && !STARTSNAP && !DG.flags.replaced) {
-    const r = D.safeDaily(localStorage, S, STAMPS.app, NOW());
-    if (r) {
-      SAFE_CACHE = null;
-      logEv('safety', 'daily copy: copy filed');
-    }
-  }
+  /* B1: no daily copies; a safety copy is taken only before a major change */
   DIAG_MS += performance.now() - tDiag2;
   save(); /* persist the migrated state (S.v, S.added) so it is stored right after load */
   function showPage(k) {
@@ -4679,15 +7210,36 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         q = sh && E.exCheck(sh.cat, el.dataset.p.slice(2), v);
       if (q && !q.ok) return { live: q.msg, end: q.msg + ', kept' };
     } /* the example editor's own ranges */
+    const rg = isFinite(v) ? E.rangeCheck(S, el.dataset.p, v) : null;
+    if (rg) return { live: rg, end: rg + ', kept' }; /* the allowed ranges (percent boxes 0-100, rates not negative, a job ends after it starts) live in E.rangeCheck */
     if (v < 0 && !NEGOK(el.dataset.p)) return { live: "Can't be negative", end: "Can't be negative, kept" };
+    /* A1: a down payment can never be more than the price (or more than 100%): the box says so while you type and keeps the old value */
+    const mDp = /^h\.([^.]+)\.(down|dp)$/.exec(el.dataset.p || '');
+    if (mDp && isFinite(v)) {
+      const hd = H(mDp[1]);
+      if (mDp[2] === 'down' && hd && v > (+hd.price || 0) + 0.5)
+        return { live: "Can't be more than the price", end: "Can't be more than the price, kept" };
+      if (mDp[2] === 'dp' && v > 100) return { live: "Can't be more than 100%", end: "Can't be more than 100%, kept" };
+    }
     return null;
   }
+  /* A1: would this number turn a named loan option (FHA, Conventional ...) into Custom? Returns the loan, or null. Same figures as the loan's own = no change. */
+  const loanFlip = (p, v) => {
+    const m = /^h\.([^.]+)\.(dp|down|rate|termY)$/.exec(p || '');
+    if (!m || !isFinite(v)) return null;
+    const h = H(m[1]),
+      lo = h && h.loanId && h.loanId !== 'custom' ? E.loanById(h.loanId) : null;
+    if (!lo) return null;
+    const nv = m[2] === 'down' ? ((+h.price || 0) > 0 ? (v / h.price) * 100 : NaN) : m[2] === 'termY' ? v * 12 : v,
+      cur = m[2] === 'termY' ? lo.term : m[2] === 'rate' ? lo.rate : lo.dp;
+    return !isFinite(nv) || Math.abs(nv - cur) < 0.005 ? null : lo;
+  };
   /* a box where blank is a real answer (no end date, estimate the tax): everywhere else a blank box is not a value */
   const EMPTYOK = (p) =>
     /^j\.[^.]+\.(end|tax)$/.test(p) ||
     /^p\.(portfolioTaxPct|salesTaxPct)$/.test(p) ||
-    /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
-    /^a\.add\.(price|rent|job)$/.test(p);
+    /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
+    /^a\.add\.(price|rent|job|mgr|dp|closing|rehab)$/.test(p);
   /* whole-month boxes (dates counted in months from today, months already paid, ...): rounded to a whole number and capped at 600 months (or the plan length + 10 years when that is longer), with a 'Rounded / Capped' note */
   const MONTHSBOX = (p) =>
     /^h\.[^.]+\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth)$/.test(p) ||
@@ -4707,8 +7259,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   };
   /* what a box shows when it is at rest: the number without %, $ or typed math; thousands grouped in dollar-style boxes */
   const fmtBox = (el, v, was) => {
-    const t = (Math.round(v * 1e4) / 1e4).toLocaleString('en-US', {
-      maximumFractionDigits: 4,
+    const dd = /\.dp$/.test(el.dataset.p || '') ? 2 : 4; /* A1: the down payment % shows at most 2 decimals (the exact value stays stored) */
+    const t = (Math.round(v * Math.pow(10, dd)) / Math.pow(10, dd)).toLocaleString('en-US', {
+      maximumFractionDigits: dd,
       useGrouping: el.dataset.suf !== '%' && (el.dataset.pre === '$' || /,/.test(was || '')),
     });
     return t;
@@ -4761,10 +7314,12 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         placeHint();
         return;
       }
+      const flip = loanFlip(p, boxNum(e.target, c)),
+        base = c.kind === 'plain' ? '' : c.hint || '= ' + c.v.toLocaleString('en-US', { maximumFractionDigits: 4 });
       calcHint =
-        c.kind === 'plain'
-          ? null
-          : { p, text: c.hint || '= ' + c.v.toLocaleString('en-US', { maximumFractionDigits: 4 }) };
+        base || flip
+          ? { p, text: base + (base && flip ? ' · ' : '') + (flip ? 'Loan becomes Custom' : '') }
+          : null; /* A1: a change that would turn the named loan into Custom says so before it lands */
       const dh = e.target.closest('label') && e.target.closest('label').querySelector('.dh');
       if (dh) {
         const tv = boxNum(e.target, c);
@@ -4778,7 +7333,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         !dh &&
         !POSBOX(p) &&
         String(e.target.value).trim() !== '' &&
-        isFinite(boxNum(e.target, c))
+        isFinite(boxNum(e.target, c)) &&
+        !flip
       ) {
         const el = e.target;
         pendT = setTimeout(() => {
@@ -4902,11 +7458,46 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   });
   app.addEventListener('pointermove', nwHover);
   app.addEventListener('pointerdown', nwHover);
-  app.addEventListener('pointerleave', nwLeave, true);
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const tp = document.getElementById('nwtip');
+      if (tp && !tp.hidden && !(e.target.closest && e.target.closest('svg.nw'))) nwHide();
+    },
+    true,
+  ); /* D1: a tap or click anywhere else dismisses the chart readout */
   app.addEventListener('pointerup', (e) => {
     if (e.pointerType === 'mouse') return;
   });
   /* leaving a number box that holds math: the box shows the answer. A half-typed or invalid expression goes back to the last valid value and says so for a moment ("Kept $3,600"). */
+  /* A1: tapping or tabbing into a number box selects its whole value, so typing REPLACES it (never appends to the old digits). The mouse-up that ends the tap would drop the selection, so it is cancelled once; a second tap places the cursor as usual. */
+  app.addEventListener('focusin', (e) => {
+    const el = e.target;
+    if (!(el.tagName === 'INPUT' && el.dataset && el.dataset.num !== undefined && !el.readOnly)) return;
+    el._selUp = true;
+    try {
+      el.select();
+    } catch (x) {}
+    setTimeout(() => {
+      if (el._selUp && document.activeElement === el)
+        try {
+          el.setSelectionRange(0, el.value.length);
+        } catch (x) {}
+    }, 0);
+  });
+  app.addEventListener(
+    'mouseup',
+    (e) => {
+      if (e.target && e.target._selUp) {
+        e.preventDefault();
+        e.target._selUp = false;
+      }
+    },
+    true,
+  );
+  app.addEventListener('keydown', (e) => {
+    if (e.target && e.target._selUp) e.target._selUp = false;
+  });
   app.addEventListener('focusin', (e) => {
     const el = e.target;
     if (el.dataset && el.dataset.num !== undefined && el.tagName === 'INPUT') {
@@ -4983,11 +7574,13 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         el.value = String(n2);
       }
     }
-    const had = !!calcHint || !!document.querySelector('#app .chint');
+    const had = !!calcHint || !!document.querySelector('#app .chint'),
+      flipLo = blank ? null : loanFlip(p, n2);
     clearHintDom();
     const changed = liveCommit(el, true),
       txt = blank ? '' : fmtBox(el, n2, editGood && editGood.p === p ? editGood.text : '');
     if (mnote) showNote(p, mnote);
+    if (changed && flipLo) showNote(p, 'Loan is now Custom');
     if (el.value !== txt) el.value = txt;
     if (nxtP) {
       if (changed || had) setTimeout(render, 0);
@@ -5003,21 +7596,55 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       }, 0);
   });
   app.addEventListener('change', (e) => {
+    if (e.target.dataset.fyear !== undefined) {
+      const y = Math.round(+e.target.value),
+        last = Math.max(1, Math.round(S.g.planYears || 20));
+      UI.futureYear = y >= 1 && y < last ? y : null; /* the last year is the default: stored as null */
+      save();
+      render();
+      return;
+    }
     if (e.target.dataset.exloan !== undefined && exEdit) {
       const r2 = E.exDraftSet(E.exampleShipped(exEdit.id), exEdit.draft, 'loanId', e.target.value);
       if (r2.ok) exEdit.draft = r2.draft;
       render();
       return;
     }
+    if (e.target.dataset.dscrbasis !== undefined) {
+      S.g.dscrBasis = e.target.value === 'noi' ? 'noi' : 'lender';
+      save();
+      render();
+      return;
+    }
+    const stt = e.target.dataset.state;
+    if (stt) {
+      const h = H(stt);
+      if (h) {
+        h.state = String(e.target.value || '').toUpperCase().slice(0, 2);
+        h.taxAuto = !!h.state; /* A7: picking a state makes tax and insurance follow it until you type your own */
+        h.insAuto = !!h.state;
+        E.applyStateDefaults(h);
+      }
+      save();
+      render();
+      return;
+    }
     const ln = e.target.dataset.loan;
     if (ln) {
       const h = H(ln);
-      if (e.target.value === 'custom') h.loanId = 'custom';
+      if (e.target.value === 'custom') E.applyLoan(h, 'custom');
       else E.applyLoan(h, e.target.value);
       save();
       render();
       return;
     }
+    if (e.target.dataset.addmovein !== undefined) {
+      const v0 = String(e.target.value || '');
+      UI.addF = UI.addF || {};
+      if (v0 === '') delete UI.addF.movein;
+      else if (/^\d{4}-\d{2}-\d{2}$/.test(v0) && isFinite(Date.parse(v0)) && v0 <= isoToday()) UI.addF.movein = v0;
+      return;
+    } /* the Add screen's bought / move-in date draft (something you own) */
     const bo = e.target.dataset.bought;
     if (bo) {
       const hh = H(bo),
@@ -5056,6 +7683,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   app.addEventListener('click', (e) => {
     const t = e.target;
     if (t.closest('input,select,textarea,label.filebtn')) return;
+    if (notesClick(t)) return;
+    if (timelineClick(t)) return;
     if (t.dataset.copyprompt !== undefined) {
       const m = document.getElementById('cpm');
       try {
@@ -5081,6 +7710,15 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       applyListing(t.dataset.applyListing);
       return;
     }
+    if (t.closest('[data-jaauto]')) {
+      S.houses.forEach((h) => {
+        h.jobPay = null;
+      });
+      setUndo(null);
+      save();
+      render();
+      return true;
+    }
     const ap = t.closest('[data-autopay]');
     if (ap) {
       S.g.autoPay = ap.dataset.autopay === 'on';
@@ -5094,9 +7732,25 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       showPage(pg.dataset.page);
       return;
     }
-    const un = t.closest('[data-unit]');
+    const thp = t.closest('[data-theme-pick]');
+    if (thp) {
+      UI.theme = thp.dataset.themePick;
+      applyTheme();
+      save();
+      render();
+      return;
+    }
+    const un = t.closest('[data-mv]');
     if (un) {
-      UI.unit = un.dataset.unit === 'future' ? 'future' : 'today';
+      UI.moneyView = ['future', 'todaySub'].indexOf(un.dataset.mv) >= 0 ? un.dataset.mv : 'today';
+      syncMV();
+      save();
+      render();
+      return;
+    }
+    const fv = t.closest('[data-finview]');
+    if (fv) {
+      UI.finView = fv.dataset.finview === 'real' ? 'real' : 'plan';
       save();
       render();
       return;
@@ -5238,8 +7892,20 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       const hh = H(routeOf().slice(2));
       if (hh) {
         hh.exit = ex.dataset.exit;
+        if (hh.exit !== 'hold') UI.coll.exit = false; /* D4: the section with the month and the details opens */
         save();
         render();
+        tlToast(
+          hh.exit === 'sell'
+            ? 'Sell chosen: set the month and the selling costs in Value-add & exit below.'
+            : hh.exit === 'merge'
+              ? 'Merge chosen: pick what it joins and the month in Value-add & exit below.'
+              : 'Hold chosen: this asset stays in your plan.',
+        );
+        if (hh.exit !== 'hold') {
+          const sx = document.querySelector('[data-testid=exit-section]');
+          if (sx) sx.scrollIntoView({ block: 'nearest' });
+        }
       }
       return;
     }
@@ -5410,6 +8076,39 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       }
       return;
     }
+    const mfa = t.closest('[data-mf-accept],[data-mf-usebiz],[data-mf-dismiss],[data-mf-reset],[data-mf-acceptall]');
+    if (mfa) {
+      const d = mfa.dataset,
+        use = (h) => {
+          const sg = E.managerFeeSuggest(h);
+          if (sg.pct != null && (h.type || 'house') !== 'business') {
+            h.mgmtPct = sg.pct;
+            h.mgmtSrc = 'area';
+          }
+        };
+      if (d.mfUsebiz) {
+        const hb = H(d.mfUsebiz);
+        if (hb && isFinite(+d.pct)) {
+          hb.managerPct = Math.min(100, Math.max(0, +d.pct));
+          hb.mgmtSrc = 'typed';
+        }
+      } else if (d.mfAcceptall) E.managerFeePrompts(S).forEach((x) => use(H(x.id)));
+      else {
+        const hm = H(d.mfAccept || d.mfDismiss || d.mfReset);
+        if (hm && d.mfAccept) use(hm);
+        else if (hm && d.mfDismiss) hm.mgmtDismissed = true;
+        else if (hm && d.mfReset) {
+          hm.mgmtPct = null;
+          hm.managerPct = null;
+          hm.mgmtSrc = null;
+          hm.mgmtDismissed = false;
+          use(hm); /* auto = the area average when one exists (else the Assumptions rate / flat pay) */
+        }
+      }
+      save();
+      render();
+      return;
+    }
     const jsa = t.closest('[data-jobsaved-auto]');
     if (jsa) {
       const hj = H(jsa.dataset.jobsavedAuto);
@@ -5425,6 +8124,22 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       const hj = H(jr.dataset.jobreset);
       if (hj) {
         hj.jobPay = null;
+        save();
+        render();
+      }
+      return;
+    }
+    const apl = t.closest('[data-apply]');
+    if (apl) {
+      /* A6: one-click Apply for a 'What needs to change' suggestion (rent, price, down payment, or another loan) */
+      const ha = H(apl.dataset.apply),
+        key = apl.dataset.key,
+        val = apl.dataset.val;
+      if (ha) {
+        if (key === 'loan') E.applyLoan(ha, val);
+        else if (key === 'dp') ha.dp = Math.min(100, Math.max(0, +val));
+        else setField('h.' + ha.id + '.' + key, String(val));
+        logEv('apply-change', 'applied a suggested change: ' + key);
         save();
         render();
       }
@@ -5547,6 +8262,20 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     }
     if (t.dataset.confirmAdd) {
       const [tp, lid] = t.dataset.confirmAdd.split('|');
+      {
+        /* B3: nothing is made from the grey placeholder numbers: Address, Price and Rent / profit must be typed (a picked example supplies them) */
+        const ex0 = !UI.addOwned && UI.addEx ? E.exampleById(UI.addEx) : null,
+          mf0 = tp === 'house' && UI.addKind === 'multi',
+          useEx0 = !!(ex0 && ex0.type === tp && ex0.cat === E.exCat(tp, mf0));
+        if (E.addMissing(tp, UI.addF || {}, useEx0).length) {
+          UI.addTried = true;
+          render();
+          const n0 = app.querySelector('[data-testid=add-missing]');
+          if (n0) n0.scrollIntoView({ block: 'center' });
+          return;
+        }
+      }
+      UI.addTried = false;
       const own = !!UI.addOwned,
         mf = tp === 'house' && UI.addKind === 'multi',
         mu = Math.min(500, Math.max(2, Math.round(+UI.addUnits) || 2)),
@@ -5580,7 +8309,21 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
             'h.' + h.id + '.' + (tp === 'business' ? 'revenue' : 'rent'),
             String(tp === 'business' ? Math.round((AF.rent * 100) / Math.max(1, E.marginOf(h))) : AF.rent),
           );
+        if (AF.dp !== undefined) setField('h.' + h.id + '.dp', String(AF.dp));
+        if (AF.rehab > 0) setField('h.' + h.id + '.capex', String(AF.rehab));
+        if (AF.closing !== undefined && +h.price > 0) h.closingPct = Math.round(((AF.closing * 100) / h.price) * 1e4) / 1e4;
+        if (AF.movein && own) h.boughtOn = AF.movein;
         if (AF.job !== undefined && !own) h.jobPay = Math.max(0, +AF.job || 0);
+        if (AF.mgr !== undefined) {
+          h[tp === 'business' ? 'managerPct' : 'mgmtPct'] = Math.min(tp === 'business' ? 100 : 30, AF.mgr);
+          h.mgmtSrc = 'typed';
+        } else {
+          if (tp !== 'business' && h.mgmtPct == null) {
+            h.mgmtPct = 0;
+            h.mgmtSrc = 'blank';
+          }
+        } /* MF1: left blank = 0% (never a guess), flagged 'blank' so the asset page asks the user to fill it in; an example or building default that carries its own fee keeps it; a business has none, so its card asks */
+        mfRearm();
         UI.addF = {};
         UI.addMore = false;
         UI.addLoanOpen = false;
@@ -5661,11 +8404,6 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       render();
       return;
     }
-    if (t.dataset.togglepaste !== undefined) {
-      UI.paste = !UI.paste;
-      render();
-      return;
-    }
     if (D) {
       /* safety copies, the anomaly notices and the bug report */
       const sr = t.closest('[data-safe-restore]');
@@ -5697,6 +8435,10 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       }
       if (t.closest('[data-bugissue]')) {
         openIssue();
+        return;
+      }
+      if (t.closest('[data-stale-reload]')) {
+        location.reload();
         return;
       }
       if (t.closest('[data-anom-copy]')) {
@@ -5746,6 +8488,17 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       else if (h.status !== 'owned') h.boughtOn = null;
       /* the day it was marked bought */ save();
       render();
+      return;
+    }
+    const ca = t.closest('[data-closing-auto]');
+    if (ca) {
+      const hc = H(ca.dataset.closingAuto),
+        lc = hc && E.loanById(hc.loanId);
+      if (hc) {
+        hc.closingPct = lc ? lc.closing : null;
+        save();
+        render();
+      }
       return;
     }
     const au = t.closest('[data-arv-auto]');
@@ -5819,6 +8572,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       if (PAGES.indexOf(bk.openOn) >= 0) UI.openOn = bk.openOn;
       page = UI.openOn;
       pendingImport = null;
+      bkText = ''; /* the pasted text was used: do not leave the old backup in the box (a failed read still keeps it, D4) */
       notice = '';
       save();
       goto('');
@@ -5897,6 +8651,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         save();
         if (routeOf().startsWith('h/')) {
           selId = null;
+          keepScrollY = window.scrollY; /* D3: the copy is the same page: same scroll position, sections stay open */
+          window.__dc1Route = 'h/' + c.id + '|' + UI.view;
           goto('h/' + c.id);
         } else {
           selId = c.id;
@@ -6138,6 +8894,249 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (e.target.closest && e.target.closest('.row[data-row]')) e.preventDefault();
   });
 
+  /* ---------- Learn (L1): lessons, resources and a word list; reached from Settings, no tab, no Home card ---------- */
+  /* Content is data/learn.json bundled by build.py as RepLearn.raw (works offline). Progress is meta.learn.done (schema v22); without IndexedDB it is kept in UI.learnDone. Sections are colSec (DC1: open state is never restored). */
+  const LRN = { live: false, ans: {}, tag: 'all', q: '', term: null };
+  let LRN_C = null;
+  const learnData = () => LRN_C || (LRN_C = RepLearn.content.load(RepLearn.raw));
+  const learnMeta = () => (IDBMODE && IDBMETA ? IDBMETA : { learn: { done: Array.isArray(UI.learnDone) ? UI.learnDone : [] } });
+  const learnSet = (m) => {
+    if (IDBMODE && IDBMETA) IDBMETA = m;
+    else UI.learnDone = RepLearn.progress.doneList(m);
+    save();
+  };
+  const learnLink = (l) => {
+    const u = String((l && l.url) || '');
+    if (!/^https:\/\//i.test(u)) return '';
+    return `<p><a class="chip link" href="${esc(u)}" target="_blank" rel="noopener noreferrer" data-testid="learn-link">${esc(l.title || u)}</a> ${l.type ? `<span class="tag">${esc(l.type)}</span>` : ''}<br><span class="note">${esc([l.author, l.why].filter(Boolean).join('. '))}</span></p>`;
+  };
+  const learnTerm = (v) =>
+    `<p data-testid="learn-term"><b>${esc(v.term)}</b><br>${esc(v.definition)}${v.example ? `<br><span class="note">Example: ${esc(v.example)}</span>` : ''}</p>`;
+  const learnWords = () => {
+    const list = RepLearn.board.searchVocab(learnData().vocab, LRN.q);
+    return list.length ? list.map(learnTerm).join('') : '<p class="note" data-testid="learn-noterm">No word matches. Try fewer letters.</p>';
+  };
+  const learnBoard = () => {
+    const list = RepLearn.board.filterByTag(learnData().board, LRN.tag);
+    return list.length ? list.map(learnLink).join('') : '<p class="note">Nothing under that tag.</p>';
+  };
+  const learnModule = (m, done) => {
+    const a = LRN.ans[m.id],
+      vocab = learnData().vocab,
+      chips = (m.vocab || []).map((id) => vocab.find((v) => v.id === id)).filter(Boolean),
+      sel = chips.find((v) => v.id === LRN.term),
+      c = m.check || {};
+    const inner = `<section class="card"><p>${esc(m.summary || '')}</p><p><b>Key points</b></p><ul>${(m.keyPoints || []).map((k) => `<li>${esc(k)}</li>`).join('')}</ul>${
+      chips.length
+        ? `<p><b>Words</b></p>${chips.map((v) => `<button type="button" class="chip${sel === v ? ' on' : ''}" data-lrn-term="${esc(v.id)}" aria-pressed="${sel === v}">${esc(v.term)}</button>`).join('')}${sel ? learnTerm(sel) : ''}`
+        : ''
+    }${(m.links || []).length ? `<p><b>Links</b></p>${m.links.map(learnLink).join('')}` : ''}<p><b>Check yourself</b></p><p data-testid="learn-q">${esc(c.question || '')}</p>${
+      Array.isArray(c.choices)
+        ? c.choices.map((t, i) => `<button type="button" class="btn plain" data-lrn-ans="${esc(m.id)}:${i}" data-testid="learn-choice">${a && a.pick === i ? (a.ok ? '✓ ' : '✗ ') : ''}${esc(t)}</button>`).join('')
+        : `<button type="button" class="btn plain" data-lrn-ans="${esc(m.id)}:-1">I know this</button>`
+    }<p class="note" role="status" data-testid="learn-result">${a ? (a.ok ? 'Correct. This lesson is done.' : 'Not quite. Read the key points and try again.') : done ? 'Done. You can try the question again any time.' : ''}</p>${done ? `<button type="button" class="btn plain" data-lrn-undo="${esc(m.id)}" data-testid="learn-undone">Mark as not done</button>` : ''}</section>`;
+    return `<div data-testid="learn-module" data-mod="${esc(m.id)}" data-done="${done}">${colSec('lrn-m-' + m.id, esc(m.title) + (done ? ' ✓' : ''), (m.minutes ? m.minutes + ' min' : 'open') + (done ? ' · done' : ''), inner)}</div>`;
+  };
+  function learnPage() {
+    if (!LRN.live) {
+      LRN.live = true;
+      LRN.ans = {};
+      LRN.tag = 'all';
+      LRN.q = '';
+      LRN.term = null;
+    }
+    const d = learnData(),
+      meta = learnMeta(),
+      ids = d.modules.map((m) => m.id),
+      sm = RepLearn.progress.summary(meta, ids),
+      tags = RepLearn.board.tags(d.board);
+    return `<div class="top"><button class="ic" data-go="settings" aria-label="Back">‹</button><h2>Learn</h2></div>
+    <p class="note" data-testid="learn-progress">${sm.done} of ${sm.total} lessons done. Short lessons on how rentals make money, with the key words and a few good places to learn more. Nothing here changes your plan.</p>
+    <div class="sec">Lessons</div>${d.modules.map((m) => learnModule(m, RepLearn.progress.isDone(meta, m.id))).join('') || '<p class="note">No lessons are available.</p>'}
+    <div class="sec">More to explore</div>
+    ${colSec('lrn-res', 'Resources', d.board.length + ' links', `<section class="card">${['all'].concat(tags).map((t) => `<button type="button" class="chip${LRN.tag === t ? ' on' : ''}" data-lrn-tag="${esc(t)}" aria-pressed="${LRN.tag === t}">${esc(t)}</button>`).join('')}<div id="lrn-board">${learnBoard()}</div></section>`)}
+    ${colSec('lrn-words', 'Word list', d.vocab.length + ' words', `<section class="card"><label class="f"><span class="lb">Search words</span><span class="iw" style="flex:1;margin-left:var(--gm)"><input style="width:100%;text-align:left" type="search" id="lrn-q" data-lrn-q aria-label="Search words" autocomplete="off" value="${esc(LRN.q)}"></span></label><div id="lrn-words">${learnWords()}</div></section>`)}
+    <p class="note">Links open in a new tab and need a connection. Everything else works offline.</p>`;
+  }
+  const learnRedraw = (focusSel) => {
+    const y = window.scrollY;
+    render();
+    window.scrollTo(0, y);
+    const f = focusSel && document.querySelector(focusSel);
+    if (f) f.focus({ preventScroll: true });
+  };
+  document.getElementById('app').addEventListener('click', (e) => {
+    const t = e.target.closest && e.target.closest('[data-lrn-term],[data-lrn-tag],[data-lrn-ans],[data-lrn-undo]');
+    if (!t || routeOf() !== 'learn') return;
+    const d = t.dataset,
+      ids = learnData().modules.map((m) => m.id);
+    if (d.lrnTerm !== undefined) {
+      LRN.term = LRN.term === d.lrnTerm ? null : d.lrnTerm;
+      return learnRedraw('[data-lrn-term="' + d.lrnTerm + '"]');
+    }
+    if (d.lrnTag !== undefined) {
+      LRN.tag = d.lrnTag;
+      return learnRedraw('[data-lrn-tag="' + d.lrnTag + '"]');
+    }
+    if (d.lrnUndo !== undefined) {
+      learnSet(RepLearn.progress.markUndone(learnMeta(), d.lrnUndo));
+      delete LRN.ans[d.lrnUndo];
+      return learnRedraw('[data-coll="lrn-m-' + d.lrnUndo + '"]');
+    }
+    const [mid, pick] = d.lrnAns.split(':'),
+      m = learnData().modules.find((x) => x.id === mid),
+      ok = !!m && (+pick < 0 || +pick === m.check.answer);
+    LRN.ans[mid] = { pick: +pick, ok };
+    if (ok) learnSet(RepLearn.progress.markDone(learnMeta(), mid, ids));
+    learnRedraw('[data-lrn-ans="' + d.lrnAns + '"]');
+  });
+  document.getElementById('app').addEventListener('input', (e) => {
+    if (e.target.dataset.lrnQ === undefined) return;
+    LRN.q = e.target.value;
+    const w = document.getElementById('lrn-words');
+    if (w) w.innerHTML = learnWords();
+  });
+  window.addEventListener('hashchange', () => {
+    if (routeOf() !== 'learn') LRN.live = false;
+  });
+  /* ---------- ACC1a: Account page (Sign-in, Backups, Accounts), Notices page and bell, Owner screen. All of it exists only while the gate is on (ACCT.on),
+     so a normal build shows none of it. Data comes from RepData.accounts (one client, one place for network calls). Notice and account text is escaped
+     and shown as plain text. ---------- */
+  const ACC_ROUTES = ['account', 'notices', 'owner'];
+  const isOwnerNow = () => !!(ACCT.acc && ACCT.acc.role === 'owner');
+  const acctTop = (t) => `<div class="top"><button class="ic" data-go="${t === 'Owner' ? 'account' : ''}" aria-label="Back">‹</button><h2>${t}</h2></div>`;
+  const unreadN = () => ACCT.notices.filter((n) => !n.read).length;
+  const acctBusy = {};
+  function acctRefresh(kind) {
+    if (!ACCT.on || !ACCT.client || acctBusy[kind]) return;
+    if (kind === 'notices' && !ACCT.force && Date.now() - (ACCT.nt || 0) < 30000) return; /* at most every 30 s unless the app just came back to the screen */
+    ACCT.force = false; if (kind === 'notices') ACCT.nt = Date.now();
+    acctBusy[kind] = true;
+    const c = ACCT.client;
+    const job = kind === 'notices' ? c.notices().then((l) => { ACCT.notices = l; })
+      : c.listAccounts().then(async (l) => { ACCT.ui.accts = l; ACCT.ui.settings = await c.getSettings(); ACCT.ui.sent = await c.notices(); ACCT.ui.counts = await c.readCounts(); ACCT.ui.events = ACCT.ui.sel ? await c.accountEvents(ACCT.ui.sel) : []; });
+    job.catch(() => {}).then(() => { acctBusy[kind] = false; ACCT.ui.loaded = ACCT.ui.loaded || {}; ACCT.ui.loaded[kind] = true; render(); });
+  }
+  /* the account page's Settings entries */
+  const acctSettingsHtml = () => !ACCT.on || !ACCT.acc ? '' : `<div class="sec">Account</div><section class="card" data-testid="acct-settings">
+    <button class="btn plain" data-go="account" data-testid="set-signin">Sign-in</button>
+    <button class="btn plain" data-go="account" data-testid="set-backups">Backups</button>
+    ${isOwnerNow() ? '<button class="btn plain" data-go="owner" data-testid="set-accounts">Accounts</button>' : ''}</section>`;
+  const confirmIt = (key, msg, yes) => (ACCT.ui.confirm === key ? `<div class="confirm" data-testid="acct-confirm"><p>${aEsc(msg)}</p><button class="btn danger" data-ac="${yes}" data-testid="acct-confirm-yes">Yes</button><button class="btn plain" data-ac="cancel">Cancel</button></div>` : '');
+  const freshBox = () => `<div class="warnbox" data-testid="acct-reauth">Confirm it's you: type your password to continue.<input id="a-reauth" type="password" autocomplete="current-password" data-testid="a-reauth"><button class="btn" data-ac="reauth" data-testid="acct-reauth-go">Confirm</button></div>`;
+  function acctPage(route) {
+    if (!ACCT.on || !ACCT.acc) return '';
+    const u = ACCT.ui, me = ACCT.acc;
+    if (route === 'notices') {
+      acctRefresh('notices');
+      const rows = ACCT.notices.map((n) => `<article class="card nrow ${n.read ? '' : 'unread'}" data-testid="notice" data-nid="${n.id}"><button class="btn plain" data-ac="read" data-id="${n.id}">${n.read ? '' : '<b>● </b>'}${aEsc(n.title)}</button>${u.open === n.id ? `<p data-testid="notice-body">${aEsc(n.body).replace(/\n/g, '<br>')}</p><p class="note">${aEsc(new Date(n.created_at).toLocaleDateString())}</p>` : ''}</article>`).join('');
+      return `${acctTop('Notices')}${rows || '<p class="note" data-testid="notices-empty">No notices.</p>'}`;
+    }
+    if (route === 'owner') {
+      if (!isOwnerNow()) return `${acctTop('Owner')}<p class="note">Only the app's owner can open this.</p>`;
+      if (!(u.loaded && u.loaded.owner)) acctRefresh('owner');
+      const q = (u.q || '').toLowerCase(), list = (u.accts || []).filter((a) => !q || (a.display_name + ' ' + a.email).toLowerCase().indexOf(q) >= 0);
+      const cards = list.map((a) => `<article class="card" data-testid="acct-card" data-uid="${a.uid}"><button class="btn plain" data-ac="sel" data-id="${a.uid}"><b>${aEsc(a.display_name || '(no name)')}</b> ${aEsc(a.email)} · ${a.provider === 'google' ? 'Google' : 'password'} · ${a.role === 'owner' ? 'Owner' : a.status}${Date.now() - new Date(a.created_at) < 6048e5 ? ' <span class="chip">New</span>' : ''}</button>
+        ${u.sel === a.uid ? acctDetail(a) : ''}</article>`).join('');
+      const people = (u.accts || []).filter((a) => a.uid !== me.uid);
+      const set = u.settings || {};
+      return `${acctTop('Owner')}<p class="note" data-testid="owner-privacy">Nobody, you included, can see another person's portfolio from here.</p>
+      ${u.fresh === false ? freshBox() : ''}${u.msg ? `<div class="warnbox" data-testid="owner-msg">${aEsc(u.msg)}</div>` : ''}
+      <input id="a-q" placeholder="Search accounts" value="${aEsc(u.q || '')}" data-testid="owner-search" autocomplete="off">${cards || '<p class="note">No accounts.</p>'}
+      <div class="sec">New accounts</div><section class="card"><button class="btn plain" data-ac="allow" data-testid="owner-allow">Allow new accounts: ${set.allow_new_accounts === false ? 'off' : 'on'}</button></section>
+      <div class="sec">Send a notice</div><section class="card" data-testid="notice-form">
+        <label class="gl" for="n-title">Title (up to 80 characters)</label><input id="n-title" maxlength="80" value="${aEsc(u.dt || '')}" data-testid="n-title" autocomplete="off">
+        <label class="gl" for="n-body">Message (up to 2,000 characters, plain text)</label><textarea id="n-body" rows="3" maxlength="2000" data-testid="n-body">${aEsc(u.db || '')}</textarea>
+        <div class="seg" role="radiogroup"><button type="button" role="radio" data-ac="aud-all" class="${u.aud === 'some' ? '' : 'on'}" aria-checked="${u.aud !== 'some'}" data-testid="n-all">Everyone</button><button type="button" role="radio" data-ac="aud-some" class="${u.aud === 'some' ? 'on' : ''}" aria-checked="${u.aud === 'some'}" data-testid="n-some">Choose people</button></div>
+        ${u.aud === 'some' ? people.map((a) => `<label class="chk"><input type="checkbox" data-pick="${a.uid}" ${(u.pick || []).indexOf(a.uid) >= 0 ? 'checked' : ''}> ${aEsc(a.display_name || '(no name)')} · ${aEsc(a.email)}</label>`).join('') : ''}
+        <button class="btn" data-ac="n-preview" data-testid="n-preview">Preview</button>
+        ${u.preview ? `<div class="card" data-testid="n-preview-card"><b>${aEsc(u.preview.title)}</b><p>${aEsc(u.preview.body)}</p><button class="btn" data-ac="n-send" data-testid="n-send">Send to ${u.preview.n} ${u.preview.n === 1 ? 'person' : 'people'}</button></div>` : ''}</section>
+      <div class="sec">Sent notices</div>${(u.sent || []).map((n) => `<article class="card" data-testid="sent-notice">${aEsc(n.title)} · read by ${(u.counts || {})[n.id] || 0}<button class="btn ghost" data-ac="takeback" data-id="${n.id}" data-testid="n-takeback">Take back</button></article>`).join('') || '<p class="note">None sent.</p>'}`;
+    }
+    /* account page: Sign-in, Backups, Accounts */
+    const claimable = !rawLS.getItem(AC.prefixOf(me.uid) + '__claimed') && AC.legacyAssets(rawLS);
+    return `${acctTop('Account')}<div class="sec">Sign-in</div><section class="card" data-testid="acct-signin"><p>Signed in as <b>${aEsc(me.display_name || me.email)}</b> (${aEsc(me.email)}) · ${isOwnerNow() ? 'Owner' : 'Member'}.</p>
+      ${u.msg ? `<div class="warnbox">${aEsc(u.msg)}</div>` : ''}
+      <label class="gl" for="a-name">Your name</label><input id="a-name" value="${aEsc(me.display_name)}" data-testid="a-name" maxlength="60" autocomplete="off"><button class="btn plain" data-ac="rename" data-testid="a-rename">Save name</button>
+      ${ACCT.ui.pk === undefined ? '' : `<p class="note" data-testid="pk-state">${ACCT.ui.pk ? 'A passkey can be used on this device.' : 'Passkeys are not available in this browser.'}</p>`}
+      <button class="btn plain" data-ac="signout" data-testid="a-signout">Sign out</button>
+      <button class="btn ghost" data-ac="wipe-ask" data-testid="a-wipe">Sign out and remove my data from this device</button>${confirmIt('wipe', 'This saves a backup file, then removes this account\'s portfolio from this device. It stays in any backup you saved.', 'wipe')}</section>
+      <div class="sec">Backups</div><section class="card" data-testid="acct-backups"><p class="note">Backup and restore are under Assumptions > Backup and restore. Your data is kept for this account only.</p>${claimable ? '<button class="btn plain" data-ac="claim-later" data-testid="a-claim">Make this device\'s old portfolio mine</button>' : ''}<button class="btn plain" data-go="settings">Open backup and restore</button></section>
+      ${isOwnerNow() ? '<div class="sec">Accounts</div><section class="card"><button class="btn plain" data-go="owner" data-testid="a-owner">Owner screen: accounts and notices</button></section>' : `<section class="card"><button class="btn ghost" data-ac="del-ask" data-testid="a-delete">Delete my account</button>${confirmIt('del', 'This saves a backup file of your portfolio, then deletes your sign-in and account online. Your data on this device stays here.', 'del')}</section>`}`;
+  }
+  /* a backup file of the open portfolio (the app's own backup text) before anything is wiped or deleted */
+  function acctBackupFile() {
+    try {
+      const txt = backupJson(); if (!txt) return false;
+      const blob = new Blob([txt], { type: 'application/json' }), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'portfolio-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000); return true;
+    } catch (e) { return false; }
+  }
+  function acctDetail(a) {
+    const u = ACCT.ui, own = a.role === 'owner';
+    return `<div data-testid="acct-detail">${a.created_at ? `<p class="note">Joined ${aEsc(new Date(a.created_at).toLocaleDateString())}</p>` : ''}
+      ${own ? '' : AC.PERMS.map((k) => `<label class="chk"><input type="checkbox" data-perm="${k}" ${a.perms && a.perms[k] === false ? '' : 'checked'}> ${({ assets: 'Add and edit assets', settings: 'Edit Settings and Finances', importExport: 'Import and export', saved: 'Saved portfolios', learn: 'Learn' })[k]}</label>`).join('')}
+      ${own ? '' : `<p class="note">Suspending stops new sign-ins and refreshes at once. A person already signed in is signed out when their current sign-in runs out, up to an hour.</p><button class="btn plain" data-ac="${a.status === 'active' ? 'suspend' : 'restore'}" data-id="${a.uid}" data-testid="acct-suspend">${a.status === 'active' ? 'Suspend' : 'Restore'}</button>
+      <button class="btn plain" data-ac="redo" data-id="${a.uid}">Ask to redo setup: ${a.require_setup ? 'on' : 'off'}</button>
+      ${a.provider === 'google' ? '' : `<button class="btn plain" data-ac="temp" data-id="${a.uid}" data-testid="acct-temp">Email a temporary password</button>`}
+      <button class="btn ghost" data-ac="remove-ask" data-id="${a.uid}" data-testid="acct-remove">Remove account</button>${confirmIt('rm', 'Remove ' + a.email + '? Their device data is theirs.', 'remove')}`}
+      <p class="note">History</p>${(u.events || []).slice(0, 8).map((e) => `<p class="note">${aEsc(new Date(e.at).toLocaleString())} · ${aEsc(e.action)}</p>`).join('') || '<p class="note">None.</p>'}</div>`;
+  }
+  /* the bell on the top bar (added after each draw; one per page) */
+  function acctDecorate() {
+    if (!ACCT.on || !ACCT.acc) return;
+    const mast = document.querySelector('#app .mast .hb');
+    if (mast && !mast.querySelector('[data-testid="bell"]')) { acctRefresh('notices'); mast.insertAdjacentHTML('afterbegin', `<button class="ic bell" data-go="notices" aria-label="Notices, ${unreadN()} unread" data-testid="bell">🔔<span class="badge" data-testid="bell-n">${unreadN() || ''}</span></button><button class="ic" data-go="account" aria-label="Account" data-testid="acct-btn">☺</button>`); }
+  }
+  const ownerDo = async (fn, okMsg) => { const r = await fn(); const u = ACCT.ui; if (r && r.confirm) { u.fresh = false; u.msg = ''; } else { u.fresh = true; u.msg = r && r.ok === false ? r.message || 'That did not work.' : okMsg || ''; } acctBusy.owner = false; await acctReload(); };
+  const acctReload = () => { acctBusy.owner = false; (ACCT.ui.loaded = ACCT.ui.loaded || {}).owner = false; acctRefresh('owner'); };
+  async function acctClick(e) {
+    const b = e.target.closest('[data-ac],[data-perm],[data-pick]'); if (!b || !ACCT.on) return;
+    const u = ACCT.ui, c = ACCT.client, id = b.dataset.id, a = b.dataset.ac;
+    if (b.dataset.perm) { const t = (u.accts || []).find((x) => x.uid === u.sel); if (t) { const p = Object.assign({}, t.perms); p[b.dataset.perm] = b.checked; return ownerDo(() => c.setPerms(t.uid, p)); } return; }
+    if (b.dataset.pick) { u.pick = (u.pick || []).filter((x) => x !== b.dataset.pick); if (b.checked) u.pick.push(b.dataset.pick); return; }
+    if (a === 'cancel') { u.confirm = null; return render(); }
+    if (a === 'read') { u.open = u.open === +id ? null : +id; const n = ACCT.notices.find((x) => x.id === +id); if (n && !n.read) { n.read = true; await c.markRead(n.id); } return render(); }
+    if (a === 'sel') { u.sel = u.sel === id ? null : id; u.confirm = null; return acctReload(); }
+    if (a === 'reauth') { const r = await c.signIn(ACCT.acc.email, (document.getElementById('a-reauth') || {}).value); u.fresh = r.ok ? true : false; u.msg = r.ok ? '' : "That password doesn't match."; return render(); }
+    if (a === 'suspend' || a === 'restore') return ownerDo(() => c.admin(a, id));
+    if (a === 'temp') return ownerDo(() => c.admin('temp-password', id));
+    if (a === 'redo') { const t = u.accts.find((x) => x.uid === id); return ownerDo(() => c.setRequireSetup(id, !t.require_setup)); }
+    if (a === 'remove-ask') { u.confirm = 'rm'; u.rmId = id; return render(); }
+    if (a === 'remove') { u.confirm = null; return ownerDo(() => c.admin('remove', u.rmId)); }
+    if (a === 'allow') return ownerDo(() => c.setSettings({ allow_new_accounts: !(u.settings && u.settings.allow_new_accounts !== false) }));
+    if (a === 'aud-all' || a === 'aud-some') { u.aud = a === 'aud-some' ? 'some' : 'all'; return render(); }
+    if (a === 'n-preview') {
+      const title = document.getElementById('n-title').value, body = document.getElementById('n-body').value; u.draft = { title, body };
+      const n = u.aud === 'some' ? (u.pick || []).length : (u.accts || []).length;
+      if (!title.trim() || !body.trim()) { u.msg = 'Write a title and a message first.'; u.preview = null; } else if (u.aud === 'some' && !n) { u.msg = 'Pick at least one person.'; u.preview = null; } else { u.msg = ''; u.preview = { title, body, n }; }
+      return render();
+    }
+    if (a === 'n-send') { const d = u.draft; return ownerDo(async () => { const r = await c.sendNotice({ title: d.title, body: d.body, to: u.aud === 'some' ? u.pick : null }); if (r.ok) { u.preview = null; u.dt = ''; u.db = ''; } return r; }, 'Sent.'); }
+    if (a === 'takeback') return ownerDo(() => c.takeBack(+id));
+    if (a === 'rename') { const r = await c.renameMe(document.getElementById('a-name').value); u.msg = r.ok ? 'Saved.' : 'Could not save the name.'; ACCT.acc = (await c.me()) || ACCT.acc; return render(); }
+    if (a === 'signout') { await c.signOut(); location.hash = ''; return location.reload(); }
+    if (a === 'wipe-ask') { u.confirm = 'wipe'; return render(); }
+    if (a === 'wipe') {
+      if (!acctBackupFile()) { u.confirm = null; u.msg = 'Could not save a backup file, so nothing was removed. Try again, or copy a backup from Assumptions first.'; return render(); }
+      const uid = ACCT.acc.uid, finish = async () => { await c.signOut().catch(() => {}); location.hash = ''; location.reload(); };
+      const swap = () => { const m = new Map(); Object.defineProperty(window, 'localStorage', { configurable: true, get: () => ({ getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), key: (i) => [...m.keys()][i] || null, get length() { return m.size; } }) }); }; /* anything the page writes while it closes goes nowhere, not back into the removed account */
+      const r = await AC.wipeDevice({ ls: rawLS, uid, dbName: RepData.DB_NAME + '-' + uid, beforeRemove: swap, onLate: finish });
+      if (r === 'blocked') { u.confirm = null; u.msg = 'Another tab of this app is still open. Your data is still here and a backup file was saved. Close the other tabs: the removal then finishes by itself and signs you out. Leave this tab open until then.'; return render(); }
+      if (r !== 'ok') { u.confirm = null; u.msg = 'Could not remove the saved portfolio from this device. Nothing was removed or signed out; a backup file was saved.'; return render(); }
+      return finish();
+    }
+    if (a === 'del-ask') { u.confirm = 'del'; return render(); }
+    if (a === 'del') { if (!acctBackupFile()) { u.confirm = null; u.msg = 'Could not save a backup file, so your account was not deleted. Try again.'; return render(); } const r = await c.deleteMe(); if (!r.ok) { u.msg = 'Could not delete the account.'; u.confirm = null; return render(); } location.hash = ''; return location.reload(); }
+    if (a === 'claim-later') { const r = await AC.claimDevice(rawLS, ACCT.acc.uid, RepData.claimStore); u.msg = r.ok ? 'Copied your old portfolio (settings and the saved portfolio). Reload the app to use it.' : 'Could not copy (' + r.error + '). Nothing was changed; try again.'; return render(); }
+  }
+  if (ACCT.on) {
+    document.getElementById('app').addEventListener('click', acctClick);
+    document.getElementById('app').addEventListener('input', (e) => { if (e.target.id === 'n-title') ACCT.ui.dt = e.target.value; if (e.target.id === 'n-body') ACCT.ui.db = e.target.value; if (e.target.id === 'a-q') { ACCT.ui.q = e.target.value; clearTimeout(ACCT.qt); ACCT.qt = setTimeout(() => { render(); const i = document.getElementById('a-q'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 150); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { ACCT.force = true; acctRefresh('notices'); } });
+    AC.passkey.supported().then((v) => { ACCT.ui.pk = v; });
+  }
   /* ---------- touch gestures: swipe right from the left edge = back; swipe down = close the keyboard ---------- */
   function swipeBack() {
     if (infoKey) {
@@ -6295,6 +9294,10 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       .catch((e) => logEv('sw', 'register failed: ' + (e && e.message)));
   } /*ENDSW*/
   window.__app = {
+    get idb() {
+      return IDBMODE ? { mode: 'indexeddb', writer: IDBS.isWriter, note: IDBNOTE } : { mode: 'localStorage', note: IDBNOTE };
+    },
+    whenSaved: () => Promise.resolve(IDBP).then(() => (IDB_BUSY || IDB_DIRTY ? IDBP : null)).then(() => IDBP),
     get state() {
       return S;
     },

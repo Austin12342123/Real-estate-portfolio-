@@ -26,7 +26,10 @@ if [ "${1:-}" = "__selftest" ]; then
   grep -q '"verdict":"failing"' "$T/agents/ledger/grader-runs.jsonl" && echo "ok   ledger records failing verdict" || { echo FAIL ledger; fail=1; }
   export GRADER_CMD='sleep 3; echo "  [1/1] A01 ok"'
   ( bash "$S" --owner T1 --slice logic --task selftest >/dev/null 2>&1 & ); sleep 1
-  t 75 bash "$S" --owner T2 --slice logic --task other
+  GRADER_SLOTS=1 t 75 bash "$S" --owner T2 --slice logic --task other
+  ( bash "$S" --owner T4 --slice logic --task slotB >/dev/null 2>&1 & ); sleep 1
+  [ -f "$T/agents/locks/grader.holder.B" ] && echo "ok   second grader got slot B" || { echo "FAIL slot B not used"; fail=1; }
+  t 75 bash "$S" --owner T5 --slice logic --task third; sleep 4
   sleep 3
   export GRADER_CMD='echo "  [1/1] A01 ok"; echo changed >> '"$T"'/prototype/v4/app.js'
   t 1 bash "$S" --owner T1 --slice sync --task selftest
@@ -38,6 +41,7 @@ if [ "${1:-}" = "__selftest" ]; then
   export GRADER_CMD='sleep 5'; bash "$TOOLS_DIR/claim.sh" release v4 --owner OTHER >/dev/null
   t 1 bash "$S" --owner T4 --slice logic --task d --timeout-sec 1
   grep -q '"verdict":"timeout"' "$T/agents/ledger/grader-runs.jsonl" && echo "ok   timeout verdict" || { echo "FAIL timeout"; fail=1; }
+  NODE_PATH="$(npm root -g 2>/dev/null)" node "$(cd "$(dirname "$S")" && pwd)/../../grader/grade-sharded.js" --self-test >"$T/o.txt" 2>&1 && echo "ok   sharded-full merge self-test (grade-sharded.js --self-test)" || { echo "FAIL sharded-full merge self-test"; cat "$T/o.txt"; fail=1; }
   rm -rf "$T"; [ $fail = 0 ] && echo "run-grader.sh self-test PASS (fake grader only; no node, no browser)" || { echo "run-grader.sh self-test FAIL"; exit 1; }; exit 0
 fi
 owner="" slice="" task="${TASK_ID:-default}" note="" waitsec=0 tmo="" maxs="${MAX_SLICES:-10}" maxf="${MAX_FULL:-2}"
@@ -53,7 +57,8 @@ case "$slice" in
  *) die "unknown slice '$slice'";; esac
 tmo="${tmo:-$dflt}"
 # (2) foreign claims
-if ! out="$(bash "$TOOLS_DIR/claim.sh" foreign-edit --owner "$owner")"; then echo "REFUSED (76): $out"; echo "Wait for release or ask the orchestrator; do not run the grader over someone else's edits."; exit 76; fi
+# claims guard the shared MAIN checkout only: a run inside a separate git worktree edits nothing of anyone else
+if [ "$ROOT" = "${MAIN:-$ROOT}" ] && ! out="$(bash "$TOOLS_DIR/claim.sh" foreign-edit --owner "$owner")"; then echo "REFUSED (76): $out"; echo "Wait for release or ask the orchestrator; do not run the grader over someone else's edits."; exit 76; fi
 # (4) budget
 if [ -f "$LEDGER" ]; then
   used_s=$(jq -s --arg o "$owner" --arg t "$task" '[.[]|select(.event=="start" and .owner==$o and .task==$t and .kind=="slice")]|length' "$LEDGER")
@@ -65,22 +70,33 @@ if { [ "$kind" = slice ] && [ "$used_s" -ge "$maxs" ]; } || { [ "$kind" = full ]
 fi
 # (3) stamps
 if [ -z "${SKIP_STAMP:-}" ]; then ( cd "$PROTO/v4" && python3 stamp.py --check ) >/dev/null 2>&1 || { echo "REFUSED (77): build stamps stale. Owner of v4 must run: cd prototype/v4 && python3 stamp.py"; exit 77; }; fi
-# (1) single flight
-exec 9>"$LOCKS/grader.lock"
-if ! flock -n 9; then
-  if [ "$waitsec" -gt 0 ]; then flock -w "$waitsec" 9 || { echo "REFUSED (75): grader still busy after ${waitsec}s: $(cat "$LOCKS/grader.holder" 2>/dev/null)"; exit 75; }
-  else echo "REFUSED (75): another grader is running: $(cat "$LOCKS/grader.holder" 2>/dev/null). Do NOT kill it (no pkill). Wait (--wait-sec) or read its log in agents/ledger/runs/."; exit 75; fi
+# (1) two slots (A, B): at most two graders at once (4 CPUs); each slot is a single-flight lock. GRADER_SLOTS=1 restores one.
+HOLDER="$LOCKS/grader.holder"; got=""
+for sl in A B; do
+  lf="$LOCKS/grader.lock"; [ "$sl" = B ] && lf="$LOCKS/grader.lock.B"
+  exec 9>"$lf"
+  if flock -n 9; then got=$sl; [ "$sl" = B ] && HOLDER="$LOCKS/grader.holder.B"; break; fi
+  [ "${GRADER_SLOTS:-2}" = 1 ] && break
+done
+if [ -z "$got" ]; then
+  exec 9>"$LOCKS/grader.lock"
+  if [ "$waitsec" -gt 0 ]; then flock -w "$waitsec" 9 || { echo "REFUSED (75): graders still busy after ${waitsec}s: $(cat "$LOCKS/grader.holder" "$LOCKS/grader.holder.B" 2>/dev/null | tr '\n' ' ')"; exit 75; }; got=A
+  else echo "REFUSED (75): both grader slots are busy: $(cat "$LOCKS/grader.holder" "$LOCKS/grader.holder.B" 2>/dev/null | tr '\n' ' ')Do NOT kill them (no pkill). Wait (--wait-sec) or read their logs in agents/ledger/runs/."; exit 75; fi
 fi
 rid="$(date -u +%Y%m%dT%H%M%S)-$$"; RUND="$LEDGER_DIR/runs/$rid"; mkdir -p "$RUND"
 commit="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo nogit)"; dirty="$(git -C "$ROOT" status --porcelain 2>/dev/null | wc -l)"
 h0="$(v4_hash)"; t0=$(now)
-echo "run=$rid owner=$owner slice=$slice pid=$$ since=$(iso)" > "$LOCKS/grader.holder"
+echo "run=$rid owner=$owner slice=$slice pid=$$ since=$(iso)" > "$HOLDER"
 jw event=start run="$rid" owner="$owner" task="$task" slice="$slice" kind="$kind" commit="$commit" n:dirty="$dirty" tree="$h0" ts="$(iso)" note="$note" >> "$LEDGER"
 # snapshot full-run outputs so a partial run can never clobber them
 SNAP="$LEDGER_DIR/tmp/$rid"; mkdir -p "$SNAP"; for f in report.md result.json; do [ -f "$GRADER_DIR/$f" ] && cp "$GRADER_DIR/$f" "$SNAP/$f"; done
 [ -f "$GRADER_DIR/logic/report.md" ] && mkdir -p "$SNAP/logic" && cp "$GRADER_DIR/logic/report.md" "$SNAP/logic/report.md"
 touch "$SNAP/.marker"
 GCMD="${GRADER_CMD:-NODE_PATH=\$(npm root -g) node grade.js}"
+# workers: 2 per run only while the OTHER slot is idle (4 CPUs: two slots x two workers = four browsers made timing checks time out); else 1. GRADER_WORKERS overrides.
+other="$LOCKS/grader.lock.B"; [ "$got" = B ] && other="$LOCKS/grader.lock"
+if [ -z "${GRADER_WORKERS:-}" ]; then if ( flock -n 8 ) 8>"$other" 2>/dev/null; then export GRADER_WORKERS=2; else export GRADER_WORKERS=1; fi; fi
+[ "$kind" = full ] && [ -z "${GRADER_CMD:-}" ] && GCMD="NODE_PATH=\$(npm root -g) node grade-sharded.js"   # full = independent sections on GRADER_WORKERS (default 2) parallel workers, merged identically (GRADER_WORKERS=1: sequential grade.js)
 echo ">> running $slice (timeout ${tmo}s); log: $RUND/output.log"
 ( cd "$GRADER_DIR" && env $envs timeout "$tmo" bash -c "$GCMD" ) > "$RUND/output.log" 2>&1; ec=$?
 t1=$(now); h1="$(v4_hash)"
@@ -93,9 +109,12 @@ if [ "$kind" != full ]; then
 fi
 rm -rf "$SNAP"
 fails="$(grep -E '<--' "$RUND/output.log" | sed -E 's/^ *\[[^]]*\] *([A-Z]+[0-9]+[a-z]?).*/\1/' | sort -u | paste -sd, -)"
+# Logic-grader failures (FAIL L<n>.<m> (<weight>)) count too when their weight is above 0 (weight-0 lines are UNVERIFIED notes). Without this a weighted logic regression printed "clean" (run 20261125T201343-401: L 93.08 vs 100).
+lfails="$(grep -E '^ +FAIL L[0-9]+\.[0-9]+ \(' "$RUND/output.log" | sed -E 's/^ +FAIL (L[0-9]+\.[0-9]+) \(([0-9.]+)\).*/\1 \2/' | awk '$2+0>0{print $1}' | sort -u | paste -sd, -)"
+[ -n "$lfails" ] && fails="${fails:+$fails,}$lfails"
 if [ "$ec" = 124 ]; then verdict=timeout; elif [ "$h0" != "$h1" ]; then verdict=invalid-tree-changed; elif [ "$ec" != 0 ]; then verdict=aborted; elif [ -n "$fails" ]; then verdict=failing; else verdict=clean; fi
 jw event=end run="$rid" owner="$owner" task="$task" slice="$slice" kind="$kind" n:exit="$ec" n:secs=$((t1-t0)) tree_start="$h0" tree_end="$h1" l:failing="$fails" verdict="$verdict" partial_restored="$restored" log="$RUND/output.log" ts="$(iso)" >> "$LEDGER"
-rm -f "$LOCKS/grader.holder"
+rm -f "$HOLDER"
 ks=0; kf=0; [ "$kind" = slice ] && ks=1; [ "$kind" = full ] && kf=1
 echo "================ GRADER VERDICT ================"
 chg=""; [ "$h0" != "$h1" ] && chg=" -> $h1 (CHANGED DURING RUN)"
