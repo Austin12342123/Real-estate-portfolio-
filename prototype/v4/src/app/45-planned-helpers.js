@@ -49,6 +49,17 @@
       };
     return { cls: 'ok', word: 'Possible', why: '' };
   }
+  /* TL1b: plain words for why a planned asset has no buy month (display only; every number is the engine's: RepTimeline.whyNot reads pl.trust[id].need / .best and the plan years). Used by the Timeline section, the Planned notice and the row label. */
+  const whyWords = (w) => {
+    if (!w) return 'The plan cannot fund it.';
+    if (w.kind === 'wait') return 'waiting on ' + esc(w.prevName) + ', which is not affordable yet';
+    if (w.month !== null && w.month !== undefined)
+      return 'the cash is there from ' + dtm(w.month) + ', but the plan cannot place the buy (check Not before)';
+    if (w.kind === 'first')
+      return 'needs ' + $f(w.need) + ' in cash; your savings above your cushion reach ' + $f(w.have) + ', short ' + $f(w.short) + ', and never get there within ' + w.years + ' years';
+    return 'the trust cannot afford it within ' + w.years + ' years: it needs ' + $f(w.need) + ' and never holds more than ' + $f(w.have);
+  };
+  const unfundedList = (pl) => S.houses.filter((h) => h.status !== 'owned' && !isFinite(pl.purchase[h.id])).map((h) => ({ h, why: RepTimeline.whyNot(S, pl, h.id) }));
   /* the shortfall panel (planned assets that are not 'yes') and the 'Can I buy this?' scorecard (every planned asset): both read E.feasible / E.shortfall for the live plan */
   /* stored values that break the allowed ranges (an old or imported portfolio): shown, never silently clamped or turned into $0 */
   const issuesBox = () => {

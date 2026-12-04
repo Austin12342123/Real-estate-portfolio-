@@ -29,6 +29,38 @@
       indexOf: (y, mo) => (y - ty) * 12 + mo - tm /* months from today of month mo (0-11) of year y */,
     };
   };
+  /* TL1b: why a planned asset has no purchase month (display only, from the engine's own numbers: pl.trust[id].need / .best, pl.T). Nothing here changes the plan.
+     kind 'first'  = nothing is owned or bought before it: the first purchase is paid from savings above the cash cushion (+ job money saved), have = the most that ever reached, need = the cash it takes;
+          'wait'   = the planned asset above it in the list is not affordable either (prevId / prevName);
+          'trust'  = something is bought before it, but the trust (cash flow + borrowing room of what it holds) never reaches the need within `years` years.
+     month = the engine's earliest month with enough cash (best.month) when it has enough but the buy still cannot be placed, else null. */
+  function whyNot(S, pl, id) {
+    const hs = S.houses || [],
+      planned = hs.filter((h) => h.status !== 'owned'),
+      idx = planned.findIndex((h) => h.id === id),
+      h = planned[idx],
+      tr = (pl.trust && pl.trust[id]) || {},
+      best = tr.best || null,
+      need = +tr.need || 0,
+      have = best ? +best.avail || 0 : 0,
+      years = Math.max(1, Math.round((pl.T || 0) / 12)),
+      anyOwned = hs.some((q) => q.status === 'owned'),
+      prev = idx > 0 ? planned[idx - 1] : null,
+      fundedBefore = planned.slice(0, Math.max(0, idx)).some((q) => isFinite(pl.purchase[q.id]));
+    if (!h) return null;
+    const kind = prev && !isFinite(pl.purchase[prev.id]) ? 'wait' : !anyOwned && !fundedBefore ? 'first' : 'trust';
+    return {
+      kind,
+      need,
+      have,
+      short: Math.max(0, need - have),
+      month: best && have >= need - 1e-6 ? best.month : null,
+      prevId: kind === 'wait' ? prev.id : null,
+      prevName: kind === 'wait' ? prev.addr || 'the asset above it' : null,
+      price: +h.price || 0,
+      years,
+    };
+  }
   function model(S, pl, today, blocked) {
     const c = clock(today),
       hs = S.houses || [],
@@ -67,6 +99,8 @@
           readyMonth: tr && isFinite(tr.ready) ? tr.ready : null,
           held: !!(tr && tr.held),
           funded: ok,
+          why: !owned && !ok ? whyNot(S, pl, h.id) : null, /* TL1b: every planned asset stays on the page; an unfunded one carries its reason */
+          price: +h.price || 0,
           blocked: !!(blocked && blocked[h.id] && !owned), /* A5: the Plan marks this planned asset Not possible / lender rule not met: it stays on the Timeline, flagged */
           cfM: {},
         };
@@ -98,7 +132,10 @@
       if (compact && u && u.year === r.buyYear) u.ids.push(r.id);
       else units.push({ year: r.buyYear, ids: [r.id] });
     });
-    return { Y0, show, years, assets, order, units, compact, unfunded: hs.filter((h) => !assets[h.id].funded).map((h) => h.id) };
+    const unfunded = hs.filter((h) => !assets[h.id].funded).map((h) => h.id),
+      nPlanned = hs.filter((h) => h.status !== 'owned').length;
+    /* none: planned assets exist and not one is affordable; firstBlocker = the first unfunded asset in list order */
+    return { Y0, show, years, assets, order, units, compact, unfunded, none: nPlanned > 0 && unfunded.length === nPlanned, firstBlocker: unfunded[0] || null };
   }
   /* debt rows at the end of year y: loan left, rate, payment, due month; only assets bought by then */
   function debtRows(S, pl, M, y, today) {
@@ -114,5 +151,5 @@
       })
       .filter(Boolean);
   }
-  return { model, debtRows, clock, partOf, partRange, partName, PARTS };
+  return { model, whyNot, debtRows, clock, partOf, partRange, partName, PARTS };
 });
