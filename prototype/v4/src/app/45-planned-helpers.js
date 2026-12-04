@@ -11,6 +11,12 @@
     }
     return m;
   }
+  /* A3: the one-line explanation of the DSCR every screen shows */
+  function dscrBasisLine() {
+    return E.dscrBasisOf(S) === 'noi'
+      ? 'DSCR = income after costs / loan payment (principal, interest, mortgage insurance), for every asset. Change the basis in Assumptions.'
+      : 'DSCR = rent / full payment (loan, mortgage insurance, tax, insurance, HOA) for homes, which is how DSCR lenders count; commercial and business use income after costs / loan payment. Change the basis in Assumptions.';
+  }
   function verdictFor(pl, h) {
     const tr = pl.trust[h.id],
       A = feasFor(pl).fe.assets[h.id];
@@ -18,8 +24,8 @@
       const cls = A.verdict === 'no' ? 'bad' : A.verdict === 'tight' ? 'warn' : 'ok';
       return {
         cls,
-        word: cls === 'bad' ? 'Not possible' : cls === 'warn' ? 'Possible, tight' : 'Possible',
-        why: A.short ? A.short.replace(/^(Not possible|Tight|Late) - /, '') : '',
+        word: cls === 'bad' ? (A.kind === 'nolender' ? 'Lender rule not met' : A.kind === 'nocashflow' && A.monthly && A.monthly.covered ? 'Plan rule not met' : 'Not possible') : cls === 'warn' ? 'Possible, tight' : 'Possible', /* A5: a lender rule is not the same as the plan not affording it */
+        why: A.short ? A.short.replace(/^(Not possible|Lender rule|Plan rule|Tight|Late) - /, '') : '',
         verdict: A.verdict,
         kind: A.kind,
       };
@@ -44,6 +50,13 @@
     return { cls: 'ok', word: 'Possible', why: '' };
   }
   /* the shortfall panel (planned assets that are not 'yes') and the 'Can I buy this?' scorecard (every planned asset): both read E.feasible / E.shortfall for the live plan */
+  /* stored values that break the allowed ranges (an old or imported portfolio): shown, never silently clamped or turned into $0 */
+  const issuesBox = () => {
+    const l = E.assumptionIssues(S);
+    return l.length
+      ? `<div class="warnbox" role="status" data-testid="assumption-issues">${l.map((x) => esc(x.msg)).join('<br>')}</div>`
+      : '';
+  };
   const LVC = { ok: 'ok', caution: 'warn', fail: 'bad' };
   /* BC2: these checks still run in E.feasible (they drive the verdict, the tag and the why line) but are not listed as rows in Details */
   const HIDE_CHK = { ltv: 1, loanmax: 1, dti: 1, carry: 1, cap: 1, balloon: 1, 'stress-vac': 1, 'stress-rate': 1, concentration: 1 };
@@ -65,20 +78,20 @@
       const c = sf.cash,
         mo = sf.monthly,
         top = A.top;
-      panel = `<section class="card sfp" data-vd="${vd.cls}" data-testid="shortfall-panel" data-verdict="${A.verdict}" data-kind="${A.kind}"><div class="f head"><span class="lb"><b>Can I buy this?</b>${infoBtn('buyscore')}</span><span class="vchip ${vd.cls}" data-testid="sf-verdict">${vd.word}</span></div>
+      panel = `<section class="card sfp" data-vd="${vd.cls}" data-testid="shortfall-panel" data-verdict="${A.verdict}" data-kind="${A.kind}"><div class="f head"><span class="lb"><b>What it takes to buy this</b>${infoBtn('buyscore')}</span><span class="vchip ${vd.cls}" data-testid="sf-verdict">${vd.word}</span></div>
         <p class="note sfwhy" data-testid="sf-why">${esc(top ? top.text || top.short || top.how : '')}</p>
         <div class="sfh">Cash to close${c.month > 0 || !isFinite(c.month) ? ' · ' + mondH(c.month) : ''}${c.closest ? ' (closest the plan gets)' : ''}</div>
         ${ln('cashNeeded', '')}${ln('savings', '')}${ln('trustCash', '')}${c.short > 0.5 ? ln('downShort', 'bad', 'sf-downShort') : ''}
         <div class="sfh">Every month</div>
-        ${ln('payment', '')}${ln('available', '')}${ln('monthShort', mo.covered ? 'ok' : 'bad')}
-        <div class="sfh">What needs to change</div>${sf.changes.length ? `<ol class="sfch" data-testid="sf-changes">${sf.changes.map((x) => `<li data-testid="sf-change-${x.id}">${esc(x.text)}</li>`).join('')}</ol>` : '<p class="note" data-testid="sf-changes">Nothing in the numbers is short. The note above says what is tight.</p>'}
+        ${ln('payment', '')}${ln('available', cfc(sf.lines.available.value))}${ln('monthShort', mo.covered ? 'ok' : 'bad')}
+        <div class="sfh">What needs to change</div>${sf.changes.length ? `<ol class="sfch" data-testid="sf-changes">${sf.changes.map((x) => `<li data-testid="sf-change-${x.id}">${esc(x.text)}${x.apply ? ` <button type="button" class="chip" data-apply="${h.id}" data-key="${x.apply.key}" data-val="${x.apply.value}" data-testid="sf-apply-${x.id}">Apply</button>` : ''}${(x.options || []).map((o) => ` <button type="button" class="chip" data-apply="${h.id}" data-key="loan" data-val="${esc(o.apply.loan)}" data-testid="sf-apply-${x.id}-${esc(o.apply.loan)}">Use ${esc(o.label)}</button>`).join('')}</li>`).join('')}</ol>` : '<p class="note" data-testid="sf-changes">Nothing in the numbers is short. The note above says what is tight.</p>'}
         <p class="note">Worked out from your live plan each time.</p></section>`;
     }
     const cs = A.criteria.filter((x) => !HIDE_CHK[x.id]),
       worst = cs.reduce((a2, x) => Math.max(a2, x.status === 'fail' ? 2 : x.status === 'caution' ? 1 : 0), 0),
-      open = !(UI.coll.score === undefined ? worst === 0 : UI.coll.score),
+      open = !(UI.coll.score === undefined ? (CDEF.score = true) : UI.coll.score),
       nBad = cs.filter((x) => x.status !== 'ok').length;
-    const card = `<section class="card checks ${worst === 0 ? 'safe' : worst === 2 ? 'over' : 'caution'}" data-testid="scorecard" data-verdict="${A.verdict}"><div class="chkh"><h2 class="chkt">Can I buy this?${infoBtn('buyscore')}</h2><button type="button" class="chip link chkbtn" data-coll="score" aria-expanded="${open}" data-testid="scorecard-details">Details ${open ? '▾' : '▸'}</button></div>${A.verdict === 'yes' ? '<p class="chkok" data-testid="scorecard-ok">✓ Possible. Every test passes</p>' : `<p class="chkflag ${A.verdict === 'no' ? 'bad' : 'warn'}" data-testid="scorecard-flag">${A.verdict === 'no' ? 'Not possible' : 'Possible, tight'}: ${esc(vd.why || (A.top ? A.top.text : ''))}${nBad > 1 ? ' (' + nBad + ' to look at)' : ''}</p>`}${open ? `<div class="chklist" data-testid="scorecard-list">${cs.map((x) => `<div class="chk lv-${LVC[x.status]}" data-testid="sc-${x.id}" data-lvl="${LVC[x.status]}" data-status="${x.status}"><div class="ct"><b>${esc(x.label)}</b><span class="cv lv-${LVC[x.status]}">${esc(x.measured)}</span></div><small>${esc(x.how)}${x.limit ? ' · limit: ' + esc(x.limit) : ''}</small></div>`).join('')}</div>` : ''}</section>`;
+    const card = `<section class="card checks ${worst === 0 ? 'safe' : worst === 2 ? 'over' : 'caution'}" data-testid="scorecard" data-verdict="${A.verdict}"><div class="chkh"><h2 class="chkt">Can I buy this?${infoBtn('buyscore')}</h2><button type="button" class="chip link chkbtn" data-coll="score" aria-expanded="${open}" data-testid="scorecard-details">Details ${open ? '▾' : '▸'}</button></div>${A.verdict === 'yes' ? '<p class="chkok" data-testid="scorecard-ok">✓ You can afford this asset. Every test passes</p>' : `<p class="chkflag ${A.verdict === 'no' ? 'bad' : 'warn'}" data-testid="scorecard-flag">${A.verdict === 'no' ? 'Not affordable' : 'Tight'}: ${esc(vd.why || (A.top ? A.top.text : ''))}${nBad > 1 ? ' (' + nBad + ' to look at)' : ''}</p>`}${open ? `<div class="chklist" data-testid="scorecard-list">${cs.map((x) => `<div class="chk lv-${LVC[x.status]}" data-testid="sc-${x.id}" data-lvl="${LVC[x.status]}" data-status="${x.status}"><div class="ct"><b>${esc(x.label)}</b><span class="cv lv-${LVC[x.status]}">${x.id === 'cashflow' ? '<span class="' + (/^[−-]/.test(String(x.measured)) ? 'bad' : x.status === 'ok' ? 'ok' : '') + '">' + esc(x.measured) + '</span>' : esc(x.measured)}</span></div><small>${esc(x.how)}${x.limit ? ' · limit: ' + esc(x.limit) : ''}</small></div>`).join('')}</div>` : ''}</section>`;
     return panel + card;
   }
   /* the one-line math under a planned row: what it needs, what the pool has, and the month (full numbers are in the row's panel and on the asset page) */

@@ -1,0 +1,132 @@
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { describe, it, expect } from 'vitest';
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+const E = require('../../prototype/v4/engine.js');
+const TLM = require('../../data/timeline.js');
+const SCH = require('../../data/schema.js');
+const { createStore } = require('../../data/store.js');
+
+const S0 = () => { const S = E.seedPlan(); if (!S.p) S.p = E.samplePersonal(); return S; };
+const TODAY = new Date(2026, 11, 2);
+
+describe('TL1 timeline model: every figure comes from the engine plan', () => {
+  it('years run from this year to the plan end, one row each, with the engine cash flow and net worth', () => {
+    const S = S0(), pl = E.plan(S), M = TLM.model(S, pl, TODAY);
+    expect(M.Y0).toBe(2026);
+    expect(M.years[0].year).toBe(2026);
+    expect(M.years.length).toBe(M.show - M.Y0 + 1);
+    const c = TLM.clock(TODAY);
+    M.years.forEach((y) => {
+      const a = pl.at(Math.min(pl.T, c.endOf(y.year)));
+      expect(y.cfM).toBe(a.cf);
+      expect(y.nw).toBe(a.nw);
+    });
+  });
+  it('buy year/month are the engine purchase month on the calendar', () => {
+    const S = S0(), pl = E.plan(S), M = TLM.model(S, pl, TODAY), c = TLM.clock(TODAY);
+    S.houses.forEach((h) => {
+      const r = M.assets[h.id], p = pl.purchase[h.id];
+      if (!isFinite(p)) return expect(r.funded).toBe(false);
+      expect(r.buyYear).toBe(c.yearOf(p));
+      expect(r.buyMo).toBe(c.monthOf(p));
+    });
+    expect(c.yearOf(0)).toBe(2026);
+    expect(c.yearOf(1)).toBe(2027);
+    expect(c.monthOf(1)).toBe(0);
+  });
+  it('loan end year is the year of the engine loan end month', () => {
+    const S = S0(), pl = E.plan(S), M = TLM.model(S, pl, TODAY), c = TLM.clock(TODAY);
+    S.houses.forEach((h) => {
+      const le = pl.loanEnd[h.id], r = M.assets[h.id];
+      if (r.funded && isFinite(le) && le > 0) expect(r.payoffYear).toBe(c.yearOf(le));
+    });
+  });
+  it('same-year buys share a box only when there are many assets', () => {
+    const S = S0(), M = TLM.model(S, E.plan(S), TODAY);
+    expect(M.compact).toBe(true);
+    expect(M.units.length).toBeLessThan(M.order.length);
+    const years = M.units.map((u) => u.year);
+    expect(years).toEqual([...years].sort((a, b) => a - b));
+  });
+  it('early / mid / late are the 1st-10th, 11th-20th and 21st-end of the month', () => {
+    expect(TLM.partOf(1)).toBe('early');
+    expect(TLM.partOf(10)).toBe('early');
+    expect(TLM.partOf(11)).toBe('mid');
+    expect(TLM.partOf(20)).toBe('mid');
+    expect(TLM.partOf(21)).toBe('late');
+    expect(TLM.partRange('late', 2026, 1)).toEqual([21, 28]);
+    expect(TLM.partRange('early', 2026, 0)).toEqual([1, 10]);
+  });
+});
+
+const withPart = () => { const S = S0(); S.houses[1].buyPart = 'late'; S.houses[1].buyIn = 14; return S; };
+const figs = (S) => { const pl = E.plan(S); return JSON.stringify({ today: E.todayTotals(S, pl), purchase: pl.purchase, final: pl.final }); };
+
+describe('TL1 buy date part (early / mid / late): additive field h.buyPart', () => {
+  it('survives toV22 / fromV22 with no version change, and moves no figure', () => {
+    const S = withPart(), p = SCH.toV22(S, { now: 5 }), back = SCH.fromV22(p);
+    expect(SCH.validate(p)).toEqual([]);
+    expect(p.schemaVersion).toBe(22);
+    expect(back.houses[1].buyPart).toBe('late');
+    const plain = withPart(); delete plain.houses[1].buyPart;
+    expect(figs(back)).toBe(figs(plain));
+  });
+  it('a portfolio without buyPart is untouched by a round trip', () => {
+    const S = S0(), back = SCH.fromV22(SCH.toV22(S));
+    expect('buyPart' in back.houses[1]).toBe(false);
+  });
+  it('save, reopen on the same database and a backup round trip keep it', async () => {
+    const idb = new IDBFactory(), mk = () => createStore({ indexedDB: idb, locks: null, BroadcastChannel: null });
+    const a = mk(); await a.open(); await a.claimWriter(); await a.load();
+    expect((await a.save(SCH.toV22(withPart(), { id: 'current' }))).ok).toBe(true);
+    const b = mk(); await b.open();
+    expect(SCH.fromV22((await b.load()).portfolio).houses[1].buyPart).toBe('late');
+    const d = JSON.parse(JSON.stringify(withPart())), S = E.normalize(d);
+    expect(S.houses[1].buyPart).toBe('late');
+  });
+  it('the model reads the saved part and defaults to early', () => {
+    const S = withPart(), M = TLM.model(S, E.plan(S), TODAY);
+    expect(M.assets[S.houses[1].id].part).toBe('late');
+    expect(M.assets[S.houses[0].id].part).toBe('early');
+  });
+});
+
+describe('TL1 (b) loan due month: the last payment is in purchase month + term, not one month before', () => {
+  it('with no prepayment (auto pay off) the engine loan ends exactly at purchase + term, and the page shows that month (not a month early)', () => {
+    [360, 240, 180, 121, 60].forEach((term) => {
+      const S = S0(); S.g.autoPay = false; S.houses = [S.houses[0]];
+      const h = S.houses[0]; h.term = term; h.extra = 0; h.buyIn = 5;
+      const pl = E.plan(S), M = TLM.model(S, pl, TODAY), r = M.assets[h.id], p = pl.purchase[h.id], c = TLM.clock(TODAY);
+      expect(pl.loanEnd[h.id]).toBe(p + term);
+      expect(pl.balAt(h.id, p + term - 1)).toBeGreaterThan(0.005);
+      expect(r.matMonth).toBe(p + term);
+      expect(r.payoffYear).toBe(c.yearOf(p + term));
+      const q = TLM.debtRows(S, pl, M, c.yearOf(p + term), TODAY)[0];
+      expect([q.matYear, q.matMo]).toEqual([c.yearOf(p + term), c.monthOf(p + term)]);
+      expect(q.paid).toBe(true);
+    });
+  });
+  it('debtRows shows due month = calendar month of purchase + term', () => {
+    const S = S0(), pl = E.plan(S), M = TLM.model(S, pl, TODAY), c = TLM.clock(TODAY);
+    const h = S.houses[0], p = pl.purchase[h.id], rows = TLM.debtRows(S, pl, M, 2040, TODAY), q = rows.find((x) => x.id === h.id);
+    expect(q.matYear).toBe(c.yearOf(p + h.term));
+    expect(q.matMo).toBe(c.monthOf(p + h.term));
+  });
+});
+
+describe('TL1 (a) a small cash shortfall never takes a full cash-out: the trust draws only what is short', () => {
+  it('for every funded planned asset the line draw is at most the shortfall (need - cash held - savings)', () => {
+    const S = S0(), pl = E.plan(S);
+    let n = 0;
+    S.houses.forEach((h) => {
+      const t = pl.trust[h.id];
+      if (!t || !t.ok) return;
+      n++;
+      const held = isFinite(t.heldCash) ? t.heldCash : 0, short = Math.max(0, t.need - held - (t.savings || 0));
+      expect(t.draw).toBeLessThanOrEqual(short + 1);
+    });
+    expect(n).toBeGreaterThan(10);
+  });
+});

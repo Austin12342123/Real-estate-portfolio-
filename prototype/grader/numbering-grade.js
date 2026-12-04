@@ -6,6 +6,7 @@
    Expected numbers are computed HERE from the definition (list position / oldest first), not by calling Engine.numbering, except in N1 which tests that function against the same definition. Never modifies the app. */
 const fs = require('fs'), path = require('path');
 const BOOT = require('./boot.js');
+const ADDFILL = require('./addfill.js'); /* B3: Add needs typed Address, Price and Rent */
 
 exports.run = async function run(X) {
   const { E, Parts, DATA_V, KEY, mkCtx, mkPage, base, collect, EXPAND_JS } = X;
@@ -197,7 +198,7 @@ exports.run = async function run(X) {
     isRowsOk(await rows('planned'), ex.planned, P, 'after Undo Planned', 1); isRowsOk(await rows('owned'), ex.owned, P, 'after Undo Real', 0.5);
     /* Remove all again, then add one home through the Add flow: it is number 1 */
     await tab('planned'); await page.click('[data-testid=clear-plan-btn]'); await page.click('[data-clear-yes]'); await page.waitForTimeout(60);
-    await page.click('[data-add=house]'); await page.waitForTimeout(40); await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]');
+    await page.click('[data-add=house]'); await page.waitForTimeout(40); await ADDFILL.click(page); await page.waitForSelector('[data-testid=asset-buy-no]');
     const hd = await page.evaluate(() => ({ no: +document.querySelector('[data-testid=asset-buy-no]').dataset.no, txt: document.querySelector('[data-testid=asset-buy-no]').textContent.trim() }));
     P.t(hd.no === 1 && /^#1 planned/.test(hd.txt), 'the first asset added after Remove all is #1 planned (the bought assets do not count)', 1.5, hd.txt);
     return P;
@@ -235,18 +236,18 @@ exports.run = async function run(X) {
   await ncheck('N7', 'Adding an asset (Add flow, an example, a bought asset) numbers it last in its own view and renumbers nothing else', 8, 'Planned > + Add home > Add; + Add a bought asset; an example', async () => {
     const P = new Parts(); const S = mk([OWN(HOUSE('o1'), 20), HOUSE('p1'), COMM('p2')]);
     await load(S); await toMain(); const before = nums(await rows('planned'));
-    await page.click('[data-add=house]'); await page.waitForTimeout(40); await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]');
+    await page.click('[data-add=house]'); await page.waitForTimeout(40); await ADDFILL.click(page); await page.waitForSelector('[data-testid=asset-buy-no]');
     let hd = await page.evaluate(() => ({ no: +document.querySelector('[data-testid=asset-buy-no]').dataset.no, txt: document.querySelector('[data-testid=asset-buy-no]').textContent.trim() }));
     P.t(hd.no === 3 && /^#3 planned/.test(hd.txt), 'a new planned home is #3 planned (the next number in buy order)', 2, hd.txt);
     await toMain(); let rs = await rows('planned'); P.t(rs.length === 3 && seqOk(rs.map((r) => r.no)) && nums(rs).p1 === before.p1 && nums(rs).p2 === before.p2, 'the other numbers did not change', 1.5, JSON.stringify(nums(rs)));
     /* via an example */
     await page.click('[data-add=commercial]'); await page.waitForTimeout(40); const exb = await page.$('[data-testid^=ex-]');
     if (exb) { await exb.click().catch(() => {}); await page.waitForTimeout(40); }
-    await page.click('[data-testid=confirm-add]'); await page.waitForSelector('[data-testid=asset-buy-no]');
+    await ADDFILL.click(page); await page.waitForSelector('[data-testid=asset-buy-no]');
     hd = await page.evaluate(() => ({ no: +document.querySelector('[data-testid=asset-buy-no]').dataset.no, txt: document.querySelector('[data-testid=asset-buy-no]').textContent.trim() }));
     P.t(hd.no === 4 && /^#4 planned/.test(hd.txt), 'a second new planned asset (added from the example list) is #4 planned', 1.5, hd.txt);
     /* a bought asset: Real m+1, Planned unchanged */
-    await toMain(); await tab('real'); await page.click('[data-testid=add-owned]'); await page.waitForTimeout(40); await page.click('[data-testid=confirm-add]').catch(() => {}); await page.waitForSelector('[data-testid=asset-buy-no]').catch(() => {});
+    await toMain(); await tab('real'); await page.click('[data-testid=add-owned]'); await page.waitForTimeout(40); await ADDFILL.click(page).catch(() => {}); await page.waitForSelector('[data-testid=asset-buy-no]').catch(() => {});
     hd = await page.evaluate(() => { const t = document.querySelector('[data-testid=asset-buy-no]'); return t ? { no: +t.dataset.no, view: t.dataset.nview, txt: t.textContent.trim() } : null; });
     P.t(hd && hd.view === 'owned' && /^#\d+ bought/.test(hd.txt), 'a bought asset added from the Real page is numbered in the Real view', 1, JSON.stringify(hd));
     const st = await store(), ex = expectOf(clone(st)); await toMain(); isRowsOk(await rows('planned'), ex.planned, P, 'after adds, Planned', 1); isRowsOk(await rows('owned'), ex.owned, P, 'after adds, Real', 1);

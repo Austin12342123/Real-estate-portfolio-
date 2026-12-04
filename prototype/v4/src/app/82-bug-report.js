@@ -132,6 +132,8 @@
       saved: SAVED.length,
       exov: exCount(),
       unit: UI.unit,
+      moneyView: UI.moneyView,
+      futureYear: UI.futureYear,
       page,
       sold: pl ? S.houses.filter((h) => pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM).length : null,
       nw: pl ? pl.horizon.nw : null,
@@ -477,7 +479,7 @@
     if (document.hidden) dgSave();
   });
   /* Assumptions: Safety copies and Report a problem */
-  const isOpenSec = (id, def) => !(UI.coll[id] === undefined ? !!def : UI.coll[id]);
+  const isOpenSec = (id, def) => !(UI.coll[id] === undefined ? true : UI.coll[id]);
   const lazySec = (id, title, sum, fn, def) => colSec(id, title, sum, isOpenSec(id, def) ? fn() : '', def);
   const safeStats = (it) => (it.state ? statsOf({ id: 'sc' + it.ts, ts: it.ts, state: it.state }) : null);
   function safetyCard() {
@@ -515,6 +517,7 @@
       ${bugShown ? `<textarea readonly rows="6" id="bugout" aria-label="Bug report" data-testid="bug-text">${esc(bugText)}</textarea><p class="note" id="bugmsg" data-testid="bug-msg">${esc(bugMsg)}</p>` : ''}</section>`;
   }
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') nwHide();
     if (e.key === 'Escape' && infoKey) {
       closeInfo();
     } else if (e.key === 'Escape' && exEdit && routeOf() === 'add' && !UI.addOwned) {
@@ -580,7 +583,8 @@
     pendingImport = null;
     exportOpen = false;
     notice = '';
-    window.scrollTo(0, 0);
+    window.scrollTo(0, keepScrollY == null ? 0 : keepScrollY);
+    keepScrollY = null;
     render();
   });
 

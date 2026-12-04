@@ -21,10 +21,10 @@ const mk = () => {
     const page = await (await b.newContext({ viewport: { width: w, height: 900 } })).newPage();
     await page.goto(base + '/manifest.webmanifest');
     await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('rep-v4', JSON.stringify(s)); }, mk());
-    await page.goto(base + '/index.html'); await page.waitForSelector('[data-testid=ledger-row]');
+    await page.goto(base + '/index.html'); await page.waitForSelector('#app [data-coll], [data-testid=ledger-row]'); /* sections start collapsed (DC1): wait for the page, not for a row */
     const note = async (id) => {
       await page.evaluate((i) => { location.hash = '#house-' + i; }, id); await page.waitForTimeout(300);
-      for (let k = 0; k < 8 && !(await page.$('[data-testid=closing-note]')); k++) { const c = page.locator('[data-coll][aria-expanded=false]').first(); if (!(await c.count())) break; await c.click().catch(() => {}); await page.waitForTimeout(150); }
+      for (let k = 0; k < 30 && !(await page.$('[data-testid=closing-note]')); k++) { const c = page.locator('[data-coll][aria-expanded=false]').first(); if (!(await c.count())) break; await c.click().catch(() => {}); await page.waitForTimeout(150); }
       return page.locator('[data-testid=closing-note]').first().textContent({ timeout: 1500 }).catch(() => '');
     };
     const n1 = await note('ka'); t(/^From the loan: 5% \(FHA 203\(k\)/.test(n1), w + ' loan home: ' + n1);

@@ -50,14 +50,15 @@
       X = pay + esc - (S.g.rentCount / 100) * (h.rent + reimbOf(h)),
       den = inc0 + Math.max(0, -X),
       dti = den > 0 ? ((debts0 + Math.max(0, X)) / den) * 100 : 999;
-    return { pay, noi, esc, dti, need: needFor(S, h), L: loan(h), cf: noi - pay, dscr: pay > 0.5 ? noi / pay : Infinity };
+    const d = dscrOf(S, h); /* the one DSCR (E.dscrOf): lender basis for homes, income after costs for commercial and business */
+    return { pay, noi, esc, dti, need: needFor(S, h), L: loan(h), cf: noi - pay, dscr: d.value == null ? Infinity : d.value, dscrMin: d.min };
   }
   /* what stops this asset: '' = nothing; else cash | dti | dscr | cap. comfy = the stricter 'comfortable' tests */
   function prFail(S, h, m, C, comfy) {
     const g = S.g;
     if (m.need + (comfy ? FEAS.runCaution * (m.pay + m.esc) : 0) > C + 1e-6) return 'cash';
     if (prIncomeLoan(h) && m.dti > (comfy ? FEAS.dtiCaution * g.dti : g.dti)) return 'dti';
-    if (!prIncomeLoan(h) && m.dscr < minDscrOf(h.loanId)) return 'dscr';
+    if (!prIncomeLoan(h) && m.dscr < m.dscrMin) return 'dscr';
     if (FEAS.loanMax[h.loanId] && m.L > FEAS.loanMax[h.loanId]) return 'cap';
     if (comfy && !h.ownerOcc && m.cf < 0) return 'cashflow';
     return '';

@@ -36,13 +36,13 @@
       : '';
   };
   const kpi = (id, label, val, sub, cls, sm, alt, pe) =>
-    `<div class="kpi ${sm ? 'sm' : ''}"><small>${kpiLbl(label, infoBtn(GL.LABEL[label]))}</small><b class="${cls || ''}" data-testid="${id}" data-k="${id}"${pe ? ' data-plan-end="' + pe + '"' : ''}>${val}</b>${sub ? `<span class="sub">${sub}</span>` : ''}${alt ? `<span class="alt" data-testid="alt-${id}">${alt}</span>` : ''}</div>`;
+    `<div class="kpi ${sm ? 'sm' : ''}"><small>${kpiLbl(label, infoBtn(GL.LABEL[label]))}</small><b class="${cls || ''}" data-testid="${id}" data-k="${id}"${pe ? ' data-plan-end="' + pe + '"' : ''}>${val}</b>${sub ? `<span class="sub">${sub}</span>` : ''}${alt && isSub() ? `<span class="alt" data-testid="alt-${id}">${alt}</span>` : ''}</div>`;
   const altLbl = () => (isToday() ? 'future dollars' : "today's dollars");
 
   const CDEF = {};
   const colSec = (id, title, sum, inner, defCollapsed) => {
-    CDEF[id] = !!defCollapsed;
-    const open = !(UI.coll[id] === undefined ? !!defCollapsed : UI.coll[id]);
+    CDEF[id] = true; /* DC1: every section starts collapsed (defCollapsed ignored) */
+    const open = !(UI.coll[id] === undefined ? true : UI.coll[id]);
     return `<div class="sec cs" data-coll="${id}" role="button" tabindex="0" aria-expanded="${open}"><span>${title}</span><span class="cx">${open ? 'Hide ▾' : esc(sum) + ' ▸'}</span></div>${open ? inner : ''}`;
   };
   const confirmBox = (msg, yesAttr, yesLabel) =>
@@ -150,10 +150,14 @@
     tip.style.left = left + 'px';
     tip.style.top = Math.max(cy * sc - tip.offsetHeight - 12, 0) + 'px';
   }
-  function nwLeave(e) {
-    const svg = e.target && e.target.closest && e.target.closest('svg.nw');
-    if (!svg) return;
-    ['#nwx', '#nwd'].forEach((q) => svg.querySelector(q).setAttribute('visibility', 'hidden'));
+  /* D1: the readout stays open when the pointer leaves the chart or the page scrolls; it closes on a tap or click outside the chart, on Escape, or when the page is redrawn */
+  function nwHide() {
+    document.querySelectorAll('svg.nw').forEach((svg) =>
+      ['#nwx', '#nwd'].forEach((q) => {
+        const n = svg.querySelector(q);
+        if (n) n.setAttribute('visibility', 'hidden');
+      }),
+    );
     const tip = document.getElementById('nwtip');
     if (tip) tip.hidden = true;
   }
