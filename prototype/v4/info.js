@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'1457137e'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'882c0998'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -10,7 +10,6 @@
     need: { t: 'Cash needed', b: 'Also called cash to close. What the trust needs on buying day: the down payment, closing costs and any rehab budget.' },
     deal: { t: 'Deal', b: 'Good: cash flow of $100 a month or more and DSCR of 1.1 or more. Tight: cash flow between $0 and $100, or DSCR under 1.1. Loses: cash flow under $0. For an asset you own it reads Healthy, Tight or Losing money.' },
     trust: { t: 'Trust ready', b: 'Months until the trust has saved the cash to close (down payment, closing costs and any rehab budget). Planned assets are funded in buy order, so a new one waits for the ones already planned.' },
-    coc: { t: 'Cash-on-cash return', b: 'Yearly cash flow after the loan divided by the cash you put in (down payment plus closing costs). It is the return on your own money.' },
     loans: { t: 'Loan types', b: 'Conventional: a normal bank mortgage. FHA: low down payment if you live there, adds mortgage insurance. 203(k): buy and renovate with one FHA loan. DSCR: qualifies on the rent, not your income. Rates shown are typical, not a quote. Apartment loan: a bank or agency loan for 5 or more units. Bank commercial loan: for a store, office or warehouse, often 25 to 30% down over 25 years. SBA 7(a) and SBA 504: government-backed loans for buying a business or its building, with low down payments. Seller note: the seller lends you part of the price and you pay them back over time.' },
     tllines: { t: 'Timeline lines', b: "Each box sits on the year the asset is bought. The dashed line is its loan until it is paid off. The hollow line runs until the trust can pay for the next buy. The solid line is the asset's cash flow a month in each year; it turns thin and red in years it loses money." },
     tlpull: { t: 'Pull out (borrowing room)', b: "The borrowing room the trust has across every asset it holds in that year, after the lender's limit. A cash-out refinance or a draw on the line could free about this much. It is room, not cash you have." },
