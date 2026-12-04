@@ -66,7 +66,8 @@
   /* a backup file of the open portfolio (the app's own backup text) before anything is wiped or deleted */
   function acctBackupFile() {
     try {
-      const blob = new Blob([backupJson()], { type: 'application/json' }), a = document.createElement('a');
+      const txt = backupJson(); if (!txt) return false;
+      const blob = new Blob([txt], { type: 'application/json' }), a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = 'portfolio-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000); return true;
     } catch (e) { return false; }
@@ -117,20 +118,16 @@
     if (a === 'signout') { await c.signOut(); location.hash = ''; return location.reload(); }
     if (a === 'wipe-ask') { u.confirm = 'wipe'; return render(); }
     if (a === 'wipe') {
-      acctBackupFile(); const uid = ACCT.acc.uid, pre = AC.prefixOf(uid);
-      const r = await new Promise((ok) => { /* delete this account's IndexedDB first; a blocked delete (another tab holds it) is reported, not ignored */
-        if (typeof indexedDB === 'undefined') return ok('ok');
-        let q; try { q = indexedDB.deleteDatabase(RepData.DB_NAME + '-' + uid); } catch (x) { return ok('error'); }
-        const t = setTimeout(() => ok('blocked'), 4000);
-        q.onsuccess = () => { clearTimeout(t); ok('ok'); }; q.onerror = () => { clearTimeout(t); ok('error'); }; q.onblocked = () => { clearTimeout(t); ok('blocked'); };
-      });
-      if (r !== 'ok') { u.confirm = null; u.msg = r === 'blocked' ? 'Close the other tabs of this app, then try again. Nothing was removed, and a backup file was saved.' : 'Could not remove the saved portfolio from this device. Nothing was signed out; a backup file was saved.'; return render(); }
-      try { const m = new Map(); Object.defineProperty(window, 'localStorage', { configurable: true, get: () => ({ getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), key: (i) => [...m.keys()][i] || null, get length() { return m.size; } }) }); } catch (x) {} /* anything the page writes while it closes goes nowhere, not back into the removed account */
-      try { const dead = []; for (let i = 0; i < rawLS.length; i++) { const k = rawLS.key(i); if (k && k.indexOf(pre) === 0) dead.push(k); } dead.forEach((k) => rawLS.removeItem(k)); } catch (x) {}
-      await c.signOut(); location.hash = ''; return location.reload();
+      if (!acctBackupFile()) { u.confirm = null; u.msg = 'Could not save a backup file, so nothing was removed. Try again, or copy a backup from Assumptions first.'; return render(); }
+      const uid = ACCT.acc.uid, finish = async () => { await c.signOut().catch(() => {}); location.hash = ''; location.reload(); };
+      const swap = () => { const m = new Map(); Object.defineProperty(window, 'localStorage', { configurable: true, get: () => ({ getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), key: (i) => [...m.keys()][i] || null, get length() { return m.size; } }) }); }; /* anything the page writes while it closes goes nowhere, not back into the removed account */
+      const r = await AC.wipeDevice({ ls: rawLS, uid, dbName: RepData.DB_NAME + '-' + uid, beforeRemove: swap, onLate: finish });
+      if (r === 'blocked') { u.confirm = null; u.msg = 'Another tab of this app is still open. Your data is still here and a backup file was saved. Close the other tabs: the removal then finishes by itself and signs you out. Leave this tab open until then.'; return render(); }
+      if (r !== 'ok') { u.confirm = null; u.msg = 'Could not remove the saved portfolio from this device. Nothing was removed or signed out; a backup file was saved.'; return render(); }
+      return finish();
     }
     if (a === 'del-ask') { u.confirm = 'del'; return render(); }
-    if (a === 'del') { acctBackupFile(); const r = await c.deleteMe(); if (!r.ok) { u.msg = 'Could not delete the account.'; u.confirm = null; return render(); } location.hash = ''; return location.reload(); }
+    if (a === 'del') { if (!acctBackupFile()) { u.confirm = null; u.msg = 'Could not save a backup file, so your account was not deleted. Try again.'; return render(); } const r = await c.deleteMe(); if (!r.ok) { u.msg = 'Could not delete the account.'; u.confirm = null; return render(); } location.hash = ''; return location.reload(); }
     if (a === 'claim-later') { const r = await AC.claimDevice(rawLS, ACCT.acc.uid, RepData.claimStore); u.msg = r.ok ? 'Copied your old portfolio (settings and the saved portfolio). Reload the app to use it.' : 'Could not copy (' + r.error + '). Nothing was changed; try again.'; return render(); }
   }
   if (ACCT.on) {

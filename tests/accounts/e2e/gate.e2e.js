@@ -108,6 +108,16 @@ const portfolio = () => ({ v: 21, g: Object.assign({}, E.GDEF), p: E.samplePerso
     t(/portfolio-backup.*\.json$/.test((await dl).suggestedFilename()), 'Sign out and remove my data saves a backup file first');
     await wp.waitForSelector('[data-testid=gate]', { timeout: 8000 }); t(!(await lsAll(wp)).some((x) => /^rep-[0-9a-f-]{8,}:/.test(x.name)), 'the account\'s keys are gone from the device after removing my data'); }
 
+  /* 6d. A failed backup aborts the wipe and the delete: nothing removed, still signed in, plain message */
+  { const { page: fp2 } = await mkPage(true); await fp2.goto(base + '/index.html'); await fp2.waitForSelector('[data-testid=gate]'); await signUp(fp2, 'Fay', 'fay@example.com', 'backup fails please 1');
+    await fp2.waitForSelector('[data-testid=bell]', { timeout: 8000 }); await fp2.evaluate(() => { location.hash = '#account'; }); await fp2.waitForSelector('[data-testid=a-wipe]');
+    await fp2.evaluate(() => { URL.createObjectURL = () => { throw new Error('no blobs'); }; }); const before = (await lsAll(fp2)).filter((x) => /^rep-[0-9a-f-]{8,}:/.test(x.name)).length;
+    await tid(fp2, 'a-wipe').click(); await fp2.waitForSelector('[data-testid=acct-confirm]'); await tid(fp2, 'acct-confirm-yes').click(); await fp2.waitForTimeout(500);
+    t(/nothing was removed/i.test(await fp2.locator('body').innerText()) && !!(await fp2.$('[data-testid=a-signout]')), 'wipe aborts with a plain message when the backup cannot be saved');
+    t((await lsAll(fp2)).filter((x) => /^rep-[0-9a-f-]{8,}:/.test(x.name)).length >= before && before > 0, 'nothing was removed from the device after the failed backup');
+    await tid(fp2, 'a-delete').click(); await fp2.waitForSelector('[data-testid=acct-confirm]'); await tid(fp2, 'acct-confirm-yes').click(); await fp2.waitForTimeout(500);
+    t(/not deleted/i.test(await fp2.locator('body').innerText()) && !!(await fp2.$('[data-testid=a-signout]')), 'delete aborts when the backup cannot be saved'); }
+
   /* 7. 320 px */
   const nar = await mkPage(true, 320); await nar.page.goto(base + '/index.html'); await nar.page.waitForSelector('[data-testid=gate]');
   t(await nar.page.evaluate(() => document.documentElement.scrollWidth <= 320), 'gate has no horizontal scroll at 320 px');

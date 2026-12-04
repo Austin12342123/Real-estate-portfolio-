@@ -123,3 +123,20 @@ describe('claim of both stores (ACC1a review fix)', () => {
     const r = await A.claimDevice(ls, 'owner-real-1', STORE.claimStore); expect(r.ok).toBe(true); expect(ls.getItem('rep-owner-real-1:__claimed')).not.toBeNull();
   });
 });
+
+describe('wipeDevice: never a half-wiped account (ACC1a re-review)', () => {
+  const mk = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } }; };
+  const openDb = (name) => new Promise((res, rej) => { const r = indexedDB.open(name, 1); r.onupgradeneeded = () => r.result.createObjectStore('x'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  it('ok: database deleted, then the account keys; other accounts untouched', async () => {
+    const ls = mk(); ls.setItem('rep-w1:rep-v4', 'a'); ls.setItem('rep-w2:rep-v4', 'b'); ls.setItem('rep-v4', 'legacy'); (await openDb('db-w1')).close();
+    expect(await A.wipeDevice({ ls, uid: 'w1', dbName: 'db-w1' })).toBe('ok');
+    expect(ls.getItem('rep-w1:rep-v4')).toBeNull(); expect(ls.getItem('rep-w2:rep-v4')).toBe('b'); expect(ls.getItem('rep-v4')).toBe('legacy');
+  });
+  it('blocked: nothing removed now (keys intact); when the other tab closes the pending delete finishes the wipe and calls onLate', async () => {
+    const ls = mk(); ls.setItem('rep-w3:rep-v4', 'a'); const other = await openDb('db-w3'); let late = 0;
+    const r = await A.wipeDevice({ ls, uid: 'w3', dbName: 'db-w3', timeoutMs: 300, onLate: () => { late++; } });
+    expect(r).toBe('blocked'); expect(ls.getItem('rep-w3:rep-v4')).toBe('a'); expect(late).toBe(0);
+    other.close(); await new Promise((ok) => setTimeout(ok, 300));
+    expect(late).toBe(1); expect(ls.getItem('rep-w3:rep-v4')).toBeNull();
+  });
+});

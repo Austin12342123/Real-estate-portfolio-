@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'01e70d26'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'402f2c64'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -389,7 +389,7 @@
       await done(tx);
       const back = await dst.load(), n = SCH.countAssets(cur.portfolio);
       if (!back || SCH.countAssets(back.portfolio) !== n || SCH.hashOf(back.portfolio) !== SCH.hashOf(cur.portfolio)) {
-        try { const t2 = dst._db().transaction(['portfolio', 'kv'], 'readwrite'); t2.objectStore('portfolio').delete('current'); t2.objectStore('kv').delete('claimedFrom'); await done(t2); } catch (e) {} /* a bad copy is removed so a retry is not mistaken for 'already claimed' */
+        try { const t2 = dst._db().transaction(['portfolio', 'saved', 'snapshots', 'kv'], 'readwrite'); t2.objectStore('portfolio').delete('current'); t2.objectStore('saved').clear(); t2.objectStore('snapshots').clear(); t2.objectStore('kv').delete('claimedFrom'); await done(t2); } catch (e) {} /* a bad copy is removed so a retry is not mistaken for 'already claimed' */
         return { ok: false, error: 'claimed copy does not match' };
       }
       await src.kvSet('claimedBy', uid);
@@ -691,6 +691,24 @@
     return { ok: true, copied: a.copied, assets: b.assets };
   }
 
+  /* remove this account's data from the device. Order matters so an account is never half-wiped: the IndexedDB database is deleted FIRST; only when that has really
+     succeeded are the localStorage keys removed (beforeRemove runs just before, so the page can stop writing). If another tab holds the database the delete is
+     'blocked': nothing is removed now, and when the other tabs close the pending delete finishes the wipe by itself (onLate). Returns 'ok' | 'blocked' | 'error'. */
+  function wipeDevice(o) {
+    const ls = o.ls, pre = prefixOf(o.uid), idb = o.indexedDB || (typeof indexedDB !== 'undefined' ? indexedDB : null);
+    const removeKeys = () => { try { if (o.beforeRemove) o.beforeRemove(); } catch (e) {} const dead = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.indexOf(pre) === 0) dead.push(k); } dead.forEach((k) => ls.removeItem(k)); };
+    return new Promise((resolve) => {
+      if (!idb) { removeKeys(); return resolve('ok'); }
+      let q, settled = false, blocked = false;
+      const end = (r) => { if (!settled) { settled = true; resolve(r); } };
+      try { q = idb.deleteDatabase(o.dbName); } catch (e) { return end('error'); }
+      const t = setTimeout(() => { blocked = true; end('blocked'); }, o.timeoutMs || 4000);
+      q.onsuccess = () => { clearTimeout(t); try { removeKeys(); } catch (e) { return end('error'); } if (blocked || settled) { if (o.onLate) o.onLate(); } end('ok'); };
+      q.onerror = () => { clearTimeout(t); end('error'); };
+      q.onblocked = () => { blocked = true; clearTimeout(t); end('blocked'); };
+    });
+  }
+
   /* ---------- passkeys (WebAuthn) behind feature detection. The browser prompts are NOT testable without a device. ---------- */
   const b64 = (u8) => btoa(String.fromCharCode.apply(null, Array.from(u8)));
   const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -822,7 +840,7 @@
     };
     return c;
   }
-  return { createClient, passkey, isGmail, emailOk, passwordProblem, fullSignin, ownerFresh, needsFullSignin, shouldLock, triesAfterFail, cleanName, cleanPerms, prefixOf, isAppKey, storageShim, legacyKeys, legacyAssets, claimLocalStorage, claimDevice, FRESH_MS, LOCK_MS, FULL_MS, PERMS };
+  return { createClient, passkey, isGmail, emailOk, passwordProblem, fullSignin, ownerFresh, needsFullSignin, shouldLock, triesAfterFail, cleanName, cleanPerms, prefixOf, isAppKey, storageShim, legacyKeys, legacyAssets, claimLocalStorage, claimDevice, wipeDevice, FRESH_MS, LOCK_MS, FULL_MS, PERMS };
 });
 /* Learn content: load + validate data/learn.json. Pure, no DOM, never throws on bad data.
    validate(data) -> { ok, errors:[string], data }.  Browser global RepLearn.content; node require. */
@@ -8643,7 +8661,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   /* a backup file of the open portfolio (the app's own backup text) before anything is wiped or deleted */
   function acctBackupFile() {
     try {
-      const blob = new Blob([backupJson()], { type: 'application/json' }), a = document.createElement('a');
+      const txt = backupJson(); if (!txt) return false;
+      const blob = new Blob([txt], { type: 'application/json' }), a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = 'portfolio-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000); return true;
     } catch (e) { return false; }
@@ -8694,20 +8713,16 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (a === 'signout') { await c.signOut(); location.hash = ''; return location.reload(); }
     if (a === 'wipe-ask') { u.confirm = 'wipe'; return render(); }
     if (a === 'wipe') {
-      acctBackupFile(); const uid = ACCT.acc.uid, pre = AC.prefixOf(uid);
-      const r = await new Promise((ok) => { /* delete this account's IndexedDB first; a blocked delete (another tab holds it) is reported, not ignored */
-        if (typeof indexedDB === 'undefined') return ok('ok');
-        let q; try { q = indexedDB.deleteDatabase(RepData.DB_NAME + '-' + uid); } catch (x) { return ok('error'); }
-        const t = setTimeout(() => ok('blocked'), 4000);
-        q.onsuccess = () => { clearTimeout(t); ok('ok'); }; q.onerror = () => { clearTimeout(t); ok('error'); }; q.onblocked = () => { clearTimeout(t); ok('blocked'); };
-      });
-      if (r !== 'ok') { u.confirm = null; u.msg = r === 'blocked' ? 'Close the other tabs of this app, then try again. Nothing was removed, and a backup file was saved.' : 'Could not remove the saved portfolio from this device. Nothing was signed out; a backup file was saved.'; return render(); }
-      try { const m = new Map(); Object.defineProperty(window, 'localStorage', { configurable: true, get: () => ({ getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), key: (i) => [...m.keys()][i] || null, get length() { return m.size; } }) }); } catch (x) {} /* anything the page writes while it closes goes nowhere, not back into the removed account */
-      try { const dead = []; for (let i = 0; i < rawLS.length; i++) { const k = rawLS.key(i); if (k && k.indexOf(pre) === 0) dead.push(k); } dead.forEach((k) => rawLS.removeItem(k)); } catch (x) {}
-      await c.signOut(); location.hash = ''; return location.reload();
+      if (!acctBackupFile()) { u.confirm = null; u.msg = 'Could not save a backup file, so nothing was removed. Try again, or copy a backup from Assumptions first.'; return render(); }
+      const uid = ACCT.acc.uid, finish = async () => { await c.signOut().catch(() => {}); location.hash = ''; location.reload(); };
+      const swap = () => { const m = new Map(); Object.defineProperty(window, 'localStorage', { configurable: true, get: () => ({ getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), key: (i) => [...m.keys()][i] || null, get length() { return m.size; } }) }); }; /* anything the page writes while it closes goes nowhere, not back into the removed account */
+      const r = await AC.wipeDevice({ ls: rawLS, uid, dbName: RepData.DB_NAME + '-' + uid, beforeRemove: swap, onLate: finish });
+      if (r === 'blocked') { u.confirm = null; u.msg = 'Another tab of this app is still open. Your data is still here and a backup file was saved. Close the other tabs: the removal then finishes by itself and signs you out. Leave this tab open until then.'; return render(); }
+      if (r !== 'ok') { u.confirm = null; u.msg = 'Could not remove the saved portfolio from this device. Nothing was removed or signed out; a backup file was saved.'; return render(); }
+      return finish();
     }
     if (a === 'del-ask') { u.confirm = 'del'; return render(); }
-    if (a === 'del') { acctBackupFile(); const r = await c.deleteMe(); if (!r.ok) { u.msg = 'Could not delete the account.'; u.confirm = null; return render(); } location.hash = ''; return location.reload(); }
+    if (a === 'del') { if (!acctBackupFile()) { u.confirm = null; u.msg = 'Could not save a backup file, so your account was not deleted. Try again.'; return render(); } const r = await c.deleteMe(); if (!r.ok) { u.msg = 'Could not delete the account.'; u.confirm = null; return render(); } location.hash = ''; return location.reload(); }
     if (a === 'claim-later') { const r = await AC.claimDevice(rawLS, ACCT.acc.uid, RepData.claimStore); u.msg = r.ok ? 'Copied your old portfolio (settings and the saved portfolio). Reload the app to use it.' : 'Could not copy (' + r.error + '). Nothing was changed; try again.'; return render(); }
   }
   if (ACCT.on) {

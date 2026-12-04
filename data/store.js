@@ -204,7 +204,7 @@
       await done(tx);
       const back = await dst.load(), n = SCH.countAssets(cur.portfolio);
       if (!back || SCH.countAssets(back.portfolio) !== n || SCH.hashOf(back.portfolio) !== SCH.hashOf(cur.portfolio)) {
-        try { const t2 = dst._db().transaction(['portfolio', 'kv'], 'readwrite'); t2.objectStore('portfolio').delete('current'); t2.objectStore('kv').delete('claimedFrom'); await done(t2); } catch (e) {} /* a bad copy is removed so a retry is not mistaken for 'already claimed' */
+        try { const t2 = dst._db().transaction(['portfolio', 'saved', 'snapshots', 'kv'], 'readwrite'); t2.objectStore('portfolio').delete('current'); t2.objectStore('saved').clear(); t2.objectStore('snapshots').clear(); t2.objectStore('kv').delete('claimedFrom'); await done(t2); } catch (e) {} /* a bad copy is removed so a retry is not mistaken for 'already claimed' */
         return { ok: false, error: 'claimed copy does not match' };
       }
       await src.kvSet('claimedBy', uid);

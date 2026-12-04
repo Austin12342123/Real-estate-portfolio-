@@ -76,6 +76,24 @@
     return { ok: true, copied: a.copied, assets: b.assets };
   }
 
+  /* remove this account's data from the device. Order matters so an account is never half-wiped: the IndexedDB database is deleted FIRST; only when that has really
+     succeeded are the localStorage keys removed (beforeRemove runs just before, so the page can stop writing). If another tab holds the database the delete is
+     'blocked': nothing is removed now, and when the other tabs close the pending delete finishes the wipe by itself (onLate). Returns 'ok' | 'blocked' | 'error'. */
+  function wipeDevice(o) {
+    const ls = o.ls, pre = prefixOf(o.uid), idb = o.indexedDB || (typeof indexedDB !== 'undefined' ? indexedDB : null);
+    const removeKeys = () => { try { if (o.beforeRemove) o.beforeRemove(); } catch (e) {} const dead = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.indexOf(pre) === 0) dead.push(k); } dead.forEach((k) => ls.removeItem(k)); };
+    return new Promise((resolve) => {
+      if (!idb) { removeKeys(); return resolve('ok'); }
+      let q, settled = false, blocked = false;
+      const end = (r) => { if (!settled) { settled = true; resolve(r); } };
+      try { q = idb.deleteDatabase(o.dbName); } catch (e) { return end('error'); }
+      const t = setTimeout(() => { blocked = true; end('blocked'); }, o.timeoutMs || 4000);
+      q.onsuccess = () => { clearTimeout(t); try { removeKeys(); } catch (e) { return end('error'); } if (blocked || settled) { if (o.onLate) o.onLate(); } end('ok'); };
+      q.onerror = () => { clearTimeout(t); end('error'); };
+      q.onblocked = () => { blocked = true; clearTimeout(t); end('blocked'); };
+    });
+  }
+
   /* ---------- passkeys (WebAuthn) behind feature detection. The browser prompts are NOT testable without a device. ---------- */
   const b64 = (u8) => btoa(String.fromCharCode.apply(null, Array.from(u8)));
   const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -207,5 +225,5 @@
     };
     return c;
   }
-  return { createClient, passkey, isGmail, emailOk, passwordProblem, fullSignin, ownerFresh, needsFullSignin, shouldLock, triesAfterFail, cleanName, cleanPerms, prefixOf, isAppKey, storageShim, legacyKeys, legacyAssets, claimLocalStorage, claimDevice, FRESH_MS, LOCK_MS, FULL_MS, PERMS };
+  return { createClient, passkey, isGmail, emailOk, passwordProblem, fullSignin, ownerFresh, needsFullSignin, shouldLock, triesAfterFail, cleanName, cleanPerms, prefixOf, isAppKey, storageShim, legacyKeys, legacyAssets, claimLocalStorage, claimDevice, wipeDevice, FRESH_MS, LOCK_MS, FULL_MS, PERMS };
 });
