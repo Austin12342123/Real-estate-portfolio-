@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'45fb56d7'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'4f6f7741'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -7321,6 +7321,17 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   const boxNum = (el, c) =>
     c.kind === 'plain' ? parseFloat(String(el.value).replace(/[,$%\s]/g, '')) : c.ok ? c.v : NaN;
   /* commit what is in the box right now, only if it is a complete valid entry for this box (never a prefix of something that turns out invalid) */
+  /* leaving the down payment $ or % box: the other one of the pair shows the new value right now (same formats as the asset page), without waiting for the deferred render */
+  const syncDownPair = (p, from) => {
+    const m = /^h\.([^.]+)\.(dp|down)$/.exec(p || ''),
+      h = m && H(m[1]);
+    if (!h) return;
+    const box = (k) => app.querySelector('input[data-p="h.' + m[1] + '.' + k + '"]');
+    const dp = box('dp'),
+      dn = box('down');
+    if (dp && dp !== from) dp.value = String(Math.round(h.dp * 100) / 100);
+    if (dn && dn !== from) dn.value = grp(E.downAmt(h));
+  };
   const liveCommit = (el, quiet) => {
     const p = el.dataset.p,
       c = evalBox(el);
@@ -7634,6 +7645,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (mnote) showNote(p, mnote);
     if (changed && flipLo) showNote(p, 'Loan is now Custom');
     if (el.value !== txt) el.value = txt;
+    if (changed) syncDownPair(p, el); /* the down payment % and the down $ boxes follow at once when you leave either one, never 0.3 to 2 s later via the deferred render */
     if (nxtP) {
       if (changed || had) setTimeout(render, 0);
     } else if (nxt) {
