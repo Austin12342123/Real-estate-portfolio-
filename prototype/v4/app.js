@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'89b5e28f'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'45fb56d7'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -7208,7 +7208,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     const cf = own.length ? E.todayTotals(S, pl, own.map((h) => h.id)).cf : 0,
       val = own.reduce((a, h) => a + afValue(pl, h), 0),
       bm = nxt ? pl.purchase[nxt.id] : NaN;
-    return `<div class="kg" data-testid="cat-sum-${tp}"><div class="kpi sm"><small>Owned cash flow</small><b class="${cf < -0.5 ? 'bad' : 'ok'}" data-testid="cat-cf-${tp}">${own.length ? $s(cf) + '/mo' : '-'}</b></div><div class="kpi sm"><small>Owned value</small><b>${own.length ? $k(val) : '-'}</b></div><div class="kpi sm"><small>Next buy ${infoBtn('nextbuy')}</small><b data-testid="cat-next-${tp}">${nxt ? (isFinite(bm) ? (bm <= 0 ? 'now' : 'in ' + bm + ' mo') : 'not soon') : '-'}</b></div></div>${btns}`;
+    return `<p class="note" data-testid="cat-sum-${tp}">Owned cash flow <b class="${cf < -0.5 ? 'bad' : 'ok'}" data-testid="cat-cf-${tp}">${own.length ? $s(cf) + '/mo' : '-'}</b> · Owned value <b>${own.length ? $k(val) : '-'}</b> · Next buy ${infoBtn('nextbuy')} <b data-testid="cat-next-${tp}">${nxt ? (isFinite(bm) ? (bm <= 0 ? 'now' : 'in ' + bm + ' mo') : 'not soon') : '-'}</b></p>${btns}`;
   }
   const AFCAT = { house: ['Homes', 'homes'], commercial: ['Commercial', 'commercial properties'], business: ['Businesses', 'businesses'] };
   let afSort = 'order';
