@@ -46,7 +46,7 @@ for (const [card, val] of [['addr', '9 Oak St'], ['price', '400000'], ['unitmix'
   await p.click('[data-dkjump="' + card + '"]');
   await p.waitForTimeout(200);
   await p.fill('[data-dkf="' + card + ':0"]', val);
-  await p.click('.dk-ft [data-dknav="1"]');
+  await p.click('[data-testid=dk-ft] [data-dknav="1"]');
   await p.waitForTimeout(150);
 }
 res.afterFix = (await p.locator('[data-testid=add-missing]').count()) + ' warn boxes before retry';
@@ -60,7 +60,7 @@ await p.evaluate(() => { location.hash = '#assets-house'; });
 await p.waitForTimeout(300);
 if (await p.locator('[data-vsort]').count()) for (const k of ['cf', 'cap', 'dscr', 'order']) {
   await p.click('[data-vsort="' + k + '"]');
-  res['sort_' + k] = await p.locator('.va-so button.on').innerText();
+  res['sort_' + k] = await p.locator('[data-vsort].link').innerText();
 }
 res.hash = await p.evaluate(() => location.hash + ' | ' + document.getElementById('app').innerText.slice(0, 120).replace(/\n/g, ' '));
 console.log(res.hash, errs);

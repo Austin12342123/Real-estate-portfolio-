@@ -216,7 +216,7 @@
       const ph = f.t === 'num' && def !== undefined && def !== '' && i === 0 ? Math.round(def * 100) / 100 : f.ph;
       const typed = AF.inp[c.id + ':' + i];
       const label = c.id === 'rent' && i === 0 && k === 'commercial' ? 'Monthly lease income' : c.id === 'unitmix' && afPack() ? 'Average rent per house' : f.l;
-      return `<label class="dk-tl" for="${id}">${esc(label)}</label><div class="dk-in">${f.pre ? `<span>${f.pre}</span>` : ''}<input id="${id}" ${f.t === 'num' ? 'inputmode="decimal"' : 'type="text"'} placeholder="${esc(typeof ph === 'number' ? ph.toLocaleString('en-US') : ph)}" ${typed !== undefined ? `value="${esc(typed)}"` : ''} data-dkf="${c.id}:${i}" enterkeyhint="next">${f.post ? `<span>${esc(f.post)}</span>` : ''}</div>`;
+      return `<label class="f" for="${id}"><span class="lb">${esc(label)}</span><span class="iw">${f.pre ? `<em>${f.pre}</em>` : ''}<input id="${id}" style="width:8em" ${f.t === 'num' ? 'inputmode="decimal"' : 'type="text"'} placeholder="${esc(typeof ph === 'number' ? ph.toLocaleString('en-US') : ph)}" ${typed !== undefined ? `value="${esc(typed)}"` : ''} data-dkf="${c.id}:${i}" enterkeyhint="next">${f.post ? `<em>${esc(f.post)}</em>` : ''}</span></label>`;
     }).join('');
   function afLive(c) {
     const h = afBuild(), m = afMetrics(h);
@@ -234,28 +234,29 @@
     const s = afSeen(), O = afOwn(), h = s ? afBuild() : null, m = h ? afMetrics(h) : null, v = m ? afVerdict(m) : '';
     let mo = '-';
     if (h && !O) { const q = afMonths(h); afMonthsCache = isFinite(q) ? q : 0; mo = afMoTxt(q); }
-    return `<div class="dk-live" data-testid="dk-strip" aria-live="polite"><div><span class="k">Cash flow</span><b class="v ${m ? (m.cf >= 0 ? 'ok' : 'bad') : ''}">${m ? $s(m.cf) + '/mo' : '-'}</b></div><div><span class="k">Deal</span><b class="v">${m ? AFV[v][O ? 1 : 0] : '-'}</b></div><div><span class="k">${O ? 'Value' : 'Trust ready ' + infoBtn('nextbuy')}</span><b class="v">${m ? (O ? $k(h.price) : mo) : '-'}</b></div></div>`;
+    return `<div class="card kg" data-testid="dk-strip" aria-live="polite"><div class="kpi sm"><small>Cash flow</small><b class="${m ? (m.cf >= 0 ? 'ok' : 'bad') : ''}">${m ? $s(m.cf) + '/mo' : '-'}</b></div><div class="kpi sm"><small>Deal</small><b>${m ? AFV[v][O ? 1 : 0] : '-'}</b></div><div class="kpi sm"><small>${O ? 'Value' : 'Trust ready ' + infoBtn('nextbuy')}</small><b>${m ? (O ? $k(h.price) : mo) : '-'}</b></div></div>`;
   }
   function afBody(c) {
     if (c.kind === 'review') return afReview();
-    const q = `<h3 class="dk-q">${esc(afQ(c))}${c.info ? infoBtn(c.id === 'loan' ? 'loanoption' : 'repairs') : ''}</h3>`;
+    const q = `<h3>${esc(afQ(c))}${c.info ? infoBtn(c.id === 'loan' ? 'loanoption' : 'repairs') : ''}</h3>`;
     if (c.kind === 'mc') {
       const rateOpen = c.withRate && AF.ans.loan && afLoanName() !== 'Cash' && !AF.loanOpen;
       if (rateOpen) {
         const o = afOpts(c).find(([t]) => t === AF.ans.loan) || [AF.ans.loan, ''];
-        return `${q}<div class="dk-o on">${esc(o[0])}<span>${esc(o[1])}</span></div><button class="dk-chg" data-dkreopen>Change loan</button>${afParts(AF_CARDS.find((x) => x.id === 'rate'))}`;
+        return `${q}<div class="loanrow"><div class="loanopt on"><b>${esc(o[0])}</b><span>${esc(o[1])}</span></div></div><button class="chip link" data-dkreopen>Change loan</button>${afParts(AF_CARDS.find((x) => x.id === 'rate'))}`;
       }
-      return q + afOpts(c).map(([t, s]) => `<button class="dk-o${AF.ans[c.id] === t ? ' on' : ''}" data-dkpick="${esc(t)}">${esc(t)}${s ? `<span>${esc(s)}</span>` : ''}</button>`).join('') + (c.id === 'loan' && afMoreLoans() ? '<button class="dk-chg" data-dkmoreloans data-testid="dk-more-loans">More loan types</button>' : '');
+      return q + afOpts(c).map(([t, s]) => `<div class="loanrow"><button class="loanopt${AF.ans[c.id] === t ? ' on' : ''}" data-dkpick="${esc(t)}"><b>${esc(t)}</b>${s ? `<span>${esc(s)}</span>` : ''}</button></div>`).join('') + (c.id === 'loan' && afMoreLoans() ? '<button class="chip link" data-dkmoreloans data-testid="dk-more-loans">More loan types</button>' : '');
     }
     return q + afParts(c);
   }
   function afParts(c) {
     const chips = (c.chips || []).map(([l, o0, d0], ci) => {
       const [o, d] = afChips(c, o0, d0, ci), key = c.id + ci;
-      return `<span class="dk-tl">${esc(l)}</span><div class="dk-chips">${o.map((x) => `<button class="dk-chip${(AF.chip[key] || d) === x ? ' on' : ''}" data-dkchip="${key}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+      const sel = AF.chip[key] || d;
+      return `<p class="note">${esc(l)}</p>` + (o.length <= 5 ? `<div class="seg">${o.map((x) => `<button class="${sel === x ? 'on' : ''}" aria-pressed="${sel === x}" data-dkchip="${key}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : `<div>${o.map((x) => `<button class="chip${sel === x ? ' link' : ''}" aria-pressed="${sel === x}" data-dkchip="${key}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`);
     }).join('');
     const lv = afLive(c);
-    return `${c.merged ? '<p class="dk-tl">Rate and length</p>' : ''}${chips}${afInputs(c)}${lv ? `<p class="dk-lv" data-dklive>${esc(lv)}</p>` : ''}${afHelp(c) ? `<p class="dk-help">${esc(afHelp(c))}</p>` : ''}`;
+    return `${c.merged ? '<p class="note">Rate and length</p>' : ''}${chips}${afInputs(c)}${lv ? `<p class="note" data-dklive>${esc(lv)}</p>` : ''}${afHelp(c) ? `<p class="note">${esc(afHelp(c))}</p>` : ''}`;
   }
   function afIssueBox() {
     if (!AF.tried) return '';
@@ -264,12 +265,12 @@
   }
   function afReview() {
     const h = afBuild(), m = afMetrics(h), K = afKind(), O = afOwn(), P = afPath(), inP = (id) => P.some((x) => x.id === id), v = afVerdict(m), mo = O ? 0 : afMonths(h);
-    const row = (l, val, id) => `<div class="dk-rv"><span>${l}</span><b>${val}</b>${inP(id) ? `<button class="dk-ed" data-dkjump="${id}" aria-label="Edit ${esc(l)}">Edit</button>` : '<span></span>'}</div>`;
+    const row = (l, val, id) => `<div class="f"><span class="lb" style="flex:none">${l}</span><b style="flex:1;min-width:0;text-align:right">${val}</b>${inP(id) ? `<button class="chip link" data-dkjump="${id}" aria-label="Edit ${esc(l)}">Edit</button>` : ''}</div>`;
     const cash = afLoanName() === 'Cash';
-    return `<h3 class="dk-q">${esc(afQ({ id: 'review' }))}</h3><p class="dk-help">Check it once, then add it. You can change anything later.</p>
-    ${row('Kind', esc(K === 'multi' ? (afPack() ? 'A pack of ' + afUnits() + ' houses' : 'Multi-family, ' + afUnits() + ' units') : AF.ans.type || 'Single-family home'), 'type')}${row('Own it?', O ? 'Yes, I own it' : 'Planning to buy', 'status')}${row('Address', esc(h.addr), 'addr')}${inP('home') && h.info ? row('Home', esc((h.info.beds || '-') + ' beds, ' + (h.info.baths || '-') + ' baths' + (h.info.sqft ? ', ' + h.info.sqft + ' sq ft' : '')), 'home') : ''}${row('Price', $f(h.price), 'price')}${row('Loan', esc(afLoanName()) + (cash ? '' : ', ' + r(h.rate, 2) + '%, ' + r(h.term / 12, 0) + ' years'), 'loan')}${cash ? '' : row('Down payment', $f(m.down) + ' (' + r(h.dp, 1) + '%)', 'dp')}${K === 'business' ? row('Revenue and margin', $f(E.revOf(h) * 12) + '/yr at ' + r(E.marginOf(h), 0) + '%', 'revenue') : row(K === 'multi' ? 'Rent' : K === 'commercial' ? 'Lease income' : 'Rent', $f(h.rent) + '/mo', K === 'multi' ? 'unitmix' : 'rent')}${K === 'business' ? '' : row('Property tax', $f(h.tax) + '/mo', 'tax') + row('Insurance', $f(h.ins) + '/mo', 'ins') + row('Manager', E.mgmtOf(S, h) ? r(E.mgmtOf(S, h), 0) + '% of rent' : h.mgmtSrc === 'blank' ? 'Left blank, counted as 0% (fill it in on the asset page)' : 'You (no fee)', 'manage')}${O ? '' : row('Closing costs', $f(m.close), 'closing')}${inP('hoa') ? row('HOA', h.hoa ? $f(h.hoa) + '/mo' : 'None', h.hoa ? 'hoaamt' : 'hoa') : ''}${inP('rehab') ? row('Fix-up', h.capex > 0 ? $f(h.capex) + ' rehab budget' : 'Move-in ready', 'rehab') : ''}${!O && h.jobPay != null ? row('Job money', $f(h.jobPay) + '/mo', 'job') : ''}${row('Growth', r(h.growth, 1) + '% a year', 'growth')}
-    <div class="dk-rvs"><div><span class="k">Cash flow</span><b class="${m.cf < 0 ? 'bad' : 'ok'}">${$s(m.cf)}/mo</b></div><div><span class="k">${O ? 'Value' : 'Cash to close ' + infoBtn('cashneeded')}</span><b>${$k(O ? h.price : m.cash)}</b></div><div><span class="k">${O ? 'Deal' : 'Trust ready ' + infoBtn('nextbuy')}</span><b>${O ? AFV[v][1] : afMoTxt(mo)}</b></div></div>
-    <p class="dk-help">${O ? '' : 'Deal: ' + AFV[v][0].toLowerCase() + ' (DSCR ' + (isFinite(m.dscr) ? r(m.dscr, 2) : 'no loan') + '). Good deal means cash flow of $100 a month or more and DSCR of 1.1 or more. The trust is funded in buy order, so this one is bought after the assets already planned.'}</p>${afIssueBox()}<button class="dk-save" data-dksave data-testid="dk-save">${O ? 'Add to what I own' : 'Add to my plan'}</button>`;
+    return `<h3>${esc(afQ({ id: 'review' }))}</h3><p class="note">Check it once, then add it. You can change anything later.</p>
+    ${row('Kind', esc(K === 'multi' ? (afPack() ? 'A pack of ' + afUnits() + ' houses' : 'Multi-family, ' + afUnits() + ' units') : AF.ans.type || 'Single-family home'), 'type')}${row('Own it?', O ? 'Yes, I own it' : 'Planning to buy', 'status')}${row('Address', esc(h.addr), 'addr')}${inP('home') && h.info ? row('Home', esc((h.info.beds || '-') + ' beds, ' + (h.info.baths || '-') + ' baths' + (h.info.sqft ? ', ' + h.info.sqft + ' sq ft' : '')), 'home') : ''}${row('Price', $f(h.price), 'price')}${row('Loan', esc(afLoanName()) + (cash ? '' : ', ' + r(h.rate, 2) + '%, ' + r(h.term / 12, 0) + ' years'), 'loan')}${cash ? '' : row('Down payment', $f(m.down) + ' (' + r(h.dp, 1) + '%)', 'dp')}${K === 'business' ? row('Revenue and margin', $f(E.revOf(h) * 12) + '/yr at ' + r(E.marginOf(h), 0) + '%', 'revenue') : row(K === 'multi' ? 'Rent' : K === 'commercial' ? 'Lease income' : 'Rent', $f(h.rent) + '/mo', K === 'multi' ? 'unitmix' : 'rent')}${K === 'business' ? '' : row('Property tax', $f(h.tax) + '/mo', 'tax') + row('Insurance', $f(h.ins) + '/mo', 'ins') + row('Manager', E.mgmtOf(S, h) ? r(E.mgmtOf(S, h), 0) + '% of rent' : h.mgmtSrc === 'blank' ? 'Blank: 0% for now' : 'You (no fee)', 'manage')}${O ? '' : row('Closing costs', $f(m.close), 'closing')}${inP('hoa') ? row('HOA', h.hoa ? $f(h.hoa) + '/mo' : 'None', h.hoa ? 'hoaamt' : 'hoa') : ''}${inP('rehab') ? row('Fix-up', h.capex > 0 ? $f(h.capex) + ' rehab budget' : 'Move-in ready', 'rehab') : ''}${!O && h.jobPay != null ? row('Job money', $f(h.jobPay) + '/mo', 'job') : ''}${row('Growth', r(h.growth, 1) + '% a year', 'growth')}
+    <div class="kg"><div class="kpi sm"><small>Cash flow</small><b class="${m.cf < 0 ? 'bad' : 'ok'}">${$s(m.cf)}/mo</b></div><div class="kpi sm"><small>${O ? 'Value' : 'Cash to close ' + infoBtn('cashneeded')}</small><b>${$k(O ? h.price : m.cash)}</b></div><div class="kpi sm"><small>${O ? 'Deal' : 'Trust ready ' + infoBtn('nextbuy')}</small><b>${O ? AFV[v][1] : afMoTxt(mo)}</b></div></div>
+    <p class="note">${O ? '' : 'Deal: ' + AFV[v][0].toLowerCase() + ' (DSCR ' + (isFinite(m.dscr) ? r(m.dscr, 2) : 'no loan') + '). Good deal means cash flow of $100 a month or more and DSCR of 1.1 or more. The trust is funded in buy order, so this one is bought after the assets already planned.'}</p>${afIssueBox()}<button class="btn" data-dksave data-testid="dk-save">${O ? 'Add to what I own' : 'Add to my plan'}</button>`;
   }
   function afPage() {
     const P = afPath(), pos = afPos(), c = P[pos], last = c.kind === 'review';
@@ -277,11 +278,11 @@
     const rateOpen = c.withRate && AF.ans.loan && afLoanName() !== 'Cash' && !AF.loanOpen, mc = c.kind === 'mc' && !rateOpen;
     const nxt = afTarget(), backR = !last && AF.fromReview && P[nxt] && P[nxt].kind === 'review';
     const has = afHas(c);
-    const foot = backR ? '<button class="dk-nx" data-dknav="1">Back to review ›</button>' : last ? '' : has || rateOpen ? '<button class="dk-nx" data-dknav="1">Next ›</button>' : '<button class="dk-bb" data-dknav="1" data-skip="1">Skip</button>';
-    const hint = backR || last ? '' : mc && !AF.ans[c.id] ? `<span class="dk-hint">${c.withRate ? 'Pick one, then check the rate' : 'Pick one'}</span>` : '';
-    return `<div class="dk" data-testid="deck">${afStrip()}<div class="dk-top"><button class="dk-x" data-go="" aria-label="Close and go back">×</button><span>${esc(c.sec)}</span><span data-testid="dk-count">${pos + 1} of ${P.length}</span></div><div class="dk-pb" role="progressbar" aria-valuenow="${pos + 1}" aria-valuemin="1" aria-valuemax="${P.length}"><i style="width:${Math.round(((pos + 1) / P.length) * 100)}%"></i></div>
-    <div class="dk-stack"><div class="dk-card ${AF.dir ? 'in-' + AF.dir : ''}" id="dkcard" data-card="${c.id}">${afBody(c)}</div></div>
-    <div class="dk-ft"><button class="dk-bb" data-dknav="-1" ${pos ? '' : 'disabled'} aria-label="Previous question">‹ Back</button>${hint}${foot}</div>${pos === 0 ? '<button class="dk-classic" data-dkclassic>Use the classic add form</button>' : ''}</div>`;
+    const foot = backR ? '<button class="btn" data-dknav="1">Back to review ›</button>' : last ? '' : has || rateOpen ? '<button class="btn" data-dknav="1">Next ›</button>' : '<button class="btn plain" data-dknav="1" data-skip="1">Skip</button>';
+    const hint = backR || last ? '' : mc && !AF.ans[c.id] ? `<span class="note">${c.withRate ? 'Pick one, then check the rate' : 'Pick one'}</span>` : '';
+    return `<div data-testid="deck">${afStrip()}<div class="mast"><button class="ic" data-go="" aria-label="Close and go back">×</button><span class="kick">${esc(c.sec)}</span><span class="kick" data-testid="dk-count">${pos + 1} of ${P.length}</span></div><div class="bar" role="progressbar" aria-valuenow="${pos + 1}" aria-valuemin="1" aria-valuemax="${P.length}"><i style="width:${Math.round(((pos + 1) / P.length) * 100)}%"></i></div>
+    <section class="card" id="dkcard" data-card="${c.id}">${afBody(c)}</section>
+    <div data-testid="dk-ft">${hint}${foot}<button class="btn plain" data-dknav="-1" ${pos ? '' : 'disabled'} aria-label="Previous question">‹ Back</button></div>${pos === 0 ? '<button class="chip link" data-dkclassic>Use the classic add form</button>' : ''}</div>`;
   }
   function afHas(c) {
     if (c.kind === 'mc') return !!AF.ans[c.id];
@@ -338,10 +339,10 @@
     render();
   }
   function afRefresh() {
-    const live = app.querySelector('[data-dklive]'), c = afPath()[afPos()], strip = app.querySelector('.dk-live'), has = afHas(c), b = app.querySelector('.dk-ft [data-dknav="1"]');
+    const live = app.querySelector('[data-dklive]'), c = afPath()[afPos()], strip = app.querySelector('[data-testid=dk-strip]'), has = afHas(c), b = app.querySelector('[data-testid=dk-ft] [data-dknav="1"]');
     if (live) live.textContent = afLive(c);
     if (strip) strip.outerHTML = afStrip();
-    if (b && !b.textContent.startsWith('Back')) { b.className = has ? 'dk-nx' : 'dk-bb'; b.textContent = has ? 'Next ›' : 'Skip'; }
+    if (b && !b.textContent.startsWith('Back')) { b.className = has ? 'btn' : 'btn plain'; b.textContent = has ? 'Next ›' : 'Skip'; }
   }
   let afSwiped = false, afSx = null, afSy = null, afCap = false;
   app.addEventListener('click', (e) => {
@@ -373,7 +374,7 @@
   });
   app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest && e.target.closest('[data-dkf]') && afOn()) { e.preventDefault(); afNext(); } });
   /* swipe left = next, right = back; the pointer is captured only once the drag is clearly sideways, so taps still reach the buttons */
-  app.addEventListener('pointerdown', (e) => { if (!afOn()) return; afSwiped = false; afCap = false; if (e.target.closest('input,.dk-ft,.dk-top')) { afSx = null; return; } afSx = e.clientX; afSy = e.clientY; });
+  app.addEventListener('pointerdown', (e) => { if (!afOn()) return; afSwiped = false; afCap = false; if (e.target.closest('input,[data-testid=dk-ft],.mast')) { afSx = null; return; } afSx = e.clientX; afSy = e.clientY; });
   app.addEventListener('pointermove', (e) => {
     if (afSx === null) return;
     const el = app.querySelector('#dkcard'), dx = e.clientX - afSx, dy = e.clientY - afSy;
@@ -404,14 +405,14 @@
       own = all.filter((h) => h.status === 'owned'),
       nxt = all.filter((h) => h.status !== 'owned').sort((a, b) => bno[a.id] - bno[b.id])[0],
       btns = rows
-        ? `<div class="cat-actions"><button class="btn plain" data-dkadd="${tp}" data-testid="dk-add-${tp}">+ Add an asset</button><button class="btn plain" data-viewassets="${tp}" data-testid="view-${tp}">View assets</button></div>`
-        : `<div class="cat-actions"><button class="btn plain" data-dkadd="${tp}" data-testid="dk-add-${tp}">+ Add an asset</button><button class="btn plain" data-viewassets="${tp}" data-testid="view-${tp}">View assets</button></div>`;
+        ? `<div><button class="btn plain" data-dkadd="${tp}" data-testid="dk-add-${tp}">+ Add an asset</button><button class="btn plain" data-viewassets="${tp}" data-testid="view-${tp}">View assets</button></div>`
+        : `<div><button class="btn plain" data-dkadd="${tp}" data-testid="dk-add-${tp}">+ Add an asset</button><button class="btn plain" data-viewassets="${tp}" data-testid="view-${tp}">View assets</button></div>`;
     if (rows && !all.length) return '';
     if (!all.length) return `<p class="none" data-testid="cat-empty-${tp}">Add one to see its ${tp === 'business' ? 'profit, cash flow and buy date' : tp === 'commercial' ? 'lease income, cap rate and buy date' : 'cash flow, value and buy date'}.</p>${btns}`;
     const cf = own.length ? E.todayTotals(S, pl, own.map((h) => h.id)).cf : 0,
       val = own.reduce((a, h) => a + afValue(pl, h), 0),
       bm = nxt ? pl.purchase[nxt.id] : NaN;
-    return `<div class="cat-sum" data-testid="cat-sum-${tp}"><div><span class="k">Owned cash flow</span><b class="${cf < -0.5 ? 'bad' : 'ok'}" data-testid="cat-cf-${tp}">${own.length ? $s(cf) + '/mo' : '-'}</b></div><div><span class="k">Owned value</span><b>${own.length ? $k(val) : '-'}</b></div><div><span class="k">Next buy ${infoBtn('nextbuy')}</span><b data-testid="cat-next-${tp}">${nxt ? (isFinite(bm) ? (bm <= 0 ? 'now' : 'in ' + bm + ' mo') : 'not soon') : '-'}</b></div></div>${btns}`;
+    return `<div class="kg" data-testid="cat-sum-${tp}"><div class="kpi sm"><small>Owned cash flow</small><b class="${cf < -0.5 ? 'bad' : 'ok'}" data-testid="cat-cf-${tp}">${own.length ? $s(cf) + '/mo' : '-'}</b></div><div class="kpi sm"><small>Owned value</small><b>${own.length ? $k(val) : '-'}</b></div><div class="kpi sm"><small>Next buy ${infoBtn('nextbuy')}</small><b data-testid="cat-next-${tp}">${nxt ? (isFinite(bm) ? (bm <= 0 ? 'now' : 'in ' + bm + ' mo') : 'not soon') : '-'}</b></div></div>${btns}`;
   }
   const AFCAT = { house: ['Homes', 'homes'], commercial: ['Commercial', 'commercial properties'], business: ['Businesses', 'businesses'] };
   let afSort = 'order';
@@ -425,15 +426,16 @@
       const have = Math.min(need, Math.max(0, +tr.have || 0)), pct = need > 0 ? Math.min(100, (have / need) * 100) : 100;
       const when = !isFinite(bm) ? 'not funded in the plan' : bm <= 0 ? 'ready now' : 'ready in <b>' + bm + ' mo</b>';
       const line = own ? 'Owned' : pi === 0 ? `Trust has ${$k(have)} of ${$k(need)} · ${when}` : `Trust ${when}${prevA ? ' · after ' + esc(prevA.addr) : ''}`;
-      const g = (k, val, inf) => `<div><span class="k">${k}${inf ? infoBtn(inf) : ''}</span><b class="v">${val}</b></div>`;
-      return { h, m, key: { order: own ? -1000 + (bno[h.id] || 0) : bno[h.id] || i, cf: -m.cf, cap: -m.cap, dscr: -(isFinite(m.dscr) ? m.dscr : 99) }, html: `<article class="va" data-testid="va-card" data-id="${h.id}"><div class="va-top"><div><button class="va-n" data-go="h/${h.id}" aria-label="Open ${esc(h.addr)}">${esc(h.addr)} ›</button><div class="va-s">${own ? 'Owned' : 'Planned'} · <span class="vchip sm ${vd.cls}">${vd.word}</span></div></div><div class="va-cf ${m.cf < 0 ? 'bad' : 'ok'}" data-testid="va-cf">${$s(m.cf)}<small>cash flow / mo</small></div></div>
-      ${own || pi > 0 ? '' : `<div class="bar" role="progressbar" aria-label="Trust savings toward cash to close" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct.toFixed(1)}%"></i></div>`}<div class="va-bl"><span>${line}</span><button class="va-mo" data-vmore="${h.id}" aria-expanded="false" aria-controls="more-${h.id}">More</button></div>
-      <div class="va-g">${g('Cap rate', r(m.cap, 1) + '%', 'caprate')}${g('DSCR', isFinite(m.dscr) ? r(m.dscr, 2) : 'no loan', 'dscr')}${g('Price', $k(h.price))}${g('Est. value', $k(own ? afValue(pl, h) : h.price))}${own ? g('Equity', $k(tt.eq), 'equity') : g('Down payment', $k(m.down))}</div>
-      <div class="va-more" id="more-${h.id}" hidden><p class="va-ln">${esc(h.loanId && E.loanById(h.loanId) ? E.loanById(h.loanId).name : 'Custom loan')} · ${r(h.rate, 2)}% · ${r(h.dp, 1)}% down</p><div class="va-g">${g('Rent', $f(h.rent) + '/mo')}${g('Payment', $f(m.pay) + '/mo', 'pay')}${own ? g('Down payment', $k(m.down)) : g('NOI', $f(m.noi) + '/mo', 'noi')}${own ? g('Loan left', $k(v ? v.B0 : 0)) : g('Cash needed', $k(m.cash), 'need')}</div></div></article>` };
+      const g = (k, val, inf) => `<div class="kpi sm"><small>${k}${inf ? infoBtn(inf) : ''}</small><b>${val}</b></div>`;
+      return { h, m, key: { order: own ? -1000 + (bno[h.id] || 0) : bno[h.id] || i, cf: -m.cf, cap: -m.cap, dscr: -(isFinite(m.dscr) ? m.dscr : 99) }, html: `<article class="card" data-testid="va-card" data-id="${h.id}"><div class="kg"><div class="kpi"><button class="chip link" data-go="h/${h.id}" aria-label="Open ${esc(h.addr)}">${esc(h.addr)} ›</button><small>${own ? 'Owned' : 'Planned'} · <span class="vchip sm ${vd.cls}">${vd.word}</span></small></div><div class="kpi"><b class="${m.cf < 0 ? 'bad' : 'ok'}" data-testid="va-cf">${$s(m.cf)}</b><small>cash flow / mo</small></div></div>
+      ${own || pi > 0 ? '' : `<div class="bar" role="progressbar" aria-label="Trust savings toward cash to close" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct.toFixed(1)}%"></i></div>`}<p class="note">${line}</p>
+      <div class="kg">${g('Cap rate', r(m.cap, 1) + '%', 'caprate')}${g('DSCR', isFinite(m.dscr) ? r(m.dscr, 2) : 'no loan', 'dscr')}${g('Price', $k(h.price))}${g('Est. value', $k(own ? afValue(pl, h) : h.price))}${own ? g('Equity', $k(tt.eq), 'equity') : g('Down payment', $k(m.down))}</div>
+      <button class="chip link" data-vmore="${h.id}" aria-expanded="false" aria-controls="more-${h.id}">More</button>
+      <div id="more-${h.id}" hidden><p class="note">${esc(h.loanId && E.loanById(h.loanId) ? E.loanById(h.loanId).name : 'Custom loan')} · ${r(h.rate, 2)}% · ${r(h.dp, 1)}% down</p><div class="kg">${g('Rent', $f(h.rent) + '/mo')}${g('Payment', $f(m.pay) + '/mo')}${own ? g('Down payment', $k(m.down)) : g('NOI', $f(m.noi) + '/mo', 'noi')}${own ? g('Loan left', $k(v ? v.B0 : 0)) : g('Cash needed', $k(m.cash), 'cashneeded')}</div></div></article>` };
     });
     rows.sort((a, b) => a.key[afSort] - b.key[afSort]);
     const ownL = rows.filter((x) => x.h.status === 'owned'), cf = ownL.reduce((a, x) => a + x.m.cf, 0), val = ownL.reduce((a, x) => a + afValue(pl, x.h), 0);
-    return `<div class="va-head"><div class="va-hr"><button class="va-bk" data-go="" aria-label="Back to Portfolio" data-testid="va-back">‹ Portfolio</button><button class="va-add" data-dkadd="${tp}" data-testid="va-add">+ Add</button></div><h2 class="va-t">${AFCAT[tp][0]}</h2><p class="va-sum" data-testid="va-sum">${ownL.length} owned: <b class="${cf < 0 ? 'bad' : 'ok'}">${$s(cf)}/mo</b>, ${$k(val)} value · ${rows.length - ownL.length} planned</p><div class="va-so" role="group" aria-label="Sort by">${[['order', 'Buy order'], ['cf', 'Cash flow'], ['cap', 'Cap rate'], ['dscr', 'DSCR']].map(([k, l]) => `<button data-vsort="${k}" class="${afSort === k ? 'on' : ''}" aria-pressed="${afSort === k}">${l}</button>`).join('')}</div></div>${rows.length ? rows.map((x) => x.html).join('') : `<p class="note" data-testid="va-empty">Nothing here yet. Tap + Add to start.</p>`}`;
+    return `<div class="mast"><button class="ic" data-go="" aria-label="Back to Portfolio" data-testid="va-back">‹</button><span class="kick">${AFCAT[tp][0]}</span><button class="txtbtn" data-dkadd="${tp}" data-testid="va-add">+ Add</button></div><p class="note" data-testid="va-sum">${ownL.length} owned: <b class="${cf < 0 ? 'bad' : 'ok'}">${$s(cf)}/mo</b>, ${$k(val)} value · ${rows.length - ownL.length} planned</p><div role="group" aria-label="Sort by">${[['order', 'Buy order'], ['cf', 'Cash flow'], ['cap', 'Cap rate'], ['dscr', 'DSCR']].map(([k, l]) => `<button data-vsort="${k}" class="chip${afSort === k ? ' link' : ''}" aria-pressed="${afSort === k}">${l}</button>`).join('')}</div>${rows.length ? rows.map((x) => x.html).join('') : `<p class="note" data-testid="va-empty">Nothing here yet. Tap + Add to start.</p>`}`;
   }
   app.addEventListener('click', (e) => {
     const t = e.target;

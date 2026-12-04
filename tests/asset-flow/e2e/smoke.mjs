@@ -16,7 +16,7 @@ const out = {};
 await p.click('[data-coll="cat-house"]'); /* main starts with every category collapsed */
 await p.waitForTimeout(150);
 const txt = async (s) => (await p.locator(s).first().innerText()).replace(/\s+/g, ' ');
-const nav = async () => { await p.click('.dk-ft [data-dknav="1"]'); await p.waitForTimeout(80); };
+const nav = async () => { await p.click('[data-testid=dk-ft] [data-dknav="1"]'); await p.waitForTimeout(80); };
 out.main = await txt('[data-testid=cat-house]');
 if (shot) await p.screenshot({ path: shot + '/main.png' });
 await p.click('[data-testid=dk-add-house]');
@@ -49,7 +49,7 @@ out.swipe = before + ' -> ' + (await txt('[data-testid=dk-count]'));
 let n = 0;
 while (!(await p.locator('[data-dksave]').count()) && n++ < 40) {
   if ((await p.locator('#dkcard').getAttribute('data-card')) === 'rent') await p.fill('[data-dkf="rent:0"]', '2250'); /* Add needs address, price and rent typed (B3) */
-  const nx = p.locator('.dk-ft [data-dknav="1"]');
+  const nx = p.locator('[data-testid=dk-ft] [data-dknav="1"]');
   if (await nx.count()) await nx.click();
   else await p.locator('[data-dkpick]').first().click();
   await p.waitForTimeout(300);

@@ -43,19 +43,19 @@ describe('Add deck (tap tests)', () => {
     await tap('[data-testid=dk-add-house]');
     await tap('[data-dkpick="Single-family home"]', 400);
     await tap('[data-dkpick="Planning to buy"]', 400);
-    expect($('.dk-ft [data-dknav="1"]').textContent).toBe('Skip');
+    expect($('[data-testid=dk-ft] [data-dknav="1"]').textContent).toBe('Skip');
     const i = $('[data-dkf="addr:0"]');
     i.value = '1 Test St';
     i.dispatchEvent(new w.Event('input', { bubbles: true }));
-    expect($('.dk-ft [data-dknav="1"]').textContent).toMatch(/Next/);
+    expect($('[data-testid=dk-ft] [data-dknav="1"]').textContent).toMatch(/Next/);
   });
   it('live strip appears after the price card with an engine cash flow', async () => {
     await tap('[data-coll="cat-house"]');
     await tap('[data-testid=dk-add-house]');
     await tap('[data-dkpick="Single-family home"]', 400);
     await tap('[data-dkpick="Planning to buy"]', 400);
-    await tap('.dk-ft [data-dknav="1"]');
-    await tap('.dk-ft [data-dknav="1"]');
+    await tap('[data-testid=dk-ft] [data-dknav="1"]');
+    await tap('[data-testid=dk-ft] [data-dknav="1"]');
     expect($('[data-testid=dk-strip]').textContent).toMatch(/Cash flow/);
     const i = $('[data-dkf="price:0"]');
     i.value = '250000';
@@ -68,13 +68,13 @@ describe('Add deck (tap tests)', () => {
     await tap('[data-testid=dk-open]');
     await tap('[data-dkpick="Multi-family"]', 400);
     await tap('[data-dkpick="2 (duplex)"]', 400);
-    for (let n = 0; n < 40 && !$('[data-dksave]'); n++) await tap('.dk-ft [data-dknav="1"]', 5);
+    for (let n = 0; n < 40 && !$('[data-dksave]'); n++) await tap('[data-testid=dk-ft] [data-dknav="1"]', 5);
     expect($('#dkcard').textContent).toMatch(/Yes, I own it/);
   });
 
   /* ---- AF1 vs main's newer systems ---- */
   const typeIn = (id, v) => { const i = $('[data-dkf="' + id + '"]'); i.value = v; i.dispatchEvent(new w.Event('input', { bubbles: true })); };
-  const toReview = async () => { for (let n = 0; n < 40 && !$('[data-dksave]'); n++) await tap('.dk-ft [data-dknav="1"]', 5); };
+  const toReview = async () => { for (let n = 0; n < 40 && !$('[data-dksave]'); n++) await tap('[data-testid=dk-ft] [data-dknav="1"]', 5); };
   it('Add is refused until address, price and rent are typed (E.addMissing), and says what is missing', async () => {
     await tap('[data-coll="cat-house"]');
     await tap('[data-testid=dk-add-house]');
@@ -92,7 +92,7 @@ describe('Add deck (tap tests)', () => {
     await tap('[data-dkpick="Single-family home"]', 400);
     await tap('[data-dkpick="Planning to buy"]', 400);
     typeIn('addr:0', '1 Test St');
-    for (let n = 0; n < 20 && !$('[data-dkf="dp:0"]'); n++) { if ($('[data-dkf="price:0"]')) typeIn('price:0', '250000'); if ($('[data-dkf="rent:0"]')) typeIn('rent:0', '2000'); await tap('.dk-ft [data-dknav="1"]', 5); }
+    for (let n = 0; n < 20 && !$('[data-dkf="dp:0"]'); n++) { if ($('[data-dkf="price:0"]')) typeIn('price:0', '250000'); if ($('[data-dkf="rent:0"]')) typeIn('rent:0', '2000'); await tap('[data-testid=dk-ft] [data-dknav="1"]', 5); }
     typeIn('dp:0', '150');
     expect($('[data-dklive]').textContent).toMatch(/Down payment is 0 to 100%/);
   });
@@ -102,9 +102,9 @@ describe('Add deck (tap tests)', () => {
     await tap('[data-dkpick="Single-family home"]', 400);
     await tap('[data-dkpick="Planning to buy"]', 400);
     typeIn('addr:0', '2 Test St');
-    for (let n = 0; n < 40 && !$('[data-dksave]'); n++) { if ($('[data-dkf="price:0"]')) typeIn('price:0', '250000'); if ($('[data-dkf="rent:0"]')) typeIn('rent:0', '2000'); await tap('.dk-ft [data-dknav="1"]', 5); }
+    for (let n = 0; n < 40 && !$('[data-dksave]'); n++) { if ($('[data-dkf="price:0"]')) typeIn('price:0', '250000'); if ($('[data-dkf="rent:0"]')) typeIn('rent:0', '2000'); await tap('[data-testid=dk-ft] [data-dknav="1"]', 5); }
     const m = /DSCR ([0-9.]+)/.exec($('#dkcard').textContent);
-    expect($('#dkcard').textContent).toMatch(/Left blank, counted as 0%/);
+    expect($('#dkcard').textContent).toMatch(/Blank: 0% for now/);
     await tap('[data-dksave]', 300);
     expect(w.location.hash).toMatch(/^#house-/);
     await tap('[data-coll="rent"]'); /* the income section holds the manager-fee note */
@@ -119,7 +119,7 @@ describe('Add deck (tap tests)', () => {
     await tap('[data-testid=dk-add-house]');
     await tap('[data-dkpick="Single-family home"]', 400);
     await tap('[data-dkpick="Planning to buy"]', 400);
-    for (let n = 0; n < 20 && !$('[data-dkpick="Conventional 30-year"]'); n++) { if ($('[data-dkf="price:0"]')) typeIn('price:0', '250000'); await tap('.dk-ft [data-dknav="1"]', 5); }
+    for (let n = 0; n < 20 && !$('[data-dkpick="Conventional 30-year"]'); n++) { if ($('[data-dkf="price:0"]')) typeIn('price:0', '250000'); await tap('[data-testid=dk-ft] [data-dknav="1"]', 5); }
     expect($('[data-dkpick="VA loan (you live there)"]')).toBeNull();
     await tap('[data-testid=dk-more-loans]');
     expect($('[data-dkpick="VA loan (you live there)"]')).toBeTruthy();
