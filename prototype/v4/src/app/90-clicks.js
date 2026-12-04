@@ -73,6 +73,14 @@
       render();
       return;
     }
+    const sv = t.closest('[data-startview]');
+    if (sv) {
+      UI.startView = STARTVIEWS.indexOf(sv.dataset.startview) >= 0 ? sv.dataset.startview : 'timeline';
+      applyStartView();
+      save();
+      render();
+      return;
+    }
     const oo = t.closest('[data-openon]');
     if (oo) {
       UI.openOn = PAGES.indexOf(oo.dataset.openon) >= 0 ? oo.dataset.openon : 'planned';
