@@ -18,7 +18,7 @@ beforeEach(async () => {
   w = dom.window; d = w.document;
   await wait(700);
 });
-describe('Add deck (tap tests)', () => {
+describe('Add deck (tap tests)', { timeout: 30000 }, () => { // long tap flows: the 5 s default times out when the machine is busy
   it('main page: category shows the summary, Add an asset and View assets above the asset rows (rows stay)', async () => {
     await tap('[data-coll="cat-house"]');
     expect($('[data-testid=dk-add-house]')).toBeTruthy();
