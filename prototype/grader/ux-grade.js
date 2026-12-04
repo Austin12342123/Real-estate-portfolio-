@@ -1409,6 +1409,17 @@ exports.run = async function run(X) {
     P.t(f1.includes(jb.name) && /150/.test(f2), 'a stored job that ends before it starts is flagged on Finances ("' + f1.slice(0, 120) + '") and a stored Max loan vs value of 150% on Assumptions ("' + f2.slice(0, 120) + '")', 3, f1 + ' | ' + f2);
     return P; });
 
+  await jcheck('J69', 'Unaffordable planned assets never disappear: when the first purchase is not affordable (living 6000, six homes) every asset shows on the Timeline and on the Planned page labelled not affordable yet, with a reason, and the page says plainly that nothing can be bought yet (TL1b)', 3, 'load six planned homes with living costs 6000; open #timeline and the Planned page', async () => {
+    const P = new Parts(), S = withV(E.seedPlan()); S.houses = []; S.p = E.samplePersonal(); S.p.living = 6000;
+    [[204000, 2800], [205000, 2400], [250000, 2800], [840000, 10000, 5], [1008000, 12000, 6], [1512000, 18000, 9]].forEach((x, i) => { const o = { addr: 'Home ' + (i + 1), price: x[0], rent: x[1], status: 'planned' }; if (x[2]) { o.type = 'multifamily'; o.units = x[2]; } S.houses.push(E.newHouse(o)); });
+    const n = E.plan(S).unfunded.length; P.t(n === 6, 'setup: the engine funds none (' + n + ' unfunded)', 1);
+    await load(S, '#timeline');
+    P.t((await page.locator('[data-testid=tl-unfunded-box]').count()) === 6, 'Timeline: 6 assets in the not-affordable section', 2);
+    P.t(/not affordable yet/i.test((await page.textContent('[data-testid=tl-unfunded]').catch(() => '')) || ''), 'Timeline: the section says not affordable yet', 1);
+    await load(S, ''); P.t((await page.locator('[data-testid=unfunded-item]').count()) === 6 && (await page.locator('[data-testid=unfunded-note]').count()) === 1, 'Planned: the notice lists all 6', 2);
+    await openAllColl(); P.t((await page.locator('[data-testid=row-unaffordable]').count()) === 6, 'Planned: every row is labelled', 2);
+    return P; });
+
 
   await ctx.close();
   const earned = checks.reduce((a, c) => a + c.earned, 0), max = checks.reduce((a, c) => a + c.points, 0);
