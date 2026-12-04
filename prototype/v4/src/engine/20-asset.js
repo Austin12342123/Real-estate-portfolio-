@@ -91,6 +91,8 @@
       arvIsAuto(
         h,
       ); /* E25: an auto appraisal depends on the loan type (203(k): +15% of price + rehab; others: price + 1.4 x budget), so it is re-derived below; a typed appraisal is never touched */
+    const prevLo = loanById(h.loanId);
+    if (!lo.multi && ((lo.mat > 0) || (prevLo && prevLo.mat > 0))) h.mat = lo.mat || 0; /* B2: a home loan with a balloon (seller financing) sets it; switching away clears it. Loans without a balloon never touch mat */
     if (lo.multi)
       h.mat =
         lo.mat ||

@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'53e28d55'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'587af0c8'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -68,6 +68,13 @@
     interestonly: { t: 'Interest-only', b: 'You pay only the interest each month, so the balance does not go down. Extra payments still reduce it. When the loan comes due, the balance left is refinanced into a normal loan at the refinance rate and term, so the payment goes up after that month.' },
     bridge: { t: 'Bridge loan', b: 'A short, higher-rate loan that covers the gap until you refinance or sell. Usually interest-only. When it comes due the balance is refinanced at the refinance rate and term set in Assumptions.' },
     sba: { t: 'SBA loan', b: 'A bank loan partly guaranteed by the U.S. Small Business Administration. The 7(a) loan is common for buying a business (up to $5 million). The 504 loan is for real estate and big equipment (up to $5.5 million) and usually needs you to operate in the building.' },
+    va: { t: 'VA loan', b: "A loan for eligible veterans and service members who live in the home. No down payment and no monthly mortgage insurance, but a one-time funding fee of about 2.15% is added to the loan (first use, nothing down)." },
+    hardm: { t: 'Hard money loan', b: 'A short, high-rate loan from a private lender, based on the value of the property. Typically 8% to 15% interest, 1 to 4 points up front, 6 to 24 months, interest only. This preset is a template to edit to your quote.' },
+    heloc: { t: 'Home equity line (HELOC)', b: 'A line of credit borrowed against a property you already own. The rate is variable (prime plus a margin) and the draw period is usually 10 years of interest-only payments. The preset uses the November 2026 average, not a quote: edit it to the offer from your lender.' },
+    iohome: { t: 'Interest-only investor loan', b: 'You pay only interest for a set time, so the payment is lower and the balance does not fall. At the end the balance is refinanced at the refinance rate and term set in Assumptions. The preset is a typical November 2026 figure, not a quote: edit it to the offer from your lender.' },
+    privatem: { t: 'Private money loan', b: 'A loan from a person or small fund instead of a bank. Terms are whatever you agree: often 8% to 12% interest, 1 to 3 points, interest only, 2 to 3 years. This preset is a template to edit.' },
+    subto: { t: 'Subject-to deal', b: "You buy the home and the seller's loan stays in place in the seller's name. The app models this as taking over that loan and paying the gap in cash. The lender can call the loan due when the title changes." },
+    long40: { t: '40-year loan', b: 'A mortgage paid over 40 years: a lower payment than 30 years but much more interest, and slow equity build-up. Few lenders offer it for investment homes. The preset is a typical November 2026 figure, not a quote: edit it to the offer from your lender.' },
     sellerfin: { t: 'Seller financing', b: "The seller lends you part of the price instead of a bank. Sellers rarely carry 80% or more, so treat this app's seller note presets as aggressive." },
     conv: { t: 'Conventional loan', b: 'A standard mortgage that is not government-backed. For investment homes it usually needs 15% to 25% down.' },
     cashbuy: { t: 'Cash purchase', b: 'You pay the full price yourself with no loan. No monthly loan payment, but it uses a lot of cash.' },
@@ -172,7 +179,7 @@
     'Tax on portfolio income (blank = worked out)': 'portfoliotax', 'Tax on gains when you sell (blank = worked out)': 'salestax', 'State income tax': 'statetax', 'Land share of a property purchase': 'landshare', 'Goodwill share of a business price': 'goodwillshare',
     'Home type': 'hometype', 'Number of units': 'unitcount', 'Building or pack': 'mfpack', 'Rent per unit / mo': 'rentunit', 'Total rent / mo': 'rentunit', 'Total rent, all units / mo': 'rentunit', 'Replacement reserve / unit / yr': 'mfreserve', 'Other owner-paid costs / mo': 'mfother'
   };
-  const LOAN = { conv30: 'conv', conv15: 'conv', fha: 'fha', k203: 'k203', dscr: 'dscrloan', cashh: 'cashbuy', cashb: 'cashbuy', comm25: 'bankloan', sba504: 'sba', bridge: 'bridge', sellerc: 'sellerfin', sba7a: 'sba', bankbiz: 'bankloan', sellerb: 'sellerfin',
+  const LOAN = { conv30: 'conv', conv15: 'conv', fha: 'fha', k203: 'k203', dscr: 'dscrloan', cashh: 'cashbuy', cashb: 'cashbuy', comm25: 'bankloan', sba504: 'sba', bridge: 'bridge', sellerc: 'sellerfin', sba7a: 'sba', bankbiz: 'bankloan', sellerb: 'sellerfin', va: 'va', sellerh: 'sellerfin', hardm: 'hardm', heloc: 'heloc', iohome: 'iohome', subto: 'subto', private: 'privatem', conv40: 'long40',
     mfFha: 'mfFha', mfVa: 'mfVa', mfConvOO: 'mfConvOO', mfK203: 'mfK203', mfConvInv: 'mfConvInv', mfBlanket: 'mfBlanket', mfDscr: 'mfDscr', mfSbl: 'mfSbl', mfAgency: 'mfAgency', mfHud: 'mfHud', mfBank5: 'mfBank5', mfBank10: 'mfBank10', mfCmbs: 'mfCmbs', mfSba504: 'mfSba504', mfBridge: 'mfBridge', mfSeller: 'mfSeller', mfSellerIO: 'mfSellerIO', mfAssume: 'mfAssume', mfLease: 'mfLease', mfSubTo: 'mfSubTo', mfJv: 'mfJv', mfCash: 'cashbuy' };
   const api = { INFO, LABEL, LOAN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Info = api;

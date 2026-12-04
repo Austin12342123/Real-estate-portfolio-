@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'53e28d55'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'587af0c8'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -583,6 +583,116 @@
   };
   const mfLoans = (units, pack) => MFLOANS.map((l) => Object.assign({ loan: l }, mfFit(l, units, pack)));
   const mfFirst = (units, pack) => (mfLoans(units, pack).find((x) => x.ok) || { loan: MFLOANS[0] }).loan.id;
+  /* B2: more home loan types, in their own piece so the original LOANS list above stays exactly as it was. They are APPENDED to LOANS, so the existing ids, their order and every number are unchanged
+     and loansFor('house')[0] is still the first original loan. Fields as LOANS (dp %, rate %, term in months, io, closing %, upfrontMip / annualMip, ownerOcc, mat = balloon month).
+     source = where the default comes from, with the publisher and the date of the figure. Defaults are CURRENT published figures (Nov 2026) wherever a survey or rate table exists; they are typical, not a quote, and every box is editable once the loan is picked (Custom stays available).
+     Still a labelled TEMPLATE (note starts with "Template:"): private money (no published survey, only lender-blog ranges) and subject-to (no lender product: the rate is the seller's own loan). Same-day benchmarks used below: prime 7.00% (WSJ / Fed H.15, unchanged since 2026-09-16);
+     Freddie Mac 30-year 7.18% (2026-11-05); this app's investor 30-year preset 7.5%. Sources were read through web search result summaries on 2026-12-02/03 (va.gov and bankrate.com could not be opened from the build session: those figures are quoted from the search summaries). */
+  const MORE_LOANS = [
+    {
+      id: 'va',
+      types: ['house'],
+      name: 'VA loan (you live there)',
+      dp: 0,
+      rate: 6.5,
+      term: 360,
+      io: false,
+      closing: 3,
+      upfrontMip: 2.15,
+      annualMip: 0,
+      ownerOcc: true,
+      source: 'VA funding fee table (va.gov, home loan funding fee, current since April 2023, rechecked from search summaries 2026-12): 2.15% of the loan for first use with no down payment. Rate is typical and equals the 2-4 unit VA preset.',
+      note: 'For eligible veterans and service members. No down payment, no monthly mortgage insurance, a one-time funding fee of 2.15% (first use) added to the loan. You must live in it.',
+    },
+    {
+      id: 'sellerh',
+      types: ['house'],
+      name: 'Seller financing, 5-year balloon',
+      dp: 15,
+      rate: 7.5,
+      term: 360,
+      mat: 60,
+      io: false,
+      closing: 2,
+      source: 'Seller financing guide 2026 (mortgage-info.com, 2026): fixed rates 6.5% to 9.0%, down payment 10% to 20%, balloon due in 3 to 10 years on a 20 to 30 year schedule; Bankrate owner-financing page: rates close to conventional. 7.5% = the app investor 30-year rate; 15% down = middle of 10% to 20%; 5-year balloon.',
+      note: 'Terms are negotiated, so edit them to your deal. The seller carries the loan on a 30-year schedule and the balance is due in 5 years, when it is refinanced at the Assumptions rate and term.',
+    },
+    {
+      id: 'hardm',
+      types: ['house'],
+      name: 'Hard money loan, 12 months',
+      dp: 25,
+      rate: 10.4,
+      term: 12,
+      io: true,
+      closing: 3,
+      source: 'HardMoneyLenders.io survey July 2026: national average 10.36%; Lightning Docs September 2026: bridge loan average 10.03%; Analytics Logics Q3 2025: average 2.13 origination points; Rocket Mortgage, LendingTree, Crestmont Capital 2026: terms 6 to 24 months, 65% to 75% of value. Closing 3% = about 2.1 points plus fees.',
+      note: 'Short, interest-only, paid back by a refinance or a sale. Closing is the points plus fees. Rates run about 8% to 15% by lender: edit the rate and points to your quote.',
+    },
+    {
+      id: 'heloc',
+      types: ['house'],
+      name: 'HELOC on another property, interest-only',
+      dp: 20,
+      rate: 7.5,
+      term: 120,
+      io: true,
+      closing: 2,
+      source: 'Bankrate national average HELOC rate 7.49% on 2026-11-04 (survey of the largest lenders); prime 7.00% (WSJ, unchanged since 2026-09-16); 10-year draw with interest-only payments (PenFed, Opendoor); total borrowing capped at 80% to 85% of the other property value.',
+      note: 'You borrow the down payment against a property you already own. The rate is variable (prime plus a margin), so it moves when prime moves. After the 10-year draw period the balance is refinanced at the Assumptions rate and term.',
+    },
+    {
+      id: 'iohome',
+      types: ['house'],
+      name: 'Investor loan, 10 years of interest only',
+      dp: 25,
+      rate: 8.0,
+      term: 120,
+      io: true,
+      closing: 4,
+      source: 'DSCR investor lenders 2026 (The Mortgage Reports, Nov 2026 guide; May 2026 rate table): interest-only runs 0.25 to 0.5 point above amortizing, 10-year interest-only is the common option, range 7.00% to 9.25%. 8.0% = this app DSCR preset 7.75% + 0.25.',
+      note: 'You pay interest only for 10 years, then the balance is refinanced at the Assumptions rate and term. Lower payment, no principal paid down. Rates depend on credit, DSCR and loan size.',
+    },
+    {
+      id: 'subto',
+      types: ['house'],
+      name: "Subject-to (seller's loan stays in place)",
+      info: true,
+      modelledAs: "taking over the seller's loan, with the gap paid in cash",
+      dp: 15,
+      rate: 4.0,
+      term: 300,
+      io: false,
+      closing: 2,
+      source: "Not a lender product, so there is no published rate. The default uses the share of mortgages still under 4%: 49.1% of outstanding mortgages (Realtor.com Q2 2026 data), so 4.0% is a typical seller rate; 15% paid in cash is this app 2+ unit subject-to preset.",
+      note: "Template: type the seller's real balance, rate and years left. The lender can call the loan due when the title changes (due-on-sale clause).",
+    },
+    {
+      id: 'private',
+      types: ['house'],
+      name: 'Private money loan, 3 years',
+      dp: 20,
+      rate: 9.0,
+      term: 36,
+      io: true,
+      closing: 2,
+      source: 'No published survey. Private lender guides and 2026 market commentary quote 8% to 15% (9% to 12% for experienced investors), 1 to 4 points, 6 to 36 months; the low end of the experienced range is used.',
+      note: 'Template: a loan from a private individual. Interest only, due in 3 years, then refinanced at the Assumptions rate and term. Edit every number to the agreement you make.',
+    },
+    {
+      id: 'conv40',
+      types: ['house'],
+      name: '40-year fixed (extended term)',
+      dp: 25,
+      rate: 8.0,
+      term: 480,
+      io: false,
+      closing: 3,
+      source: 'Bankrate 2026-08-11: 40-year loan 7.28% vs 30-year 6.78% (0.5 point more); non-QM only, since Fannie Mae and Freddie Mac offer 40 years only as a modification. 8.0% = this app investor 30-year 7.5% + 0.5.',
+      note: 'Lower payment than 30 years, much more total interest, slow equity build-up. Few lenders offer it for investment homes (credit score about 660 or more).',
+    },
+  ];
+  MORE_LOANS.forEach((l) => LOANS.push(l));
   /* A7: default property tax and insurance from the state and the price.
      SOURCES (fetched 2026-12-03):
        taxPct = effective property tax rate on owner-occupied housing, percent of home value per year, all 50 states + DC. Tax Foundation, "Facts & Figures 2026: How Does Your State Compare?", Table 33 "Property Taxes Paid as a Percentage of Owner-Occupied Housing Value, Calendar Year 2024" (US Census Bureau, American Community Survey; Tax Foundation calculations; US 0.90 percent).
@@ -762,6 +872,8 @@
       arvIsAuto(
         h,
       ); /* E25: an auto appraisal depends on the loan type (203(k): +15% of price + rehab; others: price + 1.4 x budget), so it is re-derived below; a typed appraisal is never touched */
+    const prevLo = loanById(h.loanId);
+    if (!lo.multi && ((lo.mat > 0) || (prevLo && prevLo.mat > 0))) h.mat = lo.mat || 0; /* B2: a home loan with a balloon (seller financing) sets it; switching away clears it. Loans without a balloon never touch mat */
     if (lo.multi)
       h.mat =
         lo.mat ||
@@ -1551,6 +1663,7 @@
       JCR,
       LQ,
       SALET,
+      COUT,
       best;
     const exitTimes = (h) => {
       const p = P0[h.id];
@@ -1687,6 +1800,21 @@
         L.ir = refiRateOf(S, h) / 1200;
         L.Pr = amort(B, L.ir, refiTermOf(S, h));
       }
+      /* B1: an APPLIED cash-out refinance (h.cashOut = { after, ltv, rate, term, costPct }; after = months since the asset's start) replaces this loan in month `after`: new loan = ltv % of the value then, the old balance is paid off, the costs are paid, and what is left goes to the trust's cash (COUT, added in step 1). No cashOut = this branch never runs. */
+      const co = h.cashOut;
+      if (co && age === Math.round(co.after) && age >= 1 && B > 0.005 && !L.co) {
+        const nl = (co.ltv / 100) * valAt(S, h, age),
+          cash = nl - B - (co.costPct / 100) * nl;
+        if (nl > B && cash > 0) {
+          L.co = true;
+          L.P = amort(nl, co.rate / 1200, Math.max(1, Math.round(co.term)));
+          L.i = co.rate / 1200;
+          L.m = Infinity;
+          L.refi = false;
+          COUT[id] = { t, cash };
+          B = nl;
+        }
+      }
       BAL[id][t] = B;
       PAY[id][t] = B > 0.005 ? (L.refi ? L.Pr : L.P) : 0;
       RAT[id][t] = L.refi ? L.ir : L.i;
@@ -1730,6 +1858,7 @@
       PAY = {};
       RAT = {};
       LS = {};
+      COUT = {};
       AUTO = {};
       JOBX = {};
       CALLS = new Array(TS + 1).fill(0);
@@ -1773,6 +1902,7 @@
           hs.forEach((h) => {
             if (h.status === 'owned' && !h.finCapex && h.capex > 0) out += h.capex;
           }); /* improvements on assets owned today are paid with outside money */
+        for (const h of bought) if (COUT[h.id] && COUT[h.id].t === t && held(h, t)) C += COUT[h.id].cash; /* cash from an applied cash-out refinance goes to the trust's cash */
         /* 1) sales put net proceeds (after the sold asset's own line draw) in the trust's cash */
         for (const h of bought)
           if (sellAt[h.id] === t) {
@@ -3108,6 +3238,126 @@
         h.addr +
         ' closes.',
     };
+  }
+  /* B1: cash-out refinance what-if (the Timeline page). PURE: it reads the plan the engine built and never changes the portfolio or the plan.
+     cashOutRefi(S, id, o): month (months from today; default = purchase month + 6 'seasoning', or 6 for an owned asset), ltv % of the value at that month (75), rate % (Assumptions refinance rate), term months (Assumptions refinance term), costPct % of the new loan (2), reinvest (true = the cash goes into the next planned purchase's down payment).
+     proceeds = new loan - payoff - costs. The monthly payment after is the level payment on the new loan. The cash flow change is the asset's own cash flow (income - loan payment - interest-only HELOC interest - mortgage insurance), before and after.
+     next = the next planned purchase after the refinance month: its month in the plan (monthBefore) and its month after (monthAfter), from a REAL re-run of plan() on a copy with the refinance applied (the same record Apply writes); 'later' = it would slip. Without reinvesting, or for a loan with mortgage insurance, the next purchase is shown unchanged (estimated true).
+     unlocked = the extra money for the next purchase: the plan funds purchases from borrowing room (cap% x (1 - appraisal cut) x value - debt, per asset) plus cash, and a refinance turns room into cash and costs money, so it only adds money above what the line already allowed. */
+  function cashOutRefi(S, id, o) {
+    o = o || {};
+    const h = S.houses.find((x) => x.id === id),
+      pl = o._pl || plan(S);
+    if (!h) return { ok: false, reason: 'No such asset.' };
+    if (h.cashOut) return { ok: false, applied: true, reason: 'A cash-out refinance is already applied to this asset. Undo it first to try another.' };
+    const owned = h.status === 'owned',
+      p0 = owned ? 0 : pl.purchase[id];
+    if (!isFinite(p0)) return { ok: false, reason: 'This asset is not bought in the plan, so there is nothing to refinance yet.' };
+    const month = Math.max(0, Math.round(o.month != null && isFinite(+o.month) ? +o.month : p0 + 6)),
+      num = (v, d) => (v != null && v !== '' && isFinite(+v) ? +v : d),
+      ltv = num(o.ltv, 75),
+      rate = num(o.rate, refiRateOf(S, h)),
+      term = Math.max(1, Math.round(num(o.term, refiTermOf(S, h)))),
+      costPct = num(o.costPct, 2),
+      reinvest = o.reinvest !== false;
+    if (month < p0 || month > pl.T) return { ok: false, reason: 'The refinance month is outside the time this asset is owned in the plan.', month };
+    const a = pl.assetsAt(month).find((x) => x.id === id);
+    if (!a) return { ok: false, reason: 'This asset is not owned in that month (sold or merged).', month };
+    const value = a.value,
+      payoff = pl.balAt(id, month),
+      newLoan = (ltv / 100) * value,
+      costs = (costPct / 100) * newLoan,
+      proceeds = newLoan - payoff - costs,
+      i = rate / 1200,
+      newPay = amort(newLoan, i, term),
+      cfBefore = a.cf,
+      oldPay = a.income - a.cf, /* the loan payment and interest-only line interest the plan charges this asset this month */
+      cfAfter = cfBefore + oldPay - newPay,
+      r = { ok: proceeds > 0, id, month, ltv, rate, term, costPct, reinvest, value, payoff, newLoan, costs, proceeds, oldPay, newPay, cfBefore, cfAfter, cfDelta: cfAfter - cfBefore, next: null };
+    if (!(proceeds > 0)) {
+      r.reason = 'At ' + ltv + '% of the value the new loan (' + Math.round(newLoan) + ') does not repay the old loan (' + Math.round(payoff) + ') and the costs, so no cash comes out.';
+    }
+    /* The plan funds each purchase from the pool: borrowing room (cap% x (1 - appraisal cut) x value - debt, per asset, never below 0) plus cash. A cash-out refinance turns room into cash (the debt goes up by the same amount) and costs money,
+       so it only adds money for the next purchase when the new loan is above what the line already allowed: unlocked = cash kept for the next purchase + (room after - room before). Room after is floored at 0 like the plan's. */
+    const capLine = (capOf(S, h) / 100) * (1 - S.g.haircut / 100) * value - (h.liens || 0),
+      roomBefore = Math.max(0, capLine - payoff),
+      roomAfter = Math.max(0, capLine - newLoan);
+    r.roomBefore = roomBefore;
+    r.roomAfter = roomAfter;
+    r.unlocked = (r.ok && reinvest ? proceeds : 0) + roomAfter - roomBefore;
+    /* the next planned purchase after the refinance month, in the plan's buy order */
+    let nx = null;
+    S.houses.forEach((x) => {
+      const p = x.status === 'owned' ? -1 : pl.purchase[x.id];
+      if (x.id !== id && isFinite(p) && p > month && (!nx || p < pl.purchase[nx.id])) nx = x;
+    });
+    if (nx && !o.light) {
+      const before = pl.purchase[nx.id],
+        tr = pl.trust && pl.trust[nx.id],
+        D = tr && isFinite(tr.need) ? tr.need : need(S, nx);
+      let after = before;
+      /* the REAL effect: the plan is re-run on a COPY with the refinance applied (the same record Apply writes). Only when the cash is reinvested and the refinance can be applied; otherwise the next purchase is unchanged. */
+      r.estimated = false;
+      if (r.ok && reinvest && !((h.mipAnn || 0) > 0) && month - p0 >= 1) {
+        const C = JSON.parse(JSON.stringify(S));
+        C.houses.find((x) => x.id === id).cashOut = { after: month - p0, ltv, rate, term, costPct };
+        const q = plan(C);
+        if (isFinite(q.purchase[nx.id])) after = q.purchase[nx.id];
+        else r.next = { id: nx.id, name: nx.addr || 'Next asset', monthBefore: before, monthAfter: before, monthsEarlier: 0, later: true, notBought: true, cashNeeded: D };
+      } else r.estimated = true;
+      if (!r.next) r.next = { id: nx.id, name: nx.addr || 'Next asset', monthBefore: before, monthAfter: after, monthsEarlier: before - after, later: after > before, cashNeeded: D };
+    }
+    return r;
+  }
+  /* BRRRR ranking: for every asset the plan buys, a cash-out refinance at its own refinance month (purchase + seasoning, default 6) and the return on the cash that stays in the deal.
+     invested = cash put in (down payment + closing costs + rehab not in the loan); cashLeft = max(0, invested - proceeds); coc = annual cash flow after the refinance / cashLeft (Infinity when no cash is left in: all of it came back).
+     Sorted best first: all-cash-back deals first (more cash out first), then by return; assets that cannot cash out come last. */
+  function rankRefi(S, o) {
+    o = o || {};
+    const pl = o._pl || plan(S),
+      season = o.seasoning != null && isFinite(+o.seasoning) ? Math.max(0, Math.round(+o.seasoning)) : 6,
+      rows = [];
+    S.houses.forEach((h) => {
+      const owned = h.status === 'owned',
+        p0 = owned ? 0 : pl.purchase[h.id];
+      if (!isFinite(p0)) return;
+      const month = owned ? Math.max(0, o.month != null && isFinite(+o.month) ? +o.month : 0) : p0 + season,
+        r = cashOutRefi(S, h.id, Object.assign({}, o, { month, _pl: pl, light: true })),
+        v = view(S, h),
+        invested = v.invested + (h.finCapex ? 0 : +h.capex || 0),
+        row = { id: h.id, name: h.addr || 'Untitled asset', month, ok: !!r.ok, invested, proceeds: r.proceeds, cashLeft: null, coc: -Infinity, cfAfter: r.cfAfter, reason: r.reason || '' };
+      if (r.ok) {
+        row.cashLeft = Math.max(0, invested - r.proceeds);
+        row.coc = row.cashLeft > 0.005 ? ((r.cfAfter * 12) / row.cashLeft) * 100 : Infinity;
+      }
+      rows.push(row);
+    });
+    rows.sort((x, y) => (x.ok !== y.ok ? (x.ok ? -1 : 1) : x.coc === y.coc ? y.proceeds - x.proceeds : y.coc - x.coc));
+    rows.forEach((x, i) => (x.rank = i + 1));
+    return rows;
+  }
+  /* APPLY: the record that goes on the asset (h.cashOut), checked, plus what the plan really does with it. PURE: it runs plan() on a COPY with the record set and compares the two plans; the caller writes `cashOut` onto the asset (and removes it again to undo).
+     before / after = the real plan's next purchase month, the asset's loan payment and cash flow in the refinance month, planned net worth at the plan's end and the number of bought assets. Not allowed (ok false, reason): no cash comes out; the loan has mortgage insurance (FHA / VA fees are not modelled after a refinance); the cash is not reinvested (the plan has no place to keep it); already applied. */
+  function applyCashOut(S, id, o) {
+    o = o || {};
+    const h = S.houses.find((x) => x.id === id),
+      r = cashOutRefi(S, id, o);
+    if (!h) return { ok: false, reason: 'No such asset.' };
+    if (r.applied) return r;
+    if (!r.ok) return { ok: false, reason: r.reason || 'No cash comes out.', what: r };
+    if (r.reinvest === false) return { ok: false, reason: 'Switch on "Cash goes to the next down payment": the plan has no other place to keep the cash.', what: r };
+    if ((h.mipAnn || 0) > 0) return { ok: false, reason: 'This loan carries mortgage insurance (FHA). The plan does not model a cash-out refinance of it.', what: r };
+    const pl = plan(S),
+      start = h.status === 'owned' ? 0 : pl.purchase[id],
+      cashOut = { after: r.month - start, ltv: r.ltv, rate: r.rate, term: r.term, costPct: r.costPct };
+    if (!(cashOut.after >= 1)) return { ok: false, reason: 'Refinance at least 1 month after the purchase.', what: r };
+    const C = JSON.parse(JSON.stringify(S));
+    C.houses.find((x) => x.id === id).cashOut = cashOut;
+    const q = plan(C),
+      at = (p, m) => p.assetsAt(m).find((x) => x.id === id) || { cf: NaN, payment: NaN },
+      nxt = r.next ? r.next.id : null,
+      sum = (p) => ({ nextMonth: nxt ? p.purchase[nxt] : null, cf: at(p, r.month).cf, nw: p.series.nw[p.planM], bought: S.houses.filter((x) => isFinite(p.purchase[x.id]) || x.status === 'owned').length });
+    return { ok: true, cashOut, what: r, before: sum(pl), after: sum(q) };
   }
   /* ---------- CAN I BUY THIS? One test list per planned asset and one for the whole portfolio ----------
      Every criterion is { id, label, status: 'ok' | 'caution' | 'fail', measured, limit, how, hard, kind, text, short }.
@@ -4978,6 +5228,16 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         h[k] =
           h[k] === null || h[k] === '' || h[k] === undefined || !isFinite(+h[k]) ? null : Math.max(0, +h[k]);
       });
+      if (h.cashOut !== undefined) { /* an applied cash-out refinance (Timeline): a complete record or removed; assets without one are left exactly as they were */
+        const c = h.cashOut,
+          n = (v) => v !== null && v !== '' && isFinite(+v);
+        const ok =
+          c && typeof c === 'object' && n(c.after) && +c.after >= 1 && n(c.ltv) && +c.ltv > 0 && +c.ltv <= 100 && n(c.rate) && +c.rate >= 0 && n(c.term) && +c.term >= 12
+            ? { after: Math.round(+c.after), ltv: +c.ltv, rate: +c.rate, term: Math.round(+c.term), costPct: n(c.costPct) ? Math.max(0, +c.costPct) : 2 }
+            : null;
+        if (ok) h.cashOut = ok;
+        else delete h.cashOut;
+      }
       if (h.closingPct != null && !isFinite(+h.closingPct)) h.closingPct = null;
       if (typeof h.loanId !== 'string') h.loanId = '';
       if (['hold', 'sell', 'merge'].indexOf(h.exit) < 0) h.exit = 'hold';
@@ -8642,6 +8902,9 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     TYPES,
     LOANS,
     MFLOANS,
+    cashOutRefi,
+    applyCashOut,
+    rankRefi,
     loanById,
     mfCat,
     mfFit,
