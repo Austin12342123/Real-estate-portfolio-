@@ -119,7 +119,7 @@
           : route.startsWith('assets/')
             ? assetsPage(route.slice(7))
             : route === 'add'
-            ? UI.addClassic
+            ? UI.addClassic || !(AF_DECK_DEFAULT || UI.addDeck)
               ? addPage()
               : afPage()
             : route.startsWith('import/')

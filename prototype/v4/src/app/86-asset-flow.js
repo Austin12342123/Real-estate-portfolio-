@@ -1,4 +1,9 @@
   /* ---------- Add an asset deck (route #add) and View assets (route #assets-<type>). The deck keeps answers in memory; every number it shows comes from the engine (E.newAsset, E.noiOf, E.payment, E.needFor, E.plan). Save appends the asset through the same path the old add form used (E.register + S.houses.push). ---------- */
+  const AF_DECK_DEFAULT = false; /* the classic Add form stays the default until the deck is accepted (the graders and the one-form tests drive the classic form) */
+  const afOn = () => routeOf() === 'add' && !UI.addClassic && (AF_DECK_DEFAULT || !!UI.addDeck);
+  app.addEventListener('click', (e) => {
+    if (routeOf() === 'add' && e.target.closest('[data-dkopen]')) afStart(E.TYPES[UI.addType] ? UI.addType : 'house', !!UI.addOwned);
+  });
   const AFL = {
     single: [['Conventional 30-year', 'conv30'], ['Conventional 15-year', 'conv15'], ['FHA (you live there)', 'fha'], ['FHA 203(k) rehab', 'k203'], ['DSCR investor loan', 'dscr'], ['Cash', 'cashh']],
     multi: [['Conventional 2 to 4 units', 'mfConvInv'], ['FHA, you live in one unit', 'mfFha'], ['DSCR investor loan', 'mfDscr'], ['Apartment loan (5+ units)', 'mfAgency'], ['Cash', 'mfCash']],
@@ -7,9 +12,9 @@
   };
   const AFDEF = { single: 'DSCR investor loan', multi: 'Conventional 2 to 4 units', commercial: 'Bank commercial loan', business: 'SBA 7(a)' };
   const AFV = { ok: ['Good deal', 'Healthy'], warn: ['Tight deal', 'Tight'], bad: ['Loses money', 'Losing money'] };
-  const AF = { ans: {}, inp: {}, chip: {}, seen: {}, pos: 0, fromReview: false, loanOpen: false, owned: false, fixed: false, tmr: 0, saved: false, dir: '' };
+  const AF = { moreLoans: false, tried: false, ans: {}, inp: {}, chip: {}, seen: {}, pos: 0, fromReview: false, loanOpen: false, owned: false, fixed: false, tmr: 0, saved: false, dir: '' };
   function afReset(tp, owned) {
-    Object.assign(AF, { ans: {}, inp: {}, chip: {}, seen: {}, pos: 0, fromReview: false, loanOpen: false, owned: !!owned, fixed: tp === 'commercial' || tp === 'business', saved: false, dir: '' });
+    Object.assign(AF, { moreLoans: false, tried: false, ans: {}, inp: {}, chip: {}, seen: {}, pos: 0, fromReview: false, loanOpen: false, owned: !!owned, fixed: tp === 'commercial' || tp === 'business', saved: false, dir: '' });
     if (AF.fixed) AF.ans.type = tp === 'commercial' ? 'Commercial property' : 'Business';
     if (owned) AF.ans.status = 'I already own it';
   }
@@ -26,12 +31,26 @@
       t = afNum('unitsn');
     return Math.min(500, Math.max(2, Math.round(/^[234] /.test(a) ? +a[0] : t || (a === 'A pack of houses' ? 5 : a === '5 or more' ? 6 : 2))));
   }
-  function afLoans() {
+  /* the short list people pick from first; "More loan types" adds every other loan the engine offers for this kind (E.loansFor / E.mfLoans, the same list the classic add form shows) */
+  function afCurated() {
     const k = afKind(),
       u = afUnits(),
       L = AFL[k];
     if (k !== 'multi') return L;
     return L.filter(([t]) => (afPack() ? t === 'Cash' || t.startsWith('DSCR') : u >= 5 ? !t.startsWith('Conventional 2') && !t.startsWith('FHA') : !t.startsWith('Apartment')));
+  }
+  function afLoans() {
+    const C = afCurated();
+    if (!(AF.moreLoans || (AF.ans.loan && !C.some(([t]) => t === AF.ans.loan)))) return C;
+    const k = afKind(),
+      all = k === 'multi' ? E.mfLoans(afUnits(), afPack()).filter((x) => x.ok).map((x) => x.loan) : E.loansFor(k === 'single' ? 'house' : k),
+      have = new Set(C.map(([, id]) => id));
+    return C.concat(all.filter((l) => !have.has(l.id)).map((l) => [l.name, l.id]));
+  }
+  const afMoreLoans = () => !AF.moreLoans && afLoans().length === afCurated().length && afAllCount() > afCurated().length;
+  function afAllCount() {
+    const k = afKind();
+    return k === 'multi' ? E.mfLoans(afUnits(), afPack()).filter((x) => x.ok).length : E.loansFor(k === 'single' ? 'house' : k).length;
   }
   /* a loan that no longer fits the type or unit count is cleared and asked again (with the rate, down and closing typed for it) */
   function afFixLoan() {
@@ -82,7 +101,8 @@
     }
     if (AF.ans.hoa === 'No HOA') h.hoa = 0; else set('hoa', N('hoaamt'));
     const mg = { 'I will': 0, 'A property manager': 8, 'A full-service manager': 10 }[AF.ans.manage];
-    if (mg !== undefined) h.mgmtPct = mg;
+    if (mg !== undefined) { h.mgmtPct = mg; h.mgmtSrc = 'typed'; }
+    else if (k !== 'business' && !AF.ans.manage && h.mgmtPct == null) { h.mgmtPct = 0; h.mgmtSrc = 'blank'; } /* MF1: left blank = 0% (never a guess); the asset page then asks for the real fee. "Use my default" is a choice and keeps the Assumptions rate */
     const mt = AF.ans.repairs ? (AF.ans.repairs.startsWith('Newer') ? 0.5 : AF.ans.repairs.startsWith('Older') ? 1.5 : 1) : undefined;
     if (mt !== undefined) h.maintPct = mt;
     if (AF.ans.growth) h.growth = parseFloat(AF.ans.growth) || h.growth;
@@ -106,11 +126,21 @@
     }
     return h;
   }
+  /* B3 (the consistency fix): nothing is made from the grey placeholder numbers. Address, Price and Rent / profit must be typed (E.addMissing, the same rule as the classic Add form); percent boxes keep their allowed ranges (E.rangeCheck). Shown on the review, never silently fixed. */
+  function afIssues() {
+    const k = afKind(), tp = k === 'single' || k === 'multi' ? 'house' : k, h = afBuild();
+    const rent = k === 'business' ? (afNum('revenue') > 0 ? h.rent : 0) : k === 'multi' ? (afNum('unitmix') || 0) * afUnits() : afNum('rent');
+    const miss = E.addMissing(tp, { addr: AF.inp['addr:0'], price: afNum('price'), rent }, false),
+      range = [];
+    if (afNum('dp') !== undefined) { const m = E.rangeCheck(S, 'a.add.dp', afNum('dp')); if (m) range.push(m); }
+    if (afNum('rate') !== undefined) { const m = E.rangeCheck(S, 'h.' + h.id + '.rate', afNum('rate')); if (m) range.push('Interest rate: ' + m); }
+    return { miss, range };
+  }
   /* engine numbers for a draft or a saved asset: cash flow, DSCR, cash to close (S = the app's assumptions) */
   function afMetrics(h) {
-    const noi = E.noiOf(S, h), pay = E.payment(h) + E.mipMonthly(h), dn = E.downAmt(h);
+    const noi = E.noiOf(S, h), pay = E.payment(h) + E.mipMonthly(h), dn = E.downAmt(h), ds = E.dscrOf(S, h); /* the ONE DSCR (E.dscrOf): lender basis for a home (rent / full payment), income after costs otherwise */
     const cl = (h.price * (h.closingPct == null ? S.g.closing : h.closingPct)) / 100;
-    return { noi, pay, cf: noi - pay, dscr: pay > 0.5 ? noi / pay : Infinity, cash: E.needFor(S, h), down: dn, close: cl, cap: h.price > 0 ? ((noi * 12) / h.price) * 100 : 0, loan: E.loan(h) };
+    return { noi, pay, cf: noi - pay, dscr: ds.value == null ? Infinity : ds.value, dscrLine: ds.line, cash: E.needFor(S, h), down: dn, close: cl, cap: h.price > 0 ? ((noi * 12) / h.price) * 100 : 0, loan: E.loan(h) };
   }
   const afVerdict = (m) => (m.cf >= 100 && m.dscr >= 1.1 ? 'ok' : m.cf >= 0 ? 'warn' : 'bad');
   /* months until the trust buys this draft as the LAST planned asset (the same trust queue as the plan) */
@@ -188,6 +218,7 @@
     }).join('');
   function afLive(c) {
     const h = afBuild(), m = afMetrics(h);
+    if (c.id === 'rate' || c.id === 'dp') { const { range } = afIssues(); if (range.length) return range[0]; }
     if (c.id === 'rate') return `${r(h.rate, 2)}% over ${r(h.term / 12, 0)} years is ${$f(m.pay)}/mo.`;
     if (c.id === 'dp') return `That is ${$f(m.down)} down on ${$f(h.price)}.`;
     if (c.id === 'closing') return `About ${$f(m.close)}. Cash to close: ${$f(m.cash)}.`;
@@ -212,7 +243,7 @@
         const o = afOpts(c).find(([t]) => t === AF.ans.loan) || [AF.ans.loan, ''];
         return `${q}<div class="dk-o on">${esc(o[0])}<span>${esc(o[1])}</span></div><button class="dk-chg" data-dkreopen>Change loan</button>${afParts(AF_CARDS.find((x) => x.id === 'rate'))}`;
       }
-      return q + afOpts(c).map(([t, s]) => `<button class="dk-o${AF.ans[c.id] === t ? ' on' : ''}" data-dkpick="${esc(t)}">${esc(t)}${s ? `<span>${esc(s)}</span>` : ''}</button>`).join('');
+      return q + afOpts(c).map(([t, s]) => `<button class="dk-o${AF.ans[c.id] === t ? ' on' : ''}" data-dkpick="${esc(t)}">${esc(t)}${s ? `<span>${esc(s)}</span>` : ''}</button>`).join('') + (c.id === 'loan' && afMoreLoans() ? '<button class="dk-chg" data-dkmoreloans data-testid="dk-more-loans">More loan types</button>' : '');
     }
     return q + afParts(c);
   }
@@ -224,14 +255,19 @@
     const lv = afLive(c);
     return `${c.merged ? '<p class="dk-tl">Rate and length</p>' : ''}${chips}${afInputs(c)}${lv ? `<p class="dk-lv" data-dklive>${esc(lv)}</p>` : ''}${afHelp(c) ? `<p class="dk-help">${esc(afHelp(c))}</p>` : ''}`;
   }
+  function afIssueBox() {
+    if (!AF.tried) return '';
+    const { miss, range } = afIssues();
+    return miss.length || range.length ? `<div class="warnbox" role="alert" data-testid="add-missing">${miss.length ? 'Still needed before this can be added: <b>' + miss.map(esc).join(', ') + '</b>. Tap Edit on those rows and type them in (the grey numbers are only examples).' : ''}${miss.length && range.length ? ' ' : ''}${range.map(esc).join('. ')}</div>` : '';
+  }
   function afReview() {
     const h = afBuild(), m = afMetrics(h), K = afKind(), O = afOwn(), P = afPath(), inP = (id) => P.some((x) => x.id === id), v = afVerdict(m), mo = O ? 0 : afMonths(h);
     const row = (l, val, id) => `<div class="dk-rv"><span>${l}</span><b>${val}</b>${inP(id) ? `<button class="dk-ed" data-dkjump="${id}" aria-label="Edit ${esc(l)}">Edit</button>` : '<span></span>'}</div>`;
     const cash = afLoanName() === 'Cash';
     return `<h3 class="dk-q">${esc(afQ({ id: 'review' }))}</h3><p class="dk-help">Check it once, then add it. You can change anything later.</p>
-    ${row('Kind', esc(K === 'multi' ? (afPack() ? 'A pack of ' + afUnits() + ' houses' : 'Multi-family, ' + afUnits() + ' units') : AF.ans.type || 'Single-family home'), 'type')}${row('Own it?', O ? 'Yes, I own it' : 'Planning to buy', 'status')}${row('Address', esc(h.addr), 'addr')}${inP('home') && h.info ? row('Home', esc((h.info.beds || '-') + ' beds, ' + (h.info.baths || '-') + ' baths' + (h.info.sqft ? ', ' + h.info.sqft + ' sq ft' : '')), 'home') : ''}${row('Price', $f(h.price), 'price')}${row('Loan', esc(afLoanName()) + (cash ? '' : ', ' + r(h.rate, 2) + '%, ' + r(h.term / 12, 0) + ' years'), 'loan')}${cash ? '' : row('Down payment', $f(m.down) + ' (' + r(h.dp, 1) + '%)', 'dp')}${K === 'business' ? row('Revenue and margin', $f(E.revOf(h) * 12) + '/yr at ' + r(E.marginOf(h), 0) + '%', 'revenue') : row(K === 'multi' ? 'Rent' : K === 'commercial' ? 'Lease income' : 'Rent', $f(h.rent) + '/mo', K === 'multi' ? 'unitmix' : 'rent')}${K === 'business' ? '' : row('Property tax', $f(h.tax) + '/mo', 'tax') + row('Insurance', $f(h.ins) + '/mo', 'ins') + row('Manager', E.mgmtOf(S, h) ? r(E.mgmtOf(S, h), 0) + '% of rent' : 'You (no fee)', 'manage')}${O ? '' : row('Closing costs', $f(m.close), 'closing')}${inP('hoa') ? row('HOA', h.hoa ? $f(h.hoa) + '/mo' : 'None', h.hoa ? 'hoaamt' : 'hoa') : ''}${inP('rehab') ? row('Fix-up', h.capex > 0 ? $f(h.capex) + ' rehab budget' : 'Move-in ready', 'rehab') : ''}${!O && h.jobPay != null ? row('Job money', $f(h.jobPay) + '/mo', 'job') : ''}${row('Growth', r(h.growth, 1) + '% a year', 'growth')}
+    ${row('Kind', esc(K === 'multi' ? (afPack() ? 'A pack of ' + afUnits() + ' houses' : 'Multi-family, ' + afUnits() + ' units') : AF.ans.type || 'Single-family home'), 'type')}${row('Own it?', O ? 'Yes, I own it' : 'Planning to buy', 'status')}${row('Address', esc(h.addr), 'addr')}${inP('home') && h.info ? row('Home', esc((h.info.beds || '-') + ' beds, ' + (h.info.baths || '-') + ' baths' + (h.info.sqft ? ', ' + h.info.sqft + ' sq ft' : '')), 'home') : ''}${row('Price', $f(h.price), 'price')}${row('Loan', esc(afLoanName()) + (cash ? '' : ', ' + r(h.rate, 2) + '%, ' + r(h.term / 12, 0) + ' years'), 'loan')}${cash ? '' : row('Down payment', $f(m.down) + ' (' + r(h.dp, 1) + '%)', 'dp')}${K === 'business' ? row('Revenue and margin', $f(E.revOf(h) * 12) + '/yr at ' + r(E.marginOf(h), 0) + '%', 'revenue') : row(K === 'multi' ? 'Rent' : K === 'commercial' ? 'Lease income' : 'Rent', $f(h.rent) + '/mo', K === 'multi' ? 'unitmix' : 'rent')}${K === 'business' ? '' : row('Property tax', $f(h.tax) + '/mo', 'tax') + row('Insurance', $f(h.ins) + '/mo', 'ins') + row('Manager', E.mgmtOf(S, h) ? r(E.mgmtOf(S, h), 0) + '% of rent' : h.mgmtSrc === 'blank' ? 'Left blank, counted as 0% (fill it in on the asset page)' : 'You (no fee)', 'manage')}${O ? '' : row('Closing costs', $f(m.close), 'closing')}${inP('hoa') ? row('HOA', h.hoa ? $f(h.hoa) + '/mo' : 'None', h.hoa ? 'hoaamt' : 'hoa') : ''}${inP('rehab') ? row('Fix-up', h.capex > 0 ? $f(h.capex) + ' rehab budget' : 'Move-in ready', 'rehab') : ''}${!O && h.jobPay != null ? row('Job money', $f(h.jobPay) + '/mo', 'job') : ''}${row('Growth', r(h.growth, 1) + '% a year', 'growth')}
     <div class="dk-rvs"><div><span class="k">Cash flow</span><b class="${m.cf < 0 ? 'bad' : 'ok'}">${$s(m.cf)}/mo</b></div><div><span class="k">${O ? 'Value' : 'Cash to close ' + infoBtn('cash')}</span><b>${$k(O ? h.price : m.cash)}</b></div><div><span class="k">${O ? 'Deal ' : 'Trust ready '}${infoBtn(O ? 'deal' : 'trust')}</span><b>${O ? AFV[v][1] : afMoTxt(mo)}</b></div></div>
-    <p class="dk-help">${O ? '' : 'Deal: ' + AFV[v][0].toLowerCase() + ' (DSCR ' + (isFinite(m.dscr) ? r(m.dscr, 2) : 'no loan') + '). The trust is funded in buy order, so this one is bought after the assets already planned.'}</p><button class="dk-save" data-dksave data-testid="dk-save">${O ? 'Add to what I own' : 'Add to my plan'}</button>`;
+    <p class="dk-help">${O ? '' : 'Deal: ' + AFV[v][0].toLowerCase() + ' (DSCR ' + (isFinite(m.dscr) ? r(m.dscr, 2) : 'no loan') + '). The trust is funded in buy order, so this one is bought after the assets already planned.'}</p>${afIssueBox()}<button class="dk-save" data-dksave data-testid="dk-save">${O ? 'Add to what I own' : 'Add to my plan'}</button>`;
   }
   function afPage() {
     const P = afPath(), pos = afPos(), c = P[pos], last = c.kind === 'review';
@@ -265,11 +301,20 @@
   const afGo = (to, dir) => { clearTimeout(AF.tmr); AF.tmr = 0; AF.loanOpen = false; AF.pos = to; AF.dir = dir || ''; if (afPath()[afPos()].kind === 'review') AF.fromReview = false; render(); };
   const afNext = () => { const t = afTarget(); if (t !== AF.pos) afGo(t, 'right'); };
   const afPrev = () => { if (AF.pos > 0) afGo(AF.pos - 1, 'left'); };
-  function afStart(tp, owned) { afReset(tp || 'house', owned); goto('add'); render(); }
+  function afStart(tp, owned) { UI.addDeck = true; UI.addClassic = false; afReset(tp || 'house', owned); goto('add'); render(); }
   function afSave() {
+    const iss = afIssues();
+    if (iss.miss.length || iss.range.length) {
+      AF.tried = true;
+      render();
+      const n0 = app.querySelector('[data-testid=add-missing]');
+      if (n0) n0.scrollIntoView({ block: 'center' });
+      return;
+    }
     const h = afBuild(), own = afOwn();
     E.register(S, h);
     S.houses.push(h);
+    mfRearm(); /* an added asset brings back the manager-fee cards, as the classic Add does */
     UI.coll[(own ? 'cat-owned-' : 'cat-') + (h.type || 'house')] = false;
     selId = null;
     page = own ? 'real' : 'planned';
@@ -287,7 +332,7 @@
     if (c.id === 'loan' && t !== 'Cash') { render(); return; }
     clearTimeout(AF.tmr);
     const at = AF.pos;
-    AF.tmr = setTimeout(() => { AF.tmr = 0; if (AF.pos === at && routeOf() === 'add') afNext(); }, 260);
+    AF.tmr = setTimeout(() => { AF.tmr = 0; if (AF.pos === at && afOn()) afNext(); }, 260);
     render();
   }
   function afRefresh() {
@@ -299,7 +344,7 @@
   let afSwiped = false, afSx = null, afSy = null, afCap = false;
   app.addEventListener('click', (e) => {
     const t = e.target;
-    if (routeOf() !== 'add' || UI.addClassic || t.closest('[data-info]')) return;
+    if (!afOn() || t.closest('[data-info]')) return;
     if (afSwiped) { afSwiped = false; return; }
     let n;
     if ((n = t.closest('[data-dkpick]'))) return afPick(n.dataset.dkpick);
@@ -310,6 +355,7 @@
       render();
       return;
     }
+    if (t.closest('[data-dkmoreloans]')) { AF.moreLoans = true; render(); return; }
     if (t.closest('[data-dkreopen]')) { AF.loanOpen = true; render(); return; }
     if ((n = t.closest('[data-dkjump]'))) { const i = afPath().findIndex((x) => x.id === n.dataset.dkjump); if (i >= 0) { AF.fromReview = true; afGo(i, 'left'); AF.fromReview = true; } return; }
     if (t.closest('[data-dksave]')) return afSave();
@@ -318,14 +364,14 @@
   });
   app.addEventListener('input', (e) => {
     const f = e.target.dataset && e.target.dataset.dkf;
-    if (!f || routeOf() !== 'add') return;
+    if (!f || !afOn()) return;
     AF.inp[f] = e.target.value;
     if (f === 'unitsn:0') afFixLoan();
     afRefresh();
   });
-  app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest && e.target.closest('[data-dkf]') && routeOf() === 'add') { e.preventDefault(); afNext(); } });
+  app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest && e.target.closest('[data-dkf]') && afOn()) { e.preventDefault(); afNext(); } });
   /* swipe left = next, right = back; the pointer is captured only once the drag is clearly sideways, so taps still reach the buttons */
-  app.addEventListener('pointerdown', (e) => { if (routeOf() !== 'add') return; afSwiped = false; afCap = false; if (e.target.closest('input,.dk-ft,.dk-top')) { afSx = null; return; } afSx = e.clientX; afSy = e.clientY; });
+  app.addEventListener('pointerdown', (e) => { if (!afOn()) return; afSwiped = false; afCap = false; if (e.target.closest('input,.dk-ft,.dk-top')) { afSx = null; return; } afSx = e.clientX; afSy = e.clientY; });
   app.addEventListener('pointermove', (e) => {
     if (afSx === null) return;
     const el = app.querySelector('#dkcard'), dx = e.clientX - afSx, dy = e.clientY - afSy;
@@ -351,11 +397,14 @@
     return x && x.value > 0 ? x.value : h.price;
   }
   /* what a category dropdown on the main page opens to: owned cash flow, owned value, next buy, then the two buttons */
-  function afCatBody(tp, pl, bno) {
+  function afCatBody(tp, pl, bno, rows) { /* rows = the asset rows stay below (reorder, tap a row to edit); this adds the summary and View assets above them */
     const all = S.houses.filter((h) => (h.type || 'house') === tp && !(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM)),
       own = all.filter((h) => h.status === 'owned'),
       nxt = all.filter((h) => h.status !== 'owned').sort((a, b) => bno[a.id] - bno[b.id])[0],
-      btns = `<div class="cat-actions"><button class="btn" data-add="${tp}" data-testid="add-${tp}">+ Add an asset</button><button class="btn plain" data-viewassets="${tp}" data-testid="view-${tp}">View assets</button></div>`;
+      btns = rows
+        ? `<div class="cat-actions"><button class="btn" data-add="${tp}" data-dkadd data-testid="dk-add-${tp}">+ Add an asset</button><button class="btn plain" data-viewassets="${tp}" data-testid="view-${tp}">View assets</button></div>`
+        : `<div class="cat-actions"><button class="btn" data-add="${tp}" data-dkadd data-testid="dk-add-${tp}">+ Add an asset</button><button class="btn plain" data-viewassets="${tp}" data-testid="view-${tp}">View assets</button></div>`;
+    if (rows && !all.length) return '';
     if (!all.length) return `<p class="none" data-testid="cat-empty-${tp}">Add one to see its ${tp === 'business' ? 'profit, cash flow and buy date' : tp === 'commercial' ? 'lease income, cap rate and buy date' : 'cash flow, value and buy date'}.</p>${btns}`;
     const cf = own.length ? E.todayTotals(S, pl, own.map((h) => h.id)).cf : 0,
       val = own.reduce((a, h) => a + afValue(pl, h), 0),
@@ -383,7 +432,7 @@
     });
     rows.sort((a, b) => a.key[afSort] - b.key[afSort]);
     const ownL = rows.filter((x) => x.h.status === 'owned'), cf = ownL.reduce((a, x) => a + x.m.cf, 0), val = ownL.reduce((a, x) => a + afValue(pl, x.h), 0);
-    return `<div class="va-head"><div class="va-hr"><button class="va-bk" data-go="" aria-label="Back to Portfolio" data-testid="va-back">‹ Portfolio</button><button class="va-add" data-add="${tp}" data-testid="va-add">+ Add</button></div><h2 class="va-t">${AFCAT[tp][0]}</h2><p class="va-sum" data-testid="va-sum">${ownL.length} owned: <b class="${cf < 0 ? 'bad' : 'ok'}">${$s(cf)}/mo</b>, ${$k(val)} value · ${rows.length - ownL.length} planned</p><div class="va-so" role="group" aria-label="Sort by">${[['order', 'Buy order'], ['cf', 'Cash flow'], ['cap', 'Cap rate'], ['dscr', 'DSCR']].map(([k, l]) => `<button data-vsort="${k}" class="${afSort === k ? 'on' : ''}" aria-pressed="${afSort === k}">${l}</button>`).join('')}</div></div>${rows.length ? rows.map((x) => x.html).join('') : `<p class="note" data-testid="va-empty">Nothing here yet. Tap + Add to start.</p>`}`;
+    return `<div class="va-head"><div class="va-hr"><button class="va-bk" data-go="" aria-label="Back to Portfolio" data-testid="va-back">‹ Portfolio</button><button class="va-add" data-add="${tp}" data-dkadd data-testid="va-add">+ Add</button></div><h2 class="va-t">${AFCAT[tp][0]}</h2><p class="va-sum" data-testid="va-sum">${ownL.length} owned: <b class="${cf < 0 ? 'bad' : 'ok'}">${$s(cf)}/mo</b>, ${$k(val)} value · ${rows.length - ownL.length} planned</p><div class="va-so" role="group" aria-label="Sort by">${[['order', 'Buy order'], ['cf', 'Cash flow'], ['cap', 'Cap rate'], ['dscr', 'DSCR']].map(([k, l]) => `<button data-vsort="${k}" class="${afSort === k ? 'on' : ''}" aria-pressed="${afSort === k}">${l}</button>`).join('')}</div></div>${rows.length ? rows.map((x) => x.html).join('') : `<p class="note" data-testid="va-empty">Nothing here yet. Tap + Add to start.</p>`}`;
   }
   app.addEventListener('click', (e) => {
     const t = e.target;

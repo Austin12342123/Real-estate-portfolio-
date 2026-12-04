@@ -24,6 +24,7 @@ const swipe = async (dir) => {
 const res = {};
 await p.click('[data-testid=tab-real]');
 await p.click('[data-testid=add-owned]');
+await p.click('[data-testid=dk-open]');
 await p.waitForTimeout(200);
 res.ownedPreset = await p.evaluate(() => document.querySelector('[data-dkpick="I already own it"]') ? 'status card present' : 'none');
 res.start = await txt('[data-testid=dk-count]');
@@ -38,8 +39,20 @@ await swipe(-1);
 let n = 0;
 while (!(await p.locator('[data-dksave]').count()) && n++ < 40) await swipe(-1);
 res.review = (await txt('#dkcard')).slice(0, 200);
+await p.click('[data-dksave]'); /* nothing typed: Add is refused and lists what is missing (B3) */
+await p.waitForTimeout(200);
+res.blocked = await txt('[data-testid=add-missing]');
+for (const [card, val] of [['addr', '9 Oak St'], ['price', '400000'], ['unitmix', '1200']]) {
+  await p.click('[data-dkjump="' + card + '"]');
+  await p.waitForTimeout(200);
+  await p.fill('[data-dkf="' + card + ':0"]', val);
+  await p.click('.dk-ft [data-dknav="1"]');
+  await p.waitForTimeout(150);
+}
+res.afterFix = (await p.locator('[data-testid=add-missing]').count()) + ' warn boxes before retry';
 await p.click('[data-dksave]');
 await p.waitForTimeout(400);
+res.savedTo = await p.evaluate(() => location.hash);
 await p.goto('file://' + root + '/index.html#');
 await p.click('[data-testid=tab-real]');
 res.real = (await txt('[data-testid=bought-sum]')) || '';
