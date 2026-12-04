@@ -344,7 +344,7 @@
       UI.addEx = '';
       exOpen = false;
       UI.addDeck = false;
-      UI.addClassic = t.dataset.dkadd === undefined && !AF_DECK_DEFAULT; /* the + Add row keeps the classic form; the summary's Add an asset opens the deck (AF_DECK_DEFAULT = true makes the deck the default everywhere) */
+      UI.addClassic = !AF_DECK_DEFAULT; /* the + Add row keeps the classic form; the deck opens from the summary's Add an asset (data-dkadd) */
       if (UI.addClassic) goto('add');
       else afStart(E.TYPES[t.dataset.add] ? t.dataset.add : 'house', false);
       return;

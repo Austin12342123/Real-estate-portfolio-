@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'cd1675c6'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'70a42453'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -6798,6 +6798,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   const AF_DECK_DEFAULT = false; /* the classic Add form stays the default until the deck is accepted (the graders and the one-form tests drive the classic form) */
   const afOn = () => routeOf() === 'add' && !UI.addClassic && (AF_DECK_DEFAULT || !!UI.addDeck);
   app.addEventListener('click', (e) => {
+    const d = e.target.closest('[data-dkadd]');
+    if (d) { UI.addType = E.TYPES[d.dataset.dkadd] ? d.dataset.dkadd : 'house'; UI.addLoan = ''; UI.addKind = 'single'; UI.addUnits = 2; UI.addPack = false; UI.addOwned = false; UI.addEx = ''; exOpen = false; afStart(UI.addType, false); return; }
     if (routeOf() === 'add' && e.target.closest('[data-dkopen]')) afStart(E.TYPES[UI.addType] ? UI.addType : 'house', !!UI.addOwned);
   });
   const AFL = {
@@ -7198,8 +7200,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       own = all.filter((h) => h.status === 'owned'),
       nxt = all.filter((h) => h.status !== 'owned').sort((a, b) => bno[a.id] - bno[b.id])[0],
       btns = rows
-        ? `<div class="cat-actions"><button class="btn" data-add="${tp}" data-dkadd data-testid="dk-add-${tp}">+ Add an asset</button><button class="btn plain" data-viewassets="${tp}" data-testid="view-${tp}">View assets</button></div>`
-        : `<div class="cat-actions"><button class="btn" data-add="${tp}" data-dkadd data-testid="dk-add-${tp}">+ Add an asset</button><button class="btn plain" data-viewassets="${tp}" data-testid="view-${tp}">View assets</button></div>`;
+        ? `<div class="cat-actions"><button class="btn plain" data-dkadd="${tp}" data-testid="dk-add-${tp}">+ Add an asset</button><button class="btn plain" data-viewassets="${tp}" data-testid="view-${tp}">View assets</button></div>`
+        : `<div class="cat-actions"><button class="btn plain" data-dkadd="${tp}" data-testid="dk-add-${tp}">+ Add an asset</button><button class="btn plain" data-viewassets="${tp}" data-testid="view-${tp}">View assets</button></div>`;
     if (rows && !all.length) return '';
     if (!all.length) return `<p class="none" data-testid="cat-empty-${tp}">Add one to see its ${tp === 'business' ? 'profit, cash flow and buy date' : tp === 'commercial' ? 'lease income, cap rate and buy date' : 'cash flow, value and buy date'}.</p>${btns}`;
     const cf = own.length ? E.todayTotals(S, pl, own.map((h) => h.id)).cf : 0,
@@ -7227,7 +7229,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     });
     rows.sort((a, b) => a.key[afSort] - b.key[afSort]);
     const ownL = rows.filter((x) => x.h.status === 'owned'), cf = ownL.reduce((a, x) => a + x.m.cf, 0), val = ownL.reduce((a, x) => a + afValue(pl, x.h), 0);
-    return `<div class="va-head"><div class="va-hr"><button class="va-bk" data-go="" aria-label="Back to Portfolio" data-testid="va-back">‹ Portfolio</button><button class="va-add" data-add="${tp}" data-dkadd data-testid="va-add">+ Add</button></div><h2 class="va-t">${AFCAT[tp][0]}</h2><p class="va-sum" data-testid="va-sum">${ownL.length} owned: <b class="${cf < 0 ? 'bad' : 'ok'}">${$s(cf)}/mo</b>, ${$k(val)} value · ${rows.length - ownL.length} planned</p><div class="va-so" role="group" aria-label="Sort by">${[['order', 'Buy order'], ['cf', 'Cash flow'], ['cap', 'Cap rate'], ['dscr', 'DSCR']].map(([k, l]) => `<button data-vsort="${k}" class="${afSort === k ? 'on' : ''}" aria-pressed="${afSort === k}">${l}</button>`).join('')}</div></div>${rows.length ? rows.map((x) => x.html).join('') : `<p class="note" data-testid="va-empty">Nothing here yet. Tap + Add to start.</p>`}`;
+    return `<div class="va-head"><div class="va-hr"><button class="va-bk" data-go="" aria-label="Back to Portfolio" data-testid="va-back">‹ Portfolio</button><button class="va-add" data-dkadd="${tp}" data-testid="va-add">+ Add</button></div><h2 class="va-t">${AFCAT[tp][0]}</h2><p class="va-sum" data-testid="va-sum">${ownL.length} owned: <b class="${cf < 0 ? 'bad' : 'ok'}">${$s(cf)}/mo</b>, ${$k(val)} value · ${rows.length - ownL.length} planned</p><div class="va-so" role="group" aria-label="Sort by">${[['order', 'Buy order'], ['cf', 'Cash flow'], ['cap', 'Cap rate'], ['dscr', 'DSCR']].map(([k, l]) => `<button data-vsort="${k}" class="${afSort === k ? 'on' : ''}" aria-pressed="${afSort === k}">${l}</button>`).join('')}</div></div>${rows.length ? rows.map((x) => x.html).join('') : `<p class="note" data-testid="va-empty">Nothing here yet. Tap + Add to start.</p>`}`;
   }
   app.addEventListener('click', (e) => {
     const t = e.target;
@@ -8074,7 +8076,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       UI.addEx = '';
       exOpen = false;
       UI.addDeck = false;
-      UI.addClassic = t.dataset.dkadd === undefined && !AF_DECK_DEFAULT; /* the + Add row keeps the classic form; the summary's Add an asset opens the deck (AF_DECK_DEFAULT = true makes the deck the default everywhere) */
+      UI.addClassic = !AF_DECK_DEFAULT; /* the + Add row keeps the classic form; the deck opens from the summary's Add an asset (data-dkadd) */
       if (UI.addClassic) goto('add');
       else afStart(E.TYPES[t.dataset.add] ? t.dataset.add : 'house', false);
       return;
