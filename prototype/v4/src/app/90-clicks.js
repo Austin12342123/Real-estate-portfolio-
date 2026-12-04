@@ -193,7 +193,10 @@
       UI.addPack = false;
       UI.addEx = '';
       exOpen = false;
-      goto('add');
+      UI.addDeck = false;
+      UI.addClassic = !AF_DECK_DEFAULT;
+      if (AF_DECK_DEFAULT) afStart('house', true);
+      else goto('add');
       return;
     }
     const vw = t.closest('[data-view]');
@@ -340,7 +343,10 @@
       UI.addOwned = false;
       UI.addEx = '';
       exOpen = false;
-      goto('add');
+      UI.addDeck = false;
+      UI.addClassic = !AF_DECK_DEFAULT; /* the + Add row keeps the classic form; the deck opens from the summary's Add an asset (data-dkadd) */
+      if (UI.addClassic) goto('add');
+      else afStart(E.TYPES[t.dataset.add] ? t.dataset.add : 'house', false);
       return;
     }
     const at = t.closest('[data-addtype]');
