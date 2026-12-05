@@ -158,10 +158,28 @@ describe('TL1b unfunded assets stay on the Timeline with a reason', () => {
     expect(w0.need).toBe(pl.trust[S.houses[0].id].need);
     expect(w0.need).toBeGreaterThan(w0.have);
     expect(w0.short).toBeCloseTo(w0.need - w0.have, 6);
-    const w1 = M.assets[S.houses[1].id].why;
-    expect(w1.kind).toBe('wait');
-    expect(w1.prevId).toBe(S.houses[0].id);
-    expect(w1.prevName).toBe('Home 1');
+    /* TL1b: no "waiting on" kind any more: every later unfunded asset is judged on its own cash (need vs have, both the engine's) */
+    S.houses.forEach((h) => {
+      const w = M.assets[h.id].why;
+      expect(w.kind).toBe('first');
+      expect(w.prevName).toBeUndefined();
+      expect(w.need).toBe(pl.trust[h.id].need);
+      expect(w.need).toBeGreaterThan(0);
+      expect(w.short).toBeCloseTo(Math.max(0, w.need - w.have), 6);
+      expect(w.short).toBeGreaterThan(0);
+    });
+  });
+  it("'month' branch: the cash is there but the buy cannot be placed", () => {
+    const S = { houses: [{ id: 'a', status: 'planned', price: 1 }] };
+    const pl = { trust: { a: { need: 100, best: { avail: 150, month: 7 } } }, purchase: { a: Infinity }, T: 240 };
+    const w = TLM.whyNot(S, pl, 'a');
+    expect(w.kind).toBe('first');
+    expect(w.month).toBe(7);
+    expect(w.short).toBe(0);
+    expect(w.need).toBe(100);
+    expect(w.have).toBe(150);
+    pl.trust.a.best.avail = 99;
+    expect(TLM.whyNot(S, pl, 'a').month).toBe(null);
   });
   it('the engine money math is untouched: plan-end net worth and purchase months are what the engine says (no buy dates invented)', () => {
     const S = tooPoor(), pl = E.plan(S);

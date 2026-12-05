@@ -519,10 +519,11 @@
     }
     clearTimeout(TLS.rt);
     TLS.rt = setTimeout(() => {
-      const open = document.querySelector('.tlwi') && document.querySelector('.tlwi').open,
+      const wi0 = document.querySelector('[data-testid=tl-whatif]'),
+        open = wi0 && wi0.open,
         ae = document.activeElement && document.activeElement.id;
       render();
-      const d = document.querySelector('.tlwi');
+      const d = document.querySelector('[data-testid=tl-whatif]');
       if (d && open) d.open = true;
       if (ae) {
         const el = document.getElementById(ae);

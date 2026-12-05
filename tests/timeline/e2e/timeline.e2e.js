@@ -47,7 +47,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     ok(tiny.length === 0, tag + '44px targets ' + tiny.join(','));
     /* segment 2 */
     ok((await page.locator('[data-testid=tl-key]').evaluate((d) => !d.open)), tag + 'Show key starts closed');
-    ok((await page.locator('.tlwi').count()) === 1 && (await page.locator('.tlwi').evaluate((d) => !d.open)), tag + 'what-if section starts collapsed');
+    ok((await page.locator('[data-testid=tl-whatif]').count()) === 1 && (await page.locator('[data-testid=tl-whatif]').evaluate((d) => !d.open)), tag + 'what-if section starts collapsed');
     ok((await page.locator('.tlp .lbl').count()) > 0, tag + 'labels drawn on the picked box (' + (await page.locator('.tlp .lbl').count()) + ')');
     await page.locator('.tlp .lbl').first().click({ force: true });
     ok((await page.locator('[data-testid=tl-pop]').count()) === 1, tag + 'a label opens its popover');
@@ -58,7 +58,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
       await page.click('[data-testid=tl-seg-lines]');
     }
     if (w < 900) await page.click('[data-testid=tl-seg-details]');
-    await page.locator('.tlwi > summary').click();
+    await page.locator('[data-testid=tl-whatif] > summary').click();
     const nowTxt = await page.locator('[data-testid=tl-hero]').innerText();
     await page.locator('input.tlnum[data-tl-wi=rent]').fill('6000');
     await page.waitForTimeout(600);

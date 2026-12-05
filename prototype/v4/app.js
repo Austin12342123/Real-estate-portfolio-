@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'087f639e'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'056664a6'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -528,7 +528,6 @@
   };
   /* TL1b: why a planned asset has no purchase month (display only, from the engine's own numbers: pl.trust[id].need / .best, pl.T). Nothing here changes the plan.
      kind 'first'  = nothing is owned or bought before it: the first purchase is paid from savings above the cash cushion (+ job money saved), have = the most that ever reached, need = the cash it takes;
-          'wait'   = the planned asset above it in the list is not affordable either (prevId / prevName);
           'trust'  = something is bought before it, but the trust (cash flow + borrowing room of what it holds) never reaches the need within `years` years.
      month = the engine's earliest month with enough cash (best.month) when it has enough but the buy still cannot be placed, else null. */
   function whyNot(S, pl, id) {
@@ -542,18 +541,16 @@
       have = best ? +best.avail || 0 : 0,
       years = Math.max(1, Math.round((pl.T || 0) / 12)),
       anyOwned = hs.some((q) => q.status === 'owned'),
-      prev = idx > 0 ? planned[idx - 1] : null,
       fundedBefore = planned.slice(0, Math.max(0, idx)).some((q) => isFinite(pl.purchase[q.id]));
     if (!h) return null;
-    const kind = prev && !isFinite(pl.purchase[prev.id]) ? 'wait' : !anyOwned && !fundedBefore ? 'first' : 'trust';
+    /* every unfunded asset is judged on its own cash (the engine tries each blocked asset independently), never "waiting on" the one above */
+    const kind = !anyOwned && !fundedBefore ? 'first' : 'trust';
     return {
       kind,
       need,
       have,
       short: Math.max(0, need - have),
       month: best && have >= need - 1e-6 ? best.month : null,
-      prevId: kind === 'wait' ? prev.id : null,
-      prevName: kind === 'wait' ? prev.addr || 'the asset above it' : null,
       price: +h.price || 0,
       years,
     };
@@ -2479,12 +2476,11 @@
   /* TL1b: plain words for why a planned asset has no buy month (display only; every number is the engine's: RepTimeline.whyNot reads pl.trust[id].need / .best and the plan years). Used by the Timeline section, the Planned notice and the row label. */
   const whyWords = (w) => {
     if (!w) return 'The plan cannot fund it.';
-    if (w.kind === 'wait') return 'waiting on ' + esc(w.prevName) + ', which is not affordable yet';
     if (w.month !== null && w.month !== undefined)
       return 'the cash is there from ' + dtm(w.month) + ', but the plan cannot place the buy (check Not before)';
     if (w.kind === 'first')
-      return 'needs ' + $f(w.need) + ' in cash; your savings above your cushion reach ' + $f(w.have) + ', short ' + $f(w.short) + ', and never get there within ' + w.years + ' years';
-    return 'the trust cannot afford it within ' + w.years + ' years: it needs ' + $f(w.need) + ' and never holds more than ' + $f(w.have);
+      return 'needs ' + $f(w.need) + ' of your own cash; your savings above the cushion plus the pay you save from your job reach at most ' + $f(w.have) + ', short ' + $f(w.short) + ', and never get there within ' + w.years + ' years';
+    return 'needs ' + $f(w.need) + ' of cash; what your portfolio can pay (cash flow plus borrowing room) reaches at most ' + $f(w.have) + ', short ' + $f(w.short) + ', and never gets there within ' + w.years + ' years';
   };
   const unfundedList = (pl) => S.houses.filter((h) => h.status !== 'owned' && !isFinite(pl.purchase[h.id])).map((h) => ({ h, why: RepTimeline.whyNot(S, pl, h.id) }));
   /* the shortfall panel (planned assets that are not 'yes') and the 'Can I buy this?' scorecard (every planned asset): both read E.feasible / E.shortfall for the live plan */
@@ -5563,10 +5559,11 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     }
     clearTimeout(TLS.rt);
     TLS.rt = setTimeout(() => {
-      const open = document.querySelector('.tlwi') && document.querySelector('.tlwi').open,
+      const wi0 = document.querySelector('[data-testid=tl-whatif]'),
+        open = wi0 && wi0.open,
         ae = document.activeElement && document.activeElement.id;
       render();
-      const d = document.querySelector('.tlwi');
+      const d = document.querySelector('[data-testid=tl-whatif]');
       if (d && open) d.open = true;
       if (ae) {
         const el = document.getElementById(ae);

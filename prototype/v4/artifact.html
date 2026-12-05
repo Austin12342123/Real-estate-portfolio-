@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"087f639e"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"056664a6"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -918,7 +918,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'087f639e'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'056664a6'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -10025,7 +10025,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'087f639e'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'056664a6'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -10215,7 +10215,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'087f639e'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'056664a6'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -10745,7 +10745,6 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   };
   /* TL1b: why a planned asset has no purchase month (display only, from the engine's own numbers: pl.trust[id].need / .best, pl.T). Nothing here changes the plan.
      kind 'first'  = nothing is owned or bought before it: the first purchase is paid from savings above the cash cushion (+ job money saved), have = the most that ever reached, need = the cash it takes;
-          'wait'   = the planned asset above it in the list is not affordable either (prevId / prevName);
           'trust'  = something is bought before it, but the trust (cash flow + borrowing room of what it holds) never reaches the need within `years` years.
      month = the engine's earliest month with enough cash (best.month) when it has enough but the buy still cannot be placed, else null. */
   function whyNot(S, pl, id) {
@@ -10759,18 +10758,16 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       have = best ? +best.avail || 0 : 0,
       years = Math.max(1, Math.round((pl.T || 0) / 12)),
       anyOwned = hs.some((q) => q.status === 'owned'),
-      prev = idx > 0 ? planned[idx - 1] : null,
       fundedBefore = planned.slice(0, Math.max(0, idx)).some((q) => isFinite(pl.purchase[q.id]));
     if (!h) return null;
-    const kind = prev && !isFinite(pl.purchase[prev.id]) ? 'wait' : !anyOwned && !fundedBefore ? 'first' : 'trust';
+    /* every unfunded asset is judged on its own cash (the engine tries each blocked asset independently), never "waiting on" the one above */
+    const kind = !anyOwned && !fundedBefore ? 'first' : 'trust';
     return {
       kind,
       need,
       have,
       short: Math.max(0, need - have),
       month: best && have >= need - 1e-6 ? best.month : null,
-      prevId: kind === 'wait' ? prev.id : null,
-      prevName: kind === 'wait' ? prev.addr || 'the asset above it' : null,
       price: +h.price || 0,
       years,
     };
@@ -12696,12 +12693,11 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   /* TL1b: plain words for why a planned asset has no buy month (display only; every number is the engine's: RepTimeline.whyNot reads pl.trust[id].need / .best and the plan years). Used by the Timeline section, the Planned notice and the row label. */
   const whyWords = (w) => {
     if (!w) return 'The plan cannot fund it.';
-    if (w.kind === 'wait') return 'waiting on ' + esc(w.prevName) + ', which is not affordable yet';
     if (w.month !== null && w.month !== undefined)
       return 'the cash is there from ' + dtm(w.month) + ', but the plan cannot place the buy (check Not before)';
     if (w.kind === 'first')
-      return 'needs ' + $f(w.need) + ' in cash; your savings above your cushion reach ' + $f(w.have) + ', short ' + $f(w.short) + ', and never get there within ' + w.years + ' years';
-    return 'the trust cannot afford it within ' + w.years + ' years: it needs ' + $f(w.need) + ' and never holds more than ' + $f(w.have);
+      return 'needs ' + $f(w.need) + ' of your own cash; your savings above the cushion plus the pay you save from your job reach at most ' + $f(w.have) + ', short ' + $f(w.short) + ', and never get there within ' + w.years + ' years';
+    return 'needs ' + $f(w.need) + ' of cash; what your portfolio can pay (cash flow plus borrowing room) reaches at most ' + $f(w.have) + ', short ' + $f(w.short) + ', and never gets there within ' + w.years + ' years';
   };
   const unfundedList = (pl) => S.houses.filter((h) => h.status !== 'owned' && !isFinite(pl.purchase[h.id])).map((h) => ({ h, why: RepTimeline.whyNot(S, pl, h.id) }));
   /* the shortfall panel (planned assets that are not 'yes') and the 'Can I buy this?' scorecard (every planned asset): both read E.feasible / E.shortfall for the live plan */
@@ -15780,10 +15776,11 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     }
     clearTimeout(TLS.rt);
     TLS.rt = setTimeout(() => {
-      const open = document.querySelector('.tlwi') && document.querySelector('.tlwi').open,
+      const wi0 = document.querySelector('[data-testid=tl-whatif]'),
+        open = wi0 && wi0.open,
         ae = document.activeElement && document.activeElement.id;
       render();
-      const d = document.querySelector('.tlwi');
+      const d = document.querySelector('[data-testid=tl-whatif]');
       if (d && open) d.open = true;
       if (ae) {
         const el = document.getElementById(ae);

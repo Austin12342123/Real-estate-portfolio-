@@ -4,6 +4,8 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const V4 = path.resolve(__dirname, '../../../prototype/v4');
 const E = require(path.join(V4, 'engine.js'));
+const RT = require(path.resolve(__dirname, '../../../data/timeline.js'));
+const fm = (n) => '$' + Math.round(n).toLocaleString('en-US');
 const DATA_V = +/const DATA_V = (\d+)/.exec(fs.readFileSync(path.join(V4, 'app.js'), 'utf8'))[1];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const srv = http.createServer((q, r) => {
@@ -54,7 +56,11 @@ const state = (living) => {
     ok(HOMES.every((x, i) => txt.includes('Home ' + (i + 1))), tag + 'each name is shown');
     ok(/\$204,000/.test(txt) && /\$1\.51M|\$1,512,000/.test(txt), tag + 'prices are shown');
     ok(/short|cushion/i.test(await items.nth(0).innerText()), tag + 'the first asset says what is short: ' + (await items.nth(0).innerText()).replace(/\s+/g, ' ').slice(0, 140));
-    ok(/waiting on Home 1/i.test(await items.nth(1).innerText()), tag + 'a later asset says it waits on the one above');
+    for (let i = 0; i < 6; i++) {
+      const t = await items.nth(i).innerText(), w = RT.whyNot(S, pl, S.houses[i].id);
+      ok(!/waiting on/i.test(t), tag + 'asset ' + (i + 1) + ' no longer says it waits on another');
+      ok(t.includes('needs ' + fm(w.need)) && t.includes('short ' + fm(w.short)) && /your own cash/.test(t) && /pay you save from your job/.test(t), tag + 'asset ' + (i + 1) + ' shows its own need and shortfall: ' + t.replace(/\s+/g, ' ').slice(-150));
+    }
     const hero = await page.locator('[data-testid=tl-hero]').innerText();
     ok(/nothing/i.test(hero), tag + 'the headline does not claim growth: ' + hero);
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), tag + 'no horizontal page overflow');

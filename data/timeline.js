@@ -31,7 +31,6 @@
   };
   /* TL1b: why a planned asset has no purchase month (display only, from the engine's own numbers: pl.trust[id].need / .best, pl.T). Nothing here changes the plan.
      kind 'first'  = nothing is owned or bought before it: the first purchase is paid from savings above the cash cushion (+ job money saved), have = the most that ever reached, need = the cash it takes;
-          'wait'   = the planned asset above it in the list is not affordable either (prevId / prevName);
           'trust'  = something is bought before it, but the trust (cash flow + borrowing room of what it holds) never reaches the need within `years` years.
      month = the engine's earliest month with enough cash (best.month) when it has enough but the buy still cannot be placed, else null. */
   function whyNot(S, pl, id) {
@@ -45,18 +44,16 @@
       have = best ? +best.avail || 0 : 0,
       years = Math.max(1, Math.round((pl.T || 0) / 12)),
       anyOwned = hs.some((q) => q.status === 'owned'),
-      prev = idx > 0 ? planned[idx - 1] : null,
       fundedBefore = planned.slice(0, Math.max(0, idx)).some((q) => isFinite(pl.purchase[q.id]));
     if (!h) return null;
-    const kind = prev && !isFinite(pl.purchase[prev.id]) ? 'wait' : !anyOwned && !fundedBefore ? 'first' : 'trust';
+    /* every unfunded asset is judged on its own cash (the engine tries each blocked asset independently), never "waiting on" the one above */
+    const kind = !anyOwned && !fundedBefore ? 'first' : 'trust';
     return {
       kind,
       need,
       have,
       short: Math.max(0, need - have),
       month: best && have >= need - 1e-6 ? best.month : null,
-      prevId: kind === 'wait' ? prev.id : null,
-      prevName: kind === 'wait' ? prev.addr || 'the asset above it' : null,
       price: +h.price || 0,
       years,
     };
