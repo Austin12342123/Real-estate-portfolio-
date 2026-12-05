@@ -544,7 +544,7 @@
     const homeWarn = badHomes.length
       ? `<div class="warnbox" data-testid="home-warning">⚠ Homes must cash flow positive. Losing money each month at today's terms: ${badHomes.map((h) => esc(h.addr)).join(', ')}.</div>`
       : '';
-    const tab = UI.tab,
+    const
       nb = S.houses
         .filter((h) => h.status === 'planned' && isFinite(pl.purchase[h.id]))
         .sort((a, b) => pl.purchase[a.id] - pl.purchase[b.id])[0];
@@ -642,8 +642,8 @@
     <section class="card" data-testid="plan-card"><b>Portfolio breakdown</b> <span class="note">${nPl} asset${nPl === 1 ? '' : 's'} · ${noStart ? 'no purchase can be funded' : 'last purchase ' + mond(pl.lastBuy)}${infoBtn('planpace')}</span>
       ${bar}<p class="note" data-testid="bd-unit">${isToday() ? '2026*' : 'Future dollars, year ' + FY(S)}: value and equity at the end of the plan (${dtm(pl.planM)}); cash flow today. Planned prices are today's prices; nothing is inflated.</p>${breakdown}
       ${homeWarn}${sn.cash > 0.5 ? `<p class="note" data-testid="cash-note">Trust cash = cash the trust holds: what is kept after selling costs and the loan payoff, and pooled cash flow not yet spent${infoBtn('cashfromselling')}. It counts in net worth.</p>` : ''}${drivers}
-      <div class="seg" role="tablist"><button data-tab="timeline" class="${tab === 'timeline' && UI.open ? 'on' : ''}" data-testid="timeline-toggle">Timeline</button><button data-tab="nw" class="${tab === 'nw' && UI.open ? 'on' : ''}" data-testid="networth-toggle">Net worth</button><button data-tab="hide" class="${!UI.open ? 'on' : ''}">Hide</button></div>
-      ${UI.open ? (tab === 'nw' ? nwChart(pl) : timeline(pl)) : ''}</section>
+      <div class="seg" role="group" aria-label="Timeline and net worth"><button data-tab="show" class="${UI.open ? 'on' : ''}" aria-pressed="${UI.open}" data-testid="chart-show">Timeline and net worth</button><button data-tab="hide" class="${!UI.open ? 'on' : ''}" aria-pressed="${!UI.open}" data-testid="chart-hide">Hide</button></div>
+      ${UI.open ? `<div class="sec" data-testid="pl-timeline-h">Timeline</div>${timeline(pl)}<div class="sec" data-testid="pl-nw-h">Net worth</div>${nwChart(pl)}` : ''}</section>
     ${manage}</div></div>`
     );
   }

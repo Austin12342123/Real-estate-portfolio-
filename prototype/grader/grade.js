@@ -1137,7 +1137,7 @@ async function uxChecks(page) {
   const contrast = async (scheme) => {
     await page.emulateMedia({ colorScheme: scheme }); const fails = []; let tot = 0, ok = 0;
     const pages = [['main', '#'], ['main+chart', '#'], ['asset', '#house-birch'], ['assumptions', '#assumptions'], ['add', '#add']];
-    for (const [n, h] of pages) { await goHash(page, h); if (n === 'main+chart') { const tg = page.locator('[data-testid=networth-toggle]'); if (await tg.count()) { await tg.click(); await page.waitForTimeout(80); } }
+    for (const [n, h] of pages) { await goHash(page, h); if (n === 'main+chart') { const tg = page.locator('[data-testid=chart-show]'); if (await tg.count()) { await tg.click(); await page.waitForTimeout(80); } } /* TT1: timeline + net worth show together; Show keeps both open */
       const r = await page.evaluate(() => {
         const cv = document.createElement('canvas'); cv.width = cv.height = 1; const cx = cv.getContext('2d', { willReadFrequently: true });
         const px = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
@@ -1157,9 +1157,9 @@ async function uxChecks(page) {
     return { ratio: tot ? Math.pow(ok / tot, 3) : 0, detail: `${ok}/${tot} text elements pass (light ${l.ok}/${l.tot}, dark ${d.ok}/${d.tot}). ${f.slice(0, 6).join('; ')}` }; });
   await check('C09', 'C', 'Summary-first: one concise summary card (single snapshot, short text), plan card collapsible', 1.5, 'Main page at 390x844', async () => {
     await reset(page); await goMain(page); const P = new Parts();
-    const r = await page.evaluate(() => { const c = document.querySelector('[data-testid=summary]'); return { len: c ? c.innerText.length : 9999, n: document.querySelectorAll('[data-testid=summary]').length, tg: document.querySelectorAll('[data-testid=timeline-toggle],[data-testid=networth-toggle]').length }; });
-    P.t(r.n === 1 && r.len < 600, 'summary card text under 600 chars (' + r.len + ')', 0.7); P.t(r.tg === 2, 'timeline and net-worth charts are opt-in toggles', 0.4);
-    const before = await page.evaluate(() => document.querySelectorAll('svg.nw').length); await page.click('[data-testid=networth-toggle]'); const after = await page.evaluate(() => document.querySelectorAll('svg.nw').length); P.t(before === 0 && after === 1, 'net-worth chart opens on demand', 0.4); return P; });
+    const r = await page.evaluate(() => { const c = document.querySelector('[data-testid=summary]'); return { len: c ? c.innerText.length : 9999, n: document.querySelectorAll('[data-testid=summary]').length, tg: document.querySelectorAll('[data-testid=chart-show],[data-testid=chart-hide]').length }; });
+    P.t(r.n === 1 && r.len < 600, 'summary card text under 600 chars (' + r.len + ')', 0.7); P.t(r.tg === 2, 'timeline and net-worth charts share one Show / Hide toggle', 0.4);
+    const before = await page.evaluate(() => [document.querySelectorAll('svg.nw').length, document.querySelectorAll('[data-testid=timeline]').length]); await page.click('[data-testid=chart-hide]'); const mid = await page.evaluate(() => document.querySelectorAll('svg.nw').length + document.querySelectorAll('[data-testid=timeline]').length); await page.click('[data-testid=chart-show]'); const after = await page.evaluate(() => [document.querySelectorAll('svg.nw').length, document.querySelectorAll('[data-testid=timeline]').length]); P.t(before.join() === '1,1' && mid === 0 && after.join() === '1,1', 'net-worth chart and timeline show together; Hide closes both, Show reopens both', 0.4); return P; });
 }
 
 /* ================================================================ D: PWA */
@@ -1268,7 +1268,7 @@ async function robustChecks(page) {
       const r = await page.evaluate(async (sel) => { const el = document.querySelector(sel); el.focus(); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, el.value.replace(/,/g, '') || '1'); el.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 80)); let n = 0; const mo = new MutationObserver((m) => { n += m.length; }); mo.observe(document.getElementById('app'), { childList: true, subtree: true }); await new Promise((r) => setTimeout(r, 600)); mo.disconnect(); const a = document.activeElement; if (a && a.blur) a.blur(); return n; }, sel);
       P.t(r <= 20, n + ' (mutations in 600ms while focused)', 1, r); } return P; });
   await check('E06', 'E', 'No layout shift while navigating and editing (CLS <= 0.05)', 0.5, 'PerformanceObserver layout-shift', async () => {
-    await reset(page); await page.waitForTimeout(300); for (const h of ['#house-maple', '#assumptions', '#', '#house-cedar', '#add', '#']) await goHash(page, h); await edit(page, 'h.maple.rent', '2500'); await goMain(page); await page.locator('[data-testid=networth-toggle]').click().catch(() => {}); await page.waitForTimeout(300);
+    await reset(page); await page.waitForTimeout(300); for (const h of ['#house-maple', '#assumptions', '#', '#house-cedar', '#add', '#']) await goHash(page, h); await edit(page, 'h.maple.rent', '2500'); await goMain(page); await page.locator('[data-testid=chart-show]').click().catch(() => {}); await page.waitForTimeout(300);
     const c = await page.evaluate(() => window.__cls); return { ratio: c <= 0.05 ? 1 : c <= 0.1 ? 0.5 : 0, detail: 'CLS ' + c.toFixed(4) }; });
 }
 

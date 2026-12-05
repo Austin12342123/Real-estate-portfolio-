@@ -17,7 +17,7 @@ exports.run = async function run(H) {
   await jcheck('JD1', 'Tooltips stay open until dismissed: the net-worth chart readout and the (i) popover do not close on mouse-out or on scroll; a tap elsewhere or Escape closes them', 8, 'hover the chart, move the mouse off it, wheel-scroll; open an (i), move the mouse off, scroll', async () => {
     const P = new Parts();
     await withCtx({}, async (pg) => {
-      await boot(pg, withV(E.seedPlan()), '#'); await pg.click('[data-tab=nw]'); await pg.waitForTimeout(150);
+      await boot(pg, withV(E.seedPlan()), '#'); await pg.click('[data-tab=show]'); await pg.waitForTimeout(150);
       const svg = pg.locator('svg.nw').first(); const n = await svg.count(); P.t(n === 1, 'the Planned page has the net-worth chart', 0.5, String(n));
       if (n) {
         await svg.scrollIntoViewIfNeeded(); const b = await svg.boundingBox(); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.move(b.x + b.width / 2 + 6, b.y + b.height / 2); await pg.waitForTimeout(120);

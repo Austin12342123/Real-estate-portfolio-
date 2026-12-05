@@ -334,7 +334,7 @@ exports.run = async function run(X) {
       const A = new Agg();
       for (const d of DATA) chkPortfolio(d.main, A, d.tag);
       /* tooltip at the right end of the chart (sample) */
-      const d0 = DATA[0]; await load(page, d0.S0, '#'); await nav(page, '#'); await page.click('[data-tab=nw]'); await page.waitForTimeout(120); /* DC1: the chart is no longer restored open: tap Net worth */
+      const d0 = DATA[0]; await load(page, d0.S0, '#'); await nav(page, '#'); await page.click('[data-tab=show]'); await page.waitForTimeout(120); /* DC1: the chart is no longer restored open; TT1: tap Show (timeline + net worth) */
       const tip = await page.evaluate(async () => { const svg = document.querySelector('svg.nw'); if (!svg) return null; const b = svg.getBoundingClientRect(); const x = b.right - 10 * (b.width / 340), y = b.top + b.height / 2;
         svg.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true, pointerType: 'mouse' })); await new Promise((r) => setTimeout(r, 40)); const t = document.getElementById('nwtip'); return t && !t.hidden ? t.textContent : null; });
       const kp = d0.main.kpis.find((k) => k.id === 'kpi-networth').v;

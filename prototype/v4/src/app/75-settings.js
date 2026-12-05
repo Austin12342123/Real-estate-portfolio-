@@ -236,9 +236,8 @@
         '',
       )}</div><p class="note">Planned is the default.</p></section>
     <div class="sec">Planned page opens with${infoBtn('startview')}</div><section class="card" data-testid="startview-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Planned page opens with">${[
-      ['timeline', 'Timeline'],
-      ['nw', 'Net worth'],
-      ['hide', 'Hide'],
+      ['both', 'Timeline and net worth'],
+      ['hide', 'Hidden'],
     ]
       .map(
         ([k, l]) =>
@@ -246,7 +245,7 @@
       )
       .join(
         '',
-      )}</div><p class="note">Timeline is the default.</p></section>
+      )}</div><p class="note">Timeline and net worth together is the default.</p></section>
     <details class="card" data-testid="model-notes" style="margin:0 0 8px;padding:10px 12px"><summary style="cursor:pointer;font-weight:600">How the numbers are built</summary><ul class="note" style="margin:8px 0 0 16px;padding:0">
       <li>The main screen has three pages. Planned is the plan and its math (net worth and cash flow at the end of the plan, every planned asset). Real is only what you have already bought: its totals are the sum of its rows. Saved holds copies of whole portfolios (assets, assumptions and finances) that you can open later; they are kept on this device and are part of the backup. Choose which page opens first at the top of this screen.</li>
       <li>Any number box accepts simple math: type 650*3 or (2000-300)/2 and the box shows the answer when you leave it. Every month number is counted from today (month 0), and the date it falls on is shown beside it.</li>

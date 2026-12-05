@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'552faf72'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'0ae56b70'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -1303,7 +1303,7 @@
       view: 'plan',
       finView: 'plan',
       openOn: 'planned',
-      startView: 'timeline',
+      startView: 'both',
       addOwned: false,
     };
   let RAW0 = null;
@@ -1581,11 +1581,12 @@
     ); /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */
   const UNIT = () => (isToday() ? "today's dollars" : 'future dollars');
   const PAGES = ['planned', 'real', 'saved'];
-  const STARTVIEWS = ['timeline', 'nw', 'hide'];
-  if (STARTVIEWS.indexOf(UI.startView) < 0) UI.startView = 'timeline'; /* DV1: the chart area on the Planned page opens on this view; Timeline unless the user chose another (never saved by the page toggle) */
+  const STARTVIEWS = ['both', 'hide'];
+  /* TT1: the timeline and the net worth chart always show together; the only choice is Show or Hide. A saved DV1 choice 'timeline' or 'nw' means the combined view (additive: only this one saved key is re-read; nothing else is touched) */
+  if (UI.startView === 'timeline' || UI.startView === 'nw' || STARTVIEWS.indexOf(UI.startView) < 0) UI.startView = 'both';
   const applyStartView = () => {
     UI.open = UI.startView !== 'hide';
-    if (UI.open) UI.tab = UI.startView;
+    UI.tab = 'timeline'; /* no tab choice any more: kept only so older saved settings stay consistent in every case, Hide included */
   };
   applyStartView();
   if (PAGES.indexOf(UI.openOn) < 0) UI.openOn = 'planned';
@@ -3166,7 +3167,7 @@
     const homeWarn = badHomes.length
       ? `<div class="warnbox" data-testid="home-warning">⚠ Homes must cash flow positive. Losing money each month at today's terms: ${badHomes.map((h) => esc(h.addr)).join(', ')}.</div>`
       : '';
-    const tab = UI.tab,
+    const
       nb = S.houses
         .filter((h) => h.status === 'planned' && isFinite(pl.purchase[h.id]))
         .sort((a, b) => pl.purchase[a.id] - pl.purchase[b.id])[0];
@@ -3264,8 +3265,8 @@
     <section class="card" data-testid="plan-card"><b>Portfolio breakdown</b> <span class="note">${nPl} asset${nPl === 1 ? '' : 's'} · ${noStart ? 'no purchase can be funded' : 'last purchase ' + mond(pl.lastBuy)}${infoBtn('planpace')}</span>
       ${bar}<p class="note" data-testid="bd-unit">${isToday() ? '2026*' : 'Future dollars, year ' + FY(S)}: value and equity at the end of the plan (${dtm(pl.planM)}); cash flow today. Planned prices are today's prices; nothing is inflated.</p>${breakdown}
       ${homeWarn}${sn.cash > 0.5 ? `<p class="note" data-testid="cash-note">Trust cash = cash the trust holds: what is kept after selling costs and the loan payoff, and pooled cash flow not yet spent${infoBtn('cashfromselling')}. It counts in net worth.</p>` : ''}${drivers}
-      <div class="seg" role="tablist"><button data-tab="timeline" class="${tab === 'timeline' && UI.open ? 'on' : ''}" data-testid="timeline-toggle">Timeline</button><button data-tab="nw" class="${tab === 'nw' && UI.open ? 'on' : ''}" data-testid="networth-toggle">Net worth</button><button data-tab="hide" class="${!UI.open ? 'on' : ''}">Hide</button></div>
-      ${UI.open ? (tab === 'nw' ? nwChart(pl) : timeline(pl)) : ''}</section>
+      <div class="seg" role="group" aria-label="Timeline and net worth"><button data-tab="show" class="${UI.open ? 'on' : ''}" aria-pressed="${UI.open}" data-testid="chart-show">Timeline and net worth</button><button data-tab="hide" class="${!UI.open ? 'on' : ''}" aria-pressed="${!UI.open}" data-testid="chart-hide">Hide</button></div>
+      ${UI.open ? `<div class="sec" data-testid="pl-timeline-h">Timeline</div>${timeline(pl)}<div class="sec" data-testid="pl-nw-h">Net worth</div>${nwChart(pl)}` : ''}</section>
     ${manage}</div></div>`
     );
   }
@@ -4758,9 +4759,8 @@
         '',
       )}</div><p class="note">Planned is the default.</p></section>
     <div class="sec">Planned page opens with${infoBtn('startview')}</div><section class="card" data-testid="startview-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Planned page opens with">${[
-      ['timeline', 'Timeline'],
-      ['nw', 'Net worth'],
-      ['hide', 'Hide'],
+      ['both', 'Timeline and net worth'],
+      ['hide', 'Hidden'],
     ]
       .map(
         ([k, l]) =>
@@ -4768,7 +4768,7 @@
       )
       .join(
         '',
-      )}</div><p class="note">Timeline is the default.</p></section>
+      )}</div><p class="note">Timeline and net worth together is the default.</p></section>
     <details class="card" data-testid="model-notes" style="margin:0 0 8px;padding:10px 12px"><summary style="cursor:pointer;font-weight:600">How the numbers are built</summary><ul class="note" style="margin:8px 0 0 16px;padding:0">
       <li>The main screen has three pages. Planned is the plan and its math (net worth and cash flow at the end of the plan, every planned asset). Real is only what you have already bought: its totals are the sum of its rows. Saved holds copies of whole portfolios (assets, assumptions and finances) that you can open later; they are kept on this device and are part of the backup. Choose which page opens first at the top of this screen.</li>
       <li>Any number box accepts simple math: type 650*3 or (2000-300)/2 and the box shows the answer when you leave it. Every month number is counted from today (month 0), and the date it falls on is shown beside it.</li>
@@ -5288,6 +5288,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     let h = `<div class="tlp" data-testid="timeline-page" data-pane="${TLS.pane}"><div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="tl-back">‹</button><h2>Timeline</h2></div>${hero}${sub}`;
     h += `<details class="tlkey" data-testid="tl-key"><summary class="chip">Show key</summary><div class="legend c-leg" data-testid="tl-legend"><span><i class="sw2 l1"></i>Loan, until paid off ${infoBtn('tllines')}</span><span><i class="sw2 l2"></i>Until you can buy the next one</span><span><i class="sw2 l3"></i>Cash flow a month, by year</span><span><i class="ptl"></i>Pull out (borrowing room) ${infoBtn('tlpull')}</span><span>⠿ Hold a box and drag up or down to move its buy year ${infoBtn('tldrag')}</span><span><button type="button" class="chip" data-tl-coach-show data-testid="tl-coach-show">Show the quick tour</button></span><span>Not shown: auto-buy, refinance and spare-cash markers. This plan buys through the trust, which draws on its line and sweeps cash flow by itself.</span></div></details>`;
     if (compact) h += '<p class="note c-note" data-testid="tl-compact-note">To fit the screen, only the box you pick shows its loan and cash flow lines.</p>';
+    h += `<section class="card" data-testid="tl-networth"><b>Net worth</b>${nwChart(tlWhatIf() ? E.planIn(tlClone(TLS.wi), UI.unit, FY(S) * 12) : PLAN(S))}</section>`; /* TT1: the net worth chart sits on the Timeline page too, from the same plan as the boxes (what-ifs included) */
     h += `<div class="tlseg" role="group" aria-label="Show"><button type="button" class="chip${TLS.pane ? '' : ' on'}" data-tl-pane="0" aria-pressed="${!TLS.pane}" data-testid="tl-seg-lines">Lines</button><button type="button" class="chip${TLS.pane ? ' on' : ''}" data-tl-pane="1" aria-pressed="${!!TLS.pane}" data-testid="tl-seg-details">Details</button></div>${M.none ? unSec : ''}<div class="tlsplit"><div class="tlbd">`;
     h += `<div class="board" id="tl-board" data-testid="tl-board"><div class="cgrid" style="grid-template-columns:minmax(0,1fr) ${yw}px"><div class="canvas" style="height:${rows * rowH}px">`;
     if (TLS.year !== null && TLS.year >= M.Y0 && TLS.year <= M.show) h += `<div class="rsel" style="top:${top(TLS.year)}px"></div>`;
@@ -7902,7 +7903,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     }
     const sv = t.closest('[data-startview]');
     if (sv) {
-      UI.startView = STARTVIEWS.indexOf(sv.dataset.startview) >= 0 ? sv.dataset.startview : 'timeline';
+      UI.startView = STARTVIEWS.indexOf(sv.dataset.startview) >= 0 ? sv.dataset.startview : 'both';
       applyStartView();
       save();
       render();
@@ -8065,11 +8066,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       return;
     }
     if (t.dataset.tab) {
-      if (t.dataset.tab === 'hide') UI.open = false;
-      else {
-        UI.open = true;
-        UI.tab = t.dataset.tab;
-      }
+      UI.open = t.dataset.tab !== 'hide'; /* TT1: Show (both charts) or Hide; UI.tab is never changed */
       save();
       render();
       return;

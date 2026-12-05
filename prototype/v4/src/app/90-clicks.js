@@ -75,7 +75,7 @@
     }
     const sv = t.closest('[data-startview]');
     if (sv) {
-      UI.startView = STARTVIEWS.indexOf(sv.dataset.startview) >= 0 ? sv.dataset.startview : 'timeline';
+      UI.startView = STARTVIEWS.indexOf(sv.dataset.startview) >= 0 ? sv.dataset.startview : 'both';
       applyStartView();
       save();
       render();
@@ -238,11 +238,7 @@
       return;
     }
     if (t.dataset.tab) {
-      if (t.dataset.tab === 'hide') UI.open = false;
-      else {
-        UI.open = true;
-        UI.tab = t.dataset.tab;
-      }
+      UI.open = t.dataset.tab !== 'hide'; /* TT1: Show (both charts) or Hide; UI.tab is never changed */
       save();
       render();
       return;

@@ -18,7 +18,7 @@
       view: 'plan',
       finView: 'plan',
       openOn: 'planned',
-      startView: 'timeline',
+      startView: 'both',
       addOwned: false,
     };
   let RAW0 = null;
@@ -296,11 +296,12 @@
     ); /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */
   const UNIT = () => (isToday() ? "today's dollars" : 'future dollars');
   const PAGES = ['planned', 'real', 'saved'];
-  const STARTVIEWS = ['timeline', 'nw', 'hide'];
-  if (STARTVIEWS.indexOf(UI.startView) < 0) UI.startView = 'timeline'; /* DV1: the chart area on the Planned page opens on this view; Timeline unless the user chose another (never saved by the page toggle) */
+  const STARTVIEWS = ['both', 'hide'];
+  /* TT1: the timeline and the net worth chart always show together; the only choice is Show or Hide. A saved DV1 choice 'timeline' or 'nw' means the combined view (additive: only this one saved key is re-read; nothing else is touched) */
+  if (UI.startView === 'timeline' || UI.startView === 'nw' || STARTVIEWS.indexOf(UI.startView) < 0) UI.startView = 'both';
   const applyStartView = () => {
     UI.open = UI.startView !== 'hide';
-    if (UI.open) UI.tab = UI.startView;
+    UI.tab = 'timeline'; /* no tab choice any more: kept only so older saved settings stay consistent in every case, Hide included */
   };
   applyStartView();
   if (PAGES.indexOf(UI.openOn) < 0) UI.openOn = 'planned';

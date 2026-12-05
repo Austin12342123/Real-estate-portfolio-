@@ -306,7 +306,7 @@ exports.run = async function run(X) {
   /* ---------- J15 plurals ---------- */
   await jcheck('J15', 'Singular and plural wording: "pool of 1 asset", "1 planned asset is possible", "Your 1 asset is bought", no "1 assets" / "1 months" / "1 homes" on Planned, Real, Saved, Finances or the asset page', 4, 'timeline with a pool of 1; a one-asset plan', async () => {
     const P = new Parts(); const bad = /\b1 (assets|months|homes|properties|businesses|loans|years)\b/;
-    await load(withV(E.seedPlan()), '', { open: true, tab: 'timeline' }); await page.click('[data-tab=timeline]'); await page.waitForTimeout(60); /* DC1: the timeline is no longer restored open */ const t0 = await page.evaluate(() => document.getElementById('app').innerText);
+    await load(withV(E.seedPlan()), '', { open: true, tab: 'timeline' }); await page.click('[data-tab=show]'); await page.waitForTimeout(60); /* TT1: Show; DC1: the timeline is no longer restored open */ const t0 = await page.evaluate(() => document.getElementById('app').innerText);
     P.t(/pool of 1 asset\b(?!s)/.test(t0) && !/pool of 1 assets/.test(t0), 'the timeline says "pool of 1 asset"', 1.5, (/pool of 1 assets?/.exec(t0) || [''])[0]);
     const S = withV(E.seedPlan()); S.houses = [S.houses.find((h) => h.status !== 'owned')]; S.houses[0].buyIn = 0; await load(S, ''); await openCats();
     await page.click('[data-testid=afford-details]'); await page.waitForTimeout(60); /* EXPECTATION CHANGE (round2): the status sentence lives behind the Can I afford this? Details, so open it first */ const t1 = await page.evaluate(() => document.getElementById('app').innerText); P.t(!bad.test(t1) && /The 1 planned asset is possible|1 planned is possible/.test(t1) && /1 asset ·/.test(t1), 'a one-asset plan reads "The 1 planned asset is possible" and "1 asset"', 1.5, (t1.match(/(The 1 planned[^.]*|1 assets?[^\n]*)/) || [''])[0]);
@@ -1421,25 +1421,29 @@ exports.run = async function run(X) {
     return P; });
 
 
-  await jcheck('J70', 'DV1 default view: the Planned page opens on Timeline (new device, and an old device with no saved choice); Settings "Planned page opens with" (Timeline / Net worth / Hide, with an (i)) is saved and applied when the page opens, survives reload; a saved choice is never overwritten; the page toggle still switches for the visit', 8, 'fresh load; click each Settings choice; reload; page toggle', async () => {
-    const P = new Parts(); const shown = () => page.evaluate(() => (document.querySelector('[data-testid=timeline]') ? 'timeline' : document.querySelector('svg.nw') ? 'nw' : 'hide'));
+  await jcheck('J70', 'DV1/TT1 default view: the Planned page opens with the timeline AND the net worth chart together (new device, and an old device with a saved choice timeline or nw); Settings "Planned page opens with" (Timeline and net worth / Hidden, with an (i)) is saved and applied when the page opens, survives reload; the page Show / Hide toggle lasts the visit only; Hide never leaves the tab inconsistent', 8, 'fresh load; click each Settings choice; reload; page toggle', async () => {
+    const P = new Parts(); const shown = () => page.evaluate(() => { const t = !!document.querySelector('[data-testid=timeline]'), n = !!document.querySelector('svg.nw'); return t && n ? 'both' : t || n ? 'partial' : document.querySelector('[data-testid=chart-hide].on') ? 'hide' : 'none'; });
     await load(withV(E.seedPlan()), ''); await page.waitForTimeout(150);
-    P.t((await shown()) === 'timeline', 'a new device opens the Planned page on Timeline', 1.5, await shown());
-    await page.click('[data-testid=networth-toggle]'); await page.waitForTimeout(60); const a = await shown(); await page.click('[data-tab=hide]'); await page.waitForTimeout(60); const b = await shown();
-    P.t(a === 'nw' && b === 'hide', 'the page toggle still switches Net worth / Hide for the visit', 1, a + ' ' + b);
-    await load(withV(E.seedPlan()), '', { tab: 'nw' }); await page.waitForTimeout(150);
-    P.t((await shown()) === 'timeline', 'an old device (saved UI, no saved choice, old tab nw) gets Timeline', 1, await shown());
+    P.t((await shown()) === 'both', 'a new device opens the Planned page with timeline and net worth together', 1.5, await shown());
+    await page.click('[data-testid=chart-hide]'); await page.waitForTimeout(60); const b = await shown(); await page.click('[data-testid=chart-show]'); await page.waitForTimeout(60); const a = await shown();
+    P.t(a === 'both' && b === 'hide', 'the page toggle still switches Hide / Show for the visit', 1, a + ' ' + b);
+    for (const old of ['nw', 'timeline']) { await load(withV(E.seedPlan()), '', { tab: old, startView: old }); await page.waitForTimeout(150);
+      P.t((await shown()) === 'both', 'an old device (saved choice ' + old + ') gets both together', 0.5, await shown()); }
     await load(withV(E.seedPlan()), '#assumptions'); await page.waitForTimeout(150);
     const row = await page.evaluate(() => ({ n: document.querySelectorAll('[data-startview]').length, on: [...document.querySelectorAll('[data-startview]')].filter((x) => x.getAttribute('aria-checked') === 'true').map((x) => x.dataset.startview), info: !!document.querySelector('[data-info=startview]'), tgt: [...document.querySelectorAll('[data-startview]')].map((x) => Math.round(x.getBoundingClientRect().height)) }));
-    P.t(row.n === 3 && row.on.join() === 'timeline' && row.info && row.tgt.every((h) => h >= 40), 'Settings has three choices, Timeline chosen, an (i), tap targets 40px+', 1.5, JSON.stringify(row));
-    for (const k of ['nw', 'hide', 'timeline']) {
+    P.t(row.n === 2 && row.on.join() === 'both' && row.info && row.tgt.every((h) => h >= 40), 'Settings has two choices, both-together chosen, an (i), tap targets 40px+', 1.5, JSON.stringify(row));
+    for (const k of ['hide', 'both']) {
       await page.click('[data-startview=' + k + ']'); await page.waitForTimeout(100); const u = await uiState();
       await page.reload(); await page.waitForTimeout(700); await page.evaluate(() => { location.hash = '#'; }); await page.waitForTimeout(400);
       P.t(u.startView === k && (await shown()) === k, 'choice ' + k + ' is saved and, after a reload, the Planned page opens on it', 0.75, JSON.stringify(u.startView) + ' ' + (await shown()));
       await page.evaluate(() => { location.hash = '#assumptions'; }); await page.waitForTimeout(300);
     }
-    await load(withV(E.seedPlan()), '', { startView: 'hide' }); await page.waitForTimeout(150);
-    P.t((await shown()) === 'hide', 'a saved choice (Hide) is kept and applied', 0.75, await shown());
+    await load(withV(E.seedPlan()), '', { startView: 'hide', tab: 'nw' }); await page.waitForTimeout(150);
+    const u2 = await uiState(); P.t((await shown()) === 'hide' && u2.startView === 'hide', 'a saved choice (Hide) is kept and applied', 0.5, await shown());
+    await page.click('[data-testid=chart-show]'); await page.waitForTimeout(60);
+    P.t((await shown()) === 'both', 'Hide default: Show opens timeline and net worth together (no stale tab)', 0.5, await shown());
+    await page.evaluate(() => { location.hash = '#timeline'; }); await page.waitForTimeout(400);
+    P.t((await page.locator('[data-testid=timeline-page]').count()) === 1 && (await page.locator('[data-testid=tl-networth] svg.nw').count()) === 1, 'the Timeline page shows the net worth chart with the timeline', 0.5, '');
     return P; });
 
 
