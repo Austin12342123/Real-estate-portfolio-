@@ -1,8 +1,9 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'db55bb6a'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'21e504ae'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
   const INFO = {
+    nextbuy: { t: 'Next buy', b: 'Months until the trust has saved the cash to close on the next planned asset in this category (down payment, closing costs and any rehab budget). Planned assets are funded in buy order.' },
     tllines: { t: 'Timeline lines', b: "Each box sits on the year the asset is bought. The dashed line is its loan until it is paid off. The hollow line runs until the trust can pay for the next buy. The solid line is the asset's cash flow a month in each year; it turns thin and red in years it loses money." },
     tlpull: { t: 'Pull out (borrowing room)', b: "The borrowing room the trust has across every asset it holds in that year, after the lender's limit. A cash-out refinance or a draw on the line could free about this much. It is room, not cash you have." },
     tldrag: { t: 'Move a buy year', b: "Hold a box (press and hold on a phone), then drag it up or down to another year. A tip says whether the plan can buy it then. Releasing sets the asset's Not before (months) to the start of that year. On a keyboard, press Alt with the up or down arrow." },

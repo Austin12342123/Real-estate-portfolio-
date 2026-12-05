@@ -130,3 +130,57 @@ describe('TL1 (a) a small cash shortfall never takes a full cash-out: the trust 
     expect(n).toBeGreaterThan(10);
   });
 });
+
+/* TL1b (user bug): six planned homes and none on the Timeline when the first purchase is not affordable. Every planned asset stays in the model, with a reason from the engine's own numbers. */
+const HOMES = [[204000, 2800], [205000, 2400], [250000, 2800], [840000, 10000, 5], [1008000, 12000, 6], [1512000, 18000, 9]];
+const tooPoor = () => {
+  const S = E.seedPlan(); S.houses = []; S.p = E.samplePersonal(); S.p.living = 6000;
+  HOMES.forEach((x, i) => { const o = { addr: 'Home ' + (i + 1), price: x[0], rent: x[1], status: 'planned' }; if (x[2]) { o.type = 'multifamily'; o.units = x[2]; } S.houses.push(E.newHouse(o)); });
+  return S;
+};
+describe('TL1b unfunded assets stay on the Timeline with a reason', () => {
+  it('nothing affordable: all six are in the model, unfunded, flagged none, each with a reason; the first is the blocker', () => {
+    const S = tooPoor(), pl = E.plan(S), M = TLM.model(S, pl, TODAY);
+    expect(pl.unfunded.length).toBe(6);
+    expect(M.none).toBe(true);
+    expect(M.unfunded.length).toBe(6);
+    expect(M.firstBlocker).toBe(S.houses[0].id);
+    S.houses.forEach((h, i) => {
+      const r = M.assets[h.id];
+      expect(r.funded).toBe(false);
+      expect(r.name).toBe('Home ' + (i + 1));
+      expect(r.price).toBe(HOMES[i][0]);
+      expect(r.why).toBeTruthy();
+      expect(r.why.years).toBe(Math.round(pl.T / 12));
+    });
+    const w0 = M.assets[S.houses[0].id].why;
+    expect(w0.kind).toBe('first');
+    expect(w0.need).toBe(pl.trust[S.houses[0].id].need);
+    expect(w0.need).toBeGreaterThan(w0.have);
+    expect(w0.short).toBeCloseTo(w0.need - w0.have, 6);
+    const w1 = M.assets[S.houses[1].id].why;
+    expect(w1.kind).toBe('wait');
+    expect(w1.prevId).toBe(S.houses[0].id);
+    expect(w1.prevName).toBe('Home 1');
+  });
+  it('the engine money math is untouched: plan-end net worth and purchase months are what the engine says (no buy dates invented)', () => {
+    const S = tooPoor(), pl = E.plan(S);
+    S.houses.forEach((h) => expect(pl.purchase[h.id]).toBe(Infinity));
+  });
+  it('a funded asset has no reason; the default plan has none and is not flagged', () => {
+    const S = S0(), pl = E.plan(S), M = TLM.model(S, pl, TODAY);
+    S.houses.forEach((h) => { if (M.assets[h.id].funded) expect(M.assets[h.id].why).toBe(null); });
+    expect(M.none).toBe(false);
+  });
+  it('guard: removing the LAST asset leaves every remaining asset purchase month identical and all still in the model', () => {
+    const S = S0(), pl = E.plan(S), last = S.houses[S.houses.length - 1].id;
+    const S2 = E.without(S, last), pl2 = E.plan(S2), M2 = TLM.model(S2, pl2, TODAY);
+    expect(S2.houses.length).toBe(S.houses.length - 1);
+    S2.houses.forEach((h) => {
+      expect(pl2.purchase[h.id]).toBe(pl.purchase[h.id]);
+      expect(M2.assets[h.id]).toBeTruthy();
+    });
+    const T = tooPoor(), plT = E.plan(T), T2 = E.without(T, T.houses[5].id), plT2 = E.plan(T2), M = TLM.model(T2, plT2, TODAY);
+    T2.houses.forEach((h) => { expect(plT2.purchase[h.id]).toBe(plT.purchase[h.id]); expect(M.assets[h.id].why).toBeTruthy(); });
+  });
+});

@@ -116,8 +116,12 @@
         ? finances()
         : route === 'order'
           ? orderPage()
-          : route === 'add'
-            ? addPage()
+          : route.startsWith('assets/')
+            ? assetsPage(route.slice(7))
+            : route === 'add'
+            ? UI.addClassic || !(AF_DECK_DEFAULT || UI.addDeck)
+              ? addPage()
+              : afPage()
             : route.startsWith('import/')
               ? importPage(route.slice(7))
               : ACCT.on && (route === 'account' || route === 'notices' || route === 'owner')
