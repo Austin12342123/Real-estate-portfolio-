@@ -72,7 +72,7 @@
     const route = routeOf();
     if (window.__dc1Route !== undefined && window.__dc1Route !== route + '|' + UI.view) {
       UI.coll = { drivers: true };
-      UI.open = false;
+      applyStartView();
       UI.addLoanOpen = false;
       UI.addMore = false;
     } /* DC1: leaving a page folds everything */
