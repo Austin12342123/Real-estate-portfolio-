@@ -70,7 +70,7 @@
       <div class="tm">${x.ok ? `${tr && tr.pooled ? 'the trust can pay at' : 'paid from your savings + job money at'} <b>${mond(x.end)}</b>${tr && tr.pooled ? ` · pool of ${tr.n} asset${tr.n === 1 ? '' : 's'}` : ''}${tr && tr.held ? ` · held until your date, ${mond(tr.buyIn)}` : ''}` : 'the trust cannot pay for it within 50 years'}</div></div>`;
       })
       .join('');
-    return `<div class="tlw" data-testid="timeline">${rows}</div><p class="note">Every bar and dot counts months from today: ● = the month the trust (everything above it in the list) can pay for it. Assets are never funded before the ones above them. Tap a row to edit.</p>`;
+    return `<div class="tlw" data-testid="timeline">${rows}</div><p class="note">Every bar and dot counts months from today: ● = the month the trust (everything above it in the list) can pay for it. Assets are paid for in list order, never ahead of the ones above them. Tap a row to edit.</p>`;
   }
   function nwChart(pl) {
     const T = Math.max(12, Math.min(pl.T, pl.planM)),

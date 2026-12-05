@@ -5,3 +5,5 @@
 4. Adoption: yes. CLAUDE.md now carries the agent-workflow section.
 
 - 2026-11-19 (user): ACCEPTED the loosened sync-grade basis-label check (/portfolio row/) after the asset-note text was cut at the user's request.
+
+- 2026-12-05 (Austin): When a test run fails for a reason outside the feature (timeout, worker count, load, lost process), change only the run's parameters (for example the timeout, one worker, nothing else running, tracked background launch) and run it again. A changed parameter must never affect the feature's score: never loosen a check, threshold or grade to get a pass.

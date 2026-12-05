@@ -1421,6 +1421,28 @@ exports.run = async function run(X) {
     return P; });
 
 
+  await jcheck('J70', 'DV1 default view: the Planned page opens on Timeline (new device, and an old device with no saved choice); Settings "Planned page opens with" (Timeline / Net worth / Hide, with an (i)) is saved and applied when the page opens, survives reload; a saved choice is never overwritten; the page toggle still switches for the visit', 8, 'fresh load; click each Settings choice; reload; page toggle', async () => {
+    const P = new Parts(); const shown = () => page.evaluate(() => (document.querySelector('[data-testid=timeline]') ? 'timeline' : document.querySelector('svg.nw') ? 'nw' : 'hide'));
+    await load(withV(E.seedPlan()), ''); await page.waitForTimeout(150);
+    P.t((await shown()) === 'timeline', 'a new device opens the Planned page on Timeline', 1.5, await shown());
+    await page.click('[data-testid=networth-toggle]'); await page.waitForTimeout(60); const a = await shown(); await page.click('[data-tab=hide]'); await page.waitForTimeout(60); const b = await shown();
+    P.t(a === 'nw' && b === 'hide', 'the page toggle still switches Net worth / Hide for the visit', 1, a + ' ' + b);
+    await load(withV(E.seedPlan()), '', { tab: 'nw' }); await page.waitForTimeout(150);
+    P.t((await shown()) === 'timeline', 'an old device (saved UI, no saved choice, old tab nw) gets Timeline', 1, await shown());
+    await load(withV(E.seedPlan()), '#assumptions'); await page.waitForTimeout(150);
+    const row = await page.evaluate(() => ({ n: document.querySelectorAll('[data-startview]').length, on: [...document.querySelectorAll('[data-startview]')].filter((x) => x.getAttribute('aria-checked') === 'true').map((x) => x.dataset.startview), info: !!document.querySelector('[data-info=startview]'), tgt: [...document.querySelectorAll('[data-startview]')].map((x) => Math.round(x.getBoundingClientRect().height)) }));
+    P.t(row.n === 3 && row.on.join() === 'timeline' && row.info && row.tgt.every((h) => h >= 40), 'Settings has three choices, Timeline chosen, an (i), tap targets 40px+', 1.5, JSON.stringify(row));
+    for (const k of ['nw', 'hide', 'timeline']) {
+      await page.click('[data-startview=' + k + ']'); await page.waitForTimeout(100); const u = await uiState();
+      await page.reload(); await page.waitForTimeout(700); await page.evaluate(() => { location.hash = '#'; }); await page.waitForTimeout(400);
+      P.t(u.startView === k && (await shown()) === k, 'choice ' + k + ' is saved and, after a reload, the Planned page opens on it', 0.75, JSON.stringify(u.startView) + ' ' + (await shown()));
+      await page.evaluate(() => { location.hash = '#assumptions'; }); await page.waitForTimeout(300);
+    }
+    await load(withV(E.seedPlan()), '', { startView: 'hide' }); await page.waitForTimeout(150);
+    P.t((await shown()) === 'hide', 'a saved choice (Hide) is kept and applied', 0.75, await shown());
+    return P; });
+
+
   await ctx.close();
   const earned = checks.reduce((a, c) => a + c.earned, 0), max = checks.reduce((a, c) => a + c.points, 0);
   return { earned: Math.round(earned / max * 10000) / 100, max: 100, checks: checks.map((c) => Object.assign({}, c, { points: Math.round(c.points / max * 10000) / 100, earned: Math.round(c.earned / max * 10000) / 100 })) };

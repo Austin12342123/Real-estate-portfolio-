@@ -18,6 +18,7 @@
       view: 'plan',
       finView: 'plan',
       openOn: 'planned',
+      startView: 'timeline',
       addOwned: false,
     };
   let RAW0 = null;
@@ -295,6 +296,13 @@
     ); /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */
   const UNIT = () => (isToday() ? "today's dollars" : 'future dollars');
   const PAGES = ['planned', 'real', 'saved'];
+  const STARTVIEWS = ['timeline', 'nw', 'hide'];
+  if (STARTVIEWS.indexOf(UI.startView) < 0) UI.startView = 'timeline'; /* DV1: the chart area on the Planned page opens on this view; Timeline unless the user chose another (never saved by the page toggle) */
+  const applyStartView = () => {
+    UI.open = UI.startView !== 'hide';
+    if (UI.open) UI.tab = UI.startView;
+  };
+  applyStartView();
   if (PAGES.indexOf(UI.openOn) < 0) UI.openOn = 'planned';
   let page =
     UI.openOn; /* the page shown on the main screen; kept while you move around the app, and reset to the "Open the app on" choice when the app starts */

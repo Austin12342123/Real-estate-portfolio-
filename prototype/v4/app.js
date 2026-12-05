@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'678f9b1b'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'9b78e72f'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -1306,6 +1306,7 @@
       view: 'plan',
       finView: 'plan',
       openOn: 'planned',
+      startView: 'timeline',
       addOwned: false,
     };
   let RAW0 = null;
@@ -1583,6 +1584,13 @@
     ); /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */
   const UNIT = () => (isToday() ? "today's dollars" : 'future dollars');
   const PAGES = ['planned', 'real', 'saved'];
+  const STARTVIEWS = ['timeline', 'nw', 'hide'];
+  if (STARTVIEWS.indexOf(UI.startView) < 0) UI.startView = 'timeline'; /* DV1: the chart area on the Planned page opens on this view; Timeline unless the user chose another (never saved by the page toggle) */
+  const applyStartView = () => {
+    UI.open = UI.startView !== 'hide';
+    if (UI.open) UI.tab = UI.startView;
+  };
+  applyStartView();
   if (PAGES.indexOf(UI.openOn) < 0) UI.openOn = 'planned';
   let page =
     UI.openOn; /* the page shown on the main screen; kept while you move around the app, and reset to the "Open the app on" choice when the app starts */
@@ -2333,7 +2341,7 @@
       <div class="tm">${x.ok ? `${tr && tr.pooled ? 'the trust can pay at' : 'paid from your savings + job money at'} <b>${mond(x.end)}</b>${tr && tr.pooled ? ` · pool of ${tr.n} asset${tr.n === 1 ? '' : 's'}` : ''}${tr && tr.held ? ` · held until your date, ${mond(tr.buyIn)}` : ''}` : 'the trust cannot pay for it within 50 years'}</div></div>`;
       })
       .join('');
-    return `<div class="tlw" data-testid="timeline">${rows}</div><p class="note">Every bar and dot counts months from today: ● = the month the trust (everything above it in the list) can pay for it. Assets are never funded before the ones above them. Tap a row to edit.</p>`;
+    return `<div class="tlw" data-testid="timeline">${rows}</div><p class="note">Every bar and dot counts months from today: ● = the month the trust (everything above it in the list) can pay for it. Assets are paid for in list order, never ahead of the ones above them. Tap a row to edit.</p>`;
   }
   function nwChart(pl) {
     const T = Math.max(12, Math.min(pl.T, pl.planM)),
@@ -4753,6 +4761,18 @@
       .join(
         '',
       )}</div><p class="note">Planned is the default.</p></section>
+    <div class="sec">Planned page opens with${infoBtn('startview')}</div><section class="card" data-testid="startview-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Planned page opens with">${[
+      ['timeline', 'Timeline'],
+      ['nw', 'Net worth'],
+      ['hide', 'Hide'],
+    ]
+      .map(
+        ([k, l]) =>
+          `<button type="button" role="radio" data-startview="${k}" class="${UI.startView === k ? 'on' : ''}" aria-checked="${UI.startView === k}" data-testid="startview-${k}">${l}</button>`,
+      )
+      .join(
+        '',
+      )}</div><p class="note">Timeline is the default.</p></section>
     <details class="card" data-testid="model-notes" style="margin:0 0 8px;padding:10px 12px"><summary style="cursor:pointer;font-weight:600">How the numbers are built</summary><ul class="note" style="margin:8px 0 0 16px;padding:0">
       <li>The main screen has three pages. Planned is the plan and its math (net worth and cash flow at the end of the plan, every planned asset). Real is only what you have already bought: its totals are the sum of its rows. Saved holds copies of whole portfolios (assets, assumptions and finances) that you can open later; they are kept on this device and are part of the backup. Choose which page opens first at the top of this screen.</li>
       <li>Any number box accepts simple math: type 650*3 or (2000-300)/2 and the box shows the answer when you leave it. Every month number is counted from today (month 0), and the date it falls on is shown beside it.</li>
@@ -5744,7 +5764,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     const route = routeOf();
     if (window.__dc1Route !== undefined && window.__dc1Route !== route + '|' + UI.view) {
       UI.coll = { drivers: true };
-      UI.open = false;
+      applyStartView();
       UI.addLoanOpen = false;
       UI.addMore = false;
     } /* DC1: leaving a page folds everything */
@@ -7879,6 +7899,14 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     const fv = t.closest('[data-finview]');
     if (fv) {
       UI.finView = fv.dataset.finview === 'real' ? 'real' : 'plan';
+      save();
+      render();
+      return;
+    }
+    const sv = t.closest('[data-startview]');
+    if (sv) {
+      UI.startView = STARTVIEWS.indexOf(sv.dataset.startview) >= 0 ? sv.dataset.startview : 'timeline';
+      applyStartView();
       save();
       render();
       return;
