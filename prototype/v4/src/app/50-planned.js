@@ -350,9 +350,8 @@
     const ownedSecs = CATS.filter(([tp]) => typeList(tp, true).length)
       .map(([tp, title]) => secOf('cat-owned-' + tp, title, typeList(tp, true), tp, 'owned-'))
       .join('');
-    const plannedSecs = CATS.map(([tp, title]) =>
-      secOf('cat-' + tp, title, typeList(tp, false), tp, ''),
-    ).join('');
+    const plannedSecs =
+      CATS.map(([tp, title]) => secOf('cat-' + tp, title, typeList(tp, false), tp, '')).join('') + vehCard();
     const soldSecP = soldPlanned.length ? secOf('cat-sold', 'Sold', soldPlanned, null) : '',
       soldSecO = soldOwned.length ? secOf('cat-owned-sold', 'Sold', soldOwned, null, 'owned-') : '';
     const sections = plannedSecs + soldSecP;
@@ -604,7 +603,7 @@
       <div class="kg herokg">
       ${kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
       ${kpi('kpi-cashflow', 'Cash flow / mo', $s(td.cf), td.cf < -0.5 ? 'Negative income' : 'Positive total income', cfc(td.cf), 1, '')}</div>
-      <p class="note" data-testid="nw-note">${n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' : 'Net worth today is your savings only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>
+      <p class="note" data-testid="nw-note">${n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' : 'Net worth today is your savings only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>${vehNote()}
       ${fin ? `<div class="vrow big ${affS}" data-go="finances" data-testid="afford-line" role="link"><span class="vq"><b>Can I afford this?</b><span class="note">${esc(affS !== fin.status ? 'Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : fin.headline.replace(/^(Yes|Tight|Not yet)\.\s*/, ''))}</span></span><span class="vgo"><span class="vchip ${affS}" data-testid="afford-chip" data-lvl="${affS === 'yes' ? 'ok' : affS === 'tight' ? 'warn' : 'bad'}">${VL[affS]}</span> ›</span></div>` : ''}
       ${(() => {
         CDEF.afford = true;

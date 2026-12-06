@@ -527,7 +527,7 @@
   }
   const backupJson = () =>
     JSON.stringify(
-      Object.assign({}, S, { saved: SAVED, openOn: UI.openOn }, EXED ? { exOv: E.exExport() } : {}),
+      Object.assign({}, S, { saved: SAVED, openOn: UI.openOn }, EXED ? { exOv: E.exExport() } : {}, VEH.items.length ? { vehicles: VEH.items } : {}),
     ); /* the backup is the working portfolio plus the saved list and the start-page choice */
   const stamp = () => {
     const d = new Date();

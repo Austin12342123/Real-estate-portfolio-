@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'0ae56b70'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'54724973'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -1812,7 +1812,7 @@
   }
   const backupJson = () =>
     JSON.stringify(
-      Object.assign({}, S, { saved: SAVED, openOn: UI.openOn }, EXED ? { exOv: E.exExport() } : {}),
+      Object.assign({}, S, { saved: SAVED, openOn: UI.openOn }, EXED ? { exOv: E.exExport() } : {}, VEH.items.length ? { vehicles: VEH.items } : {}),
     ); /* the backup is the working portfolio plus the saved list and the start-page choice */
   const stamp = () => {
     const d = new Date();
@@ -2621,6 +2621,95 @@
       nBiz = ps.filter((x) => x.biz).length;
     return `<div class="note" data-testid="mf-fin-card"><p>${ps.length} asset${ps.length === 1 ? '' : 's'} still use the old manager setting${nBiz ? ' (' + nBiz + ' business' + (nBiz === 1 ? '' : 'es') + ' on the flat pay above)' : ''}. Manager pay is a percent of each asset's revenue: open an asset to set it.${nSug ? ` <button type="button" class="btn" data-mf-acceptall="1" data-testid="mf-accept-all">Use area averages for ${nSug} propert${nSug === 1 ? 'y' : 'ies'}</button>` : ''}</p></div>`;
   };
+  /* ---------- VH1: the Vehicles category. Off by default (Assumptions > Vehicles category). The switch and the vehicles live in ONE key, 'rep-v4-vehicles', never inside a portfolio, so no migration, backup restore or plan can replace them. The key starts with rep-v4, so when sign-in is on it is stored under the signed-in account's own prefix (data/accounts.js): another account sees its own list, and the same account sees the same list on every visit. ---------- */
+  const VKEY = 'rep-v4-vehicles';
+  let VEH = { on: false, items: [] },
+    vehOpen = '';
+  const vehLoad = () => {
+    try {
+      const o = JSON.parse(localStorage.getItem(VKEY));
+      if (o && typeof o === 'object') VEH = { on: o.on === true, items: E.vehList(o.items) };
+    } catch (e) {}
+  };
+  const vehSave = () => {
+    try {
+      localStorage.setItem(VKEY, JSON.stringify({ v: 1, on: VEH.on, items: VEH.items }));
+    } catch (e) {
+      logEv('storage', 'vehicles not stored: ' + String((e && e.message) || e).slice(0, 80));
+    }
+  };
+  vehLoad();
+  const vehById = (id) => VEH.items.find((v) => v.id === id);
+  /* a number box or name box edit: p = 'v.<id>.<field>' */
+  function vehSet(id, k, s) {
+    const v = vehById(id);
+    if (!v) return false;
+    if (k === 'name') v.name = String(s).slice(0, 80);
+    else {
+      const n = parseFloat(String(s).replace(/,/g, '').replace(/[^0-9.\-eE+]/g, ''));
+      if (isNaN(n) || ['price', 'down', 'rate', 'termY', 'ins', 'upkeep', 'dep', 'owned'].indexOf(k) < 0) return false;
+      v[k] = n;
+      Object.assign(v, E.vehClean(v));
+    }
+    vehSave();
+    return true;
+  }
+  const vehAdd = (type) => {
+    const v = E.vehNew(type || 'car', 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
+    VEH.items.push(v);
+    vehOpen = v.id;
+    vehSave();
+  };
+  const vehNote = () => {
+    if (!VEH.on || !VEH.items.length) return '';
+    const t = E.vehTotals(VEH.items);
+    return `<p class="note" data-testid="veh-nw-note">Vehicles are kept apart from the plan figures above. Counting them: net worth <b>${$f(t.nw)}</b> (worth minus loans), cash flow <b class="${cfc(-t.cost)}">${$s(-t.cost)}/mo</b>.${infoBtn('vehicles')}</p>`;
+  };
+  const vehEditor = (v) => {
+    const P = 'v.' + v.id + '.',
+      c = E.vehCalc(v, 0),
+      f5 = E.vehCalc(v, 5),
+      L = (a, b, cls) => `<div class="bkr ${cls || ''}"><span>${a}</span><b>${b}</b></div>`;
+    return `<div class="vhed" data-testid="veh-editor" data-vid="${v.id}">
+      <label class="f"><span class="lb">Name</span><span class="iw"><input class="t" data-p="${P}name" type="text" autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" value="${esc(v.name)}" aria-label="Vehicle name" data-testid="veh-name"></span></label>
+      <div class="f stack"><span class="lb">Type</span><select class="loansel" data-vtype="${v.id}" aria-label="Vehicle type" data-testid="veh-type">${E.VEH_TYPES.map((t) => `<option value="${t.k}"${t.k === v.type ? ' selected' : ''}>${t.label}</option>`).join('')}</select></div>
+      ${field('Price paid', P + 'price', grp(v.price), { pre: '$' })}${field('Down payment', P + 'down', grp(v.down), { pre: '$' })}${field('Loan rate', P + 'rate', v.rate, { suf: '%' })}${field('Loan years', P + 'termY', v.termY, {})}
+      ${field('Insurance a month', P + 'ins', grp(v.ins), { pre: '$' })}${field('Fuel, upkeep and storage a month', P + 'upkeep', grp(v.upkeep), { pre: '$' })}${field('Loses value a year', P + 'dep', v.dep, { suf: '%' })}${field('Years you have owned it', P + 'owned', v.owned, {})}
+      <div class="bk" data-testid="veh-sum"><h4>Today <small>${esc(E.vehType(v.type).label)}</small></h4>
+        ${L('Worth today', $f(c.value))}${L('Loan left', c.debt > 0.5 ? '−' + $f(c.debt) : 'none')}${L('Net worth from it', $s(c.nw), 'tot')}${L('Loan payment a month', c.payment > 0.5 ? '−' + $f(c.payment) : 'none')}${L('Insurance, fuel and upkeep', '−' + $f(v.ins + v.upkeep))}${L('Cash flow a month', $s(-c.cost), 'tot ' + cfc(-c.cost))}
+        <h4 style="margin-top:10px">In 5 years</h4>${L('Worth', $f(f5.value))}${L('Loan left', f5.debt > 0.5 ? '−' + $f(f5.debt) : 'none')}${L('Net worth from it', $s(f5.nw), 'tot')}</div>
+      ${ask === 'vdel:' + v.id ? confirmBox('Remove ' + esc(v.name) + '?', 'data-vdel-yes="' + v.id + '"', 'Yes, remove') : `<button class="btn ghost" data-vdel="${v.id}" data-testid="veh-remove">Remove this vehicle</button>`}</div>`;
+  };
+  /* the category card, shaped like Homes / Commercial / Businesses; nothing at all while the switch is off */
+  const vehCard = () => {
+    if (!VEH.on) return '';
+    CDEF['cat-vehicles'] = true;
+    const open = !(UI.coll['cat-vehicles'] === undefined ? CDEF['cat-vehicles'] : UI.coll['cat-vehicles']),
+      t = E.vehTotals(VEH.items),
+      sub = VEH.items.length
+        ? `<span class="cstrip" data-testid="cat-strip-vehicles"><b data-testid="cat-count-vehicles">${t.n}</b> ${t.n === 1 ? 'vehicle' : 'vehicles'} · <b class="${cfc(-t.cost)}" data-testid="cat-cf-vehicles">${$s(-t.cost)}/mo</b> · <span data-testid="cat-price-vehicles">${$k(t.value)}</span></span>`
+        : 'None yet';
+    const rows = VEH.items
+      .map((v) => {
+        const c = E.vehCalc(v, 0),
+          on = vehOpen === v.id;
+        return `<div class="vh" data-testid="veh-row" data-vid="${v.id}"><button type="button" class="rowbtn" data-vopen="${v.id}" aria-expanded="${on}" data-testid="veh-toggle"><span><b>${esc(v.name || 'Vehicle')}</b> · ${esc(E.vehType(v.type).label)} · worth ${$f(c.value)}</span><span class="chev" aria-hidden="true">${on ? '▾' : '›'}</span></button>${on ? vehEditor(v) : ''}</div>`;
+      })
+      .join('');
+    return `<section class="card cat${open ? ' open' : ''}" data-testid="cat-vehicles"><div class="cathw"><div class="cath" data-coll="cat-vehicles" role="button" tabindex="0" aria-expanded="${open}" data-testid="cat-header-vehicles"><span class="catt"><b>Vehicles</b></span><span class="chev" aria-hidden="true">›</span></div><div class="cats" data-testid="cat-sub-vehicles">${sub}</div></div>
+      ${open ? `<div class="catbody" data-catbody="vehicles">${rows || '<p class="none" data-testid="cat-empty-vehicles">None yet</p>'}<button class="addrow" data-vadd="1" data-testid="add-vehicle">+ Add a vehicle</button></div>` : ''}</section>`;
+  };
+  /* the Assumptions row: the only place the category is switched on or off. Switching off hides it and keeps every vehicle. */
+  const vehSettings = () =>
+    `<div class="sec">Vehicles category${infoBtn('vehicles')}</div><section class="card" data-testid="veh-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Vehicles category">${[
+      ['off', 'Hidden'],
+      ['on', 'Shown'],
+    ]
+      .map(
+        ([k, l]) =>
+          `<button type="button" role="radio" data-vehon="${k}" class="${VEH.on === (k === 'on') ? 'on' : ''}" aria-checked="${VEH.on === (k === 'on')}" data-testid="veh-${k}">${l}</button>`,
+      )
+      .join('')}</div><p class="note">Hidden is the default. Shown adds a Vehicles card to the Planned page for cars, trucks, boats and other vehicles. ${VEH.items.length ? VEH.items.length + (VEH.items.length === 1 ? ' vehicle is' : ' vehicles are') + ' saved' : 'Nothing is saved yet'} for this account; hiding the card keeps them.</p></section>`;
   /* ---------- main page ---------- */
   function main() {
     const pl = PLAN(S);
@@ -2973,9 +3062,8 @@
     const ownedSecs = CATS.filter(([tp]) => typeList(tp, true).length)
       .map(([tp, title]) => secOf('cat-owned-' + tp, title, typeList(tp, true), tp, 'owned-'))
       .join('');
-    const plannedSecs = CATS.map(([tp, title]) =>
-      secOf('cat-' + tp, title, typeList(tp, false), tp, ''),
-    ).join('');
+    const plannedSecs =
+      CATS.map(([tp, title]) => secOf('cat-' + tp, title, typeList(tp, false), tp, '')).join('') + vehCard();
     const soldSecP = soldPlanned.length ? secOf('cat-sold', 'Sold', soldPlanned, null) : '',
       soldSecO = soldOwned.length ? secOf('cat-owned-sold', 'Sold', soldOwned, null, 'owned-') : '';
     const sections = plannedSecs + soldSecP;
@@ -3227,7 +3315,7 @@
       <div class="kg herokg">
       ${kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
       ${kpi('kpi-cashflow', 'Cash flow / mo', $s(td.cf), td.cf < -0.5 ? 'Negative income' : 'Positive total income', cfc(td.cf), 1, '')}</div>
-      <p class="note" data-testid="nw-note">${n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' : 'Net worth today is your savings only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>
+      <p class="note" data-testid="nw-note">${n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' : 'Net worth today is your savings only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>${vehNote()}
       ${fin ? `<div class="vrow big ${affS}" data-go="finances" data-testid="afford-line" role="link"><span class="vq"><b>Can I afford this?</b><span class="note">${esc(affS !== fin.status ? 'Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : fin.headline.replace(/^(Yes|Tight|Not yet)\.\s*/, ''))}</span></span><span class="vgo"><span class="vchip ${affS}" data-testid="afford-chip" data-lvl="${affS === 'yes' ? 'ok' : affS === 'tight' ? 'warn' : 'bad'}">${VL[affS]}</span> ›</span></div>` : ''}
       ${(() => {
         CDEF.afford = true;
@@ -4769,6 +4857,7 @@
       .join(
         '',
       )}</div><p class="note">Timeline and net worth together is the default.</p></section>
+    ${vehSettings()}
     <details class="card" data-testid="model-notes" style="margin:0 0 8px;padding:10px 12px"><summary style="cursor:pointer;font-weight:600">How the numbers are built</summary><ul class="note" style="margin:8px 0 0 16px;padding:0">
       <li>The main screen has three pages. Planned is the plan and its math (net worth and cash flow at the end of the plan, every planned asset). Real is only what you have already bought: its totals are the sum of its rows. Saved holds copies of whole portfolios (assets, assumptions and finances) that you can open later; they are kept on this device and are part of the backup. Choose which page opens first at the top of this screen.</li>
       <li>Any number box accepts simple math: type 650*3 or (2000-300)/2 and the box shows the answer when you leave it. Every month number is counted from today (month 0), and the date it falls on is shown beside it.</li>
@@ -6479,6 +6568,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       return exSetField(p.slice(2), s); /* the example editor's draft */
     if (undo) setUndo(null);
     const [t, x, k] = p.split('.');
+    if (t === 'v') return vehSet(x, k, s); /* VH1: a vehicle's box (kept in its own key, outside the portfolio) */
     if (t === 'a' && k === 'name') {
       UI.addF = UI.addF || {};
       UI.addF.addr = String(s).slice(0, 80);
@@ -7742,6 +7832,17 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       }, 0);
   });
   app.addEventListener('change', (e) => {
+    if (e.target.dataset.vtype !== undefined) {
+      const v = vehById(e.target.dataset.vtype);
+      if (v) {
+        const was = E.vehType(v.type).label;
+        v.type = E.vehType(e.target.value).k;
+        if (v.name === was) v.name = E.vehType(v.type).label; /* a name you typed is never replaced */
+        vehSave();
+        render();
+      }
+      return;
+    }
     if (e.target.dataset.fyear !== undefined) {
       const y = Math.round(+e.target.value),
         last = Math.max(1, Math.round(S.g.planYears || 20));
@@ -8535,6 +8636,36 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       }
       return;
     }
+    if (t.dataset.vehon !== undefined) {
+      VEH.on = t.dataset.vehon === 'on';
+      vehSave();
+      render();
+      return;
+    }
+    if (t.dataset.vadd !== undefined) {
+      vehAdd('car');
+      render();
+      return;
+    }
+    if (t.dataset.vopen !== undefined) {
+      vehOpen = vehOpen === t.dataset.vopen ? '' : t.dataset.vopen;
+      ask = null;
+      render();
+      return;
+    }
+    if (t.dataset.vdel !== undefined) {
+      ask = 'vdel:' + t.dataset.vdel;
+      render();
+      return;
+    }
+    if (t.dataset.vdelYes !== undefined) {
+      VEH.items = VEH.items.filter((v) => v.id !== t.dataset.vdelYes);
+      vehOpen = '';
+      ask = null;
+      vehSave();
+      render();
+      return;
+    }
     if (t.dataset.migDismiss !== undefined) {
       UI.migNote = null;
       save();
@@ -8702,11 +8833,16 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (t.dataset.importYes !== undefined) {
       safeCopy('before restoring a backup');
       logEv('import', 'backup restored');
-      const bk = { saved: pendingImport.saved, openOn: pendingImport.openOn, exOv: pendingImport.exOv };
+      const bk = { saved: pendingImport.saved, openOn: pendingImport.openOn, exOv: pendingImport.exOv, vehicles: pendingImport.vehicles };
       S = E.normalize(pendingImport);
       delete S.saved;
       delete S.openOn;
       delete S.exOv;
+      delete S.vehicles;
+      if (Array.isArray(bk.vehicles)) {
+        VEH.items = E.vehList(bk.vehicles);
+        vehSave();
+      } /* an old backup without vehicles leaves the ones on this device alone */
       if (EXED && bk.exOv && typeof bk.exOv === 'object') {
         try {
           exStoreOK = E.exImport(bk.exOv, localStorage);

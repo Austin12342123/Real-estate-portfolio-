@@ -1084,6 +1084,10 @@ async function reqChecks(page) {
     /* fresh install: verdict Yes, 36 assets, targets as before */
     await reset(page); const sn = await snap(page), s2 = await store(page); P.t(s2.houses.length === 36 && !s2.houses.some((h) => h.id === ID) && s2.added.indexOf(KEY2) >= 0 && sn.nw >= 125e6 && E.plan(E.seedPlan()).unfunded.length === 0, 'a fresh install still has 36 assets without it, key recorded, real net worth >= $125M, nothing unfunded', 0.4);
     return P; });
+  await check('A74', 'A', 'VH1 Vehicles category: hidden by default, switched on in Assumptions it shows every time and keeps its vehicles across reloads, kept per signed-in account (a second account sees none of the first one\'s vehicles), hiding it deletes nothing, the plan figures are unchanged, 320 and 393 px, every theme', 1, 'node tests/vehicles/e2e/vehicles.e2e.js prototype/v4 (own browser, local stand-in accounts)', () => {
+    const r = spawnSync(process.execPath, [path.resolve(__dirname, '../../tests/vehicles/e2e/vehicles.e2e.js'), V4], { timeout: 170000, encoding: 'utf8', env: Object.assign({}, process.env) });
+    const out = (r.stdout || '') + (r.stderr || ''), bad = out.split('\n').filter((l) => /^(FAIL|PAGEERROR)/.test(l));
+    return { ratio: r.status === 0 && /ALL PASS/.test(out) ? 1 : 0, detail: r.status === 0 ? 'ok ' + (out.match(/^PASS/gm) || []).length + ' sub-checks' : 'status ' + r.status + ' ' + (r.error ? r.error.message : '') + ' ' + bad.slice(0, 4).join(' | ') + (bad.length ? '' : out.slice(-200)) }; });
   await check('A28', 'A', 'Saving survives a full or blocked storage: a clear message, no crash, the list is unchanged', 1, 'Make localStorage.setItem throw for the saved list; Save', async () => {
     await reset(page); const P = new Parts(); const e0 = collect.errors.length; await saveAs('Keeper');
     await page.evaluate(() => { const o = Storage.prototype.setItem; window.__setItem = o; Storage.prototype.setItem = function (k, v) { if (k === 'rep-v4-saved') throw new Error('QuotaExceededError'); return o.apply(this, arguments); }; });

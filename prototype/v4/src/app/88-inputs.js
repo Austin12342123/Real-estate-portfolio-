@@ -418,6 +418,17 @@
       }, 0);
   });
   app.addEventListener('change', (e) => {
+    if (e.target.dataset.vtype !== undefined) {
+      const v = vehById(e.target.dataset.vtype);
+      if (v) {
+        const was = E.vehType(v.type).label;
+        v.type = E.vehType(e.target.value).k;
+        if (v.name === was) v.name = E.vehType(v.type).label; /* a name you typed is never replaced */
+        vehSave();
+        render();
+      }
+      return;
+    }
     if (e.target.dataset.fyear !== undefined) {
       const y = Math.round(+e.target.value),
         last = Math.max(1, Math.round(S.g.planYears || 20));

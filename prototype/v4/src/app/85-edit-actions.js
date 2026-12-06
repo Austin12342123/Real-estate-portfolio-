@@ -16,6 +16,7 @@
       return exSetField(p.slice(2), s); /* the example editor's draft */
     if (undo) setUndo(null);
     const [t, x, k] = p.split('.');
+    if (t === 'v') return vehSet(x, k, s); /* VH1: a vehicle's box (kept in its own key, outside the portfolio) */
     if (t === 'a' && k === 'name') {
       UI.addF = UI.addF || {};
       UI.addF.addr = String(s).slice(0, 80);

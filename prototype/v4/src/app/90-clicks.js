@@ -707,6 +707,36 @@
       }
       return;
     }
+    if (t.dataset.vehon !== undefined) {
+      VEH.on = t.dataset.vehon === 'on';
+      vehSave();
+      render();
+      return;
+    }
+    if (t.dataset.vadd !== undefined) {
+      vehAdd('car');
+      render();
+      return;
+    }
+    if (t.dataset.vopen !== undefined) {
+      vehOpen = vehOpen === t.dataset.vopen ? '' : t.dataset.vopen;
+      ask = null;
+      render();
+      return;
+    }
+    if (t.dataset.vdel !== undefined) {
+      ask = 'vdel:' + t.dataset.vdel;
+      render();
+      return;
+    }
+    if (t.dataset.vdelYes !== undefined) {
+      VEH.items = VEH.items.filter((v) => v.id !== t.dataset.vdelYes);
+      vehOpen = '';
+      ask = null;
+      vehSave();
+      render();
+      return;
+    }
     if (t.dataset.migDismiss !== undefined) {
       UI.migNote = null;
       save();
@@ -874,11 +904,16 @@
     if (t.dataset.importYes !== undefined) {
       safeCopy('before restoring a backup');
       logEv('import', 'backup restored');
-      const bk = { saved: pendingImport.saved, openOn: pendingImport.openOn, exOv: pendingImport.exOv };
+      const bk = { saved: pendingImport.saved, openOn: pendingImport.openOn, exOv: pendingImport.exOv, vehicles: pendingImport.vehicles };
       S = E.normalize(pendingImport);
       delete S.saved;
       delete S.openOn;
       delete S.exOv;
+      delete S.vehicles;
+      if (Array.isArray(bk.vehicles)) {
+        VEH.items = E.vehList(bk.vehicles);
+        vehSave();
+      } /* an old backup without vehicles leaves the ones on this device alone */
       if (EXED && bk.exOv && typeof bk.exOv === 'object') {
         try {
           exStoreOK = E.exImport(bk.exOv, localStorage);
