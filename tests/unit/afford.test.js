@@ -3,7 +3,7 @@ import fx from '../fixtures/money.js';
 const { E, t1 } = fx;
 const empty = () => { const S = E.seedPlan(); S.houses = []; return S; };
 const rich = () => { const S = empty(); S.p.jobs[0].gross = 600000; return S; };
-const poor = () => { const S = empty(); S.p.jobs[0].gross = 30000; S.p.housing = 1500; return S; };
+const poor = () => { const S = empty(); S.p.jobs[0].gross = 30000; S.p.housing = 1500; S.g.p1 = 200000; S.g.p2 = 200000; /* JB1: this fixture's own co-signer inputs (it relied on the old $200,000 default) */ return S; };
 const FIX = { rho: 0.0095, tau: 0.0009, iota: 0.00045, hoa: 0 };
 const pr = (S, o) => E.priceRange(S, Object.assign({ type: 'house', months: 0, monthly: 0 }, o));
 
