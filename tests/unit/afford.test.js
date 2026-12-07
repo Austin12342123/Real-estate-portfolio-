@@ -62,5 +62,5 @@ describe('AFF1a priceRange', () => {
     expect(verdict(r2.low)).not.toBe('no');
   });
   roundTrip(rich(), 'empty portfolio');
-  roundTrip(Object.assign(t1(), {}), 'T1 fixture');
+  roundTrip((() => { const S = t1(); S.g.p1 = 200000; S.g.p2 = 200000; /* JB1: the fixture's own co-signer inputs (old default) */ return S; })(), 'T1 fixture');
 });
