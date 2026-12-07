@@ -454,6 +454,21 @@ chk('L9', 'L9.hc1a', 'HC1: no required cushion: a new profile has 0 reserve mont
   if (E.normalizePersonal(old).emergencyMonths !== 0 || E.normalizePersonal(typed).emergencyMonths !== 9) bad.push('legacy move');
   return { pass: !bad.length, detail: bad.join('; ') };
 });
+chk('L9', 'L9.jb1', 'JB1: co-signers default to $0 (a stored 200000 stays); jobs count only between start and end (future start = no pay before, end month = no pay from it, overlapping jobs add up, hourly = rate x hours x weeks / 12, an old single job keeps its numbers); the default 36-asset plan keeps month-6 first buy, 36 buys, net worth, verdict yes', 1, () => {
+  const bad = [], J = (id, gross, start, end) => ({ id, name: id, kind: 'salary', gross, raise: 0, tax: 20, hours: 40, start, end });
+  if (E.GDEF.p1 !== 0 || E.GDEF.p2 !== 0) bad.push('default co-signers ' + E.GDEF.p1 + '/' + E.GDEF.p2);
+  if (E.normalize({ g: { p1: 200000, p2: 200000 }, p: E.samplePersonal(), houses: [] }).g.p1 !== 200000) bad.push('stored 200000 changed');
+  const S = { p: E.normalizePersonal({ jobs: [J('a', 60000, 0, 20), J('b', 36000, 10, 30), J('c', 12000, 40, null)] }) };
+  const want = [[5, 5000], [15, 8000], [25, 3000], [35, 0], [40, 1000]];
+  want.forEach(([t, v]) => { if (!near(E.jobsGross(S, t), v, 0.01)) bad.push('month ' + t + ' pays ' + E.jobsGross(S, t) + ' not ' + v); });
+  const h = E.normalizePersonal({ jobs: [{ id: 'h', kind: 'hourly', wage: 20, hours: 30, weeks: 52, tips: 0, start: 0, end: null }] }).jobs[0];
+  if (!near(E.jobMonthly(h, 0), 20 * 30 * 52 / 12, 0.05)) bad.push('hourly ' + E.jobMonthly(h, 0));
+  const old = E.normalizePersonal({ jobs: [{ id: 'job1', kind: 'salary', gross: 96000, raise: 3, tax: 24, hours: 40 }] }).jobs[0];
+  if (old.start !== 0 || old.end !== null || !near(E.jobMonthly(old, 12), 8000 * 1.03, 0.01)) bad.push('old single job changed');
+  const sp = E.seedPlan(), pl = E.plan(sp), f = E.finance(sp, pl), b = Object.values(pl.purchase).filter(isFinite).sort((x, y) => x - y);
+  if (f.status !== 'yes' || b[0] !== 6 || b.length !== 36 || !near(pl.horizon.nw, 316006480.79602623, 0.5)) bad.push('default plan moved: ' + f.status + ' first ' + b[0] + ' n ' + b.length + ' nw ' + pl.horizon.nw);
+  return { pass: !bad.length, detail: bad.join('; ') };
+});
 chk('L9', 'L9.hc1b', 'HC1: job-stops runway = max(0, cash) / (living + debts + extra + manager - (portfolio cash flow after tax + cash interest)) every month on 40 random states (rent and business cash flow, a LOSING rental and interest all count; no net burn = covered); low point = minimum of the same cash series, run-out = first month below 0, low point never before the run-out', 2, () => {
   let bad = 0, ex = '';
   for (let k = 0; k < 40; k++) {

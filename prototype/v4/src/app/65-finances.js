@@ -73,6 +73,7 @@
         return `<section class="card" data-testid="job-card"><input class="t2" data-p="j.${j.id}.name" type="text" value="${esc(j.name)}" autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" aria-label="Job name">
       <div class="seg" role="tablist" aria-label="How you are paid"><button data-jobkind="${j.id}:salary" class="${!hourly ? 'on' : ''}">Salary</button><button data-jobkind="${j.id}:hourly" class="${hourly ? 'on' : ''}" data-testid="kind-hourly">Hourly</button></div>
       ${hourly ? `${field('Hourly wage', `j.${j.id}.wage`, r(j.wage, 2), { pre: '$' })}${field('Hours / week', `j.${j.id}.hours`, r(j.hours, 0))}${field('Tips per hour (optional)', `j.${j.id}.tips`, r(j.tips, 2), { pre: '$' })}` : `${field('Gross pay / year', `j.${j.id}.gross`, grp(j.gross), { pre: '$' })}${field('Hours / week', `j.${j.id}.hours`, r(j.hours, 0))}`}
+      ${ymField('Starts', `j.${j.id}.start`, j.start, { info: 'jobstart' })}${ymField('Ends', `j.${j.id}.end`, j.end, { info: 'jobend', phY: 'never', phM: 'mo' })}
       ${field('Ends in (months)', `j.${j.id}.end`, j.end === null ? '' : j.end, { ph: 'never', date: 1 })}
       <p class="note" data-testid="job-take">About ${$f(take)}/mo take-home${hourly ? ' (' + $f(j.gross) + '/yr before tax)' : ''}. Tax ${j.tax === null ? 'estimated at ' + r(tp, 1) + '%' : 'set to ' + r(j.tax, 1) + '%'}.</p>
       <button class="chip link morebtn" data-coll="jmo:${j.id}" aria-expanded="${more}">${more ? 'Fewer details ▾' : 'More details (optional) ▸'}</button>
@@ -80,6 +81,48 @@
       ${ask === 'dp:job:' + j.id ? confirmBox('Remove ' + esc(j.name) + '?', 'data-dp-yes="job:' + j.id + '"', 'Yes, remove') : `<button class="rm" data-dp="job:${j.id}" aria-label="Remove ${esc(j.name)}">Remove job</button>`}</section>`;
       })
       .join('');
+    /* when a job ends, and when no job income is left while living costs go on */
+    const jobWarns = (() => {
+      const wb = (id, txt) => `<div class="warnbox" role="status" data-testid="job-warning" data-w="${id}">⚠ ${txt}</div>`,
+        out = [];
+      p.jobs
+        .filter((j) => j.end !== null && j.end !== undefined)
+        .sort((a, b) => a.end - b.end)
+        .forEach((j) => {
+          const take = E.jobMonthly(j, Math.max(0, j.end - 1)) * (1 - E.taxPctFor(j) / 100);
+          out.push(
+            wb(
+              'end:' + j.id,
+              `<b>${esc(j.name)}</b> ${j.end <= 0 ? 'has ended' : 'ends ' + dtm(j.end) + ' (' + mAgo(j.end) + ')'}. Its pay, about ${$f(take)}/mo take-home, ${j.end <= 0 ? 'no longer counts' : 'stops counting then'}.`,
+            ),
+          );
+        });
+      const costs = (p.living || 0) + (g.otherDebt || 0);
+      if (p.jobs.length && costs > 0) {
+        const T = 600;
+        let t0 = -1;
+        for (let t = 0; t <= T; t++)
+          if (E.jobsGross(S, t) <= 0) {
+            t0 = t;
+            break;
+          }
+        if (t0 >= 0) {
+          let t1 = -1;
+          for (let t = t0 + 1; t <= T; t++)
+            if (E.jobsGross(S, t) > 0) {
+              t1 = t;
+              break;
+            }
+          out.push(
+            wb(
+              'none',
+              `No job income ${t0 <= 0 ? 'now' : 'from ' + dtm(t0)}${t1 < 0 ? '' : ' until ' + dtm(t1)}, but your living costs and debts (${$f(costs)}/mo) go on. Rent and business income, or your savings, have to cover them.`,
+            ),
+          );
+        }
+      }
+      return out.join('');
+    })();
     const row = (label, v, cls, bold) =>
       `<tr class="${bold ? 'tot' : ''}"><td>${label}</td><td>${cls ? '<span class="' + cls + '">' : ''}${bold ? '<b>' + $s(v) + '</b>' : $s(v)}${cls ? '</span>' : ''}</td></tr>`;
     const picture = `<table class="cmp" data-testid="monthly-picture"><tbody>
@@ -165,7 +208,7 @@
     <div data-testid="finances-sync" style="border-top:2px solid var(--line);margin-top:8px;padding-top:6px"><b>At plan end</b> <span class="note">(the plan end, in ${UNIT()}; the Portfolio page shows today's terms)</span><div class="f"><span class="lb">Before tax</span><b data-testid="sync-cf">${$s(pe.cfBefore)}</b></div><div class="f"><span class="lb">After tax</span><b>${$s(pe.cfAfter)}</b></div><div class="f"><span class="lb">Left over each month</span><b>${$s(pe.net)}</b></div>
     </div>`;
     })()}</section>
-    ${colSec('fin-inc', 'Your income', p.jobs.length + (p.jobs.length === 1 ? ' job' : ' jobs') + ' · ' + $f(p.jobs.reduce((s0, j) => s0 + E.jobMonthly(j, 0) * (1 - E.taxPctFor(j) / 100), 0)) + '/mo', `${jobs}<button class="addrow cardbtn" data-addjob="salary" data-testid="add-job">+ Add a salaried job</button><button class="addrow cardbtn" data-addjob="hourly" data-testid="add-hourly-job">+ Add an hourly job (wage and tips)</button>`, true)}
+    ${colSec('fin-inc', 'Your income', p.jobs.length + (p.jobs.length === 1 ? ' job' : ' jobs') + ' · ' + $f(p.jobs.reduce((s0, j) => s0 + E.jobMonthly(j, 0) * (1 - E.taxPctFor(j) / 100), 0)) + '/mo', `${jobs}${jobWarns}<button class="addrow cardbtn" data-addjob="salary" data-testid="add-job">+ Add a salaried job</button><button class="addrow cardbtn" data-addjob="hourly" data-testid="add-hourly-job">+ Add an hourly job (wage and tips)</button>`, true)}
     ${colSec('fin-cash', 'Your cash and expenses', $f(p.cash) + ' saved', `<section class="card">${field('Savings you have now', 'p.cash', grp(p.cash), { pre: '$' })}${field('Cash interest', 'p.cashApy', r(p.cashApy, 2), { suf: '%' })}${field('Cash cushion (months)', 'p.emergencyMonths', r(p.emergencyMonths, 1))}${field('Living costs / month', 'p.living', grp(p.living), { pre: '$' })}${field('Your own rent or mortgage / month', 'p.housing', grp(p.housing), { pre: '$' })}<p class="note">Already part of living costs.</p>${field('Cost increases / year', 'p.inflation', r(p.inflation, 1), { suf: '%' })}${field('Other debts / month', 'g.otherDebt', grp(g.otherDebt), { pre: '$' })}</section>`, true)}
     <div class="sec">Cash over time</div><section class="card" data-testid="cash-card"><p class="note" data-testid="fin-unit">Amounts for later months are in ${UNIT()}; amounts for today are the same in both. Change this in Assumptions.</p>${finChart(f)}
       <div class="f"><span class="lb">Lowest cash</span><b data-testid="lowest-cash">${$f(k.minLiquid)} · ${mond(k.minLiquidMonth)}</b></div>

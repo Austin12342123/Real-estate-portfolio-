@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'c1357a5e'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'6d30fa49'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -58,7 +58,7 @@
     cashneeded: { t: 'Cash needed', b: 'The down payment, closing costs and any improvements paid in cash for the asset the trust is about to buy.' },
     dti: { t: 'Debt-to-income (DTI)', b: "Your monthly debt payments divided by your monthly income. Lenders vary, often 43% to 50% at most. Your own rent or mortgage (set in Finances) counts as a debt. Counts your other debts, your own housing and the plan's loans, and only part of rent as income." },
     qualifying: { t: 'Qualifying income', b: 'The income a lender counts to approve a loan: your jobs, a co-signer’s income, and part of rental income.' },
-    cosigner: { t: 'Co-signer', b: 'A person, like a parent, who promises to repay the loan if you cannot. Lenders count their income and credit too, which can help you qualify.' },
+    cosigner: { t: 'Co-signer', b: 'A person, like a parent, who promises to repay the loan if you cannot. Lenders count their income and credit too, which can help you qualify. Leave at $0 if no one co-signs.' },
     rentcount: { t: 'Rent counted', b: 'Lenders count only part of rent as income, often 75%, to allow for empty months and costs.' },
     haircut: { t: 'Appraisal cut', b: 'Lenders sometimes lend against a bit less than the appraised value. A 5% haircut means they count only 95% of it.' },
     vacancy: { t: 'Vacancy', b: "The share of the year a rental sits empty. The Census Bureau's U.S. rental vacancy rate was 7.1% in 2025, about 6% for single-family rentals, and 7% is about 26 empty days a year. The default is 7%, about the U.S. rental vacancy rate." },
@@ -110,8 +110,8 @@
     weeks: { t: 'Weeks per year', b: 'How many weeks a year you actually work. 50 allows for two weeks off.' },
     taxrate: { t: 'Tax rate', b: "The share of your pay that goes to tax. Leave blank for a rough U.S. estimate with no state tax. Type a number to use your own." },
     raise: { t: 'Yearly raise', b: 'How much your pay goes up each year, as a percent. Leave 0 if you do not expect one.' },
-    jobend: { t: 'How long you will do this job', b: "The month this job stops paying you. Months from today. Leave blank if the job has no end date." },
-    jobstart: { t: 'When the job starts', b: "The month this job starts paying you. Months from today. 0 means you already have the job." },
+    jobend: { t: 'How long you will do this job', b: "The month this job stops paying you: no pay from that month on. Type the year and month, or the months from today in the box below. Leave the year blank if the job has no end date. Jobs can overlap; each one counts only between its start and end." },
+    jobstart: { t: 'When the job starts', b: "The month this job starts paying you. Type the year and month, or the months from today in the More details box. A date this month or earlier means you already have the job." },
     checks: { t: 'Checks and safe ranges', b: "Tests that compare your plan with safe limits. Plain is safe, amber is past the caution line, red is over the limit everywhere, including Can I afford this." },
     runway: { t: 'If your job income stops', b: "How long your cash lasts if every job stopped paying. Rent, business income and interest on your cash still come in against your living costs and debts. Months your cash lasts with no job pay, counting portfolio income. Amber under 3, red under 1.", e: '$60,000 of cash and $10,000 a month of costs, with $4,000 of rent still coming in, lasts 10 months.' },
     hours: { t: 'Hours in a week', b: "Your weekly hours across your job and any business you run. Your job plus businesses you run, at the plan's busiest month. Amber above 70 hours.", e: 'A 50-hour job plus two businesses at 10 hours each is 70 hours.' },
@@ -176,7 +176,7 @@
     'Other monthly debts': 'otherdebts', 'Other debts / month': 'otherdebts', 'Vacancy': 'vacancy', 'Management (of rent)': 'mgmt', 'Repairs / yr': 'repairs', 'Projection length (years)': 'projection',
     'Savings you have now': 'liquid', 'Cash interest': 'cashapy', 'Cash cushion (months)': 'emergency', 'Living costs / month': 'living', 'Cost increases / year': 'inflation', 'Tax on portfolio income': 'portfoliotax',
     'Tax on gains when you sell': 'salestax', 'Businesses you run yourself': 'operating', 'Hours / week each takes': 'bizhours', 'Manager pay per other business / mo': 'gmpay', 'Hourly wage': 'wage', 'Tips per hour (optional)': 'tips',
-    'Hours / week': 'hours', 'Weeks worked / year': 'weeks', 'Tax rate (blank = estimate)': 'taxrate', 'Yearly raise': 'raise', 'Ends in (months)': 'jobend', 'Starts in (months)': 'jobstart', 'Gross pay / year': 'grosspay',
+    'Hours / week': 'hours', 'Weeks worked / year': 'weeks', 'Tax rate (blank = estimate)': 'taxrate', 'Yearly raise': 'raise', 'Ends in (months)': 'jobend', 'Starts': 'jobstart', 'Ends': 'jobend', 'Starts in (months)': 'jobstart', 'Gross pay / year': 'grosspay',
     'DSCR': 'dscr', 'DSCR now': 'dscr', 'DSCR while held': 'dscr', 'Cash flow while held': 'cashflow', 'Cap rate now': 'caprate', 'Cap rate while held': 'caprate', 'Net proceeds before tax': 'proceeds', 'Net worth': 'networth', 'Cash flow / mo': 'cashflow', 'Cash flow now': 'cashflow', 'Loan option': 'loanoption',
     'Max loan vs value (business)': 'debtcapbiz', 'Refinance rate': 'refi', 'Refinance term (years)': 'refi', 'Loan comes due in (months)': 'refi', 'Your own rent or mortgage / month': 'housing', 'Tenants pay costs (NNN)': 'nnn',
     'Tax on portfolio income (blank = worked out)': 'portfoliotax', 'Tax on gains when you sell (blank = worked out)': 'salestax', 'State income tax': 'statetax', 'Land share of a property purchase': 'landshare', 'Goodwill share of a business price': 'goodwillshare',

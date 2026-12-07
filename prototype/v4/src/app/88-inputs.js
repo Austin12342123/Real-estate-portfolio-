@@ -20,7 +20,15 @@
         q = sh && E.exCheck(sh.cat, el.dataset.p.slice(2), v);
       if (q && !q.ok) return { live: q.msg, end: q.msg + ', kept' };
     } /* the example editor's own ranges */
-    const rg = isFinite(v) ? E.rangeCheck(S, el.dataset.p, v) : null;
+    const pj = /^j\.([^.]+)\.(start|end)([YM])$/.exec(el.dataset.p || ''),
+      jj = pj && S.p.jobs.find((q) => q.id === pj[1]);
+    if (pj && jj && isFinite(v)) {
+      const mv = jobYMOffset(jj, pj[2] + pj[3], t);
+      if (mv === undefined) return { live: pj[3] === 'M' ? 'Month is 1 to 12' : 'Use a year like 2027', end: (pj[3] === 'M' ? 'Month is 1 to 12' : 'Use a year like 2027') + ', kept' };
+      const rj = mv === null ? null : E.rangeCheck(S, 'j.' + pj[1] + '.' + pj[2], mv);
+      if (rj) return { live: rj, end: rj + ', kept' };
+    } /* the year / month boxes of a job: a real month, and a job that ends after it starts */
+    const rg = isFinite(v) && !pj ? E.rangeCheck(S, el.dataset.p, v) : null;
     if (rg) return { live: rg, end: rg + ', kept' }; /* the allowed ranges (percent boxes 0-100, rates not negative, a job ends after it starts) live in E.rangeCheck */
     if (v < 0 && !NEGOK(el.dataset.p)) return { live: "Can't be negative", end: "Can't be negative, kept" };
     /* A1: a down payment can never be more than the price (or more than 100%): the box says so while you type and keeps the old value */
@@ -46,7 +54,7 @@
   };
   /* a box where blank is a real answer (no end date, estimate the tax): everywhere else a blank box is not a value */
   const EMPTYOK = (p) =>
-    /^j\.[^.]+\.(end|tax)$/.test(p) ||
+    /^j\.[^.]+\.(end|tax|endY|endM)$/.test(p) ||
     /^p\.(portfolioTaxPct|salesTaxPct)$/.test(p) ||
     /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
     /^a\.add\.(price|rent|job|mgr|dp|closing|rehab)$/.test(p);

@@ -10,13 +10,21 @@
   const imFor = (p, pre) =>
     pre === '$' || /\.(growth|gain|raise)$/.test(p) || p === 'g.appr'
       ? 'text'
-      : /\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth|pos|units|end|start|month|operating|rentCount)$/.test(
+      : /\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth|pos|units|end|start|startY|startM|endY|endM|month|operating|rentCount)$/.test(
             p,
           )
         ? 'numeric'
         : 'decimal';
   const field = (label, p, val, o = {}) =>
     `<label class="f ${o.calc ? 'calc' : ''}"><span class="lb">${lblOf(label, o.info || GL.LABEL[label])}${o.calc ? ' <i class="auto">auto</i>' : ''}${o.date ? `<small class="dh" data-testid="date-hint" data-dh="${p}" data-m="${isFinite(+val) && String(val) !== '' ? Math.round(+val) : ''}">${isFinite(+val) && String(val) !== '' ? (+val <= 0 ? 'today (' + dt(0) + ')' : 'on ' + dt(+val)) : 'no date yet'}</small>` : ''}</span><span class="iw">${o.pre ? `<em>${o.pre}</em>` : ''}<input inputmode="${o.ro ? 'decimal' : imFor(p, o.pre)}" ${o.ro ? '' : `data-num="1" data-pre="${esc(o.pre || '')}" data-suf="${esc(o.suf || '')}" ${o.per ? 'data-per="1"' : ''} enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false"`} data-p="${p}" data-k="${p}" aria-label="${esc(label)}" ${o.ro ? 'readonly tabindex="-1"' : ''} ${o.ph ? 'placeholder="' + esc(o.ph) + '"' : ''} value="${val}">${o.suf ? `<em>${o.suf}</em>` : ''}</span></label>`;
+  /* a date as two boxes in one row, year and month (1-12); off = months from today, null/'' = blank (no date) */
+  const ymField = (label, p, off, o = {}) => {
+    const has = off !== null && off !== undefined && off !== '',
+      d = has ? ymOf(off) : null,
+      box = (k, v, ph, aria) =>
+        `<input inputmode="numeric" data-num="1" data-pre="" data-suf="" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" data-p="${p}${k}" data-k="${p}${k}" aria-label="${esc(label + ' ' + aria)}" placeholder="${ph}" value="${v}">`;
+    return `<label class="f" data-testid="ym-${p.split('.').pop()}"><span class="lb">${lblOf(label, o.info)}</span><span class="iw">${box('Y', d ? d.y : '', o.phY || 'year', 'year')}<em>/</em>${box('M', d ? d.m : '', o.phM || 'mo', 'month')}</span></label>`;
+  };
   const kpiLbl = (label, ib) => {
     const m = /^([\s\S]*\S)\s+(\S+)$/.exec(label);
     return m

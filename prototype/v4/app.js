@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c1357a5e'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'6d30fa49'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2029,6 +2029,15 @@
   const at = (m) => mond(m),
     inm = (m) => mond(m),
     inmH = (m) => mondH(m);
+  /* a job's start / end as a calendar year + month (month 0 = today's month); the stored value stays "months from today" so every plan is unchanged */
+  const ymOf = (m) => {
+    const t = dateAt(m);
+    return { y: t.getFullYear(), m: t.getMonth() + 1 };
+  };
+  const monOf = (y, mo) => {
+    const T = dateAt(0);
+    return (y - T.getFullYear()) * 12 + (mo - 1 - T.getMonth());
+  };
   window.RepDate = { dt, dtm, mond, today: () => dt(0) };
   /* ---------- simple math in a number box: digits . + - * / x X × ÷ ( ) , $ and a trailing %. A hand-written parser, never eval. Returns { kind:'plain' } for an ordinary number, { kind:'expr', ok, v } for math. ---------- */
   function calcEval(raw) {
@@ -2279,13 +2288,21 @@
   const imFor = (p, pre) =>
     pre === '$' || /\.(growth|gain|raise)$/.test(p) || p === 'g.appr'
       ? 'text'
-      : /\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth|pos|units|end|start|month|operating|rentCount)$/.test(
+      : /\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth|pos|units|end|start|startY|startM|endY|endM|month|operating|rentCount)$/.test(
             p,
           )
         ? 'numeric'
         : 'decimal';
   const field = (label, p, val, o = {}) =>
     `<label class="f ${o.calc ? 'calc' : ''}"><span class="lb">${lblOf(label, o.info || GL.LABEL[label])}${o.calc ? ' <i class="auto">auto</i>' : ''}${o.date ? `<small class="dh" data-testid="date-hint" data-dh="${p}" data-m="${isFinite(+val) && String(val) !== '' ? Math.round(+val) : ''}">${isFinite(+val) && String(val) !== '' ? (+val <= 0 ? 'today (' + dt(0) + ')' : 'on ' + dt(+val)) : 'no date yet'}</small>` : ''}</span><span class="iw">${o.pre ? `<em>${o.pre}</em>` : ''}<input inputmode="${o.ro ? 'decimal' : imFor(p, o.pre)}" ${o.ro ? '' : `data-num="1" data-pre="${esc(o.pre || '')}" data-suf="${esc(o.suf || '')}" ${o.per ? 'data-per="1"' : ''} enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false"`} data-p="${p}" data-k="${p}" aria-label="${esc(label)}" ${o.ro ? 'readonly tabindex="-1"' : ''} ${o.ph ? 'placeholder="' + esc(o.ph) + '"' : ''} value="${val}">${o.suf ? `<em>${o.suf}</em>` : ''}</span></label>`;
+  /* a date as two boxes in one row, year and month (1-12); off = months from today, null/'' = blank (no date) */
+  const ymField = (label, p, off, o = {}) => {
+    const has = off !== null && off !== undefined && off !== '',
+      d = has ? ymOf(off) : null,
+      box = (k, v, ph, aria) =>
+        `<input inputmode="numeric" data-num="1" data-pre="" data-suf="" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" data-p="${p}${k}" data-k="${p}${k}" aria-label="${esc(label + ' ' + aria)}" placeholder="${ph}" value="${v}">`;
+    return `<label class="f" data-testid="ym-${p.split('.').pop()}"><span class="lb">${lblOf(label, o.info)}</span><span class="iw">${box('Y', d ? d.y : '', o.phY || 'year', 'year')}<em>/</em>${box('M', d ? d.m : '', o.phM || 'mo', 'month')}</span></label>`;
+  };
   const kpiLbl = (label, ib) => {
     const m = /^([\s\S]*\S)\s+(\S+)$/.exec(label);
     return m
@@ -4170,6 +4187,7 @@
         return `<section class="card" data-testid="job-card"><input class="t2" data-p="j.${j.id}.name" type="text" value="${esc(j.name)}" autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" aria-label="Job name">
       <div class="seg" role="tablist" aria-label="How you are paid"><button data-jobkind="${j.id}:salary" class="${!hourly ? 'on' : ''}">Salary</button><button data-jobkind="${j.id}:hourly" class="${hourly ? 'on' : ''}" data-testid="kind-hourly">Hourly</button></div>
       ${hourly ? `${field('Hourly wage', `j.${j.id}.wage`, r(j.wage, 2), { pre: '$' })}${field('Hours / week', `j.${j.id}.hours`, r(j.hours, 0))}${field('Tips per hour (optional)', `j.${j.id}.tips`, r(j.tips, 2), { pre: '$' })}` : `${field('Gross pay / year', `j.${j.id}.gross`, grp(j.gross), { pre: '$' })}${field('Hours / week', `j.${j.id}.hours`, r(j.hours, 0))}`}
+      ${ymField('Starts', `j.${j.id}.start`, j.start, { info: 'jobstart' })}${ymField('Ends', `j.${j.id}.end`, j.end, { info: 'jobend', phY: 'never', phM: 'mo' })}
       ${field('Ends in (months)', `j.${j.id}.end`, j.end === null ? '' : j.end, { ph: 'never', date: 1 })}
       <p class="note" data-testid="job-take">About ${$f(take)}/mo take-home${hourly ? ' (' + $f(j.gross) + '/yr before tax)' : ''}. Tax ${j.tax === null ? 'estimated at ' + r(tp, 1) + '%' : 'set to ' + r(j.tax, 1) + '%'}.</p>
       <button class="chip link morebtn" data-coll="jmo:${j.id}" aria-expanded="${more}">${more ? 'Fewer details ▾' : 'More details (optional) ▸'}</button>
@@ -4177,6 +4195,48 @@
       ${ask === 'dp:job:' + j.id ? confirmBox('Remove ' + esc(j.name) + '?', 'data-dp-yes="job:' + j.id + '"', 'Yes, remove') : `<button class="rm" data-dp="job:${j.id}" aria-label="Remove ${esc(j.name)}">Remove job</button>`}</section>`;
       })
       .join('');
+    /* when a job ends, and when no job income is left while living costs go on */
+    const jobWarns = (() => {
+      const wb = (id, txt) => `<div class="warnbox" role="status" data-testid="job-warning" data-w="${id}">⚠ ${txt}</div>`,
+        out = [];
+      p.jobs
+        .filter((j) => j.end !== null && j.end !== undefined)
+        .sort((a, b) => a.end - b.end)
+        .forEach((j) => {
+          const take = E.jobMonthly(j, Math.max(0, j.end - 1)) * (1 - E.taxPctFor(j) / 100);
+          out.push(
+            wb(
+              'end:' + j.id,
+              `<b>${esc(j.name)}</b> ${j.end <= 0 ? 'has ended' : 'ends ' + dtm(j.end) + ' (' + mAgo(j.end) + ')'}. Its pay, about ${$f(take)}/mo take-home, ${j.end <= 0 ? 'no longer counts' : 'stops counting then'}.`,
+            ),
+          );
+        });
+      const costs = (p.living || 0) + (g.otherDebt || 0);
+      if (p.jobs.length && costs > 0) {
+        const T = 600;
+        let t0 = -1;
+        for (let t = 0; t <= T; t++)
+          if (E.jobsGross(S, t) <= 0) {
+            t0 = t;
+            break;
+          }
+        if (t0 >= 0) {
+          let t1 = -1;
+          for (let t = t0 + 1; t <= T; t++)
+            if (E.jobsGross(S, t) > 0) {
+              t1 = t;
+              break;
+            }
+          out.push(
+            wb(
+              'none',
+              `No job income ${t0 <= 0 ? 'now' : 'from ' + dtm(t0)}${t1 < 0 ? '' : ' until ' + dtm(t1)}, but your living costs and debts (${$f(costs)}/mo) go on. Rent and business income, or your savings, have to cover them.`,
+            ),
+          );
+        }
+      }
+      return out.join('');
+    })();
     const row = (label, v, cls, bold) =>
       `<tr class="${bold ? 'tot' : ''}"><td>${label}</td><td>${cls ? '<span class="' + cls + '">' : ''}${bold ? '<b>' + $s(v) + '</b>' : $s(v)}${cls ? '</span>' : ''}</td></tr>`;
     const picture = `<table class="cmp" data-testid="monthly-picture"><tbody>
@@ -4262,7 +4322,7 @@
     <div data-testid="finances-sync" style="border-top:2px solid var(--line);margin-top:8px;padding-top:6px"><b>At plan end</b> <span class="note">(the plan end, in ${UNIT()}; the Portfolio page shows today's terms)</span><div class="f"><span class="lb">Before tax</span><b data-testid="sync-cf">${$s(pe.cfBefore)}</b></div><div class="f"><span class="lb">After tax</span><b>${$s(pe.cfAfter)}</b></div><div class="f"><span class="lb">Left over each month</span><b>${$s(pe.net)}</b></div>
     </div>`;
     })()}</section>
-    ${colSec('fin-inc', 'Your income', p.jobs.length + (p.jobs.length === 1 ? ' job' : ' jobs') + ' · ' + $f(p.jobs.reduce((s0, j) => s0 + E.jobMonthly(j, 0) * (1 - E.taxPctFor(j) / 100), 0)) + '/mo', `${jobs}<button class="addrow cardbtn" data-addjob="salary" data-testid="add-job">+ Add a salaried job</button><button class="addrow cardbtn" data-addjob="hourly" data-testid="add-hourly-job">+ Add an hourly job (wage and tips)</button>`, true)}
+    ${colSec('fin-inc', 'Your income', p.jobs.length + (p.jobs.length === 1 ? ' job' : ' jobs') + ' · ' + $f(p.jobs.reduce((s0, j) => s0 + E.jobMonthly(j, 0) * (1 - E.taxPctFor(j) / 100), 0)) + '/mo', `${jobs}${jobWarns}<button class="addrow cardbtn" data-addjob="salary" data-testid="add-job">+ Add a salaried job</button><button class="addrow cardbtn" data-addjob="hourly" data-testid="add-hourly-job">+ Add an hourly job (wage and tips)</button>`, true)}
     ${colSec('fin-cash', 'Your cash and expenses', $f(p.cash) + ' saved', `<section class="card">${field('Savings you have now', 'p.cash', grp(p.cash), { pre: '$' })}${field('Cash interest', 'p.cashApy', r(p.cashApy, 2), { suf: '%' })}${field('Cash cushion (months)', 'p.emergencyMonths', r(p.emergencyMonths, 1))}${field('Living costs / month', 'p.living', grp(p.living), { pre: '$' })}${field('Your own rent or mortgage / month', 'p.housing', grp(p.housing), { pre: '$' })}<p class="note">Already part of living costs.</p>${field('Cost increases / year', 'p.inflation', r(p.inflation, 1), { suf: '%' })}${field('Other debts / month', 'g.otherDebt', grp(g.otherDebt), { pre: '$' })}</section>`, true)}
     <div class="sec">Cash over time</div><section class="card" data-testid="cash-card"><p class="note" data-testid="fin-unit">Amounts for later months are in ${UNIT()}; amounts for today are the same in both. Change this in Assumptions.</p>${finChart(f)}
       <div class="f"><span class="lb">Lowest cash</span><b data-testid="lowest-cash">${$f(k.minLiquid)} · ${mond(k.minLiquidMonth)}</b></div>
@@ -6563,6 +6623,21 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       h.gain = null;
     }
   }; /* the appraisal follows its automatic value (cost basis and the average comp value) */
+  /* new months-from-today for a job's start or end after typing one of its year / month boxes (s). null = no end date (blank end year); undefined = not a usable entry. A date before this month counts as month 0. */
+  function jobYMOffset(jb, k, s) {
+    const which = k.slice(0, -1),
+      part = k.slice(-1),
+      blank = String(s).trim() === '',
+      cur = jb[which];
+    if (blank) return which === 'end' && part === 'Y' ? null : which === 'start' ? 0 : undefined;
+    const n = Math.round(parseFloat(String(s).replace(/,/g, '').replace(/[^0-9.\-eE+]/g, '')));
+    if (!isFinite(n)) return undefined;
+    const base = ymOf(cur === null || cur === undefined ? 0 : cur),
+      y = part === 'Y' ? n : base.y,
+      m = part === 'M' ? n : base.m;
+    if (m < 1 || m > 12 || y < 1900 || y > 2300) return undefined;
+    return Math.max(0, monOf(y, m));
+  }
   function setField(p, s) {
     if (p.charAt(0) === 'x' && p.charAt(1) === '.')
       return exSetField(p.slice(2), s); /* the example editor's draft */
@@ -6616,6 +6691,14 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       if (it) it.name = s;
       return true;
     }
+    if (t === 'j' && /^(start|end)[YM]$/.test(k)) {
+      const jb = S.p.jobs.find((q) => q.id === x),
+        off = jb ? jobYMOffset(jb, k, s) : undefined;
+      if (off === undefined) return false;
+      jb[k.slice(0, -1)] = off;
+      S.p = E.normalizePersonal(S.p);
+      return true;
+    } /* a job's year / month boxes set the same stored months-from-today as the month boxes */
     if (t === 'j' && (k === 'end' || k === 'tax') && String(s).trim() === '') {
       const jb = S.p.jobs.find((q) => q.id === x);
       if (jb) jb[k] = null;
@@ -7434,7 +7517,15 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         q = sh && E.exCheck(sh.cat, el.dataset.p.slice(2), v);
       if (q && !q.ok) return { live: q.msg, end: q.msg + ', kept' };
     } /* the example editor's own ranges */
-    const rg = isFinite(v) ? E.rangeCheck(S, el.dataset.p, v) : null;
+    const pj = /^j\.([^.]+)\.(start|end)([YM])$/.exec(el.dataset.p || ''),
+      jj = pj && S.p.jobs.find((q) => q.id === pj[1]);
+    if (pj && jj && isFinite(v)) {
+      const mv = jobYMOffset(jj, pj[2] + pj[3], t);
+      if (mv === undefined) return { live: pj[3] === 'M' ? 'Month is 1 to 12' : 'Use a year like 2027', end: (pj[3] === 'M' ? 'Month is 1 to 12' : 'Use a year like 2027') + ', kept' };
+      const rj = mv === null ? null : E.rangeCheck(S, 'j.' + pj[1] + '.' + pj[2], mv);
+      if (rj) return { live: rj, end: rj + ', kept' };
+    } /* the year / month boxes of a job: a real month, and a job that ends after it starts */
+    const rg = isFinite(v) && !pj ? E.rangeCheck(S, el.dataset.p, v) : null;
     if (rg) return { live: rg, end: rg + ', kept' }; /* the allowed ranges (percent boxes 0-100, rates not negative, a job ends after it starts) live in E.rangeCheck */
     if (v < 0 && !NEGOK(el.dataset.p)) return { live: "Can't be negative", end: "Can't be negative, kept" };
     /* A1: a down payment can never be more than the price (or more than 100%): the box says so while you type and keeps the old value */
@@ -7460,7 +7551,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   };
   /* a box where blank is a real answer (no end date, estimate the tax): everywhere else a blank box is not a value */
   const EMPTYOK = (p) =>
-    /^j\.[^.]+\.(end|tax)$/.test(p) ||
+    /^j\.[^.]+\.(end|tax|endY|endM)$/.test(p) ||
     /^p\.(portfolioTaxPct|salesTaxPct)$/.test(p) ||
     /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
     /^a\.add\.(price|rent|job|mgr|dp|closing|rehab)$/.test(p);

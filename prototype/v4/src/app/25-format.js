@@ -149,4 +149,13 @@
   const at = (m) => mond(m),
     inm = (m) => mond(m),
     inmH = (m) => mondH(m);
+  /* a job's start / end as a calendar year + month (month 0 = today's month); the stored value stays "months from today" so every plan is unchanged */
+  const ymOf = (m) => {
+    const t = dateAt(m);
+    return { y: t.getFullYear(), m: t.getMonth() + 1 };
+  };
+  const monOf = (y, mo) => {
+    const T = dateAt(0);
+    return (y - T.getFullYear()) * 12 + (mo - 1 - T.getMonth());
+  };
   window.RepDate = { dt, dtm, mond, today: () => dt(0) };

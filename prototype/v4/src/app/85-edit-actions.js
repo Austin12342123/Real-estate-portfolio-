@@ -11,6 +11,21 @@
       h.gain = null;
     }
   }; /* the appraisal follows its automatic value (cost basis and the average comp value) */
+  /* new months-from-today for a job's start or end after typing one of its year / month boxes (s). null = no end date (blank end year); undefined = not a usable entry. A date before this month counts as month 0. */
+  function jobYMOffset(jb, k, s) {
+    const which = k.slice(0, -1),
+      part = k.slice(-1),
+      blank = String(s).trim() === '',
+      cur = jb[which];
+    if (blank) return which === 'end' && part === 'Y' ? null : which === 'start' ? 0 : undefined;
+    const n = Math.round(parseFloat(String(s).replace(/,/g, '').replace(/[^0-9.\-eE+]/g, '')));
+    if (!isFinite(n)) return undefined;
+    const base = ymOf(cur === null || cur === undefined ? 0 : cur),
+      y = part === 'Y' ? n : base.y,
+      m = part === 'M' ? n : base.m;
+    if (m < 1 || m > 12 || y < 1900 || y > 2300) return undefined;
+    return Math.max(0, monOf(y, m));
+  }
   function setField(p, s) {
     if (p.charAt(0) === 'x' && p.charAt(1) === '.')
       return exSetField(p.slice(2), s); /* the example editor's draft */
@@ -64,6 +79,14 @@
       if (it) it.name = s;
       return true;
     }
+    if (t === 'j' && /^(start|end)[YM]$/.test(k)) {
+      const jb = S.p.jobs.find((q) => q.id === x),
+        off = jb ? jobYMOffset(jb, k, s) : undefined;
+      if (off === undefined) return false;
+      jb[k.slice(0, -1)] = off;
+      S.p = E.normalizePersonal(S.p);
+      return true;
+    } /* a job's year / month boxes set the same stored months-from-today as the month boxes */
     if (t === 'j' && (k === 'end' || k === 'tax') && String(s).trim() === '') {
       const jb = S.p.jobs.find((q) => q.id === x);
       if (jb) jb[k] = null;
