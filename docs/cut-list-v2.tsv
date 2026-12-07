@@ -100,7 +100,7 @@ info	checks	SHORTEN	Plain is safe, amber is past the caution line, red is over t
 info	runway	SHORTEN	Months your cash lasts with no job pay, counting portfolio income. Amber under 3, red under 1.
 info	cltv	SHORTEN	Measured at the month the last asset is bought, against the debt cap in Assumptions.
 info	concentration	SHORTEN	Price share of the biggest asset. Amber above 35%, red above 60%, once there are at least 3 assets.
-info	cushion	SHORTEN	Shows the lowest your cash gets over the plan against the cushion at that month.
+info	cushion	SHORTEN	Shows the lowest your cash gets over the plan. It only fails if cash runs out.
 info	lasts	SHORTEN	Assumes the biggest earners, about 45% of a group's assets, stop paying. Months your cash and trust cash cover bills.
 info	buyscore	SHORTEN	If a cash or lender test fails, the answer is Not possible. Near a limit, it is Tight.
 info	buypos	KEEP	

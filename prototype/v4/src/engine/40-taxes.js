@@ -4,7 +4,8 @@
     cashApy: 3,
     living: 3600,
     inflation: 3,
-    emergencyMonths: 6,
+    emergencyMonths: 0 /* HC1: no required cash cushion; this is the user's OWN optional reserve (months of costs to keep), 0 = none */,
+    rsvV: 1 /* HC1: marks a profile that has seen the cushion change (the old default of 6 months is moved to 0 once) */,
     portfolioTaxPct: null,
     salesTaxPct: null,
     statePct: 0,
@@ -75,8 +76,13 @@
   }
   const num0 = (v, d) => (isFinite(+v) && v !== '' && v !== null ? +v : d);
   function normalizePersonal(p) {
-    const d = samplePersonal();
+    const d = samplePersonal(),
+      legacyRsv = !!p && typeof p === 'object' && !p.rsvV; /* HC1: a stored profile from before the cushion change */
     p = Object.assign({}, d, p || {});
+    if (legacyRsv) {
+      if (+p.emergencyMonths === 6) p.emergencyMonths = 0; /* the old default is no longer required; any other value was typed by the user and is kept */
+      p.rsvV = 1;
+    }
     [
       'cash',
       'cashApy',

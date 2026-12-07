@@ -215,13 +215,13 @@
             fm(c.need),
         },
         savings: {
-          label: 'Your savings above the cushion',
+          label: S.p && (S.p.emergencyMonths || 0) > 0 ? 'Your savings above the cushion' : 'Your savings',
           value: c.savings,
           how: c.pooled
             ? 'savings fund only the first purchase; later ones come from the trust'
-            : 'cash on hand above the ' +
-              ((S.p && S.p.emergencyMonths) || 0) +
-              '-month reserve, plus job money saved by then',
+            : S.p && (S.p.emergencyMonths || 0) > 0
+              ? 'cash on hand above the ' + S.p.emergencyMonths + '-month cushion you set, plus job money saved by then'
+              : 'cash on hand, plus job money saved by then',
         },
         trustCash: {
           label: 'Cash the trust holds',

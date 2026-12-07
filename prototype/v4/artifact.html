@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"54724973"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"c1357a5e"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -921,7 +921,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'54724973'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'c1357a5e'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -2268,7 +2268,8 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
     cashApy: 3,
     living: 3600,
     inflation: 3,
-    emergencyMonths: 6,
+    emergencyMonths: 0 /* HC1: no required cash cushion; this is the user's OWN optional reserve (months of costs to keep), 0 = none */,
+    rsvV: 1 /* HC1: marks a profile that has seen the cushion change (the old default of 6 months is moved to 0 once) */,
     portfolioTaxPct: null,
     salesTaxPct: null,
     statePct: 0,
@@ -2339,8 +2340,13 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
   }
   const num0 = (v, d) => (isFinite(+v) && v !== '' && v !== null ? +v : d);
   function normalizePersonal(p) {
-    const d = samplePersonal();
+    const d = samplePersonal(),
+      legacyRsv = !!p && typeof p === 'object' && !p.rsvV; /* HC1: a stored profile from before the cushion change */
     p = Object.assign({}, d, p || {});
+    if (legacyRsv) {
+      if (+p.emergencyMonths === 6) p.emergencyMonths = 0; /* the old default is no longer required; any other value was typed by the user and is kept */
+      p.rsvV = 1;
+    }
     [
       'cash',
       'cashApy',
@@ -3730,8 +3736,9 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
       R.liquid[t] = liq;
       R.total[t] = liq + s.cash[t];
       R.reserve[t] = (p.emergencyMonths || 0) * (R.living[t] + R.debts[t]);
+      /* HC1: 'if your job income stops' = the months your cash on hand lasts when every job pays 0 but ALL other money coming in continues: rent and business cash flow (after loan payments and tax) and the interest on your cash. A rental or business that loses money adds to the burn (the old formula ignored a negative one). Formula: runway = max(0, cash on hand) / (living + other debts + extra payments + manager pay - (portfolio cash flow after tax + cash interest)); no net burn = covered (Infinity). */
       R.burn[t] =
-        R.living[t] + R.debts[t] + R.extra[t] + R.gm[t] - Math.max(0, R.portfolio[t] - R.portTax[t]);
+        R.living[t] + R.debts[t] + R.extra[t] + R.gm[t] - (R.portfolio[t] - R.portTax[t] + R.interest[t]);
       R.runway[t] = R.burn[t] > 0.5 ? Math.max(0, R.total[t]) / R.burn[t] : Infinity;
     }
     let minT = Infinity,
@@ -3869,17 +3876,17 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
           '.',
       });
     const reserveGap = Math.max(0, gapM);
-    if (short <= 0.5 && reserveGap > 0.5) {
+    if (short <= 0.5 && reserveGap > 0.5 && (p.emergencyMonths || 0) > 0) {
       if (status === 'yes') status = 'tight';
       reasons.push({
         sev: 'warn',
-        short: 'Your cash dips below your emergency reserve ' + inM(gapAt) + '.',
+        short: 'Your cash dips below your own cash reserve ' + inM(gapAt) + '.',
         text:
           'Your cash falls ' +
           money(reserveGap) +
           ' below a ' +
           p.emergencyMonths +
-          '-month emergency reserve, ' +
+          '-month cash reserve you chose, ' +
           mAt(gapAt) +
           '.',
       });
@@ -3893,8 +3900,11 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
     } else if (short <= 0.5)
       reasons.push({
         sev: 'ok',
-        short: 'reserve covered',
-        text: 'Your cash never drops below a ' + p.emergencyMonths + '-month emergency reserve.',
+        short: (p.emergencyMonths || 0) > 0 ? 'reserve covered' : 'cash never runs out',
+        text:
+          (p.emergencyMonths || 0) > 0
+            ? 'Your cash never drops below the ' + p.emergencyMonths + '-month cash reserve you chose.'
+            : 'Your cash never runs out.',
       });
     if (pl.worst.dti > g.dti) {
       if (status === 'yes') status = 'tight';
@@ -3930,7 +3940,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
       if (status === 'yes') status = 'tight';
       reasons.push({
         sev: 'warn',
-        short: 'You have little cushion if your paycheck stops.',
+        short: 'Your cash would not last long if your job income stopped.',
         text:
           'If your job income stopped ' +
           inM(minRunM) +
@@ -3938,7 +3948,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
           minRun.toFixed(1) +
           ' months.',
       });
-      fixes.push('Build cash or portfolio income so you could last at least 3 months without a paycheck.');
+      fixes.push('Build cash or portfolio income so you could last at least 3 months if your job income stopped.');
     }
     if (pl.lastBuy > pl.planM) {
       if (status === 'yes') status = 'tight';
@@ -4693,44 +4703,41 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
       add(
         mkC(
           'reserve',
-          'Reserves after closing',
+          'Cash after closing',
           tot < 0 ? 'fail' : tot < rsv - 0.5 ? 'caution' : 'ok',
           fm(tot / dfm),
-          'keep ' + fm(rsv / dfm),
-          'cash after closing ' +
-            fm(tot / dfm) +
-            ' vs the ' +
-            ((S.p && S.p.emergencyMonths) || 0) +
-            '-month reserve ' +
-            fm(rsv / dfm),
+          rsv > 0.5 ? 'keep ' + fm(rsv / dfm) : 'not below $0',
+          rsv > 0.5
+            ? 'cash after closing ' + fm(tot / dfm) + ' vs the ' + ((S.p && S.p.emergencyMonths) || 0) + '-month reserve you chose, ' + fm(rsv / dfm)
+            : 'cash after closing ' + fm(tot / dfm) + '; there is no required cushion, it only has to stay above $0',
           {
             kind: 'nocashflow',
             text:
               tot < 0
                 ? 'Cash runs out around closing'
-                : 'Cash after closing is below the ' + ((S.p && S.p.emergencyMonths) || 0) + '-month reserve',
-            short: 'Tight - cash below your reserve',
+                : 'Cash after closing is below the ' + ((S.p && S.p.emergencyMonths) || 0) + '-month reserve you chose',
+            short: 'Tight - cash below your own reserve',
           },
         ),
       );
       add(
         mkC(
           'runway',
-          'If the paycheck stops',
+          'If your job income stops',
           runw < FEAS.runFail ? 'fail' : runw < FEAS.runCaution ? 'caution' : 'ok',
           isFinite(runw) ? runw.toFixed(1) + ' mo' : 'covered',
           'at least ' + FEAS.runCaution + ' mo',
           isFinite(runw)
             ? 'cash ' +
                 fm(tot / dfm) +
-                ' / monthly burn without the job = ' +
+                ' / monthly costs not covered by other income (job pay not counted) = ' +
                 runw.toFixed(1) +
                 ' months of runway'
-            : 'portfolio income covers your bills without the job',
+            : 'rent, business and other income cover your bills without the job',
           {
             kind: 'nocashflow',
             text:
-              'If your paycheck stopped, cash would last only ' +
+              'If your job income stopped, cash would last only ' +
               (isFinite(runw) ? runw.toFixed(1) : '0') +
               ' months',
             short: 'Tight - thin runway',
@@ -5162,35 +5169,35 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
         mkC(
           'p-cash',
           'Cash never runs out',
-          k.minLiquid < 0 ? 'fail' : k.reserveGap > 0.5 ? 'caution' : 'ok',
+          k.minLiquid < 0 ? 'fail' : k.reserveGap > 0.5 && ((S.p && S.p.emergencyMonths) || 0) > 0 ? 'caution' : 'ok',
           k.minLiquid < 0 ? 'short ' + fm(-k.minLiquid) : 'lowest ' + fm(Math.max(0, k.minLiquid)),
-          'above the reserve',
+          ((S.p && S.p.emergencyMonths) || 0) > 0 ? 'above your reserve' : 'not below $0',
           k.minLiquid < 0
             ? 'your cash is about ' +
                 fm(-k.minLiquid) +
                 ' short at its lowest point, ' +
                 mAt(k.minLiquidMonth)
-            : 'lowest cash ' + fm(k.minLiquid) + '; reserve gap ' + fm(k.reserveGap),
+            : 'lowest cash ' + fm(k.minLiquid) + (((S.p && S.p.emergencyMonths) || 0) > 0 ? '; gap to your reserve ' + fm(k.reserveGap) : ''),
           {
             hard: k.minLiquid < 0,
             kind: 'nocashflow',
             text:
               k.minLiquid < 0
                 ? 'You run out of cash ' + inM(k.firstShortMonth)
-                : 'Your cash dips below your emergency reserve',
-            short: k.minLiquid < 0 ? 'Cash runs out' : 'Cash below reserve',
+                : 'Your cash dips below the reserve you chose',
+            short: k.minLiquid < 0 ? 'Cash runs out' : 'Cash below your reserve',
           },
         ),
       );
       add(
         mkC(
           'p-runway',
-          'If the paycheck stops',
+          'If your job income stops',
           k.minRunway < FEAS.runFail ? 'fail' : k.minRunway < FEAS.runCaution ? 'caution' : 'ok',
           isFinite(k.minRunway) ? k.minRunway.toFixed(1) + ' mo' : 'covered',
           'at least ' + FEAS.runCaution + ' mo',
-          'lowest runway over the plan',
-          { kind: 'nocashflow', text: 'Little cushion if your paycheck stops', short: 'Thin runway' },
+          'lowest runway over the plan, counting rent, business income and interest',
+          { kind: 'nocashflow', text: 'Your cash would not last long if your job income stopped', short: 'Thin runway' },
         ),
       );
       add(
@@ -5398,8 +5405,8 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
   const CHK_ID = { 'p-cash': 'check-cushion', 'p-runway': 'check-runway', 'p-dti': 'check-dti', 'p-cltv': 'check-cltv' };
   const CHK_INFO = { 'p-cash': 'cushion', 'p-runway': 'runway', 'p-dti': 'dti', 'p-cltv': 'cltv' };
   const CHK_LABEL = {
-    'p-cash': 'Cash cushion',
-    'p-runway': 'If the paycheck stops',
+    'p-cash': 'Cash on hand',
+    'p-runway': 'If job income stops',
     'p-dti': 'Debt-to-income peak',
     'p-cltv': 'Debt vs value',
   }; /* short labels: a row label never wraps at 320px */
@@ -5440,25 +5447,24 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
           rsvLow = fin.series.reserve[Math.min(fin.T, kp.minLiquidMonth)] || kp.reserveTarget0,
           short = Math.max(0, -kp.minLiquid); /* the lowest cash is never above the cash you have today */
         value = kp.minLiquid < 0 ? 'short ' + fm(short) : 'lowest ' + fm(low);
+        const mine = (S.p.emergencyMonths || 0) > 0; /* HC1: no required cushion; this part only shows when the user typed their own cash reserve */
         how =
           kp.minLiquid < 0
             ? 'Your cash runs out ' +
               inM(kp.firstShortMonth) +
-              ' and would be about ' +
-              fm(short) +
-              ' short at the lowest point, ' +
-              mAt(kp.minLiquidMonth) +
-              '.'
+              (kp.minLiquidMonth >= fin.T
+                ? ' and keeps falling every month after: about ' + fm(short) + ' short at the end of the plan, ' + mAt(kp.minLiquidMonth) + '.'
+                : ' and would be about ' + fm(short) + ' short at the lowest point, ' + mAt(kp.minLiquidMonth) + '.')
             : 'Lowest cash is ' +
               fm(low) +
               (lowM <= 0
                 ? ' today' + (root.RepDate && root.RepDate.dt ? ' (' + root.RepDate.dt(0) + ')' : '')
                 : ', ' + mAt(lowM)) +
-              '; your cushion at that point is ' +
-              fm(rsvLow) +
-              (real ? " (both in today's dollars)" : ' (the cushion grows with inflation)') +
+              (mine
+                ? '; the ' + (S.p.emergencyMonths || 0) + '-month reserve you chose at that point is ' + fm(rsvLow) + (real ? " (both in today's dollars)" : ' (it grows with inflation)')
+                : '; it never runs out' + (real ? " (in today's dollars)" : ' (dollars of that month)')) +
               '.';
-        limit = 'above your ' + (S.p.emergencyMonths || 0) + '-month cushion';
+        limit = mine ? 'above your ' + (S.p.emergencyMonths || 0) + '-month reserve' : 'never below $0';
       }
       if (k === 'p-dti')
         how =
@@ -5963,13 +5969,13 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             fm(c.need),
         },
         savings: {
-          label: 'Your savings above the cushion',
+          label: S.p && (S.p.emergencyMonths || 0) > 0 ? 'Your savings above the cushion' : 'Your savings',
           value: c.savings,
           how: c.pooled
             ? 'savings fund only the first purchase; later ones come from the trust'
-            : 'cash on hand above the ' +
-              ((S.p && S.p.emergencyMonths) || 0) +
-              '-month reserve, plus job money saved by then',
+            : S.p && (S.p.emergencyMonths || 0) > 0
+              ? 'cash on hand above the ' + S.p.emergencyMonths + '-month cushion you set, plus job money saved by then'
+              : 'cash on hand, plus job money saved by then',
         },
         trustCash: {
           label: 'Cash the trust holds',
@@ -7165,6 +7171,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   const seedPlan = () => {
     const A = newAsset;
     const p = samplePersonal();
+    p.emergencyMonths = 6; /* HC1: no cushion is REQUIRED any more (samplePersonal is 0); the 36-asset sample plan was calibrated with its owner keeping 6 months of costs aside as their OWN optional reserve, so it keeps that (editable) setting: first buy month 6, net worth $316M future / ~$137M today's dollars, verdict yes. Existing users' own profiles are never touched. */
     p.capital = [];
     return orderByBuy(
       normalize({
@@ -10096,7 +10103,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'54724973'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'c1357a5e'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -10190,7 +10197,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     outsidecash: { t: 'Paid from your own pocket', b: "Money for purchases that comes from your own pocket, not from the portfolio. Not a warning. Amber when it exceeds all your savings, red if your cash would run short.", e: 'The first purchase needs $38,800 of your own cash and you hold $45,000 in savings: plain.' },
     cashfromselling: { t: 'Trust cash', b: "Cash the trust holds after a sale and from pooled cash flow not yet spent. Trust cash pays for later purchases first, before your savings or outside money." },
     projection: { t: 'Years until your target', b: 'How many years ahead the plan looks. Portfolio totals show where you stand at the end. A longer period means more inflation, so the same dollars buy less: figures are shown in today\'s dollars by default (see Show figures in), with the future-dollar amount beside them.' },
-    emergency: { t: 'Emergency reserve', b: 'Cash you want to keep in case your income stops or a repair hits, counted as months of living costs plus debts. Many people aim for 3 to 6 months.' },
+    emergency: { t: 'Cash cushion (optional)', b: 'Cash you choose to keep aside, counted as months of living costs plus debts. It is optional and starts at 0: nothing is required, and a home is never called not affordable only because you have no cushion. If you type a number, the plan keeps that cash back before buying.' },
     liquid: { t: 'Savings you have now', b: 'Money you can use right away, like savings and checking. Not retirement accounts or the value of a home.' },
     cashapy: { t: 'Cash interest', b: 'The yearly percent your savings earn. High-yield savings accounts pay a few percent. Enter 0 if unsure.' },
     living: { t: 'Living costs', b: 'What you spend each month on your own life: rent, food, car, phone, insurance, fun.' },
@@ -10211,11 +10218,11 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     jobend: { t: 'How long you will do this job', b: "The month this job stops paying you. Months from today. Leave blank if the job has no end date." },
     jobstart: { t: 'When the job starts', b: "The month this job starts paying you. Months from today. 0 means you already have the job." },
     checks: { t: 'Checks and safe ranges', b: "Tests that compare your plan with safe limits. Plain is safe, amber is past the caution line, red is over the limit everywhere, including Can I afford this." },
-    runway: { t: 'If the paycheck stops', b: "How long your cash lasts if the paycheck stops. Months your cash lasts with no job pay, counting portfolio income. Amber under 3, red under 1.", e: '$60,000 of cash and $10,000 a month of costs lasts 6 months.' },
+    runway: { t: 'If your job income stops', b: "How long your cash lasts if every job stopped paying. Rent, business income and interest on your cash still come in against your living costs and debts. Months your cash lasts with no job pay, counting portfolio income. Amber under 3, red under 1.", e: '$60,000 of cash and $10,000 a month of costs, with $4,000 of rent still coming in, lasts 10 months.' },
     hours: { t: 'Hours in a week', b: "Your weekly hours across your job and any business you run. Your job plus businesses you run, at the plan's busiest month. Amber above 70 hours.", e: 'A 50-hour job plus two businesses at 10 hours each is 70 hours.' },
     cltv: { t: 'Debt vs value', b: "Combined loan to value is all your debt as a share of what your assets are worth. Measured at the month the last asset is bought, against the debt cap in Assumptions.", e: '$63 of debt on every $100 of value is 63%, under an 85% cap.' },
     concentration: { t: 'Concentration', b: "How much of your portfolio sits in one asset. Price share of the biggest asset. Amber above 35%, red above 60%, once there are at least 3 assets.", e: 'A $2M business in a $5M portfolio is 40%.' },
-    cushion: { t: 'Cash cushion', b: "The cash you want to keep as a safety reserve. Shows the lowest your cash gets over the plan against the cushion at that month." },
+    cushion: { t: 'Cash on hand', b: "Whether your cash ever runs out. No cash cushion is required: only a balance below $0 fails, and a reserve you typed yourself in Finances shows a caution. Shows the lowest your cash gets over the plan. It only fails if cash runs out." },
     lasts: { t: 'If big earners stop', b: "A stress test of what happens if your biggest earners stop paying. Assumes the biggest earners, about 45% of a group's assets, stop paying. Months your cash and trust cash cover bills.", e: 'Cash of $300,000 and a $50,000 monthly shortfall lasts 6 months.' },
     buyscore: { t: 'Can I buy this?', b: "The answer to whether you can afford this purchase. If a cash or lender test fails, the answer is Not possible. Near a limit, it is Tight.", e: 'A $10M business needs $2.5M down. If the plan can pull out only $1M, the cash test fails and you are $1.5M short.' },
     buypos: { t: 'Buy position', b: 'Where this asset sits in the buy order, counted across homes, commercial properties and businesses together: 1 is bought first. Type a number and the asset moves there, even past other types; the others shift and every number is worked out again. An asset is never bought before the ones above it.', e: 'With 5 planned, type 1 on the third asset and it is bought first; the old first and second become second and third.' },
@@ -10288,7 +10295,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'54724973'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c1357a5e'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -12778,7 +12785,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     if (w.month !== null && w.month !== undefined)
       return 'the cash is there from ' + dtm(w.month) + ', but the plan cannot place the buy (check Not before)';
     if (w.kind === 'first')
-      return 'needs ' + $f(w.need) + ' of your own cash; your savings above the cushion plus the pay you save from your job reach at most ' + $f(w.have) + ', short ' + $f(w.short) + ', and never get there within ' + w.years + ' years';
+      return 'needs ' + $f(w.need) + ' of your own cash; ' + (S.p && S.p.emergencyMonths > 0 ? 'your savings above the cushion you set' : 'your savings') + ' plus the pay you save from your job reach at most ' + $f(w.have) + ', short ' + $f(w.short) + ', and never get there within ' + w.years + ' years';
     return 'needs ' + $f(w.need) + ' of cash; what your portfolio can pay (cash flow plus borrowing room) reaches at most ' + $f(w.have) + ', short ' + $f(w.short) + ', and never gets there within ' + w.years + ' years';
   };
   const unfundedList = (pl) => S.houses.filter((h) => h.status !== 'owned' && !isFinite(pl.purchase[h.id])).map((h) => ({ h, why: RepTimeline.whyNot(S, pl, h.id) }));
@@ -12835,7 +12842,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       return `needs ${$f(need)} · the pool never gets there${tr.best ? ' (closest ' + $f(tr.best.avail) + ')' : ''}`;
     if (!tr.pooled)
       return S.p
-        ? `needs ${$f(need)} · your savings above the cushion + job money reach ${$f(tr.have)} by ${mondH(tr.month)}`
+        ? `needs ${$f(need)} · ${tr.rsv > 0.5 ? 'your savings above the cushion you set' : 'your savings'} + job money reach ${$f(tr.have)} by ${mondH(tr.month)}`
         : `needs ${$f(need)} · paid from your own cash`;
     return `needs ${$f(need)} · pool of ${tr.n} has ${$f(tr.have)} (room ${$f(tr.room)} + cash ${$f(tr.heldCash)}) · by ${mondH(tr.ready)}${tr.held ? ', held to ' + mondH(tr.buyIn) : ''}`;
   }
@@ -12865,7 +12872,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       return `needs ${$f(need)} cash · the pool of everything above it never gets there${tr.best ? ' (closest: ' + $f(tr.best.avail) + ' ' + inm(tr.best.month) + ')' : ''}`;
     if (!tr.pooled)
       return S.p
-        ? `needs ${$f(need)} cash · savings above the cushion ${$f(tr.savings)} + job money saved up ${$f(Math.max(0, tr.have - tr.savings))} = ${$f(tr.have)} · ready ${inm(tr.month)} (the ${$f(tr.rsv)} cushion at that month grows with inflation)`
+        ? `needs ${$f(need)} cash · ${tr.rsv > 0.5 ? 'savings above the cushion you set' : 'your savings'} ${$f(tr.savings)} + job money saved up ${$f(Math.max(0, tr.have - tr.savings))} = ${$f(tr.have)} · ready ${inm(tr.month)}${tr.rsv > 0.5 ? ` (the ${$f(tr.rsv)} cushion at that month grows with inflation)` : ''}`
         : `needs ${$f(need)} cash · nothing above it to borrow against, so it is paid from your own cash`;
     return `needs ${$f(need)} cash · pool of ${tr.n}: borrowing room ${$f(tr.room)} + cash ${$f(tr.heldCash)} = ${$f(tr.have)} · +${$f(tr.cf)}/mo reinvested · funded by the trust ${at(tr.ready)}${tr.held ? ', held until your date (' + mond(tr.buyIn) + ')' : ''}`;
   }
@@ -13451,7 +13458,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     if (empty || nOwn0 === S.houses.length)
       return (
         head +
-        `<section class="card" data-testid="saved-now">${field('How much do you have saved now?', 'p.cash', grp(S.p.cash), { pre: '$' })}<p class="note">Before your first home this pays its down payment and closing costs (the part above your cash cushion). You can change it later under Finances, "Savings you have now".</p></section><p class="note" style="margin:0 4px 8px" data-testid="empty-note">${empty ? 'Nothing added yet.' : 'Nothing planned yet.'}</p>${nOwn0 ? `<p class="note" style="margin:0 4px 8px" data-testid="empty-bought-note">${nOwn0} bought asset${nOwn0 === 1 ? ' is' : 's are'} counted on Real. <button type="button" class="linkbtn" data-page="real" data-testid="empty-real-link">Open Real</button></p>` : ''}${sections}${manage}`
+        `<section class="card" data-testid="saved-now">${field('How much do you have saved now?', 'p.cash', grp(S.p.cash), { pre: '$' })}<p class="note">Before your first home this pays its down payment and closing costs. You can change it later under Finances, "Savings you have now".</p></section><p class="note" style="margin:0 4px 8px" data-testid="empty-note">${empty ? 'Nothing added yet.' : 'Nothing planned yet.'}</p>${nOwn0 ? `<p class="note" style="margin:0 4px 8px" data-testid="empty-bought-note">${nOwn0} bought asset${nOwn0 === 1 ? ' is' : 's are'} counted on Real. <button type="button" class="linkbtn" data-page="real" data-testid="empty-real-link">Open Real</button></p>` : ''}${sections}${manage}`
       );
     const c3 = (label, a, b, c, f, cls) =>
       `<tr><td>${label}</td><td data-k="c-${label}-a">${f(a)}</td><td data-k="c-${label}-b">${f(b)}</td><td class="${cls || ''}" data-k="c-${label}-c"><b>${f(c)}</b></td></tr>`;
@@ -13539,7 +13546,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     /* TL1b: assets the plan cannot buy are never hidden: this notice lists every one with its reason (the rows below carry a 'not affordable yet' label), and when nothing is affordable it says so plainly with the first blocker and what to change. Display only. */
     const unfList = unfundedList(pl),
       unfundedNote = unfList.length
-        ? `<div class="warnbox" role="status" data-testid="unfunded-note" data-none="${noStart ? 1 : 0}"><b>${noStart ? 'Nothing can be bought yet.' : unfList.length + (unfList.length === 1 ? ' planned asset is' : ' planned assets are') + ' not affordable yet.'}</b> First blocker: ${esc(unfList[0].h.addr || 'Untitled asset')}, ${whyWords(unfList[0].why)}.${noStart ? ' To change that: add savings, lower your cash cushion or living costs, or put a cheaper asset first.' : ''}${unfList.map((u) => `<div data-testid="unfunded-item" data-id="${esc(u.h.id)}"><div class="drv"><span>${esc(u.h.addr || 'Untitled asset')}</span><span><b>${$f(u.h.price)}</b></span></div><small class="note">${whyWords(u.why)}</small></div>`).join('')}</div>`
+        ? `<div class="warnbox" role="status" data-testid="unfunded-note" data-none="${noStart ? 1 : 0}"><b>${noStart ? 'Nothing can be bought yet.' : unfList.length + (unfList.length === 1 ? ' planned asset is' : ' planned assets are') + ' not affordable yet.'}</b> First blocker: ${esc(unfList[0].h.addr || 'Untitled asset')}, ${whyWords(unfList[0].why)}.${noStart ? ' To change that: add savings, lower your living costs, or put a cheaper asset first.' : ''}${unfList.map((u) => `<div data-testid="unfunded-item" data-id="${esc(u.h.id)}"><div class="drv"><span>${esc(u.h.addr || 'Untitled asset')}</span><span><b>${$f(u.h.price)}</b></span></div><small class="note">${whyWords(u.why)}</small></div>`).join('')}</div>`
         : '';
     const badHomes = S.houses.filter((h) => (h.type || 'house') === 'house' && pl.V[h.id].cf < 0);
     const homeWarn = badHomes.length
@@ -14028,7 +14035,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       h.status === 'planned' && exSold
         ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="sold-timing">${isFinite(p0) ? 'Bought ' + at(p0) + ', then sold ' + at(pl.sellAt[h.id]) + '.' : 'Sold ' + at(pl.sellAt[h.id]) + '.'}</p>`
         : h.status === 'planned'
-          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${isFinite(p0) ? (tr && tr.pooled ? 'The trust can pay for this ' + at(tr.ready) : 'Nothing comes before it, so it is paid from your savings above your cushion plus your job money, ready ' + at(p0)) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + '. Leave 0 to buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>`
+          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${isFinite(p0) ? (tr && tr.pooled ? 'The trust can pay for this ' + at(tr.ready) : 'Nothing comes before it, so it is paid from ' + (tr && tr.rsv > 0.5 ? 'your savings above your cushion' : 'your savings') + ' plus your job money, ready ' + at(p0)) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + '. Leave 0 to buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>`
           : field('Months already paid', P + 'paid', h.paid);
     const age0 = h.status === 'owned' ? Math.max(0, h.paid || 0) : 0,
       depM = (E.depCum(S, h, age0 + 13) - E.depCum(S, h, age0 + 1)) / 12,
@@ -14373,7 +14380,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       <div class="sfh">Borrowing rules (the same boxes as Assumptions, they apply to every asset)</div>
       ${field('Line of credit rate', 'g.hrate', g.hrate, { suf: '%' })}${field('Max loan vs value', 'g.cap', g.cap, { suf: '%' })}${field('Max loan vs value (business)', 'g.capBiz', g.capBiz, { suf: '%' })}${field('Appraisal cut', 'g.haircut', g.haircut, { suf: '%' })}`
           : isFinite(p0)
-            ? `<p class="note" data-testid="trust-pool">Nothing is above it in the list, so there is no pool to borrow against. Your cushion keeps ${S.p && tr ? $f(tr.rsv) : 'some'} of your savings (it grows with inflation); everything above that, plus the job money saved up since, pays for it.</p>`
+            ? `<p class="note" data-testid="trust-pool">Nothing is above it in the list, so there is no pool to borrow against. ${S.p && tr && tr.rsv > 0.5 ? 'The cushion you set keeps ' + $f(tr.rsv) + ' of your savings (it grows with inflation); everything above that, plus the job money saved up since, pays for it.' : 'There is no cash cushion to keep back: your savings, plus the job money saved up since, pay for it.'}</p>`
             : `<p class="note" data-testid="trust-pool">⚠ The pool of the assets before it cannot pay for this within 50 years${tr && tr.best ? ' (the closest it gets is ' + $f(tr.best.avail) + ' of the ' + $f(tr.need) + ' needed, ' + at(tr.best.month) + ')' : ''}, so it is not bought in this plan. Move it lower in the list, lower its down payment, or let the earlier assets grow.</p>`
       }
       ${a.cls === 'warn' || a.cls === 'bad' ? `<span class="chip warnchip">Debt-to-income ${a.cls === 'bad' ? 'over' : 'near'} your limit when ${esc(h.addr)} closes</span>` : ''}${nxSooner > 0 ? `<span class="chip">+$100/mo extra → ${esc(nx.addr)} ${nxSooner} mo sooner</span>` : ''}`
@@ -14481,19 +14488,19 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         nPool = pl.poolAt(0).n;
       if (g.autoPay === false)
         return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Of your job income, ${$f(js)}/mo is left after living costs. Automatic payments are switched off in Assumptions, so it stays in your cash.</p>`;
-      const tail = ' Your cash never drops below the cushion because of it.',
+      const tail = (p.emergencyMonths || 0) > 0 ? ' Your cash never drops below the cushion you set because of it.' : '',
         cush = k.reserveTarget0,
         cash0 = +p.cash || 0;
       const body =
         js <= 0.5
           ? 'Nothing is left after living costs, other debts and your extra payments, so nothing is split.'
           : cash0 < cush - 0.5
-            ? `Your cash (${$f(cash0)}) is below your ${p.emergencyMonths}-month cushion (${$f(cush)}), so the job money first rebuilds the cushion` +
+            ? `Your cash (${$f(cash0)}) is below the ${p.emergencyMonths}-month cushion you set (${$f(cush)}), so the job money first rebuilds the cushion` +
               (k.jobSplit0 > 0.5
                 ? ` and only ${$f(k.jobSplit0)}/mo is split now.`
                 : ', so nothing is split yet.')
             : k.jobSplit0 < js - 0.5 && (waiting || !real)
-              ? 'It stays in your cash for now: it builds up toward the first purchase, which is paid from your savings above the cushion plus this money. It is split across the trust and the loans once nothing is waiting on it.' +
+              ? 'It stays in your cash for now: it builds up toward the first purchase, which is paid from your savings (above any cushion you set) plus this money. It is split across the trust and the loans once nothing is waiting on it.' +
                 tail
               : waiting
                 ? `It goes to the trust's pool, which holds ${nPool} of your ${SF.houses.length} asset${SF.houses.length === 1 ? '' : 's'} today (it grows as each planned asset is bought): first it pays down the trust's line of credit, then it builds cash for the next planned purchase. After the last purchase it is split equally across the loans of ${nLoans || 'your'} asset${nLoans === 1 ? '' : 's'}.` +
@@ -14556,7 +14563,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     ${colSec('fin-cash', 'Your cash and expenses', $f(p.cash) + ' saved', `<section class="card">${field('Savings you have now', 'p.cash', grp(p.cash), { pre: '$' })}${field('Cash interest', 'p.cashApy', r(p.cashApy, 2), { suf: '%' })}${field('Cash cushion (months)', 'p.emergencyMonths', r(p.emergencyMonths, 1))}${field('Living costs / month', 'p.living', grp(p.living), { pre: '$' })}${field('Your own rent or mortgage / month', 'p.housing', grp(p.housing), { pre: '$' })}<p class="note">Already part of living costs.</p>${field('Cost increases / year', 'p.inflation', r(p.inflation, 1), { suf: '%' })}${field('Other debts / month', 'g.otherDebt', grp(g.otherDebt), { pre: '$' })}</section>`, true)}
     <div class="sec">Cash over time</div><section class="card" data-testid="cash-card"><p class="note" data-testid="fin-unit">Amounts for later months are in ${UNIT()}; amounts for today are the same in both. Change this in Assumptions.</p>${finChart(f)}
       <div class="f"><span class="lb">Lowest cash</span><b data-testid="lowest-cash">${$f(k.minLiquid)} · ${mond(k.minLiquidMonth)}</b></div>
-      <div class="f stack"><span class="lb">Months you could last without a paycheck</span><b>${isFinite(k.minRunway) ? r(k.minRunway, 1) : 'No limit — portfolio income covers it'}</b></div>
+      <div class="f stack"><span class="lb">Months you could last if your job income stops</span><b>${isFinite(k.minRunway) ? r(k.minRunway, 1) : 'No limit — your other income covers it'}</b></div>
       <p class="note" data-testid="funding-line">Paid from your own pocket: the down payments the trust cannot fund (sale proceeds, pooled cash flow and its line of credit do not cover them) total ${$f(pl.outsideTotal)} over the plan. ${k.capitalTotal > 0 ? `Partners and investors you listed cover ${$f(Math.min(k.totalOutside, k.capitalTotal))}; the rest` : 'All of it'} comes out of your savings and monthly income.</p>
       ${calls ? `<p class="note" style="margin-top:8px">Biggest cash calls</p>${calls}` : ''}</section>
     ${colSec(
@@ -15154,7 +15161,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       <li>Figures for a future month are shown in today's dollars by default (choose Future dollars at the top of this screen): each is divided by the cost increase of those years (3% a year by default), so $1 reads as what $1 buys today. Prices of planned assets are today's prices; nothing is inflated. Inside the math, rents and values grow at each asset's growth rate, living costs and manager pay rise by the cost-increase rate, and loan payments stay fixed.</li>
       <li>Rent, profit and costs of each asset grow at that asset's growth rate, the same rate as its value. Property taxes are assumed to rise with value (some states cap this).</li>
       <li>Every asset sits in one trust and the trust borrows against all of it. Walking down the list, each planned asset is bought the first month the pool of everything before it (what you own today plus the planned assets above it) can pay its down payment, closing costs and improvements: the pool's borrowing room plus the cash it holds. Each asset adds room up to the max loan vs value (85% is the regulators' ceiling for real estate) less the appraisal cut, its own loan balance and other liens; a business is not backed by real estate, so it uses a separate, lower cap (50% by default, a conservative choice you can change). What the trust has already drawn on its line is subtracted. The pool's whole cash flow (income minus costs, loan payments and line interest, after the managers and taxes) goes first to paying the line down, which raises the room, then is held for the next purchase. Each asset's cash flow grows with its income, and extra payments still shorten loans and raise room. Move an asset up or down the list and the funding order changes with it. Savings are not counted; sale proceeds are held as cash. Planned assets are always funded in list order, so none is bought before one above it. Every time on screen is one clock: months from today.</li>
-      <li>Where the money goes, in order: (1) the trust's pooled cash flow pays the line of credit down; (2) while a planned asset is waiting, the rest is held as cash for it; (3) once nothing is left to buy, each asset's profit pays down its own loan as an automatic extra payment (in proportion to the profit it earned), so its payoff comes sooner. Your job's take-home pay minus living costs, other debts and your extra payments is split the same way (equally across the loans at the end), and it never takes your cash below the emergency cushion. Both can be switched off under Paying loans down.</li>
+      <li>Where the money goes, in order: (1) the trust's pooled cash flow pays the line of credit down; (2) while a planned asset is waiting, the rest is held as cash for it; (3) once nothing is left to buy, each asset's profit pays down its own loan as an automatic extra payment (in proportion to the profit it earned), so its payoff comes sooner. Your job's take-home pay minus living costs, other debts and your extra payments is split the same way (equally across the loans at the end), and it never takes your cash below the cushion you set (none unless you type one under Finances). Both can be switched off under Paying loans down.</li>
       <li>Debt-to-income counts 75% of rent (minus the property's payment) plus your other debts and your own rent or mortgage (set in Finances). Banks also look at each asset's DSCR (income over loan payment): about 1.25 for bank loans, 1.15 for SBA.</li>
       <li>Taxes are worked out: profit = net operating income - loan interest - depreciation (27.5 / 39 years for buildings, 15 years for business goodwill, 7 for equipment), taxed at the extra rate your wages plus the profit owe, plus 3.8% where it applies. Sales pay capital-gains rates, up to 25% on depreciation taken, and 3.8% where it applies. State tax is 0 until you enter it. You can type your own flat rates. Closing costs are a percent of price. FHA insurance is charged on the falling loan balance.</li>
       <li>Interest-only and short loans come due: the balance left is refinanced at the refinance rate and term below, so payments and DSCR change after that month. Commercial tenants repay part of tax, insurance and CAM (NNN %), set on each commercial asset.</li>
@@ -15631,7 +15638,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     };
     /* TL1b: a planned asset the plan cannot buy never disappears: it sits in this 'Not affordable yet' section with its price and the reason (the engine's own numbers). When nothing at all is affordable it comes first and says what to change. */
     const unSec = M.unfunded.length
-      ? `<section class="card" data-testid="tl-unfunded"><h3>Not affordable yet</h3>${M.none ? '<p class="note" data-testid="tl-unfunded-help">Nothing can be bought yet. To change that: add savings, lower your cash cushion or living costs, or put a cheaper asset first.</p>' : ''}${M.unfunded
+      ? `<section class="card" data-testid="tl-unfunded"><h3>Not affordable yet</h3>${M.none ? '<p class="note" data-testid="tl-unfunded-help">Nothing can be bought yet. To change that: add savings, lower your living costs, or put a cheaper asset first.</p>' : ''}${M.unfunded
           .map((id) => M.assets[id])
           .map((r) => `<div data-testid="tl-unfunded-box" data-id="${esc(r.id)}"><div class="drv"><span>${tlName(r)}</span><span><b>${$f(r.price)}</b></span></div><small class="note">${whyWords(r.why)}</small></div>`)
           .join('')}</section>`

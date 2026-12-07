@@ -3,7 +3,7 @@
    A3 one DSCR; no mortgage insurance on a custom loan. A4 FHA / owner-occupied. A5 lender rule vs plan affordability; Timeline. A6 Apply buttons. A7 state field. */
 const clone = (o) => JSON.parse(JSON.stringify(o));
 exports.checks = (E) => {
-  const P = { cash: 5e6, living: 3000, emergencyMonths: 6, inflation: 3, jobs: [{ id: 'j', name: 'Job', kind: 'salary', gross: 200000, raise: 3, tax: 24, hours: 40, start: 0, end: null }] };
+  const P = { rsvV: 1, cash: 5e6, living: 3000, emergencyMonths: 6, inflation: 3, jobs: [{ id: 'j', name: 'Job', kind: 'salary', gross: 200000, raise: 3, tax: 24, hours: 40, start: 0, end: null }] };
   const mk = (houses, g, p) => E.normalize({ g: Object.assign({}, E.GDEF, { closing: 0, autoPay: false }, g || {}), p: Object.assign({}, p || P), houses });
   const run = (S) => { const pl = E.plan(S), f = E.finance(S, pl); return { pl, f, F: f.feas }; };
   const crit = (F, id, c) => F.assets[id].criteria.find((x) => x.id === c);
@@ -52,7 +52,7 @@ exports.checks = (E) => {
       const lose = crit(F, 'e1', 'cashflow'); if (lose.hard && a.monthly.covered && /Not possible/.test(lose.text)) bad.push('Not possible beside cash flow covered: ' + lose.text);
       const TL = require('../../../data/timeline.js'), M = TL.model(S, pl, new Date(2026, 11, 2), { e1: 1 }); if (M.assets.e1.buyYear === null || M.unfunded.indexOf('e1') >= 0) bad.push('timeline dropped a blocked asset'); if (M.assets.e1.blocked !== true) bad.push('blocked asset is not flagged');
       const M0 = TL.model(S, pl, new Date(2026, 11, 2)); if (M0.assets.e1.buyYear === null || M0.assets.e1.blocked) bad.push('without a block set the asset is scheduled and unflagged');
-      const SB = mk([E.newAsset('business', 'bankbiz', { id: 'b1', addr: 'Biz', price: 27e6, dp: 25, closingPct: 2, capex: 3.01e6, rent: 340000, growth: 4 })], null, { cash: 20000, living: 3600, emergencyMonths: 6, inflation: 3, jobs: [{ id: 'j', name: 'Job', kind: 'salary', gross: 96000, raise: 3, tax: 24, hours: 40, start: 0, end: null }] }), fb = run(SB).F.assets.b1; if (!/^Not possible: needs/.test(fb.reasons[0].text)) bad.push('cash shortfall wording ' + fb.reasons[0].text);
+      const SB = mk([E.newAsset('business', 'bankbiz', { id: 'b1', addr: 'Biz', price: 27e6, dp: 25, closingPct: 2, capex: 3.01e6, rent: 340000, growth: 4 })], null, { rsvV: 1, cash: 20000, living: 3600, emergencyMonths: 6, inflation: 3, jobs: [{ id: 'j', name: 'Job', kind: 'salary', gross: 96000, raise: 3, tax: 24, hours: 40, start: 0, end: null }] }), fb = run(SB).F.assets.b1; if (!/^Not possible: needs/.test(fb.reasons[0].text)) bad.push('cash shortfall wording ' + fb.reasons[0].text);
       const APP = require('fs').readFileSync(require('path').join(__dirname, '../../v4/app.js'), 'utf8'); if (!/tlBlocked/.test(APP) || !/tl-blocked/.test(APP) || !/Lender rule not met/.test(APP)) bad.push('app: Timeline / verdict wording not wired');
       return { pass: !bad.length, detail: bad.join('; ') }; } },
     'L12.B6': { name: 'A6 "What needs to change" has one-click Apply data: rent, price and down-payment changes carry apply {key, value}; alternatives (a bigger down payment, switch loan) are offered for a DSCR fail; applying the rent or the down payment makes the DSCR reach the minimum; the app has the Apply buttons', fn: () => {

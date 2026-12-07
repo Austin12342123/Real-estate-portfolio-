@@ -24,7 +24,7 @@ exports.run = async function run(X) {
   const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), rf = (a, b) => a + rnd() * (b - a), pick = (l) => l[Math.floor(rnd() * l.length)];
 
   /* ---- state builders ---- */
-  const P0 = (o) => Object.assign({ cash: 0, cashApy: 0, living: 0, inflation: 0, emergencyMonths: 0, portfolioTaxPct: 0, salesTaxPct: 0, operating: 0, gmMonthly: 0, bizHours: 0, jobs: [], planned: [], capital: [] }, o || {});
+  const P0 = (o) => Object.assign({ rsvV: 1 /* HC1: a post-change profile: a typed reserve (6) is the user's own and is kept */, cash: 0, cashApy: 0, living: 0, inflation: 0, emergencyMonths: 0, portfolioTaxPct: 0, salesTaxPct: 0, operating: 0, gmMonthly: 0, bizHours: 0, jobs: [], planned: [], capital: [] }, o || {});
   const mkF = (houses, p, g) => { const S = E.normalize({ g: Object.assign({}, E.GDEF, g || {}), p: P0(p), houses: houses || [] }); S.v = DATA_V; return S; };
   const job = (o) => Object.assign({ id: 'jx' + Math.floor(rnd() * 1e9), name: 'J', gross: 0, raise: 0, tax: 0, hours: 40, start: 0, end: null }, o || {});
   function randState() {
@@ -62,7 +62,7 @@ exports.run = async function run(X) {
       const intr = t > 0 ? Math.max(0, o.liquid[t - 1] + s.cash[t - 1]) * p.cashApy / 100 / 12 : 0;
       let cap = 0; for (const c of p.capital) if (c.month === t) cap += c.amount; let one = 0; for (const x of p.planned) if (x.month === t) one += x.amount;
       liq = liq + net + intr + cap - oc - one - (saleTaxSav[t] || 0) - (pl.dpCash ? pl.dpCash[t] || 0 : 0) - (pl.jobUsed ? pl.jobUsed[t] || 0 : 0);
-      const tot = liq + s.cash[t], res = p.emergencyMonths * (liv + dbt), burn = liv + dbt + ex + gm - Math.max(0, port - ptax);
+      const tot = liq + s.cash[t], res = p.emergencyMonths * (liv + dbt), burn = liv + dbt + ex + gm - (port - ptax + intr); /* HC1: job-stops burn = costs - ALL other income (rent/business cash flow after tax, may be negative; cash interest) */
       const vals = { income: inc, portfolio: port, portTax: ptax, extra: ex, living: liv, debts: dbt, gm, hours: hrs, nBiz: nb, outsideCall: oc, saleTax: saleTaxAt[t] || 0, net, interest: intr, liquid: liq, total: tot, reserve: res, burn, runway: burn > 0.5 ? Math.max(0, tot) / burn : Infinity, oneTime: one, capitalIn: cap };
       keys.forEach((k) => o[k].push(vals[k]));
     }

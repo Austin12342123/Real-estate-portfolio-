@@ -42,6 +42,7 @@
   const seedPlan = () => {
     const A = newAsset;
     const p = samplePersonal();
+    p.emergencyMonths = 6; /* HC1: no cushion is REQUIRED any more (samplePersonal is 0); the 36-asset sample plan was calibrated with its owner keeping 6 months of costs aside as their OWN optional reserve, so it keeps that (editable) setting: first buy month 6, net worth $316M future / ~$137M today's dollars, verdict yes. Existing users' own profiles are never touched. */
     p.capital = [];
     return orderByBuy(
       normalize({

@@ -192,7 +192,7 @@
     };
     /* TL1b: a planned asset the plan cannot buy never disappears: it sits in this 'Not affordable yet' section with its price and the reason (the engine's own numbers). When nothing at all is affordable it comes first and says what to change. */
     const unSec = M.unfunded.length
-      ? `<section class="card" data-testid="tl-unfunded"><h3>Not affordable yet</h3>${M.none ? '<p class="note" data-testid="tl-unfunded-help">Nothing can be bought yet. To change that: add savings, lower your cash cushion or living costs, or put a cheaper asset first.</p>' : ''}${M.unfunded
+      ? `<section class="card" data-testid="tl-unfunded"><h3>Not affordable yet</h3>${M.none ? '<p class="note" data-testid="tl-unfunded-help">Nothing can be bought yet. To change that: add savings, lower your living costs, or put a cheaper asset first.</p>' : ''}${M.unfunded
           .map((id) => M.assets[id])
           .map((r) => `<div data-testid="tl-unfunded-box" data-id="${esc(r.id)}"><div class="drv"><span>${tlName(r)}</span><span><b>${$f(r.price)}</b></span></div><small class="note">${whyWords(r.why)}</small></div>`)
           .join('')}</section>`

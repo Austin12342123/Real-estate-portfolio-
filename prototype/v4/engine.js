@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'54724973'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'c1357a5e'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -1345,7 +1345,8 @@
     cashApy: 3,
     living: 3600,
     inflation: 3,
-    emergencyMonths: 6,
+    emergencyMonths: 0 /* HC1: no required cash cushion; this is the user's OWN optional reserve (months of costs to keep), 0 = none */,
+    rsvV: 1 /* HC1: marks a profile that has seen the cushion change (the old default of 6 months is moved to 0 once) */,
     portfolioTaxPct: null,
     salesTaxPct: null,
     statePct: 0,
@@ -1416,8 +1417,13 @@
   }
   const num0 = (v, d) => (isFinite(+v) && v !== '' && v !== null ? +v : d);
   function normalizePersonal(p) {
-    const d = samplePersonal();
+    const d = samplePersonal(),
+      legacyRsv = !!p && typeof p === 'object' && !p.rsvV; /* HC1: a stored profile from before the cushion change */
     p = Object.assign({}, d, p || {});
+    if (legacyRsv) {
+      if (+p.emergencyMonths === 6) p.emergencyMonths = 0; /* the old default is no longer required; any other value was typed by the user and is kept */
+      p.rsvV = 1;
+    }
     [
       'cash',
       'cashApy',
@@ -2807,8 +2813,9 @@
       R.liquid[t] = liq;
       R.total[t] = liq + s.cash[t];
       R.reserve[t] = (p.emergencyMonths || 0) * (R.living[t] + R.debts[t]);
+      /* HC1: 'if your job income stops' = the months your cash on hand lasts when every job pays 0 but ALL other money coming in continues: rent and business cash flow (after loan payments and tax) and the interest on your cash. A rental or business that loses money adds to the burn (the old formula ignored a negative one). Formula: runway = max(0, cash on hand) / (living + other debts + extra payments + manager pay - (portfolio cash flow after tax + cash interest)); no net burn = covered (Infinity). */
       R.burn[t] =
-        R.living[t] + R.debts[t] + R.extra[t] + R.gm[t] - Math.max(0, R.portfolio[t] - R.portTax[t]);
+        R.living[t] + R.debts[t] + R.extra[t] + R.gm[t] - (R.portfolio[t] - R.portTax[t] + R.interest[t]);
       R.runway[t] = R.burn[t] > 0.5 ? Math.max(0, R.total[t]) / R.burn[t] : Infinity;
     }
     let minT = Infinity,
@@ -2946,17 +2953,17 @@
           '.',
       });
     const reserveGap = Math.max(0, gapM);
-    if (short <= 0.5 && reserveGap > 0.5) {
+    if (short <= 0.5 && reserveGap > 0.5 && (p.emergencyMonths || 0) > 0) {
       if (status === 'yes') status = 'tight';
       reasons.push({
         sev: 'warn',
-        short: 'Your cash dips below your emergency reserve ' + inM(gapAt) + '.',
+        short: 'Your cash dips below your own cash reserve ' + inM(gapAt) + '.',
         text:
           'Your cash falls ' +
           money(reserveGap) +
           ' below a ' +
           p.emergencyMonths +
-          '-month emergency reserve, ' +
+          '-month cash reserve you chose, ' +
           mAt(gapAt) +
           '.',
       });
@@ -2970,8 +2977,11 @@
     } else if (short <= 0.5)
       reasons.push({
         sev: 'ok',
-        short: 'reserve covered',
-        text: 'Your cash never drops below a ' + p.emergencyMonths + '-month emergency reserve.',
+        short: (p.emergencyMonths || 0) > 0 ? 'reserve covered' : 'cash never runs out',
+        text:
+          (p.emergencyMonths || 0) > 0
+            ? 'Your cash never drops below the ' + p.emergencyMonths + '-month cash reserve you chose.'
+            : 'Your cash never runs out.',
       });
     if (pl.worst.dti > g.dti) {
       if (status === 'yes') status = 'tight';
@@ -3007,7 +3017,7 @@
       if (status === 'yes') status = 'tight';
       reasons.push({
         sev: 'warn',
-        short: 'You have little cushion if your paycheck stops.',
+        short: 'Your cash would not last long if your job income stopped.',
         text:
           'If your job income stopped ' +
           inM(minRunM) +
@@ -3015,7 +3025,7 @@
           minRun.toFixed(1) +
           ' months.',
       });
-      fixes.push('Build cash or portfolio income so you could last at least 3 months without a paycheck.');
+      fixes.push('Build cash or portfolio income so you could last at least 3 months if your job income stopped.');
     }
     if (pl.lastBuy > pl.planM) {
       if (status === 'yes') status = 'tight';
@@ -3770,44 +3780,41 @@
       add(
         mkC(
           'reserve',
-          'Reserves after closing',
+          'Cash after closing',
           tot < 0 ? 'fail' : tot < rsv - 0.5 ? 'caution' : 'ok',
           fm(tot / dfm),
-          'keep ' + fm(rsv / dfm),
-          'cash after closing ' +
-            fm(tot / dfm) +
-            ' vs the ' +
-            ((S.p && S.p.emergencyMonths) || 0) +
-            '-month reserve ' +
-            fm(rsv / dfm),
+          rsv > 0.5 ? 'keep ' + fm(rsv / dfm) : 'not below $0',
+          rsv > 0.5
+            ? 'cash after closing ' + fm(tot / dfm) + ' vs the ' + ((S.p && S.p.emergencyMonths) || 0) + '-month reserve you chose, ' + fm(rsv / dfm)
+            : 'cash after closing ' + fm(tot / dfm) + '; there is no required cushion, it only has to stay above $0',
           {
             kind: 'nocashflow',
             text:
               tot < 0
                 ? 'Cash runs out around closing'
-                : 'Cash after closing is below the ' + ((S.p && S.p.emergencyMonths) || 0) + '-month reserve',
-            short: 'Tight - cash below your reserve',
+                : 'Cash after closing is below the ' + ((S.p && S.p.emergencyMonths) || 0) + '-month reserve you chose',
+            short: 'Tight - cash below your own reserve',
           },
         ),
       );
       add(
         mkC(
           'runway',
-          'If the paycheck stops',
+          'If your job income stops',
           runw < FEAS.runFail ? 'fail' : runw < FEAS.runCaution ? 'caution' : 'ok',
           isFinite(runw) ? runw.toFixed(1) + ' mo' : 'covered',
           'at least ' + FEAS.runCaution + ' mo',
           isFinite(runw)
             ? 'cash ' +
                 fm(tot / dfm) +
-                ' / monthly burn without the job = ' +
+                ' / monthly costs not covered by other income (job pay not counted) = ' +
                 runw.toFixed(1) +
                 ' months of runway'
-            : 'portfolio income covers your bills without the job',
+            : 'rent, business and other income cover your bills without the job',
           {
             kind: 'nocashflow',
             text:
-              'If your paycheck stopped, cash would last only ' +
+              'If your job income stopped, cash would last only ' +
               (isFinite(runw) ? runw.toFixed(1) : '0') +
               ' months',
             short: 'Tight - thin runway',
@@ -4239,35 +4246,35 @@
         mkC(
           'p-cash',
           'Cash never runs out',
-          k.minLiquid < 0 ? 'fail' : k.reserveGap > 0.5 ? 'caution' : 'ok',
+          k.minLiquid < 0 ? 'fail' : k.reserveGap > 0.5 && ((S.p && S.p.emergencyMonths) || 0) > 0 ? 'caution' : 'ok',
           k.minLiquid < 0 ? 'short ' + fm(-k.minLiquid) : 'lowest ' + fm(Math.max(0, k.minLiquid)),
-          'above the reserve',
+          ((S.p && S.p.emergencyMonths) || 0) > 0 ? 'above your reserve' : 'not below $0',
           k.minLiquid < 0
             ? 'your cash is about ' +
                 fm(-k.minLiquid) +
                 ' short at its lowest point, ' +
                 mAt(k.minLiquidMonth)
-            : 'lowest cash ' + fm(k.minLiquid) + '; reserve gap ' + fm(k.reserveGap),
+            : 'lowest cash ' + fm(k.minLiquid) + (((S.p && S.p.emergencyMonths) || 0) > 0 ? '; gap to your reserve ' + fm(k.reserveGap) : ''),
           {
             hard: k.minLiquid < 0,
             kind: 'nocashflow',
             text:
               k.minLiquid < 0
                 ? 'You run out of cash ' + inM(k.firstShortMonth)
-                : 'Your cash dips below your emergency reserve',
-            short: k.minLiquid < 0 ? 'Cash runs out' : 'Cash below reserve',
+                : 'Your cash dips below the reserve you chose',
+            short: k.minLiquid < 0 ? 'Cash runs out' : 'Cash below your reserve',
           },
         ),
       );
       add(
         mkC(
           'p-runway',
-          'If the paycheck stops',
+          'If your job income stops',
           k.minRunway < FEAS.runFail ? 'fail' : k.minRunway < FEAS.runCaution ? 'caution' : 'ok',
           isFinite(k.minRunway) ? k.minRunway.toFixed(1) + ' mo' : 'covered',
           'at least ' + FEAS.runCaution + ' mo',
-          'lowest runway over the plan',
-          { kind: 'nocashflow', text: 'Little cushion if your paycheck stops', short: 'Thin runway' },
+          'lowest runway over the plan, counting rent, business income and interest',
+          { kind: 'nocashflow', text: 'Your cash would not last long if your job income stopped', short: 'Thin runway' },
         ),
       );
       add(
@@ -4475,8 +4482,8 @@
   const CHK_ID = { 'p-cash': 'check-cushion', 'p-runway': 'check-runway', 'p-dti': 'check-dti', 'p-cltv': 'check-cltv' };
   const CHK_INFO = { 'p-cash': 'cushion', 'p-runway': 'runway', 'p-dti': 'dti', 'p-cltv': 'cltv' };
   const CHK_LABEL = {
-    'p-cash': 'Cash cushion',
-    'p-runway': 'If the paycheck stops',
+    'p-cash': 'Cash on hand',
+    'p-runway': 'If job income stops',
     'p-dti': 'Debt-to-income peak',
     'p-cltv': 'Debt vs value',
   }; /* short labels: a row label never wraps at 320px */
@@ -4517,25 +4524,24 @@
           rsvLow = fin.series.reserve[Math.min(fin.T, kp.minLiquidMonth)] || kp.reserveTarget0,
           short = Math.max(0, -kp.minLiquid); /* the lowest cash is never above the cash you have today */
         value = kp.minLiquid < 0 ? 'short ' + fm(short) : 'lowest ' + fm(low);
+        const mine = (S.p.emergencyMonths || 0) > 0; /* HC1: no required cushion; this part only shows when the user typed their own cash reserve */
         how =
           kp.minLiquid < 0
             ? 'Your cash runs out ' +
               inM(kp.firstShortMonth) +
-              ' and would be about ' +
-              fm(short) +
-              ' short at the lowest point, ' +
-              mAt(kp.minLiquidMonth) +
-              '.'
+              (kp.minLiquidMonth >= fin.T
+                ? ' and keeps falling every month after: about ' + fm(short) + ' short at the end of the plan, ' + mAt(kp.minLiquidMonth) + '.'
+                : ' and would be about ' + fm(short) + ' short at the lowest point, ' + mAt(kp.minLiquidMonth) + '.')
             : 'Lowest cash is ' +
               fm(low) +
               (lowM <= 0
                 ? ' today' + (root.RepDate && root.RepDate.dt ? ' (' + root.RepDate.dt(0) + ')' : '')
                 : ', ' + mAt(lowM)) +
-              '; your cushion at that point is ' +
-              fm(rsvLow) +
-              (real ? " (both in today's dollars)" : ' (the cushion grows with inflation)') +
+              (mine
+                ? '; the ' + (S.p.emergencyMonths || 0) + '-month reserve you chose at that point is ' + fm(rsvLow) + (real ? " (both in today's dollars)" : ' (it grows with inflation)')
+                : '; it never runs out' + (real ? " (in today's dollars)" : ' (dollars of that month)')) +
               '.';
-        limit = 'above your ' + (S.p.emergencyMonths || 0) + '-month cushion';
+        limit = mine ? 'above your ' + (S.p.emergencyMonths || 0) + '-month reserve' : 'never below $0';
       }
       if (k === 'p-dti')
         how =
@@ -5040,13 +5046,13 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             fm(c.need),
         },
         savings: {
-          label: 'Your savings above the cushion',
+          label: S.p && (S.p.emergencyMonths || 0) > 0 ? 'Your savings above the cushion' : 'Your savings',
           value: c.savings,
           how: c.pooled
             ? 'savings fund only the first purchase; later ones come from the trust'
-            : 'cash on hand above the ' +
-              ((S.p && S.p.emergencyMonths) || 0) +
-              '-month reserve, plus job money saved by then',
+            : S.p && (S.p.emergencyMonths || 0) > 0
+              ? 'cash on hand above the ' + S.p.emergencyMonths + '-month cushion you set, plus job money saved by then'
+              : 'cash on hand, plus job money saved by then',
         },
         trustCash: {
           label: 'Cash the trust holds',
@@ -6242,6 +6248,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   const seedPlan = () => {
     const A = newAsset;
     const p = samplePersonal();
+    p.emergencyMonths = 6; /* HC1: no cushion is REQUIRED any more (samplePersonal is 0); the 36-asset sample plan was calibrated with its owner keeping 6 months of costs aside as their OWN optional reserve, so it keeps that (editable) setting: first buy month 6, net worth $316M future / ~$137M today's dollars, verdict yes. Existing users' own profiles are never touched. */
     p.capital = [];
     return orderByBuy(
       normalize({

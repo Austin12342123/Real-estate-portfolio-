@@ -405,44 +405,41 @@
       add(
         mkC(
           'reserve',
-          'Reserves after closing',
+          'Cash after closing',
           tot < 0 ? 'fail' : tot < rsv - 0.5 ? 'caution' : 'ok',
           fm(tot / dfm),
-          'keep ' + fm(rsv / dfm),
-          'cash after closing ' +
-            fm(tot / dfm) +
-            ' vs the ' +
-            ((S.p && S.p.emergencyMonths) || 0) +
-            '-month reserve ' +
-            fm(rsv / dfm),
+          rsv > 0.5 ? 'keep ' + fm(rsv / dfm) : 'not below $0',
+          rsv > 0.5
+            ? 'cash after closing ' + fm(tot / dfm) + ' vs the ' + ((S.p && S.p.emergencyMonths) || 0) + '-month reserve you chose, ' + fm(rsv / dfm)
+            : 'cash after closing ' + fm(tot / dfm) + '; there is no required cushion, it only has to stay above $0',
           {
             kind: 'nocashflow',
             text:
               tot < 0
                 ? 'Cash runs out around closing'
-                : 'Cash after closing is below the ' + ((S.p && S.p.emergencyMonths) || 0) + '-month reserve',
-            short: 'Tight - cash below your reserve',
+                : 'Cash after closing is below the ' + ((S.p && S.p.emergencyMonths) || 0) + '-month reserve you chose',
+            short: 'Tight - cash below your own reserve',
           },
         ),
       );
       add(
         mkC(
           'runway',
-          'If the paycheck stops',
+          'If your job income stops',
           runw < FEAS.runFail ? 'fail' : runw < FEAS.runCaution ? 'caution' : 'ok',
           isFinite(runw) ? runw.toFixed(1) + ' mo' : 'covered',
           'at least ' + FEAS.runCaution + ' mo',
           isFinite(runw)
             ? 'cash ' +
                 fm(tot / dfm) +
-                ' / monthly burn without the job = ' +
+                ' / monthly costs not covered by other income (job pay not counted) = ' +
                 runw.toFixed(1) +
                 ' months of runway'
-            : 'portfolio income covers your bills without the job',
+            : 'rent, business and other income cover your bills without the job',
           {
             kind: 'nocashflow',
             text:
-              'If your paycheck stopped, cash would last only ' +
+              'If your job income stopped, cash would last only ' +
               (isFinite(runw) ? runw.toFixed(1) : '0') +
               ' months',
             short: 'Tight - thin runway',
@@ -874,35 +871,35 @@
         mkC(
           'p-cash',
           'Cash never runs out',
-          k.minLiquid < 0 ? 'fail' : k.reserveGap > 0.5 ? 'caution' : 'ok',
+          k.minLiquid < 0 ? 'fail' : k.reserveGap > 0.5 && ((S.p && S.p.emergencyMonths) || 0) > 0 ? 'caution' : 'ok',
           k.minLiquid < 0 ? 'short ' + fm(-k.minLiquid) : 'lowest ' + fm(Math.max(0, k.minLiquid)),
-          'above the reserve',
+          ((S.p && S.p.emergencyMonths) || 0) > 0 ? 'above your reserve' : 'not below $0',
           k.minLiquid < 0
             ? 'your cash is about ' +
                 fm(-k.minLiquid) +
                 ' short at its lowest point, ' +
                 mAt(k.minLiquidMonth)
-            : 'lowest cash ' + fm(k.minLiquid) + '; reserve gap ' + fm(k.reserveGap),
+            : 'lowest cash ' + fm(k.minLiquid) + (((S.p && S.p.emergencyMonths) || 0) > 0 ? '; gap to your reserve ' + fm(k.reserveGap) : ''),
           {
             hard: k.minLiquid < 0,
             kind: 'nocashflow',
             text:
               k.minLiquid < 0
                 ? 'You run out of cash ' + inM(k.firstShortMonth)
-                : 'Your cash dips below your emergency reserve',
-            short: k.minLiquid < 0 ? 'Cash runs out' : 'Cash below reserve',
+                : 'Your cash dips below the reserve you chose',
+            short: k.minLiquid < 0 ? 'Cash runs out' : 'Cash below your reserve',
           },
         ),
       );
       add(
         mkC(
           'p-runway',
-          'If the paycheck stops',
+          'If your job income stops',
           k.minRunway < FEAS.runFail ? 'fail' : k.minRunway < FEAS.runCaution ? 'caution' : 'ok',
           isFinite(k.minRunway) ? k.minRunway.toFixed(1) + ' mo' : 'covered',
           'at least ' + FEAS.runCaution + ' mo',
-          'lowest runway over the plan',
-          { kind: 'nocashflow', text: 'Little cushion if your paycheck stops', short: 'Thin runway' },
+          'lowest runway over the plan, counting rent, business income and interest',
+          { kind: 'nocashflow', text: 'Your cash would not last long if your job income stopped', short: 'Thin runway' },
         ),
       );
       add(

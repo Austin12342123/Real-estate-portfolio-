@@ -227,8 +227,9 @@
       R.liquid[t] = liq;
       R.total[t] = liq + s.cash[t];
       R.reserve[t] = (p.emergencyMonths || 0) * (R.living[t] + R.debts[t]);
+      /* HC1: 'if your job income stops' = the months your cash on hand lasts when every job pays 0 but ALL other money coming in continues: rent and business cash flow (after loan payments and tax) and the interest on your cash. A rental or business that loses money adds to the burn (the old formula ignored a negative one). Formula: runway = max(0, cash on hand) / (living + other debts + extra payments + manager pay - (portfolio cash flow after tax + cash interest)); no net burn = covered (Infinity). */
       R.burn[t] =
-        R.living[t] + R.debts[t] + R.extra[t] + R.gm[t] - Math.max(0, R.portfolio[t] - R.portTax[t]);
+        R.living[t] + R.debts[t] + R.extra[t] + R.gm[t] - (R.portfolio[t] - R.portTax[t] + R.interest[t]);
       R.runway[t] = R.burn[t] > 0.5 ? Math.max(0, R.total[t]) / R.burn[t] : Infinity;
     }
     let minT = Infinity,
@@ -366,17 +367,17 @@
           '.',
       });
     const reserveGap = Math.max(0, gapM);
-    if (short <= 0.5 && reserveGap > 0.5) {
+    if (short <= 0.5 && reserveGap > 0.5 && (p.emergencyMonths || 0) > 0) {
       if (status === 'yes') status = 'tight';
       reasons.push({
         sev: 'warn',
-        short: 'Your cash dips below your emergency reserve ' + inM(gapAt) + '.',
+        short: 'Your cash dips below your own cash reserve ' + inM(gapAt) + '.',
         text:
           'Your cash falls ' +
           money(reserveGap) +
           ' below a ' +
           p.emergencyMonths +
-          '-month emergency reserve, ' +
+          '-month cash reserve you chose, ' +
           mAt(gapAt) +
           '.',
       });
@@ -390,8 +391,11 @@
     } else if (short <= 0.5)
       reasons.push({
         sev: 'ok',
-        short: 'reserve covered',
-        text: 'Your cash never drops below a ' + p.emergencyMonths + '-month emergency reserve.',
+        short: (p.emergencyMonths || 0) > 0 ? 'reserve covered' : 'cash never runs out',
+        text:
+          (p.emergencyMonths || 0) > 0
+            ? 'Your cash never drops below the ' + p.emergencyMonths + '-month cash reserve you chose.'
+            : 'Your cash never runs out.',
       });
     if (pl.worst.dti > g.dti) {
       if (status === 'yes') status = 'tight';
@@ -427,7 +431,7 @@
       if (status === 'yes') status = 'tight';
       reasons.push({
         sev: 'warn',
-        short: 'You have little cushion if your paycheck stops.',
+        short: 'Your cash would not last long if your job income stopped.',
         text:
           'If your job income stopped ' +
           inM(minRunM) +
@@ -435,7 +439,7 @@
           minRun.toFixed(1) +
           ' months.',
       });
-      fixes.push('Build cash or portfolio income so you could last at least 3 months without a paycheck.');
+      fixes.push('Build cash or portfolio income so you could last at least 3 months if your job income stopped.');
     }
     if (pl.lastBuy > pl.planM) {
       if (status === 'yes') status = 'tight';

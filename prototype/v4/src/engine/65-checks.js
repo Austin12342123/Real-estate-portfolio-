@@ -46,8 +46,8 @@
   const CHK_ID = { 'p-cash': 'check-cushion', 'p-runway': 'check-runway', 'p-dti': 'check-dti', 'p-cltv': 'check-cltv' };
   const CHK_INFO = { 'p-cash': 'cushion', 'p-runway': 'runway', 'p-dti': 'dti', 'p-cltv': 'cltv' };
   const CHK_LABEL = {
-    'p-cash': 'Cash cushion',
-    'p-runway': 'If the paycheck stops',
+    'p-cash': 'Cash on hand',
+    'p-runway': 'If job income stops',
     'p-dti': 'Debt-to-income peak',
     'p-cltv': 'Debt vs value',
   }; /* short labels: a row label never wraps at 320px */
@@ -88,25 +88,24 @@
           rsvLow = fin.series.reserve[Math.min(fin.T, kp.minLiquidMonth)] || kp.reserveTarget0,
           short = Math.max(0, -kp.minLiquid); /* the lowest cash is never above the cash you have today */
         value = kp.minLiquid < 0 ? 'short ' + fm(short) : 'lowest ' + fm(low);
+        const mine = (S.p.emergencyMonths || 0) > 0; /* HC1: no required cushion; this part only shows when the user typed their own cash reserve */
         how =
           kp.minLiquid < 0
             ? 'Your cash runs out ' +
               inM(kp.firstShortMonth) +
-              ' and would be about ' +
-              fm(short) +
-              ' short at the lowest point, ' +
-              mAt(kp.minLiquidMonth) +
-              '.'
+              (kp.minLiquidMonth >= fin.T
+                ? ' and keeps falling every month after: about ' + fm(short) + ' short at the end of the plan, ' + mAt(kp.minLiquidMonth) + '.'
+                : ' and would be about ' + fm(short) + ' short at the lowest point, ' + mAt(kp.minLiquidMonth) + '.')
             : 'Lowest cash is ' +
               fm(low) +
               (lowM <= 0
                 ? ' today' + (root.RepDate && root.RepDate.dt ? ' (' + root.RepDate.dt(0) + ')' : '')
                 : ', ' + mAt(lowM)) +
-              '; your cushion at that point is ' +
-              fm(rsvLow) +
-              (real ? " (both in today's dollars)" : ' (the cushion grows with inflation)') +
+              (mine
+                ? '; the ' + (S.p.emergencyMonths || 0) + '-month reserve you chose at that point is ' + fm(rsvLow) + (real ? " (both in today's dollars)" : ' (it grows with inflation)')
+                : '; it never runs out' + (real ? " (in today's dollars)" : ' (dollars of that month)')) +
               '.';
-        limit = 'above your ' + (S.p.emergencyMonths || 0) + '-month cushion';
+        limit = mine ? 'above your ' + (S.p.emergencyMonths || 0) + '-month reserve' : 'never below $0';
       }
       if (k === 'p-dti')
         how =

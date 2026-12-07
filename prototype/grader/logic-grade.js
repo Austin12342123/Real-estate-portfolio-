@@ -439,6 +439,36 @@ chk('L9', 'L9.2', 'Combined portfolio total equals the sum of the rows at 12 mon
     if (!near(sum('equity'), s.nw[t], 0.01) || !near(sum('value') - (rows.find((x) => x.id === '__cash') ? s.cash[t] : 0), s.value[t], 0.01) || !near(sum('debt'), s.debt[t], 0.01) || !near(sum('cf'), s.cf[t], 0.01)) bad++; }
   return { pass: bad === 0, detail: bad + ' months disagree' };
 });
+/* HC1 (user bug 12-07, "Not affordable: Cash cushion, short $267,413"): no required cash cushion; the job-stops runway counts ALL other income; the Health figures agree with one cash series. */
+chk('L9', 'L9.hc1a', 'HC1: no required cushion: a new profile has 0 reserve months, a $200,000 home (20% down + 3% closing = $46,000) with $60,000 of savings is bought in month 0, no Health row is below ok, and the row is named "Cash on hand"; the old stored default (6 months, no marker) is moved to 0 once and a typed value (9) is kept', 1, () => {
+  const bad = [], P = (o) => Object.assign(E.samplePersonal(), { cashApy: 0, inflation: 0, housing: 0, portfolioTaxPct: 0, living: 3600, cash: 60000, jobs: [{ id: 'j', name: 'Job', kind: 'salary', gross: 96000, raise: 0, tax: 25, hours: 40, start: 0, end: null }] }, o || {});
+  if (E.samplePersonal().emergencyMonths !== 0) bad.push('default months ' + E.samplePersonal().emergencyMonths);
+  const mkH = () => E.newHouse({ type: 'house', id: 'w', status: 'planned', price: 200000, dp: 20, rate: 7, io: false, rent: 2400, tax: 200, ins: 80, loanId: 'conv30', closingPct: 3, hoa: 0, growth: 0 });
+  const S = E.normalize({ g: Object.assign({}, E.GDEF, { otherDebt: 0, closing: 0 }), p: P(), houses: [mkH()] }), pl = E.plan(S), f = E.finance(S, pl), cl = E.checkList(S, pl, f);
+  if (pl.purchase.w !== 0 || pl.unfunded.length) bad.push('home not bought now: month ' + pl.purchase.w);
+  if (cl.some((c) => c.status !== 'ok')) bad.push('a row is not ok: ' + cl.map((c) => c.id + ':' + c.status).join(','));
+  if (/cushion/i.test(cl.map((c) => c.label + ' ' + c.limit + ' ' + c.how).join(' '))) bad.push('Health text still says cushion');
+  const own = E.normalize({ g: Object.assign({}, E.GDEF, { otherDebt: 0, closing: 0 }), p: P({ emergencyMonths: 6 }), houses: [mkH()] });
+  if (!(E.plan(own).purchase.w > 0)) bad.push('a typed 6-month reserve of your own no longer reserves cash');
+  const old = E.samplePersonal(); delete old.rsvV; old.emergencyMonths = 6; const typed = E.samplePersonal(); delete typed.rsvV; typed.emergencyMonths = 9;
+  if (E.normalizePersonal(old).emergencyMonths !== 0 || E.normalizePersonal(typed).emergencyMonths !== 9) bad.push('legacy move');
+  return { pass: !bad.length, detail: bad.join('; ') };
+});
+chk('L9', 'L9.hc1b', 'HC1: job-stops runway = max(0, cash) / (living + debts + extra + manager - (portfolio cash flow after tax + cash interest)) every month on 40 random states (rent and business cash flow, a LOSING rental and interest all count; no net burn = covered); low point = minimum of the same cash series, run-out = first month below 0, low point never before the run-out', 2, () => {
+  let bad = 0, ex = '';
+  for (let k = 0; k < 40; k++) {
+    const hs = []; for (let i = 0, n = 1 + Math.floor(rnd() * 3); i < n; i++) hs.push(A(pick(['house', 'house', 'business']), pick(['conv30', 'custom']), { id: 'h' + i, status: pick(['owned', 'planned']), price: U(60000, 600000), dp: U(20, 60), rate: U(4, 9), rent: U(300, 6000), tax: U(0, 400), ins: U(0, 150), io: true, term: 360 }));
+    const S = E.normalize({ g: Object.assign({}, E.GDEF, { otherDebt: Math.round(U(0, 600)), closing: 0 }), p: Object.assign(E.samplePersonal(), { cash: Math.round(U(0, 200)) * 1000, cashApy: U(0, 5), living: Math.round(U(1500, 6000)), inflation: U(0, 4), emergencyMonths: pick([0, 0, 3]), jobs: pick([[], [{ id: 'j', name: 'Job', kind: 'salary', gross: U(30000, 150000), raise: 0, tax: 25, hours: 40, start: 0, end: pick([null, 24, 60]) }]]) }), houses: hs });
+    const pl = E.plan(S), f = E.finance(S, pl), s = f.series, kk = f.kpis;
+    for (let t = 0; t <= f.T; t++) { const burn = s.living[t] + s.debts[t] + s.extra[t] + s.gm[t] - (s.portfolio[t] - s.portTax[t] + s.interest[t]), want = burn > 0.5 ? Math.max(0, s.total[t]) / burn : Infinity; const got = s.runway[t]; if (!(got === want || Math.abs(got - want) < 1e-6)) { bad++; ex = 'runway t' + t + ' ' + got + ' vs ' + want; break; } }
+    const real = E.finance(S, E.planR(S)), kr = real.kpis; if (kr.firstShortMonth >= 0 && kr.minLiquidMonth < kr.firstShortMonth) { bad++; ex = 'low point before run-out'; }
+    if (kk.firstShortMonth !== s.total.findIndex((x) => x < 0)) { bad++; ex = 'run-out month'; } if (Math.abs(kk.minLiquid - Math.min.apply(null, s.total)) > 1e-6) { bad++; ex = 'low point'; }
+  }
+  /* worked example: cash 50,000, living 2,300, rental cash flow +183.44 -> month 0 cash 47,883.44, burn 2,116.56, runway 22.62 */
+  const W = E.normalize({ g: Object.assign({}, E.GDEF, { vac: 7, mgmt: 8, maint: 0.96, appr: 0, closing: 0, otherDebt: 0 }), p: Object.assign(E.samplePersonal(), { cash: 50000, living: 2300, emergencyMonths: 0, housing: 0, cashApy: 0, inflation: 0, portfolioTaxPct: 0, salesTaxPct: 0, jobs: [] }), houses: [E.newHouse({ type: 'house', status: 'owned', id: 'a', price: 250000, dp: 40, rate: 9.6, rent: 2400, tax: 350, ins: 120, growth: 0, closingPct: 0, hoa: 0, nnn: 0, io: true, term: 360, loanId: 'custom' })] }), wf = E.finance(W, E.plan(W));
+  if (Math.abs(wf.series.runway[0] - 22.62) > 0.01) { bad++; ex = 'worked example ' + wf.series.runway[0]; }
+  return { pass: bad === 0, detail: bad + ' disagree ' + ex };
+});
 const F1S = (cash, extra) => { const g = Object.assign({}, E.GDEF, { vac: 0, mgmt: 0, maint: 0, appr: 0, closing: 0 }); const p = Object.assign(E.samplePersonal(), { cash, living: 0, emergencyMonths: 0, housing: 0, jobs: [], gmMonthly: 0, inflation: 0, cashApy: 0, planned: [] });
   return { g, p, houses: [E.newHouse(Object.assign({ type: 'house', id: 'w', status: 'planned', price: 200000, dp: 20, rate: 0, io: true, term: 360, loanId: 'custom', rent: 0, tax: 0, ins: 0, hoa: 0, growth: 0, closingPct: 3, buyIn: 3 }, extra || {}))] }; };
 chk('F1', 'F1.1', 'Savings fund the first purchase: savings 60000, cushion 0, house at month 3 (price 200000, down 40000, closing 6000) -> savings 14000 and net worth 54000 (equity 40000 + savings 14000); the month before it is 60000', 1.5, () => {
@@ -717,7 +747,7 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
 
 /* ---------------- L12: can I buy this? feasibility, shortfall panel, buy order ---------------- */
 {
-  const P0 = (o) => Object.assign({ cash: 0, cashApy: 0, living: 0, inflation: 0, emergencyMonths: 0, portfolioTaxPct: 0, salesTaxPct: 0, statePct: 0, landPct: 20, bizIntPct: 70, housing: 0, operating: 1, gmMonthly: 0, bizHours: 0, jobs: [], planned: [], capital: [] }, o || {});
+  const P0 = (o) => Object.assign({ rsvV: 1 /* HC1: a post-change profile: a typed reserve is the user's own */, cash: 0, cashApy: 0, living: 0, inflation: 0, emergencyMonths: 0, portfolioTaxPct: 0, salesTaxPct: 0, statePct: 0, landPct: 20, bizIntPct: 70, housing: 0, operating: 1, gmMonthly: 0, bizHours: 0, jobs: [], planned: [], capital: [] }, o || {});
   const mkF = (houses, p, g) => E.normalize({ g: Object.assign({}, E.GDEF, { closing: 0, autoPay: false }, g || {}), p: P0(p), houses });
   const biz = (o) => A('business', 'bankbiz', Object.assign({ id: 'b1', addr: 'Big Business', price: 10000000, dp: 25, closingPct: 0, rent: 250000, capex: 0, growth: 0 }, o || {}));
   const run = (S) => { const pl = E.plan(S), f = E.finance(S, pl); return { pl, f, F: f.feas, sf: (id) => E.shortfall(S, pl, f, id) }; };

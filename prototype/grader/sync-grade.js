@@ -408,7 +408,7 @@ exports.run = async function run(X) {
     const lc = fg.t['lowest-cash'] || '', lm = /(−?\$[\d,.]+[MB]?) · (?:(\d+) months? from today|(today))/.exec(lc); if (lm && lm[3]) lm[2] = '0';
     T('lowest cash and month = engine', !!lm && eq(lm[1], k.minLiquid) && +lm[2] === k.minLiquidMonth, 1, lc + ' vs ' + $f(k.minLiquid) + ' month ' + k.minLiquidMonth);
     if (fg.chart) { const mn = Math.min.apply(null, fg.chart.nw); T('lowest cash = minimum of the cash chart', Math.abs(mn - k.minLiquid) <= Math.max(1, dispTol(lm ? lm[1] : '') + 1), 1.5, 'chart minimum ' + $f(mn) + ' (chart covers ' + fg.chart.t + ' of ' + pl.T + ' months) vs lowest cash ' + $f(k.minLiquid)); }
-    const rw = /Months you could last without a paycheck\s*([\d.]+|No limit — portfolio income covers it)/.exec(fg.text);
+    const rw = /Months you could last if your job income stops\s*([\d.]+|No limit — your other income covers it)/.exec(fg.text);
     T('runway = engine minimum runway', !!rw && (isFinite(k.minRunway) ? Math.abs(parseFloat(rw[1]) - k.minRunway) <= 0.051 : /covers/.test(rw[1])), 0.5, (rw && rw[1]) + ' vs ' + R(k.minRunway, 1));
     T('Finances other-debts field = Assumptions value (g.otherDebt)', fnum(fld(fg, 'g.otherDebt')) === Math.round(S.g.otherDebt), 0.5, fld(fg, 'g.otherDebt') + ' vs ' + S.g.otherDebt);
   }

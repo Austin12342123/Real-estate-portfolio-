@@ -52,7 +52,7 @@ exports.run = async function run(X) {
     P.t((await hint('h.maple.buyIn')) === 'on Jun 12, 2028', 'typing 19 live-updates the hint to Jun 12, 2028', 1.5, await hint('h.maple.buyIn'));
     await typeIn('[data-p="h.maple.buyIn"]', '0'); await blur();
     const note = (await page.locator('[data-testid=buyin-note]').textContent()) || '', mo = E.planR(E.normalize(clone(S))).purchase.maple;
-    P.t(note.includes(D.mond(mo)) && /savings above your cushion plus your job money/.test(note) && !/starting point/i.test(note) && !/paid from your own cash/.test(note), 'the first asset note names its money (savings above the cushion + job money) with month ' + mo + ' and its date', 2.5, note);
+    P.t(note.includes(D.mond(mo)) && /(savings above your cushion|your savings) plus your job money/.test(note) && !/starting point/i.test(note) && !/paid from your own cash/.test(note), 'the first asset note names its money (savings above the cushion + job money) with month ' + mo + ' and its date', 2.5, note);
     await page.evaluate(() => { const b = [...document.querySelectorAll('#app [data-coll]')]; b.forEach((x) => x.getAttribute('aria-expanded') === 'false' && x.click()); }); await page.waitForTimeout(60);
     const body = await page.evaluate(() => document.getElementById('app').innerText);
     P.t(!/starting point/i.test(body) && !/by month \d+\s+now/i.test(body), 'no bare "starting point" / "by month N now" wording on the asset page', 1, '');
