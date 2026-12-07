@@ -15,6 +15,9 @@
     const planM = Math.round(Math.max(1, g.planYears || 20) * 12),
       hz = isFinite(+g.horizon) ? +g.horizon : GDEF.horizon,
       TS = Math.max(600, Math.min(2400, Math.round(hz)));
+    /* VH2: the ONE input for vehicles: S.veh (a clean vehicle list, set by the app only while the Vehicles switch is on). VS = their month-by-month net worth, loan payments and monthly cost; null = no vehicle, and then nothing below changes. A vehicle is never an asset of the plan: it has no purchase month and never touches the buy order or the rent. */
+    const VS = S.veh && S.veh.length ? vehSeries(S.veh, TS + 1) : null,
+      vcost = (t) => (VS ? VS.cost[Math.min(t, TS + 1)] : 0);
     const queue0 = hs.filter((h) => h.status !== 'owned'),
       skipped = {},
       hel = isFinite(+g.hrate) ? +g.hrate : GDEF.hrate;
@@ -345,7 +348,7 @@
         /* 2) the next planned asset in the list is bought when the pool can pay for it. Nothing is ever bought before an asset above it in the list: the queue is walked in list order and stops at the first one that is not ready. */
         let snap = snapOf(t);
         const rsv0 = pp
-          ? (pp.emergencyMonths || 0) * ((pp.living || 0) * Math.pow(1 + infl, t / 12) + (g.otherDebt || 0))
+          ? (pp.emergencyMonths || 0) * ((pp.living || 0) * Math.pow(1 + infl, t / 12) + (g.otherDebt || 0) + vcost(t))
           : 0; /* the cash cushion stays in your savings */
         while (qi < queue.length) {
           const N = queue[qi],
@@ -456,7 +459,7 @@
           if (x2.a.live) Xu += x2.a.v.X;
         });
         const liv = pp ? (pp.living || 0) * Math.pow(1 + infl, t / 12) : 0,
-          dbt = pp ? g.otherDebt || 0 : 0,
+          dbt = pp ? (g.otherDebt || 0) + vcost(t) : 0,
           inc = jobsNet(S, t),
           port = sm1.cf - sm1.tax - sm1.gm;
         let intr = 0,
@@ -707,13 +710,14 @@
         savA[t],
         cashA[t],
       ); /* plan net worth = equity + your savings + the trust's cash, the same formula as today's (todayTotals). Month 0 = today's savings less what is paid out of them that month; later months = the plan's savings after every cost, so a purchase month drops net worth only by its closing costs */
+      if (VS) s.nw[t] += VS.nw[Math.min(t, TS + 1)]; /* VH2: vehicles' worth minus their loans */
       s.sav[t] = savA[t];
       s.cash[t] = cashA[t];
       s.outside[t] = outsideA[t];
       s.cf[t] = s.noi[t] - s.ds[t];
       s.cfx[t] = s.cf[t] - s.extra[t];
       const inc = (g.p1 + g.p2) / 12 + jobsGross(S, t) + incAdd,
-        debts = g.otherDebt + housingAt(S, t) + debtAdd;
+        debts = g.otherDebt + housingAt(S, t) + debtAdd + (VS ? VS.pay[Math.min(t, TS + 1)] : 0); /* VH2: vehicle loan payments are debt */
       s.dtiInc[t] = inc;
       s.dtiDebt[t] = debts;
       s.dti[t] = inc > 0 ? Math.min(999, (debts / inc) * 100) : debts > 0 ? 999 : 0;
@@ -722,6 +726,7 @@
       t = Math.max(0, Math.min(T, Math.round(t)));
       const o = { month: t };
       keys.forEach((k) => (o[k] = s[k][t]));
+      if (VS) o.vcost = VS.cost[Math.min(t, TS + 1)]; /* VH2: this month's vehicle loans, insurance and upkeep (the year column of the Timeline takes them off the cash flow) */
       o.cltv = o.valueC ? (o.debt / o.valueC) * 100 : 0;
       o.dscr = o.ds ? o.noi / o.ds : 0;
       return o;
@@ -759,6 +764,18 @@
           addr: 'Your savings',
           type: 'cash',
           equity: savA[t],
+          value: 0,
+          debt: 0,
+          payment: 0,
+          cf: 0,
+          income: 0,
+        });
+      if (VS && Math.abs(VS.nw[Math.min(t, TS + 1)]) > 0.5)
+        list.push({
+          id: '__vehicles',
+          addr: 'Your vehicles',
+          type: 'cash',
+          equity: VS.nw[Math.min(t, TS + 1)],
           value: 0,
           debt: 0,
           payment: 0,
@@ -955,6 +972,7 @@
       skipped: Object.keys(skipped),
       queue: order.map((h) => h.id),
     };
+    if (VS) res.veh = VS; /* VH2: only present when vehicles are fed in, so a plan without them is byte-identical to before */
     /* CASH PROFIT of a sold asset = what the sale leaves in cash (sale price - selling costs - the loan and liens paid off) - the tax on the sale - the cash you put in (down payment + closing costs + improvements paid in cash). exits[id].profit; a loss is negative. */
     hs.forEach((h) => {
       const ex = exits[h.id];

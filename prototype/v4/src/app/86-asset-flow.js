@@ -148,7 +148,7 @@
   /* months until the trust buys this draft as the LAST planned asset (the same trust queue as the plan) */
   function afMonths(h) {
     try {
-      const pl = E.plan(Object.assign({}, S, { houses: S.houses.concat([h]) }));
+      const pl = E.plan(E.withVeh(Object.assign({}, S, { houses: S.houses.concat([h]) }), S.veh));
       return pl.purchase[h.id];
     } catch (e) {
       return NaN;

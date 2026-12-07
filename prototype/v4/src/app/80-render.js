@@ -65,6 +65,7 @@
   let SRN = 0,
     lastSig = null;
   function render0() {
+    VEH_SYNC();
     if (txt)
       flushText(
         false,

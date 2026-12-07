@@ -440,6 +440,31 @@ chk('L9', 'L9.2', 'Combined portfolio total equals the sum of the rows at 12 mon
   return { pass: bad === 0, detail: bad + ' months disagree' };
 });
 /* HC1 (user bug 12-07, "Not affordable: Cash cushion, short $267,413"): no required cash cushion; the job-stops runway counts ALL other income; the Health figures agree with one cash series. */
+chk('L9', 'L9.vh2', 'VH2: vehicles count through one input: with a personal profile and no cash interest net worth moves by (worth - loan) less the cumulative vehicle cost, cash flow / burn / cash on hand move by payment + insurance + upkeep every month, DTI debt by the loan payment only; switch off / no vehicles / empty list = byte-identical default plan (month-6 first buy, 36 buys, NW 316,006,480.80, verdict yes); the buy order, rent and the asset rows never change', 1, () => {
+  const bad = [], base = E.seedPlan(), mk = (veh) => { const S = JSON.parse(JSON.stringify(base)); S.houses = []; S.p.cashApy = 0; S.p.cash = 200000; return E.withVeh(S, veh); };
+  const L = E.vehList([{ id: 'c', type: 'car', price: 35000, down: 5000, owned: 1 }, { id: 'b', type: 'boat', price: 60000, down: 10000, owned: 2 }]);
+  const cost = (t) => L.reduce((x, v) => x + E.vehCalc(v, t / 12).cost, 0), pay = (t) => L.reduce((x, v) => x + E.vehCalc(v, t / 12).payment, 0), nw = (t) => L.reduce((x, v) => x + E.vehCalc(v, t / 12).nw, 0);
+  const S0 = mk(null), S1 = mk(L), a = E.plan(S0), b = E.plan(S1), fa = E.finance(S0, a), fb = E.finance(S1, b);
+  let cum = cost(0);
+  for (let t = 1; t <= 240; t++) {
+    cum += cost(t);
+    if ([1, 12, 60, 130, 240].includes(t)) {
+      if (!near(b.series.nw[t] - a.series.nw[t], nw(t) - cum, 0.01)) bad.push('NW month ' + t);
+      if (!near(fa.series.total[t] - fb.series.total[t], cum, 0.01)) bad.push('cash month ' + t);
+    }
+    if ([0, 1, 12, 60, 130, 240].includes(t) && (!near(fa.series.net[t] - fb.series.net[t], cost(t), 0.01) || !near(fb.series.burn[t] - fa.series.burn[t], cost(t), 0.01))) bad.push('cash flow month ' + t);
+    if ([0, 24, 100].includes(t) && !near(b.series.dtiDebt[t] - a.series.dtiDebt[t], pay(t), 0.01)) bad.push('DTI month ' + t);
+  }
+  if (!near(b.series.nw[0] - a.series.nw[0], nw(0), 0.01)) bad.push('NW month 0');
+  const sp = E.seedPlan(), ref = JSON.stringify(E.plan(sp));
+  [undefined, null, []].forEach((v) => { const c = JSON.parse(JSON.stringify(sp)); E.withVeh(c, v); if (JSON.stringify(E.plan(c)) !== ref) bad.push('off not identical for ' + JSON.stringify(v)); });
+  const p0 = E.plan(sp), f0 = E.finance(sp, p0), bs = Object.values(p0.purchase).filter(isFinite).sort((x, y) => x - y);
+  if (f0.status !== 'yes' || bs[0] !== 6 || bs.length !== 36 || !near(p0.horizon.nw, 316006480.79602623, 0.5)) bad.push('default plan moved');
+  const pv = E.plan(E.withVeh(JSON.parse(JSON.stringify(sp)), L));
+  if (JSON.stringify(pv.queue) !== JSON.stringify(p0.queue) || JSON.stringify(E.numbering(sp, pv).num) !== JSON.stringify(E.numbering(sp, p0).num)) bad.push('buy order changed');
+  if (pv.snap.some((x) => x.type !== 'cash' && !sp.houses.some((h) => h.id === x.id))) bad.push('a vehicle became an asset row');
+  return { pass: !bad.length, detail: bad.join('; ') };
+});
 chk('L9', 'L9.hc1a', 'HC1: no required cushion: a new profile has 0 reserve months, a $200,000 home (20% down + 3% closing = $46,000) with $60,000 of savings is bought in month 0, no Health row is below ok, and the row is named "Cash on hand"; the old stored default (6 months, no marker) is moved to 0 once and a typed value (9) is kept', 1, () => {
   const bad = [], P = (o) => Object.assign(E.samplePersonal(), { cashApy: 0, inflation: 0, housing: 0, portfolioTaxPct: 0, living: 3600, cash: 60000, jobs: [{ id: 'j', name: 'Job', kind: 'salary', gross: 96000, raise: 0, tax: 25, hours: 40, start: 0, end: null }] }, o || {});
   if (E.samplePersonal().emergencyMonths !== 0) bad.push('default months ' + E.samplePersonal().emergencyMonths);

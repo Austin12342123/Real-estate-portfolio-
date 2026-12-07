@@ -9,7 +9,7 @@
   ];
   const tlPhone = () => window.innerWidth < 700;
   const tlClone = (over) => {
-    const C = JSON.parse(JSON.stringify(S));
+    const C = E.cloneS(S);
     C.houses.forEach((h) => Object.assign(h, over[h.id] || {}));
     return C;
   };

@@ -68,7 +68,7 @@
     for (let y = Y0; y <= show; y++) {
       const t = Math.min(pl.T, Math.max(0, c.endOf(y))),
         a = pl.at(t);
-      years.push({ year: y, t, cfM: a.cf, nw: a.nw, cash: a.cash });
+      years.push({ year: y, t, cfM: a.cf - (a.vcost || 0), nw: a.nw, cash: a.cash });
     }
     const assets = {},
       bought = [];

@@ -181,7 +181,7 @@
         n: after.length,
       };
       if (opts && opts.sim) {
-        const S2 = JSON.parse(JSON.stringify(S)),
+        const S2 = cloneS(S),
           ids = S2.houses
             .filter((q) => q.status !== 'owned')
             .map((q) => q.id)

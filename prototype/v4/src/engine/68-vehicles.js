@@ -59,3 +59,32 @@
       },
       { n: 0, value: 0, debt: 0, nw: 0, cost: 0, payment: 0 },
     );
+  /* VH2: month-by-month vehicle series for the plan, t = 0..T: nw = worth minus loans, pay = loan payments, cost = loan payments + insurance + upkeep (flat dollars, like the card; worth falls by its yearly value loss, the loan by its amortisation). Memoised per list object. */
+  const VSER = new WeakMap();
+  const vehSeries = (list, T) => {
+    const hit = VSER.get(list);
+    if (hit && hit.T === T) return hit.s;
+    const r = { nw: new Array(T + 1).fill(0), pay: new Array(T + 1).fill(0), cost: new Array(T + 1).fill(0) };
+    (list || []).forEach((v) => {
+      for (let t = 0; t <= T; t++) {
+        const c = vehCalc(v, t / 12);
+        r.nw[t] += c.nw;
+        r.pay[t] += c.payment;
+        r.cost[t] += c.cost;
+      }
+    });
+    if (list && typeof list === 'object') VSER.set(list, { T, s: r });
+    return r;
+  };
+  /* attach the vehicle list to a portfolio as the plan's one extra input (non-enumerable: never saved, never in a backup). The list must already be clean (E.vehList). Pass null/[] to remove it. Returns S. */
+  const withVeh = (S, list) => {
+    if (S && typeof S === 'object') Object.defineProperty(S, 'veh', { value: list && list.length ? list : undefined, writable: true, configurable: true, enumerable: false });
+    return S;
+  };
+  /* today's vehicle figures a page adds to its headline: worth minus loans, monthly cost (loan + insurance + upkeep), loan payments. Zeros when no vehicle is fed in. One source for the card, the net worth note and the headline. */
+  const vehNow = (S) => {
+    const t = vehTotals(S && S.veh ? S.veh : []);
+    return { n: t.n, nw: t.nw, cost: t.cost, pay: t.payment };
+  };
+  /* a deep copy of a portfolio that keeps its vehicle input */
+  const cloneS = (S) => withVeh(JSON.parse(JSON.stringify(S)), S && S.veh);

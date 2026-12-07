@@ -197,7 +197,7 @@
     return null;
   };
   const planWith = (h, x) => {
-    const c = JSON.parse(JSON.stringify(S)),
+    const c = E.cloneS(S),
       q = c.houses.find((y) => y.id === h.id);
     q.extra = x;
     q.driver = 'extra';
@@ -288,12 +288,15 @@
     UI.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'technoir' : 'oxford');
   applyTheme();
   const isSub = () => UI.moneyView === 'todaySub';
-  const PLAN = (s) =>
-    E.planIn(
+  let VEH_SYNC = () => {}; /* set by the Vehicles module: puts the vehicle list on S as the plan's one extra input */
+  const PLAN = (s) => {
+    if (s === S) VEH_SYNC();
+    return E.planIn(
       s,
       UI.unit,
       FY(s) * 12,
-    ); /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */
+    );
+  }; /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */
   const UNIT = () => (isToday() ? "today's dollars" : 'future dollars');
   const PAGES = ['planned', 'real', 'saved'];
   const STARTVIEWS = ['both', 'hide'];

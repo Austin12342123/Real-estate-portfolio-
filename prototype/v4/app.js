@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'3dae2c42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'cc904232'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -565,7 +565,7 @@
     for (let y = Y0; y <= show; y++) {
       const t = Math.min(pl.T, Math.max(0, c.endOf(y))),
         a = pl.at(t);
-      years.push({ year: y, t, cfM: a.cf, nw: a.nw, cash: a.cash });
+      years.push({ year: y, t, cfM: a.cf - (a.vcost || 0), nw: a.nw, cash: a.cash });
     }
     const assets = {},
       bought = [];
@@ -1482,7 +1482,7 @@
     return null;
   };
   const planWith = (h, x) => {
-    const c = JSON.parse(JSON.stringify(S)),
+    const c = E.cloneS(S),
       q = c.houses.find((y) => y.id === h.id);
     q.extra = x;
     q.driver = 'extra';
@@ -1573,12 +1573,15 @@
     UI.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'technoir' : 'oxford');
   applyTheme();
   const isSub = () => UI.moneyView === 'todaySub';
-  const PLAN = (s) =>
-    E.planIn(
+  let VEH_SYNC = () => {}; /* set by the Vehicles module: puts the vehicle list on S as the plan's one extra input */
+  const PLAN = (s) => {
+    if (s === S) VEH_SYNC();
+    return E.planIn(
       s,
       UI.unit,
       FY(s) * 12,
-    ); /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */
+    );
+  }; /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */
   const UNIT = () => (isToday() ? "today's dollars" : 'future dollars');
   const PAGES = ['planned', 'real', 'saved'];
   const STARTVIEWS = ['both', 'hide'];
@@ -2656,6 +2659,19 @@
     }
   };
   vehLoad();
+  /* VH2: the plan's one vehicle input. While the switch is on and a vehicle exists, S.veh is that list (never saved: S.veh is not enumerable); otherwise it is removed and the plan is exactly what it was. Called before every draw and every PLAN(S). */
+  let VSIG = null,
+    VEHL = null;
+  const vehSync = () => {
+    const sig = VEH.on ? JSON.stringify(VEH.items) : '';
+    if (sig !== VSIG) {
+      VSIG = sig;
+      VEHL = VEH.on && VEH.items.length ? E.vehList(VEH.items) : null;
+    }
+    if (S && S.veh !== (VEHL || undefined)) E.withVeh(S, VEHL);
+  };
+  VEH_SYNC = vehSync;
+  vehSync();
   const vehById = (id) => VEH.items.find((v) => v.id === id);
   /* a number box or name box edit: p = 'v.<id>.<field>' */
   function vehSet(id, k, s) {
@@ -2680,7 +2696,7 @@
   const vehNote = () => {
     if (!VEH.on || !VEH.items.length) return '';
     const t = E.vehTotals(VEH.items);
-    return `<p class="note" data-testid="veh-nw-note">Vehicles are kept apart from the plan figures above. Counting them: net worth <b>${$f(t.nw)}</b> (worth minus loans), cash flow <b class="${cfc(-t.cost)}">${$s(-t.cost)}/mo</b>.${infoBtn('vehicles')}</p>`;
+    return `<p class="note" data-testid="veh-nw-note">Vehicles count in the figures above: net worth includes <b>${$s(t.nw)}</b> (worth minus loans) and cash flow includes <b class="${cfc(-t.cost)}">${$s(-t.cost)}/mo</b> (loan, insurance, upkeep).${infoBtn('vehicles')}</p>`;
   };
   const vehEditor = (v) => {
     const P = 'v.' + v.id + '.',
@@ -2726,7 +2742,7 @@
         ([k, l]) =>
           `<button type="button" role="radio" data-vehon="${k}" class="${VEH.on === (k === 'on') ? 'on' : ''}" aria-checked="${VEH.on === (k === 'on')}" data-testid="veh-${k}">${l}</button>`,
       )
-      .join('')}</div><p class="note">Hidden is the default. Shown adds a Vehicles card to the Planned page for cars, trucks, boats and other vehicles. ${VEH.items.length ? VEH.items.length + (VEH.items.length === 1 ? ' vehicle is' : ' vehicles are') + ' saved' : 'Nothing is saved yet'} for this account; hiding the card keeps them.</p></section>`;
+      .join('')}</div><p class="note">Hidden is the default. Shown adds a Vehicles card to the Planned page and counts your vehicles in net worth, cash flow, cash on hand and debt-to-income (never as rent). ${VEH.items.length ? VEH.items.length + (VEH.items.length === 1 ? ' vehicle is' : ' vehicles are') + ' saved' : 'Nothing is saved yet'} for this account; hiding the card keeps them.</p></section>`;
   /* ---------- main page ---------- */
   function main() {
     const pl = PLAN(S);
@@ -3315,11 +3331,13 @@
     const dM = nPl > 0 && isFinite(pl.lastBuy) && pl.unfunded.length < nPl ? Math.min(pl.lastBuy, pl.T == null ? pl.lastBuy : pl.T) : 0,
       dPct = (pl.at ? pl.at(dM) : sn).cltv; /* the debt the Debt vs value check measures: all debt / all value when the last planned asset is bought (today when nothing is planned); the plan end is years later, when loans are mostly paid */
     const bar = `<div class="bar"><i class="${dPct > g.cap ? 'over' : ''}" style="width:${Math.min(100, (dPct / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">Debt ${r(dPct, 0)}% of value ${dM > 0 ? 'when the last asset is bought (' + dtm(dM) + ')' : 'today'}</span><span>cap ${g.cap}%</span></div>`;
-    const nwNow = E.todayTotals(
-      S,
-      pl,
-      ownedAll.map((h) => h.id),
-    ).nw; /* net worth NOW: bought assets + savings (one engine function, same as the Real page) */
+    const vn = E.vehNow(S) /* VH2: vehicles counted today (zeros when none): worth minus loans, and the monthly cost */,
+      nwNow =
+        E.todayTotals(
+          S,
+          pl,
+          ownedAll.map((h) => h.id),
+        ).nw + vn.nw; /* net worth NOW: bought assets + savings (one engine function, same as the Real page) + vehicles */
     const plSn = pl.snap.filter((x) => x.type !== 'cash'),
       isOwnSn = (x) => S.houses.some((h) => h.id === x.id && h.status === 'owned'),
       bCf = plSn.filter(isOwnSn).reduce((a, x) => a + x.cf, 0),
@@ -3331,8 +3349,8 @@
     <section class="card hero" data-testid="summary"><p class="plantarget" data-testid="plan-target"><b data-testid="unit-label">${isToday() ? '2026*' : 'Future dollars, year ' + FY(S)}</b>${infoBtn('units')}${isToday() ? '' : '<span class="note" data-testid="unit-foot"> every figure in the dollars of that year</span>'}</p>
       <div class="kg herokg">
       ${kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
-      ${kpi('kpi-cashflow', 'Cash flow / mo', $s(td.cf), td.cf < -0.5 ? 'Negative income' : 'Positive total income', cfc(td.cf), 1, '')}</div>
-      <p class="note" data-testid="nw-note">${n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' : 'Net worth today is your savings only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>${vehNote()}
+      ${kpi('kpi-cashflow', 'Cash flow / mo', $s(td.cf - vn.cost), td.cf - vn.cost < -0.5 ? 'Negative income' : 'Positive total income', cfc(td.cf - vn.cost), 1, '')}</div>
+      <p class="note" data-testid="nw-note">${n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' + (vn.n ? ' and your vehicles' : '') : 'Net worth today is your savings' + (vn.n ? ' and your vehicles' : '') + ' only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>${vehNote()}
       ${fin ? `<div class="vrow big ${affS}" data-go="finances" data-testid="afford-line" role="link"><span class="vq"><b>Can I afford this?</b><span class="note">${esc(affS !== fin.status ? 'Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : fin.headline.replace(/^(Yes|Tight|Not yet)\.\s*/, ''))}</span></span><span class="vgo"><span class="vchip ${affS}" data-testid="afford-chip" data-lvl="${affS === 'yes' ? 'ok' : affS === 'tight' ? 'warn' : 'bad'}">${VL[affS]}</span> ›</span></div>` : ''}
       ${(() => {
         CDEF.afford = true;
@@ -5218,7 +5236,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   ];
   const tlPhone = () => window.innerWidth < 700;
   const tlClone = (over) => {
-    const C = JSON.parse(JSON.stringify(S));
+    const C = E.cloneS(S);
     C.houses.forEach((h) => Object.assign(h, over[h.id] || {}));
     return C;
   };
@@ -5904,6 +5922,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   let SRN = 0,
     lastSig = null;
   function render0() {
+    VEH_SYNC();
     if (txt)
       flushText(
         false,
@@ -7199,7 +7218,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   /* months until the trust buys this draft as the LAST planned asset (the same trust queue as the plan) */
   function afMonths(h) {
     try {
-      const pl = E.plan(Object.assign({}, S, { houses: S.houses.concat([h]) }));
+      const pl = E.plan(E.withVeh(Object.assign({}, S, { houses: S.houses.concat([h]) }), S.veh));
       return pl.purchase[h.id];
     } catch (e) {
       return NaN;

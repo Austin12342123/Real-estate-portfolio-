@@ -16,6 +16,19 @@
     }
   };
   vehLoad();
+  /* VH2: the plan's one vehicle input. While the switch is on and a vehicle exists, S.veh is that list (never saved: S.veh is not enumerable); otherwise it is removed and the plan is exactly what it was. Called before every draw and every PLAN(S). */
+  let VSIG = null,
+    VEHL = null;
+  const vehSync = () => {
+    const sig = VEH.on ? JSON.stringify(VEH.items) : '';
+    if (sig !== VSIG) {
+      VSIG = sig;
+      VEHL = VEH.on && VEH.items.length ? E.vehList(VEH.items) : null;
+    }
+    if (S && S.veh !== (VEHL || undefined)) E.withVeh(S, VEHL);
+  };
+  VEH_SYNC = vehSync;
+  vehSync();
   const vehById = (id) => VEH.items.find((v) => v.id === id);
   /* a number box or name box edit: p = 'v.<id>.<field>' */
   function vehSet(id, k, s) {
@@ -40,7 +53,7 @@
   const vehNote = () => {
     if (!VEH.on || !VEH.items.length) return '';
     const t = E.vehTotals(VEH.items);
-    return `<p class="note" data-testid="veh-nw-note">Vehicles are kept apart from the plan figures above. Counting them: net worth <b>${$f(t.nw)}</b> (worth minus loans), cash flow <b class="${cfc(-t.cost)}">${$s(-t.cost)}/mo</b>.${infoBtn('vehicles')}</p>`;
+    return `<p class="note" data-testid="veh-nw-note">Vehicles count in the figures above: net worth includes <b>${$s(t.nw)}</b> (worth minus loans) and cash flow includes <b class="${cfc(-t.cost)}">${$s(-t.cost)}/mo</b> (loan, insurance, upkeep).${infoBtn('vehicles')}</p>`;
   };
   const vehEditor = (v) => {
     const P = 'v.' + v.id + '.',
@@ -86,4 +99,4 @@
         ([k, l]) =>
           `<button type="button" role="radio" data-vehon="${k}" class="${VEH.on === (k === 'on') ? 'on' : ''}" aria-checked="${VEH.on === (k === 'on')}" data-testid="veh-${k}">${l}</button>`,
       )
-      .join('')}</div><p class="note">Hidden is the default. Shown adds a Vehicles card to the Planned page for cars, trucks, boats and other vehicles. ${VEH.items.length ? VEH.items.length + (VEH.items.length === 1 ? ' vehicle is' : ' vehicles are') + ' saved' : 'Nothing is saved yet'} for this account; hiding the card keeps them.</p></section>`;
+      .join('')}</div><p class="note">Hidden is the default. Shown adds a Vehicles card to the Planned page and counts your vehicles in net worth, cash flow, cash on hand and debt-to-income (never as rent). ${VEH.items.length ? VEH.items.length + (VEH.items.length === 1 ? ' vehicle is' : ' vehicles are') + ' saved' : 'Nothing is saved yet'} for this account; hiding the card keeps them.</p></section>`;

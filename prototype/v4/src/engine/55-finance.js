@@ -48,6 +48,7 @@
     });
     r.at = (t) => {
       const o = scaleKeys(pl.at(t), PL_K, f(Math.max(0, Math.min(T, Math.round(t)))));
+      if (o.vcost !== undefined) o.vcost /= f(Math.max(0, Math.min(T, Math.round(t))));
       return o;
     };
     r.today = r.at(0);
@@ -151,6 +152,7 @@
       extra: N(T),
       living: N(T),
       debts: N(T),
+      veh: N(T),
       oneTime: N(T),
       capitalIn: N(T),
       jobSplit: N(T),
@@ -206,9 +208,10 @@
       R.extra[t] = s.extra[t];
       R.living[t] = (p.living || 0) * Math.pow(1 + infl, t / 12);
       R.debts[t] = g.otherDebt || 0;
+      R.veh[t] = pl.veh ? pl.veh.cost[Math.min(t, pl.veh.cost.length - 1)] : 0; /* VH2: vehicle loans, insurance and upkeep, a monthly cost like other debts */
       R.outsideCall[t] = t === 0 ? s.outside[0] : s.outside[t] - s.outside[t - 1];
       R.net[t] =
-        R.income[t] + R.portfolio[t] - R.portTax[t] - R.gm[t] - R.extra[t] - R.living[t] - R.debts[t];
+        R.income[t] + R.portfolio[t] - R.portTax[t] - R.gm[t] - R.extra[t] - R.living[t] - R.debts[t] - R.veh[t];
       R.interest[t] = t > 0 ? Math.max(0, liq + s.cash[t - 1]) * apy : 0;
       R.jobSplit[t] = (pl.jobUsed && pl.jobUsed[t]) || 0;
       R.jobSurplus[t] =
@@ -226,10 +229,10 @@
         R.jobSplit[t];
       R.liquid[t] = liq;
       R.total[t] = liq + s.cash[t];
-      R.reserve[t] = (p.emergencyMonths || 0) * (R.living[t] + R.debts[t]);
+      R.reserve[t] = (p.emergencyMonths || 0) * (R.living[t] + R.debts[t] + R.veh[t]);
       /* HC1: 'if your job income stops' = the months your cash on hand lasts when every job pays 0 but ALL other money coming in continues: rent and business cash flow (after loan payments and tax) and the interest on your cash. A rental or business that loses money adds to the burn (the old formula ignored a negative one). Formula: runway = max(0, cash on hand) / (living + other debts + extra payments + manager pay - (portfolio cash flow after tax + cash interest)); no net burn = covered (Infinity). */
       R.burn[t] =
-        R.living[t] + R.debts[t] + R.extra[t] + R.gm[t] - (R.portfolio[t] - R.portTax[t] + R.interest[t]);
+        R.living[t] + R.debts[t] + R.veh[t] + R.extra[t] + R.gm[t] - (R.portfolio[t] - R.portTax[t] + R.interest[t]);
       R.runway[t] = R.burn[t] > 0.5 ? Math.max(0, R.total[t]) / R.burn[t] : Infinity;
     }
     let minT = Infinity,
@@ -503,10 +506,11 @@
         extra: R.extra[0],
         living: R.living[0],
         debts: R.debts[0],
+        vehicles: R.veh[0],
         net0: R.net[0],
         worstNet,
         cash0: p.cash,
-        reserveMonths0: R.living[0] + R.debts[0] > 0 ? p.cash / (R.living[0] + R.debts[0]) : Infinity,
+        reserveMonths0: R.living[0] + R.debts[0] + R.veh[0] > 0 ? p.cash / (R.living[0] + R.debts[0] + R.veh[0]) : Infinity,
         jobSurplus0: R.jobSurplus[0],
         jobSplit0: R.jobSplit[0],
         jobSurplusMax: Math.max.apply(null, R.jobSurplus),
@@ -558,6 +562,7 @@
     'extra',
     'living',
     'debts',
+    'veh',
     'oneTime',
     'capitalIn',
     'jobSplit',
@@ -606,6 +611,7 @@
       extra: R.extra[0],
       living: R.living[0],
       debts: R.debts[0],
+      vehicles: R.veh[0],
       net0: R.net[0],
       worstNet: Math.min.apply(null, R.net),
       jobSurplus0: R.jobSurplus[0],

@@ -7,7 +7,7 @@
     /* the raw plan (future dollars), whatever plan the caller holds */ if (
       (S.houses || []).some((x) => x.jobPay !== null && x.jobPay !== undefined)
     ) {
-      const S2 = JSON.parse(JSON.stringify(S));
+      const S2 = cloneS(S);
       S2.houses.forEach((x) => {
         x.jobPay = null;
       });
@@ -18,7 +18,7 @@
     return { amount: f >= 0 ? q.jobWantAt(id, f) / dfac(S, f) : 0, from: f };
   }; /* today's dollars (2026*), the unit the box takes */
   /* PR1: a copy of the portfolio with only the Owned assets, as if nothing else is bought (the Finances "Real" view). The original is not changed. */
-  const realOnly = (S) => Object.assign({}, S, { houses: (S.houses || []).filter((h) => h.status === 'owned') });
+  const realOnly = (S) => withVeh(Object.assign({}, S, { houses: (S.houses || []).filter((h) => h.status === 'owned') }), S.veh);
   const jobMoney = (S, pl) => {
     const surplus0 = (pl.jobs && pl.jobs.surplus[0]) || 0,
       set = (S.houses || []).filter((h) => h.jobPay !== null && h.jobPay !== undefined),
@@ -206,6 +206,10 @@
     vehNew,
     vehCalc,
     vehTotals,
+    vehSeries,
+    vehNow,
+    withVeh,
+    cloneS,
     payment,
     loan,
     balToday,

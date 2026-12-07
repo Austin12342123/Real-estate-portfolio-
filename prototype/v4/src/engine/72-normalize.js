@@ -214,7 +214,7 @@
     return { ok: true, patch, rows, info, url: typeof o.listingUrl === 'string' ? o.listingUrl : '' };
   }
   function without(S, id) {
-    const c = JSON.parse(JSON.stringify(S));
+    const c = cloneS(S);
     c.houses = c.houses.filter((h) => h.id !== id);
     c.houses.forEach((h) => {
       if (h.target === id) h.target = '';

@@ -36,7 +36,8 @@ const web = http.createServer((q, r) => { const p = path.join(dir, q.url.split('
 
   /* ---- A: one device, no sign-in ---- */
   const { page } = await mk(false); await page.goto(base + '/index.html'); await page.waitForSelector('[data-testid=summary]');
-  const nw0 = await tid(page, 'kpi-networth').first().textContent(), cf0 = await tid(page, 'kpi-cashflow').first().textContent();
+  const headRun = async (pg) => { const d = pg.locator('[data-testid=checks-details][aria-expanded=false]'); if (await d.count()) { await d.first().click(); await pg.waitForTimeout(80); } const r = []; for (const id of ['check-cushion', 'check-runway']) { const el = pg.locator('[data-testid=' + id + ']').first(); r.push((await el.count()) ? (await el.innerText()).replace(/\s+/g, ' ').trim() : 'none'); } return r.join(' | '); };
+  const nw0 = await tid(page, 'kpi-networth').first().textContent(), cf0 = await tid(page, 'kpi-cashflow').first().textContent(), rw0 = await headRun(page);
   t((await tid(page, 'cat-vehicles').count()) === 0, 'default: no Vehicles category on the Planned page');
   await go(page, '#assumptions'); await page.waitForSelector('[data-testid=veh-card]');
   t((await tid(page, 'veh-off').getAttribute('aria-checked')) === 'true' && (await tid(page, 'veh-on').getAttribute('aria-checked')) === 'false', 'default: the Assumptions switch says Hidden');
@@ -50,7 +51,19 @@ const web = http.createServer((q, r) => { const p = path.join(dir, q.url.split('
   t((await tid(page, 'veh-name').inputValue()) === 'Family boat', 'changing the type never replaces a name you typed');
   t((await tid(page, 'cat-count-vehicles').textContent()) === '1', 'the category counts 1 vehicle');
   const sumTxt = await tid(page, 'veh-sum').innerText(); t(/Worth today\s*\$60,000/.test(sumTxt) && /In 5 years/.test(sumTxt), 'the editor shows worth today and in 5 years');
-  t(/Vehicles are kept apart/.test(await tid(page, 'veh-nw-note').innerText()), 'a line under the net worth says vehicles are counted apart from the plan');
+  t(/Vehicles count in the figures above/.test(await tid(page, 'veh-nw-note').innerText()), 'a line under the net worth says vehicles are counted in the figures above');
+  await setBox(page, 'v.' + id1 + '.down', 20000);
+  { const nwV = await tid(page, 'kpi-networth').first().textContent(), cfV = await tid(page, 'kpi-cashflow').first().textContent(), rwV = await headRun(page);
+    t(nwV !== nw0 && cfV !== cf0, 'VH2 switch on + a vehicle: the headline net worth and cash flow change (' + nw0 + ' -> ' + nwV + ', ' + cf0 + ' -> ' + cfV + ')');
+    t(rwV !== rw0, 'VH2 the Health runway (if job income stops) changes with a vehicle (' + rw0 + ' -> ' + rwV + ')');
+    const v1 = E.vehClean({ type: 'boat', price: 60000, down: 20000 }), cc = E.vehCalc(v1, 0), n0 = +nw0.replace(/[^0-9.\-]/g, ''), n1 = +nwV.replace(/[^0-9.\-]/g, '');
+    t(Math.abs((n1 - n0) - cc.nw) <= Math.max(2, Math.abs(cc.nw) * 0.01), 'VH2 the headline net worth rose by the vehicle\'s worth minus its loan (' + Math.round(n1 - n0) + ' vs ' + Math.round(cc.nw) + ')');
+    await page.reload(); await page.waitForSelector('[data-testid=summary]');
+    t((await tid(page, 'kpi-networth').first().textContent()) === nwV && (await headRun(page)) === rwV, 'VH2 after a reload the headline still counts the vehicle');
+    await go(page, '#assumptions'); await tid(page, 'veh-off').click(); await go(page, '#'); await page.waitForSelector('[data-testid=summary]');
+    t((await tid(page, 'kpi-networth').first().textContent()) === nw0 && (await tid(page, 'kpi-cashflow').first().textContent()) === cf0 && (await headRun(page)) === rw0, 'VH2 switch off: net worth, cash flow and runway are back to the plan figures (vehicle kept)');
+    await go(page, '#assumptions'); await tid(page, 'veh-on').click(); await go(page, '#'); await page.waitForSelector('[data-testid=summary]');
+    t((await tid(page, 'kpi-networth').first().textContent()) === nwV, 'VH2 switch on again: the same figures'); }
   const raw1 = await stored(page, 'rep-v4-vehicles'); t(/Family boat/.test(raw1), 'saved under its own key rep-v4-vehicles');
   await page.reload(); await page.waitForSelector('[data-testid=summary]'); await openCard(page); t(/Family boat/.test(await tid(page, 'cat-vehicles').innerText()), 'the vehicle is still there after a reload');
   await go(page, '#assumptions'); await tid(page, 'veh-off').click(); await go(page, '#'); await page.waitForSelector('[data-testid=summary]');
@@ -81,12 +94,14 @@ const web = http.createServer((q, r) => { const p = path.join(dir, q.url.split('
   const enter = async () => { await p.waitForSelector('[data-testid=summary], [data-testid=gate-claim]', { timeout: 10000 }); if (await tid(p, 'gate-claim-no').count()) await tid(p, 'gate-claim-no').click(); await p.waitForSelector('[data-testid=summary]'); };
   await signUp('Ann', 'ann@example.com', 'correct horse battery'); await enter();
   t((await tid(p, 'cat-vehicles').count()) === 0, 'account A, first sign-in: Vehicles hidden by default');
-  await go(p, '#assumptions'); await tid(p, 'veh-on').click(); await go(p, '#'); await p.waitForSelector('[data-testid=summary]'); await addVeh(p, 'Ann boat', 40000);
+  await go(p, '#assumptions'); await tid(p, 'veh-on').click(); await go(p, '#'); await p.waitForSelector('[data-testid=summary]'); await addVeh(p, 'Ann boat', 40000); await setBox(p, 'v.' + await tid(p, 'veh-editor').getAttribute('data-vid') + '.down', 15000); const nwAnn = await tid(p, 'kpi-networth').first().textContent();
   t(await p.evaluate(() => Object.keys(Object.getOwnPropertyDescriptor(window, 'localStorage') || {}).includes('get')), 'storage is namespaced to the account');
   await signOut(); await signUp('Ben', 'ben@example.com', 'another long password'); await enter();
   t((await tid(p, 'cat-vehicles').count()) === 0, 'account B: the category is hidden (its own default), A\'s switch does not carry over');
+  const nwB0 = await tid(p, 'kpi-networth').first().textContent(), nwA1 = nwAnn;
   await go(p, '#assumptions'); await tid(p, 'veh-on').click(); await go(p, '#'); await p.waitForSelector('[data-testid=summary]'); await openCard(p);
   t((await tid(p, 'cat-vehicles').innerText()).indexOf('Ann boat') < 0 && (await tid(p, 'veh-row').count()) === 0, 'account B sees none of A\'s vehicles');
+  t((await tid(p, 'kpi-networth').first().textContent()) === nwB0 && nwB0 !== nwA1, 'VH2 account B\'s headline net worth ignores account A\'s vehicle (' + nwB0 + ' vs A ' + nwA1 + ')');
   await addVeh(p, 'Ben car', 25000); await signOut();
   await signIn('ann@example.com', 'correct horse battery'); await enter(); await openCard(p);
   { const tx = await tid(p, 'cat-vehicles').innerText(); t(/Ann boat/.test(tx) && !/Ben car/.test(tx), 'account A signs in again: its own vehicle, and not B\'s'); }

@@ -58,7 +58,7 @@
       /* the REAL effect: the plan is re-run on a COPY with the refinance applied (the same record Apply writes). Only when the cash is reinvested and the refinance can be applied; otherwise the next purchase is unchanged. */
       r.estimated = false;
       if (r.ok && reinvest && !((h.mipAnn || 0) > 0) && month - p0 >= 1) {
-        const C = JSON.parse(JSON.stringify(S));
+        const C = cloneS(S);
         C.houses.find((x) => x.id === id).cashOut = { after: month - p0, ltv, rate, term, costPct };
         const q = plan(C);
         if (isFinite(q.purchase[nx.id])) after = q.purchase[nx.id];
@@ -110,7 +110,7 @@
       start = h.status === 'owned' ? 0 : pl.purchase[id],
       cashOut = { after: r.month - start, ltv: r.ltv, rate: r.rate, term: r.term, costPct: r.costPct };
     if (!(cashOut.after >= 1)) return { ok: false, reason: 'Refinance at least 1 month after the purchase.', what: r };
-    const C = JSON.parse(JSON.stringify(S));
+    const C = cloneS(S);
     C.houses.find((x) => x.id === id).cashOut = cashOut;
     const q = plan(C),
       at = (p, m) => p.assetsAt(m).find((x) => x.id === id) || { cf: NaN, payment: NaN },

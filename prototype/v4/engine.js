@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'3dae2c42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'cc904232'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -1632,6 +1632,9 @@
     const planM = Math.round(Math.max(1, g.planYears || 20) * 12),
       hz = isFinite(+g.horizon) ? +g.horizon : GDEF.horizon,
       TS = Math.max(600, Math.min(2400, Math.round(hz)));
+    /* VH2: the ONE input for vehicles: S.veh (a clean vehicle list, set by the app only while the Vehicles switch is on). VS = their month-by-month net worth, loan payments and monthly cost; null = no vehicle, and then nothing below changes. A vehicle is never an asset of the plan: it has no purchase month and never touches the buy order or the rent. */
+    const VS = S.veh && S.veh.length ? vehSeries(S.veh, TS + 1) : null,
+      vcost = (t) => (VS ? VS.cost[Math.min(t, TS + 1)] : 0);
     const queue0 = hs.filter((h) => h.status !== 'owned'),
       skipped = {},
       hel = isFinite(+g.hrate) ? +g.hrate : GDEF.hrate;
@@ -1962,7 +1965,7 @@
         /* 2) the next planned asset in the list is bought when the pool can pay for it. Nothing is ever bought before an asset above it in the list: the queue is walked in list order and stops at the first one that is not ready. */
         let snap = snapOf(t);
         const rsv0 = pp
-          ? (pp.emergencyMonths || 0) * ((pp.living || 0) * Math.pow(1 + infl, t / 12) + (g.otherDebt || 0))
+          ? (pp.emergencyMonths || 0) * ((pp.living || 0) * Math.pow(1 + infl, t / 12) + (g.otherDebt || 0) + vcost(t))
           : 0; /* the cash cushion stays in your savings */
         while (qi < queue.length) {
           const N = queue[qi],
@@ -2073,7 +2076,7 @@
           if (x2.a.live) Xu += x2.a.v.X;
         });
         const liv = pp ? (pp.living || 0) * Math.pow(1 + infl, t / 12) : 0,
-          dbt = pp ? g.otherDebt || 0 : 0,
+          dbt = pp ? (g.otherDebt || 0) + vcost(t) : 0,
           inc = jobsNet(S, t),
           port = sm1.cf - sm1.tax - sm1.gm;
         let intr = 0,
@@ -2324,13 +2327,14 @@
         savA[t],
         cashA[t],
       ); /* plan net worth = equity + your savings + the trust's cash, the same formula as today's (todayTotals). Month 0 = today's savings less what is paid out of them that month; later months = the plan's savings after every cost, so a purchase month drops net worth only by its closing costs */
+      if (VS) s.nw[t] += VS.nw[Math.min(t, TS + 1)]; /* VH2: vehicles' worth minus their loans */
       s.sav[t] = savA[t];
       s.cash[t] = cashA[t];
       s.outside[t] = outsideA[t];
       s.cf[t] = s.noi[t] - s.ds[t];
       s.cfx[t] = s.cf[t] - s.extra[t];
       const inc = (g.p1 + g.p2) / 12 + jobsGross(S, t) + incAdd,
-        debts = g.otherDebt + housingAt(S, t) + debtAdd;
+        debts = g.otherDebt + housingAt(S, t) + debtAdd + (VS ? VS.pay[Math.min(t, TS + 1)] : 0); /* VH2: vehicle loan payments are debt */
       s.dtiInc[t] = inc;
       s.dtiDebt[t] = debts;
       s.dti[t] = inc > 0 ? Math.min(999, (debts / inc) * 100) : debts > 0 ? 999 : 0;
@@ -2339,6 +2343,7 @@
       t = Math.max(0, Math.min(T, Math.round(t)));
       const o = { month: t };
       keys.forEach((k) => (o[k] = s[k][t]));
+      if (VS) o.vcost = VS.cost[Math.min(t, TS + 1)]; /* VH2: this month's vehicle loans, insurance and upkeep (the year column of the Timeline takes them off the cash flow) */
       o.cltv = o.valueC ? (o.debt / o.valueC) * 100 : 0;
       o.dscr = o.ds ? o.noi / o.ds : 0;
       return o;
@@ -2376,6 +2381,18 @@
           addr: 'Your savings',
           type: 'cash',
           equity: savA[t],
+          value: 0,
+          debt: 0,
+          payment: 0,
+          cf: 0,
+          income: 0,
+        });
+      if (VS && Math.abs(VS.nw[Math.min(t, TS + 1)]) > 0.5)
+        list.push({
+          id: '__vehicles',
+          addr: 'Your vehicles',
+          type: 'cash',
+          equity: VS.nw[Math.min(t, TS + 1)],
           value: 0,
           debt: 0,
           payment: 0,
@@ -2572,6 +2589,7 @@
       skipped: Object.keys(skipped),
       queue: order.map((h) => h.id),
     };
+    if (VS) res.veh = VS; /* VH2: only present when vehicles are fed in, so a plan without them is byte-identical to before */
     /* CASH PROFIT of a sold asset = what the sale leaves in cash (sale price - selling costs - the loan and liens paid off) - the tax on the sale - the cash you put in (down payment + closing costs + improvements paid in cash). exits[id].profit; a loss is negative. */
     hs.forEach((h) => {
       const ex = exits[h.id];
@@ -2634,6 +2652,7 @@
     });
     r.at = (t) => {
       const o = scaleKeys(pl.at(t), PL_K, f(Math.max(0, Math.min(T, Math.round(t)))));
+      if (o.vcost !== undefined) o.vcost /= f(Math.max(0, Math.min(T, Math.round(t))));
       return o;
     };
     r.today = r.at(0);
@@ -2737,6 +2756,7 @@
       extra: N(T),
       living: N(T),
       debts: N(T),
+      veh: N(T),
       oneTime: N(T),
       capitalIn: N(T),
       jobSplit: N(T),
@@ -2792,9 +2812,10 @@
       R.extra[t] = s.extra[t];
       R.living[t] = (p.living || 0) * Math.pow(1 + infl, t / 12);
       R.debts[t] = g.otherDebt || 0;
+      R.veh[t] = pl.veh ? pl.veh.cost[Math.min(t, pl.veh.cost.length - 1)] : 0; /* VH2: vehicle loans, insurance and upkeep, a monthly cost like other debts */
       R.outsideCall[t] = t === 0 ? s.outside[0] : s.outside[t] - s.outside[t - 1];
       R.net[t] =
-        R.income[t] + R.portfolio[t] - R.portTax[t] - R.gm[t] - R.extra[t] - R.living[t] - R.debts[t];
+        R.income[t] + R.portfolio[t] - R.portTax[t] - R.gm[t] - R.extra[t] - R.living[t] - R.debts[t] - R.veh[t];
       R.interest[t] = t > 0 ? Math.max(0, liq + s.cash[t - 1]) * apy : 0;
       R.jobSplit[t] = (pl.jobUsed && pl.jobUsed[t]) || 0;
       R.jobSurplus[t] =
@@ -2812,10 +2833,10 @@
         R.jobSplit[t];
       R.liquid[t] = liq;
       R.total[t] = liq + s.cash[t];
-      R.reserve[t] = (p.emergencyMonths || 0) * (R.living[t] + R.debts[t]);
+      R.reserve[t] = (p.emergencyMonths || 0) * (R.living[t] + R.debts[t] + R.veh[t]);
       /* HC1: 'if your job income stops' = the months your cash on hand lasts when every job pays 0 but ALL other money coming in continues: rent and business cash flow (after loan payments and tax) and the interest on your cash. A rental or business that loses money adds to the burn (the old formula ignored a negative one). Formula: runway = max(0, cash on hand) / (living + other debts + extra payments + manager pay - (portfolio cash flow after tax + cash interest)); no net burn = covered (Infinity). */
       R.burn[t] =
-        R.living[t] + R.debts[t] + R.extra[t] + R.gm[t] - (R.portfolio[t] - R.portTax[t] + R.interest[t]);
+        R.living[t] + R.debts[t] + R.veh[t] + R.extra[t] + R.gm[t] - (R.portfolio[t] - R.portTax[t] + R.interest[t]);
       R.runway[t] = R.burn[t] > 0.5 ? Math.max(0, R.total[t]) / R.burn[t] : Infinity;
     }
     let minT = Infinity,
@@ -3089,10 +3110,11 @@
         extra: R.extra[0],
         living: R.living[0],
         debts: R.debts[0],
+        vehicles: R.veh[0],
         net0: R.net[0],
         worstNet,
         cash0: p.cash,
-        reserveMonths0: R.living[0] + R.debts[0] > 0 ? p.cash / (R.living[0] + R.debts[0]) : Infinity,
+        reserveMonths0: R.living[0] + R.debts[0] + R.veh[0] > 0 ? p.cash / (R.living[0] + R.debts[0] + R.veh[0]) : Infinity,
         jobSurplus0: R.jobSurplus[0],
         jobSplit0: R.jobSplit[0],
         jobSurplusMax: Math.max.apply(null, R.jobSurplus),
@@ -3144,6 +3166,7 @@
     'extra',
     'living',
     'debts',
+    'veh',
     'oneTime',
     'capitalIn',
     'jobSplit',
@@ -3192,6 +3215,7 @@
       extra: R.extra[0],
       living: R.living[0],
       debts: R.debts[0],
+      vehicles: R.veh[0],
       net0: R.net[0],
       worstNet: Math.min.apply(null, R.net),
       jobSurplus0: R.jobSurplus[0],
@@ -3313,7 +3337,7 @@
       /* the REAL effect: the plan is re-run on a COPY with the refinance applied (the same record Apply writes). Only when the cash is reinvested and the refinance can be applied; otherwise the next purchase is unchanged. */
       r.estimated = false;
       if (r.ok && reinvest && !((h.mipAnn || 0) > 0) && month - p0 >= 1) {
-        const C = JSON.parse(JSON.stringify(S));
+        const C = cloneS(S);
         C.houses.find((x) => x.id === id).cashOut = { after: month - p0, ltv, rate, term, costPct };
         const q = plan(C);
         if (isFinite(q.purchase[nx.id])) after = q.purchase[nx.id];
@@ -3365,7 +3389,7 @@
       start = h.status === 'owned' ? 0 : pl.purchase[id],
       cashOut = { after: r.month - start, ltv: r.ltv, rate: r.rate, term: r.term, costPct: r.costPct };
     if (!(cashOut.after >= 1)) return { ok: false, reason: 'Refinance at least 1 month after the purchase.', what: r };
-    const C = JSON.parse(JSON.stringify(S));
+    const C = cloneS(S);
     C.houses.find((x) => x.id === id).cashOut = cashOut;
     const q = plan(C),
       at = (p, m) => p.assetsAt(m).find((x) => x.id === id) || { cf: NaN, payment: NaN },
@@ -4829,6 +4853,35 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       },
       { n: 0, value: 0, debt: 0, nw: 0, cost: 0, payment: 0 },
     );
+  /* VH2: month-by-month vehicle series for the plan, t = 0..T: nw = worth minus loans, pay = loan payments, cost = loan payments + insurance + upkeep (flat dollars, like the card; worth falls by its yearly value loss, the loan by its amortisation). Memoised per list object. */
+  const VSER = new WeakMap();
+  const vehSeries = (list, T) => {
+    const hit = VSER.get(list);
+    if (hit && hit.T === T) return hit.s;
+    const r = { nw: new Array(T + 1).fill(0), pay: new Array(T + 1).fill(0), cost: new Array(T + 1).fill(0) };
+    (list || []).forEach((v) => {
+      for (let t = 0; t <= T; t++) {
+        const c = vehCalc(v, t / 12);
+        r.nw[t] += c.nw;
+        r.pay[t] += c.payment;
+        r.cost[t] += c.cost;
+      }
+    });
+    if (list && typeof list === 'object') VSER.set(list, { T, s: r });
+    return r;
+  };
+  /* attach the vehicle list to a portfolio as the plan's one extra input (non-enumerable: never saved, never in a backup). The list must already be clean (E.vehList). Pass null/[] to remove it. Returns S. */
+  const withVeh = (S, list) => {
+    if (S && typeof S === 'object') Object.defineProperty(S, 'veh', { value: list && list.length ? list : undefined, writable: true, configurable: true, enumerable: false });
+    return S;
+  };
+  /* today's vehicle figures a page adds to its headline: worth minus loans, monthly cost (loan + insurance + upkeep), loan payments. Zeros when no vehicle is fed in. One source for the card, the net worth note and the headline. */
+  const vehNow = (S) => {
+    const t = vehTotals(S && S.veh ? S.veh : []);
+    return { n: t.n, nw: t.nw, cost: t.cost, pay: t.payment };
+  };
+  /* a deep copy of a portfolio that keeps its vehicle input */
+  const cloneS = (S) => withVeh(JSON.parse(JSON.stringify(S)), S && S.veh);
   /* The shortfall panel for one planned asset: the cash lines, the monthly lines and what would have to change, every number from the live plan. opts.sim = also try the plan with the asset moved to the end of the buy order (one extra plan run). */
   function shortfall(S, pl, fin, id, opts) {
     if (pl && pl.raw) pl = pl.raw;
@@ -5012,7 +5065,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         n: after.length,
       };
       if (opts && opts.sim) {
-        const S2 = JSON.parse(JSON.stringify(S)),
+        const S2 = cloneS(S),
           ids = S2.houses
             .filter((q) => q.status !== 'owned')
             .map((q) => q.id)
@@ -5375,7 +5428,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     return { ok: true, patch, rows, info, url: typeof o.listingUrl === 'string' ? o.listingUrl : '' };
   }
   function without(S, id) {
-    const c = JSON.parse(JSON.stringify(S));
+    const c = cloneS(S);
     c.houses = c.houses.filter((h) => h.id !== id);
     c.houses.forEach((h) => {
       if (h.target === id) h.target = '';
@@ -8969,7 +9022,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     /* the raw plan (future dollars), whatever plan the caller holds */ if (
       (S.houses || []).some((x) => x.jobPay !== null && x.jobPay !== undefined)
     ) {
-      const S2 = JSON.parse(JSON.stringify(S));
+      const S2 = cloneS(S);
       S2.houses.forEach((x) => {
         x.jobPay = null;
       });
@@ -8980,7 +9033,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     return { amount: f >= 0 ? q.jobWantAt(id, f) / dfac(S, f) : 0, from: f };
   }; /* today's dollars (2026*), the unit the box takes */
   /* PR1: a copy of the portfolio with only the Owned assets, as if nothing else is bought (the Finances "Real" view). The original is not changed. */
-  const realOnly = (S) => Object.assign({}, S, { houses: (S.houses || []).filter((h) => h.status === 'owned') });
+  const realOnly = (S) => withVeh(Object.assign({}, S, { houses: (S.houses || []).filter((h) => h.status === 'owned') }), S.veh);
   const jobMoney = (S, pl) => {
     const surplus0 = (pl.jobs && pl.jobs.surplus[0]) || 0,
       set = (S.houses || []).filter((h) => h.jobPay !== null && h.jobPay !== undefined),
@@ -9168,6 +9221,10 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     vehNew,
     vehCalc,
     vehTotals,
+    vehSeries,
+    vehNow,
+    withVeh,
+    cloneS,
     payment,
     loan,
     balToday,
