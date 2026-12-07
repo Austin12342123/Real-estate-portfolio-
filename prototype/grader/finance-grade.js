@@ -244,7 +244,8 @@ exports.run = async function run(X) {
   const numTol = (a, b) => Math.abs(a - b) <= 1.01 + Math.abs(b) * 0.006;
   function matchUI(P, d, S, label, w) {
     const f = E.finance(S, E.planR(S)), k = f.kpis; const want = [k.takeHome, k.portfolioAfterTax, -k.managerCost0, -k.extra, -k.living, -k.debts, k.net0];
-    P.t(d.chip === VL[f.status] && d.head === f.headline, label + ': verdict chip + headline equal the engine (' + VL[f.status] + ')', w, `${d.chip} / ${d.head} vs ${VL[f.status]} / ${f.headline}`);
+    const lenderNo = f.status === 'tight' && E.planR(S).worst.dti > S.g.dti; /* JB1: the page shows lenders-would-decline as Not yet (same rule as the Checks) */
+    P.t(lenderNo ? d.chip === 'Not yet' && /^Not yet\. Lenders may decline a loan around /.test(d.head) : d.chip === VL[f.status] && d.head === f.headline, label + ': verdict chip + headline equal the engine (' + VL[f.status] + ')', w, `${d.chip} / ${d.head} vs ${VL[f.status]} / ${f.headline}`);
     const got = d.rows.map((r) => money(r[1])); P.t(d.rows.length === 7 && want.every((x, i) => numTol(got[i], x)), label + ': monthly picture rows equal the engine', w, got.map(Math.round).join(',') + ' vs ' + want.map(Math.round).join(','));
     const lowM = /(\d+) months? from today/.exec(d.low || ''); P.t(d.low && numTol(money(d.low), k.minLiquid) && lowM && +lowM[1] === k.minLiquidMonth, label + ': lowest cash + month equal the engine', w, d.low + ' vs ' + Math.round(k.minLiquid) + ' m' + k.minLiquidMonth);
     const fx = f.fixes.join('|'); P.t(d.fixes.join('|') === fx, label + ': fix list equals the engine', w / 2, d.fixes.join('|').slice(0, 120));
