@@ -57,6 +57,7 @@
     /^j\.[^.]+\.(end|tax|endY|endM)$/.test(p) ||
     /^p\.(portfolioTaxPct|salesTaxPct)$/.test(p) ||
     /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
+    /^v\.[^.]+\.(dep|miles)$/.test(p) ||
     /^a\.add\.(price|rent|job|mgr|dp|closing|rehab)$/.test(p);
   /* whole-month boxes (dates counted in months from today, months already paid, ...): rounded to a whole number and capped at 600 months (or the plan length + 10 years when that is longer), with a 'Rounded / Capped' note */
   const MONTHSBOX = (p) =>
@@ -431,6 +432,8 @@
       if (v) {
         const was = E.vehType(v.type).label;
         v.type = E.vehType(e.target.value).k;
+        v.kind = ''; /* the kind choice belongs to the type: back to its default */
+        Object.assign(v, E.vehClean(v));
         if (v.name === was) v.name = E.vehType(v.type).label; /* a name you typed is never replaced */
         vehSave();
         render();

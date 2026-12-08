@@ -34,6 +34,30 @@ const web = http.createServer((q, r) => { const p = path.join(dir, q.url.split('
     t(c5.debt === 0 && c5.payment === 0 && Math.abs(c5.value - 30000 * 0.9 ** 5) < 0.01, 'maths: the loan is gone after its term and the value follows the yearly loss');
     t(E.vehList([{ type: 'spaceship', price: -5, rate: 900 }])[0].type === 'other' && E.vehList([{ price: -5, rate: 900 }])[0].rate === 100 && E.vehList('x').length === 0, 'maths: stored junk is cleaned (unknown type, clamped numbers, non-list)'); }
 
+  /* ---- VH3: automatic value loss in the editor (320 and 393 px, light and dark) ---- */
+  for (const w of [320, 393]) {
+    const { ctx: c3, page: p3 } = await mk(false, w); await p3.goto(base + '/index.html'); await p3.waitForSelector('[data-testid=summary]');
+    await go(p3, '#assumptions'); await tid(p3, 'veh-on').click(); await go(p3, '#'); await p3.waitForSelector('[data-testid=summary]');
+    await addVeh(p3, 'Sedan', 40000); const id3 = await tid(p3, 'veh-editor').getAttribute('data-vid'), P3 = 'v.' + id3 + '.';
+    const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
+    t(/Auto: about 12%\/yr \(Car, gas, \$40k new\)/.test(await tid(p3, 'veh-auto-hint').innerText()), 'VH3 ' + w + 'px: the editor shows the automatic rate hint naming kind and tier');
+    t((await p3.locator('input[data-p="' + P3 + 'dep"]').getAttribute('placeholder')) === 'Auto 12' && (await p3.locator('input[data-p="' + P3 + 'dep"]').inputValue()) === '', 'VH3 ' + w + 'px: the value-loss box is blank with the auto rate as its placeholder');
+    await setBox(p3, P3 + 'owned', 3);
+    const v3 = () => E.vehClean({ id: 'q', type: 'car', price: 40000, owned: 3 });
+    t((await tid(p3, 'veh-row').first().innerText()).includes('worth ' + money(E.vehCalc(v3(), 0).value)), 'VH3 ' + w + 'px: the worth on the card equals the engine (' + money(E.vehCalc(v3(), 0).value) + ')');
+    await tid(p3, 'veh-kind-ev').click(); await p3.waitForTimeout(150);
+    t((await tid(p3, 'veh-row').first().innerText()).includes('worth ' + money(E.vehCalc(E.vehClean({ id: 'q', type: 'car', kind: 'ev', price: 40000, owned: 3 }), 0).value)), 'VH3 ' + w + 'px: choosing Electric changes the worth by the engine\'s EV rate');
+    await setBox(p3, P3 + 'dep', 10);
+    t((await tid(p3, 'veh-row').first().innerText()).includes('worth ' + money(40000 * 0.9 ** 3)) && /You typed 10%/.test(await tid(p3, 'veh-auto-hint').innerText()), 'VH3 ' + w + 'px: a typed 10% wins over the automatic rate (worth ' + money(40000 * 0.9 ** 3) + ')');
+    await setBox(p3, P3 + 'dep', ''); await tid(p3, 'veh-coll-1').click(); await p3.waitForTimeout(150);
+    t((await tid(p3, 'veh-row').first().innerText()).includes('worth ' + money(40000)) && /Collector/.test(await tid(p3, 'veh-auto-hint').innerText()), 'VH3 ' + w + 'px: collector flag = no loss');
+    await tid(p3, 'veh-coll-0').click(); await tid(p3, 'veh-type').selectOption('rv'); await p3.waitForTimeout(150);
+    t((await tid(p3, 'veh-kind-C').count()) === 1 && (await tid(p3, 'veh-kind-A').count()) === 1, 'VH3 ' + w + 'px: an RV asks for its class (A, B, C)');
+    t(await noScroll(p3, w), 'VH3 ' + w + 'px: no sideways scroll with the editor open');
+    if (shots) for (const th of ['light', 'dark']) { await p3.evaluate((th) => { document.documentElement.setAttribute('data-theme', th); }, th); await p3.waitForTimeout(150); fs.mkdirSync(shots, { recursive: true }); await tid(p3, 'veh-editor').screenshot({ path: path.join(shots, 'vh3-editor-' + w + '-' + th + '.png') }); }
+    await c3.close();
+  }
+
   /* ---- A: one device, no sign-in ---- */
   const { page } = await mk(false); await page.goto(base + '/index.html'); await page.waitForSelector('[data-testid=summary]');
   const headRun = async (pg) => { const d = pg.locator('[data-testid=checks-details][aria-expanded=false]'); if (await d.count()) { await d.first().click(); await pg.waitForTimeout(80); } const r = []; for (const id of ['check-cushion', 'check-runway']) { const el = pg.locator('[data-testid=' + id + ']').first(); r.push((await el.count()) ? (await el.innerText()).replace(/\s+/g, ' ').trim() : 'none'); } return r.join(' | '); };

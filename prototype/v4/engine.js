@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'cc904232'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'e2ae29e5'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -4793,25 +4793,30 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       .slice(Math.max(0, pp.operating || 0))
       .reduce((a, h) => a + (h.managerPct != null ? (+h.managerPct / 100) * revOf(h) : pp.gmMonthly || 0) * infl, 0);
   /* ---------- VH1: the Vehicles category (cars, trucks, boats ...). Pure maths on a vehicle list kept OUTSIDE the plan: the plan, its verdict, lender and DTI numbers never see a vehicle. ---------- */
+  /* VH3: dep0 = the old flat default (%/yr) of VH1/VH2 saves: a saved vehicle whose number equals it never had a typed value and now follows the automatic rate; kinds = the small sub-choice a type needs (first = default). */
   const VEH_TYPES = [
-    { k: 'car', label: 'Car', price: 35000, dep: 15, term: 5, ins: 150, upkeep: 150 },
-    { k: 'truck', label: 'Truck', price: 50000, dep: 14, term: 6, ins: 180, upkeep: 200 },
-    { k: 'motorcycle', label: 'Motorcycle', price: 15000, dep: 12, term: 4, ins: 80, upkeep: 60 },
-    { k: 'rv', label: 'RV', price: 90000, dep: 10, term: 10, ins: 150, upkeep: 250 },
-    { k: 'boat', label: 'Boat', price: 60000, dep: 8, term: 10, ins: 120, upkeep: 400 },
-    { k: 'jetski', label: 'Jet ski', price: 12000, dep: 12, term: 5, ins: 60, upkeep: 80 },
-    { k: 'trailer', label: 'Trailer', price: 8000, dep: 8, term: 4, ins: 30, upkeep: 20 },
-    { k: 'other', label: 'Other vehicle', price: 20000, dep: 10, term: 5, ins: 80, upkeep: 100 },
+    { k: 'car', label: 'Car', price: 35000, dep0: 15, term: 5, ins: 150, upkeep: 150, kinds: [['gas', 'Gas'], ['hybrid', 'Hybrid'], ['ev', 'Electric'], ['sports', 'Sports']] },
+    { k: 'truck', label: 'Truck', price: 50000, dep0: 14, term: 6, ins: 180, upkeep: 200 },
+    { k: 'motorcycle', label: 'Motorcycle', price: 15000, dep0: 12, term: 4, ins: 80, upkeep: 60 },
+    { k: 'rv', label: 'RV', price: 90000, dep0: 10, term: 10, ins: 150, upkeep: 250, kinds: [['C', 'Class C'], ['A', 'Class A'], ['B', 'Class B']] },
+    { k: 'boat', label: 'Boat', price: 60000, dep0: 8, term: 10, ins: 120, upkeep: 400, kinds: [['power', 'Power'], ['sail', 'Sail']] },
+    { k: 'jetski', label: 'Jet ski', price: 12000, dep0: 12, term: 5, ins: 60, upkeep: 80 },
+    { k: 'atv', label: 'ATV, UTV or snowmobile', price: 12000, dep0: 12, term: 5, ins: 60, upkeep: 60 },
+    { k: 'trailer', label: 'Trailer', price: 8000, dep0: 8, term: 4, ins: 30, upkeep: 20, kinds: [['travel', 'Travel or pop-up'], ['fifth', 'Fifth wheel']] },
+    { k: 'other', label: 'Other vehicle', price: 20000, dep0: 10, term: 5, ins: 80, upkeep: 100 },
   ];
   const vehType = (k) => VEH_TYPES.find((t) => t.k === k) || VEH_TYPES[VEH_TYPES.length - 1];
   const vnum = (v, lo, hi, d) => {
     const n = parseFloat(v);
     return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
   };
-  /* a clean vehicle from anything stored: strings cut, numbers clamped, an unknown type becomes Other vehicle */
+  /* a clean vehicle from anything stored: strings cut, numbers clamped, an unknown type becomes Other vehicle. dep = null means "automatic". A vehicle saved before VH3 (no ver) whose number is its old flat default never had a typed value: it becomes automatic; any other saved number is kept as typed. */
   const vehClean = (o) => {
     o = o && typeof o === 'object' ? o : {};
-    const t = vehType(o.type);
+    const t = vehType(o.type),
+      kinds = (t.kinds || []).map((x) => x[0]),
+      blank = (x) => x === undefined || x === null || (typeof x === 'string' && x.trim() === ''),
+      dp = blank(o.dep) ? null : vnum(o.dep, -50, 100, null);
     return {
       id: String(o.id || 'v' + Math.random().toString(36).slice(2, 9)).slice(0, 24),
       name: String(o.name == null ? t.label : o.name).slice(0, 80),
@@ -4822,12 +4827,138 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       termY: vnum(o.termY, 1, 40, t.term),
       ins: vnum(o.ins, 0, 1e7, t.ins),
       upkeep: vnum(o.upkeep, 0, 1e7, t.upkeep),
-      dep: vnum(o.dep, 0, 100, t.dep),
+      dep: o.ver !== 2 && dp !== null && dp === t.dep0 ? null : dp,
       owned: vnum(o.owned, 0, 80, 0),
+      age: vnum(o.age, 0, 80, 0),
+      kind: kinds.indexOf(o.kind) >= 0 ? o.kind : kinds[0] || '',
+      coll: o.coll === true,
+      miles: blank(o.miles) ? null : vnum(o.miles, 0, 1e6, null),
+      ver: 2,
     };
   };
   const vehList = (a) => (Array.isArray(a) ? a.filter((x) => x && typeof x === 'object').slice(0, 200).map(vehClean) : []);
   const vehNew = (type, id) => vehClean({ id, type, name: vehType(type).label });
+  /* VH3: automatic value loss. Yearly rates in % [year 1..5, each of years 6-10, each of year 11 on] and the lowest worth as % of the NEW price. Researched table; no network, no AI at runtime. */
+  const VR = {
+    car: [18, 12, 11, 10, 8, 8, 6],
+    moto: [13, 10, 8, 8, 8, 6, 4],
+    boatS: [15, 10, 7, 6, 5, 4, 3],
+    boatM: [16, 10, 7, 6, 5, 4.5, 3],
+    boatL: [18, 12, 11, 10, 10, 6, 4],
+    atv: [13, 10, 10, 7, 7, 4, 3],
+    rvA: [20, 7, 6, 6, 6, 5, 4],
+    rvB: [15, 6, 6, 6, 6, 5, 4],
+    rvC: [18, 6.5, 6.5, 6.5, 6.5, 5, 4],
+    trav: [20, 6.5, 6.5, 6.5, 6.5, 6, 5],
+    fifth: [20, 9, 9, 9, 9, 12, 6],
+  };
+  const CAR_M = [[25e3, 0.9], [45e3, 1], [80e3, 1.25], [150e3, 1.4], [3e5, 0.9], [1e6, 0.5], [2e6, 0.2]],
+    CAR_F = [[150e3, 8], [3e5, 30], [1e6, 45], [2e6, 60]],
+    CAR_K = { gas: 1, hybrid: 0.9, ev: 1.3, sports: 0.5 },
+    CAR_CAP = 40;
+  /* linear in ln(price) between the points, flat beyond both ends */
+  const lnLerp = (pts, P) => {
+    const x = Math.log(Math.max(P, 1));
+    if (x <= Math.log(pts[0][0])) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) {
+      const x1 = Math.log(pts[i][0]);
+      if (x <= x1) {
+        const x0 = Math.log(pts[i - 1][0]);
+        return pts[i - 1][1] + ((pts[i][1] - pts[i - 1][1]) * (x - x0)) / (x1 - x0);
+      }
+    }
+    return pts[pts.length - 1][1];
+  };
+  const rateIdx = (y) => (y <= 5 ? y - 1 : y <= 10 ? 5 : 6);
+  const kfmt = (P) => (P >= 1e6 ? '$' + +(P / 1e6).toFixed(P >= 1e7 ? 0 : 2) + 'M' : '$' + Math.round(P / 1000) + 'k');
+  /* the rate table for a vehicle, given its new price P: { rates (%/yr, 7 numbers), floor (% of new price), k, m, cap, tier } */
+  const vehTable = (v, P) => {
+    const ty = v.type,
+      sc = (a, f) => a.map((x) => x * f);
+    let rates, floor, tier, k = 1, m = 1, cap = 100;
+    if (ty === 'car' || ty === 'truck') {
+      k = ty === 'truck' ? 0.85 : CAR_K[v.kind] || 1;
+      m = lnLerp(CAR_M, P);
+      floor = lnLerp(CAR_F, P);
+      cap = CAR_CAP;
+      rates = sc(VR.car, m * k);
+      tier = (ty === 'truck' ? 'Truck' : 'Car, ' + (vehKindLabel(v) || 'gas').toLowerCase()) + ', ' + kfmt(P) + ' new';
+    } else if (ty === 'other') {
+      rates = VR.car.slice();
+      floor = 8;
+      cap = CAR_CAP;
+      tier = 'Other vehicle, car rates';
+    } else if (ty === 'motorcycle') {
+      rates = VR.moto;
+      floor = 15;
+      tier = 'Motorcycle';
+    } else if (ty === 'boat') {
+      const big = P >= 1.5e6, mid = P >= 150e3;
+      rates = big ? VR.boatL : mid ? VR.boatM : VR.boatS;
+      floor = big ? 20 : 30;
+      if (v.kind === 'sail') rates = sc(rates, 0.85);
+      tier = (v.kind === 'sail' ? 'Sailboat, ' : 'Boat, ') + (big ? '$1.5M and up' : mid ? '$150k to $1.5M' : 'under $150k');
+    } else if (ty === 'jetski' || ty === 'atv') {
+      rates = VR.atv;
+      floor = 25;
+      tier = ty === 'jetski' ? 'Jet ski' : 'ATV, UTV or snowmobile';
+    } else if (ty === 'rv') {
+      rates = v.kind === 'A' ? VR.rvA : v.kind === 'B' ? VR.rvB : VR.rvC;
+      floor = v.kind === 'B' ? 20 : 15;
+      tier = 'RV, class ' + (v.kind || 'C');
+    } else {
+      rates = v.kind === 'fifth' ? VR.fifth : VR.trav;
+      floor = 10;
+      tier = v.kind === 'fifth' ? 'Fifth wheel' : 'Travel trailer or pop-up';
+    }
+    /* optional miles a year: +1 point per 5,000 over 12,000, -1 per 5,000 under (never below 0), cars, trucks, motorcycles and other vehicles */
+    const pts = v.miles != null && ['car', 'truck', 'motorcycle', 'other'].indexOf(ty) >= 0 ? (v.miles - 12000) / 5000 : 0;
+    return { rates: rates.map((x) => Math.min(cap, Math.max(0, x + pts))), floor, k, m, cap, tier };
+  };
+  const vehKindLabel = (v) => {
+    const kd = (vehType(v.type).kinds || []).find((x) => x[0] === v.kind);
+    return kd ? kd[1] : '';
+  };
+  /* R(n): what is left of the new price after n years (n may have months): the product of (1 - rate) over the years, never below the floor */
+  const vehR = (tb, n) => {
+    let r = 1;
+    const w = Math.floor(n + 1e-9);
+    for (let y = 1; y <= w; y++) r *= 1 - tb.rates[rateIdx(y)] / 100;
+    if (n - w > 1e-9) r *= Math.pow(1 - tb.rates[rateIdx(w + 1)] / 100, n - w);
+    return Math.max(r, tb.floor / 100);
+  };
+  /* the model of one vehicle: its table and its new price P (for a used one, P = price paid / what the base rates leave after its age) */
+  const vehModel = (v) => {
+    const age = v.age || 0;
+    let P = v.price;
+    if (age > 0) {
+      const base = (p) => {
+        const b = Object.assign({}, v, { kind: v.type === 'car' ? 'gas' : v.kind, miles: null, type: v.type === 'truck' ? 'car' : v.type }),
+          tb = vehTable(b, p);
+        if (v.type === 'car' || v.type === 'truck') tb.rates = VR.car.slice();
+        return vehR(tb, age);
+      };
+      P = v.price / base(v.price);
+      P = v.price / base(P); /* one more pass: tier / floor follow the new price */
+    }
+    const tb = vehTable(v, P);
+    return { tb, P, age };
+  };
+  /* worth of one vehicle e years after it was bought (e = years owned + years from today). A typed %/yr wins (flat, a negative number is a gain); else a collector flag is 0%/yr; else the automatic table. */
+  const vehValueAt = (v, e) => {
+    if (v.dep != null) return v.price * Math.pow(1 - v.dep / 100, e);
+    if (v.coll) return v.price;
+    const md = vehModel(v);
+    return (v.price * vehR(md.tb, md.age + e)) / vehR(md.tb, md.age);
+  };
+  /* the automatic rate for display: average %/yr over the next 5 years and the words naming the kind and tier */
+  const vehAuto = (v) => {
+    if (v.coll) return { avg: 0, tier: 'Collector, no loss' };
+    const md = vehModel(v),
+      a = vehValueAt(Object.assign({}, v, { dep: null }), v.owned),
+      b = vehValueAt(Object.assign({}, v, { dep: null }), v.owned + 5);
+    return { avg: a > 0 ? 100 * (1 - Math.pow(b / a, 0.2)) : 0, tier: md.tb.tier + (v.age > 0 ? ', ' + v.age + ' yr old' : '') };
+  };
   /* worth, loan and monthly money for one vehicle, today and `y` years from today. Loan = price - down payment, level payments; costs = insurance + fuel/upkeep. */
   const vehCalc = (v, y) => {
     y = y || 0;
@@ -4838,7 +4969,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       bal = (k) => (L <= 0 || k >= n ? 0 : i ? Math.max(0, L * Math.pow(1 + i, k) - (pay * (Math.pow(1 + i, k) - 1)) / i) : L * (1 - k / n)),
       at = (t) => {
         const k = Math.round((v.owned + t) * 12),
-          value = v.price * Math.pow(1 - v.dep / 100, v.owned + t),
+          value = vehValueAt(v, v.owned + t),
           debt = bal(k),
           payNow = k < n ? pay : 0;
         return { value, debt, nw: value - debt, payment: payNow, cost: payNow + v.ins + v.upkeep };
@@ -9220,6 +9351,9 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     vehList,
     vehNew,
     vehCalc,
+    vehValueAt,
+    vehAuto,
+    vehModel,
     vehTotals,
     vehSeries,
     vehNow,

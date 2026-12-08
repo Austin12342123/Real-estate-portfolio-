@@ -144,3 +144,130 @@ describe('VH2 vehicles count in the plan', () => {
     expect(n.cost).toBeCloseTo(t.cost, 6);
   });
 });
+
+/* VH3: automatic, realistic value loss by kind and price. Austin's researched table; typed %/yr still overrides. */
+describe('VH3 automatic value loss', () => {
+  const V = (o) => E.vehClean(Object.assign({ id: 'x' }, o));
+  const val = (o, t) => E.vehValueAt(V(o), t);
+  const near = (a, b, tol = 0.01) => expect(Math.abs(a / b - 1)).toBeLessThanOrEqual(tol);
+  const rows = [
+    ['$40k new sedan', { type: 'car', price: 40000 }, [32944, 25937, 21561, 14335]],
+    ['$2M new hypercar', { type: 'car', price: 2e6 }, [1928000, 1840330, 1774667, 1637165]],
+    ['$60k pickup 3 yrs old', { type: 'truck', price: 60000, age: 3 }, [53436, 44492, 37045, 25161]],
+    ['$500k new boat', { type: 'boat', price: 5e5 }, [420000, 351540, 313925, 249369]],
+    ['$50k new EV', { type: 'car', kind: 'ev', price: 5e4 }, [37764, 26877, 20697, 11638]],
+    ['$15k new motorcycle', { type: 'motorcycle', price: 15000 }, [13050, 10805, 9146, 6712]],
+  ];
+  rows.forEach(([n, o, exp]) => it('spec row ' + n + ' after 1/3/5/10 years (within 1%)', () => [1, 3, 5, 10].forEach((t, i) => near(val(o, t), exp[i]))));
+  it('year-by-year rates of each table row (new, price chosen so the car multipliers are 1)', () => {
+    const first = (o) => 1 - val(o, 1) / o.price;
+    expect(first({ type: 'other', price: 1e5 })).toBeCloseTo(0.18, 9);
+    expect(first({ type: 'car', price: 45000 })).toBeCloseTo(0.18, 9);
+    expect(first({ type: 'motorcycle', price: 1e4 })).toBeCloseTo(0.13, 9);
+    expect(first({ type: 'boat', price: 1e5 })).toBeCloseTo(0.15, 9);
+    expect(first({ type: 'boat', price: 1e6 })).toBeCloseTo(0.16, 9);
+    expect(first({ type: 'boat', price: 2e6 })).toBeCloseTo(0.18, 9);
+    expect(first({ type: 'boat', kind: 'sail', price: 1e5 })).toBeCloseTo(0.15 * 0.85, 9);
+    expect(first({ type: 'atv', price: 1e4 })).toBeCloseTo(0.13, 9);
+    expect(first({ type: 'jetski', price: 1e4 })).toBeCloseTo(0.13, 9);
+    expect(first({ type: 'rv', kind: 'A', price: 1e5 })).toBeCloseTo(0.2, 9);
+    expect(first({ type: 'rv', kind: 'B', price: 1e5 })).toBeCloseTo(0.15, 9);
+    expect(first({ type: 'rv', kind: 'C', price: 1e5 })).toBeCloseTo(0.18, 9);
+    expect(first({ type: 'trailer', kind: 'travel', price: 1e4 })).toBeCloseTo(0.2, 9);
+    expect(first({ type: 'trailer', kind: 'fifth', price: 1e4 })).toBeCloseTo(0.2, 9);
+    /* years 2, 6-10 and 11+ of one row (RV class A: 7, 5, 4) */
+    const a = { type: 'rv', kind: 'A', price: 1e5 };
+    expect(val(a, 2) / val(a, 1)).toBeCloseTo(0.93, 9);
+    expect(val(a, 7) / val(a, 6)).toBeCloseTo(0.95, 9);
+    expect(val(a, 12) / val(a, 11)).toBeCloseTo(0.96, 9);
+    const f = { type: 'trailer', kind: 'fifth', price: 1e4 };
+    expect(val(f, 8) / val(f, 7)).toBeCloseTo(0.88, 9);
+  });
+  it('floors: worth never goes below the floor share of the new price', () => {
+    [['motorcycle', '', 1e4, 0.15], ['boat', 'power', 1e5, 0.3], ['boat', 'power', 2e6, 0.2], ['jetski', '', 1e4, 0.25], ['rv', 'A', 1e5, 0.15], ['rv', 'B', 1e5, 0.2], ['rv', 'C', 1e5, 0.15], ['trailer', 'travel', 1e4, 0.1], ['other', '', 2e4, 0.08], ['car', 'gas', 1e5, 0.08], ['car', 'gas', 3e5, 0.3], ['car', 'gas', 1e6, 0.45], ['car', 'gas', 3e6, 0.6]].forEach(([type, kind, price, fl]) =>
+      expect(val({ type, kind, price }, 80) / price).toBeCloseTo(fl, 6));
+  });
+  it('car rates are capped at 40% a year (sports/EV extremes, many miles)', () => {
+    const v = { type: 'car', kind: 'ev', price: 80000, miles: 200000 };
+    expect(1 - val(v, 1) / 80000).toBeCloseTo(0.4, 9);
+  });
+  it('the price multiplier m is linear in ln(P), flat past both ends', () => {
+    const y1 = (P) => (1 - val({ type: 'car', price: P }, 1) / P) / 0.18;
+    expect(y1(10000)).toBeCloseTo(0.9, 9);
+    expect(y1(25000)).toBeCloseTo(0.9, 9);
+    expect(y1(45000)).toBeCloseTo(1, 9);
+    expect(y1(80000)).toBeCloseTo(1.25, 9);
+    expect(y1(150000)).toBeCloseTo(1.4, 9);
+    expect(y1(300000)).toBeCloseTo(0.9, 9);
+    expect(y1(1e6)).toBeCloseTo(0.5, 9);
+    expect(y1(2e6)).toBeCloseTo(0.2, 9);
+    expect(y1(5e6)).toBeCloseTo(0.2, 9);
+    const P = 60000, mid = 1 + (0.25 * Math.log(P / 45000)) / Math.log(80000 / 45000);
+    expect(y1(P)).toBeCloseTo(mid, 9);
+  });
+  it('car kind multipliers k: gas 1, hybrid .9, EV 1.3, pickup .85, sports .5', () => {
+    const y1 = (o) => (1 - val(Object.assign({ price: 45000 }, o), 1) / 45000) / 0.18;
+    expect(y1({ type: 'car', kind: 'gas' })).toBeCloseTo(1, 9);
+    expect(y1({ type: 'car', kind: 'hybrid' })).toBeCloseTo(0.9, 9);
+    expect(y1({ type: 'car', kind: 'ev' })).toBeCloseTo(1.3, 9);
+    expect(y1({ type: 'truck' })).toBeCloseTo(0.85, 9);
+    expect(y1({ type: 'car', kind: 'sports' })).toBeCloseTo(0.5, 9);
+  });
+  it('a used car: P = price / R(age) with the base rates, then m and k apply to the years ahead', () => {
+    const o = { type: 'car', price: 20000, age: 2 }, P = 20000 / (0.82 * 0.88);
+    const m = (E.vehModel(V(o)).tb.m);
+    expect(E.vehModel(V(o)).P).toBeGreaterThan(20000);
+    expect(E.vehModel(V(o)).P).toBeCloseTo(20000 / Math.max(0.82 * 0.88, 0.08), 0);
+    expect(m).toBeCloseTo(0.9 + 0.1 * 0, 1); /* P about 27.7k: just above the 25k point */
+    expect(val(o, 1) / 20000).toBeCloseTo(1 - (0.11 * E.vehModel(V(o)).tb.m), 9);
+    expect(P).toBeGreaterThan(25000);
+  });
+  it('a collector loses nothing; a typed negative % is a gain', () => {
+    expect(val({ type: 'car', price: 1e5, coll: true }, 10)).toBe(1e5);
+    expect(val({ type: 'car', price: 1e5, coll: true, dep: -5 }, 2)).toBeCloseTo(1e5 * 1.05 * 1.05, 6);
+    expect(E.vehAuto(V({ type: 'car', price: 1e5, coll: true })).avg).toBe(0);
+  });
+  it('a typed %/yr overrides everything (owned years count, age does not)', () => {
+    const o = { type: 'car', price: 100000, dep: 10, owned: 2, age: 5, miles: 90000 };
+    expect(E.vehCalc(V(o), 0).value).toBeCloseTo(81000, 6);
+    expect(E.vehCalc(V(o), 3).value).toBeCloseTo(100000 * Math.pow(0.9, 5), 6);
+    expect(E.vehCalc(V(Object.assign({}, o, { dep: 0 })), 3).value).toBe(100000);
+  });
+  it('auto: years owned moves along the same curve; the age when bought shifts the start of it', () => {
+    const o = { type: 'car', price: 40000 };
+    expect(E.vehCalc(V(Object.assign({ owned: 2 }, o)), 0).value).toBeCloseTo(val(o, 2), 6);
+    expect(E.vehCalc(V(Object.assign({ owned: 2 }, o)), 3).value).toBeCloseTo(val(o, 5), 6);
+  });
+  it('miles a year: +1 point per 5,000 over 12,000, -1 per 5,000 under, never below 0', () => {
+    const y1 = (mi) => 1 - val({ type: 'motorcycle', price: 1e4, miles: mi }, 1) / 1e4;
+    expect(y1(12000)).toBeCloseTo(0.13, 9);
+    expect(y1(17000)).toBeCloseTo(0.14, 9);
+    expect(y1(7000)).toBeCloseTo(0.12, 9);
+    expect(y1(0)).toBeCloseTo(0.13 - 0.0240, 9);
+    expect(y1(null)).toBeCloseTo(0.13, 9);
+    expect(1 - val({ type: 'motorcycle', price: 1e4, miles: 0 }, 5) / 1e4).toBeGreaterThan(0);
+  });
+  it('saved vehicles: a typed number is kept; the old flat default (never typed) becomes automatic; blank is automatic', () => {
+    expect(E.vehClean({ id: 'a', type: 'car', dep: 15 }).dep).toBe(null);
+    expect(E.vehClean({ id: 'a', type: 'car', dep: 12 }).dep).toBe(12);
+    expect(E.vehClean({ id: 'a', type: 'car', dep: 15, ver: 2 }).dep).toBe(15);
+    expect(E.vehClean({ id: 'a', type: 'car' }).dep).toBe(null);
+    expect(E.vehClean({ id: 'a', type: 'car', dep: '' }).dep).toBe(null);
+    expect(E.vehClean(E.vehClean({ id: 'a', type: 'boat', dep: 8 })).dep).toBe(null);
+    expect(E.vehClean({ id: 'a', type: 'car', dep: 0 }).dep).toBe(0);
+    expect(E.vehClean({ id: 'a', type: 'car', kind: 'zzz' }).kind).toBe('gas');
+    expect(E.vehClean({ id: 'a', type: 'rv' }).kind).toBe('C');
+    expect(E.vehClean({ id: 'a', type: 'boat' }).kind).toBe('power');
+  });
+  it('card, headline and timeline share one value function (vehSeries equals vehCalc month by month)', () => {
+    const L = E.vehList([{ id: 'a', type: 'car', price: 40000, down: 5000, owned: 1 }, { id: 'b', type: 'rv', kind: 'A', price: 200000, down: 20000, age: 2 }, { id: 'c', type: 'car', price: 50000, dep: 7 }]);
+    const vs = E.vehSeries(L, 120);
+    [0, 7, 36, 120].forEach((t) => expect(vs.nw[t]).toBeCloseTo(L.reduce((x, v) => x + E.vehCalc(v, t / 12).nw, 0), 6));
+  });
+  it('the automatic hint names the kind and tier', () => {
+    const a = E.vehAuto(V({ type: 'car', price: 40000 }));
+    expect(Math.round(a.avg)).toBe(12);
+    expect(a.tier).toMatch(/Car, gas, \$40k/);
+    expect(E.vehAuto(V({ type: 'boat', price: 5e5 })).tier).toMatch(/\$150k to \$1\.5M/);
+  });
+});

@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'cc904232'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'e2ae29e5'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2678,9 +2678,11 @@
     const v = vehById(id);
     if (!v) return false;
     if (k === 'name') v.name = String(s).slice(0, 80);
-    else {
+    else if ((k === 'dep' || k === 'miles') && String(s).trim() === '') {
+      v[k] = null; /* blank = automatic (value loss) / not given (miles) */
+    } else {
       const n = parseFloat(String(s).replace(/,/g, '').replace(/[^0-9.\-eE+]/g, ''));
-      if (isNaN(n) || ['price', 'down', 'rate', 'termY', 'ins', 'upkeep', 'dep', 'owned'].indexOf(k) < 0) return false;
+      if (isNaN(n) || ['price', 'down', 'rate', 'termY', 'ins', 'upkeep', 'dep', 'owned', 'age', 'miles'].indexOf(k) < 0) return false;
       v[k] = n;
       Object.assign(v, E.vehClean(v));
     }
@@ -2702,12 +2704,20 @@
     const P = 'v.' + v.id + '.',
       c = E.vehCalc(v, 0),
       f5 = E.vehCalc(v, 5),
+      au = E.vehAuto(v),
+      hasMiles = ['car', 'truck', 'motorcycle', 'other'].indexOf(v.type) >= 0,
+      kinds = E.vehType(v.type).kinds,
+      kindSeg = kinds ? `<div class="f head"><span class="lb">${esc(E.vehType(v.type).label)} kind</span></div><div class="seg" style="margin-top:0" role="radiogroup" aria-label="${esc(E.vehType(v.type).label)} kind">${kinds.map(([k, l]) => `<button type="button" role="radio" data-vkind="${v.id}" data-val="${k}" class="${v.kind === k ? 'on' : ''}" aria-checked="${v.kind === k}" data-testid="veh-kind-${k}">${l}</button>`).join('')}</div>` : '',
       L = (a, b, cls) => `<div class="bkr ${cls || ''}"><span>${a}</span><b>${b}</b></div>`;
     return `<div class="vhed" data-testid="veh-editor" data-vid="${v.id}">
       <label class="f"><span class="lb">Name</span><span class="iw"><input class="t" data-p="${P}name" type="text" autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" value="${esc(v.name)}" aria-label="Vehicle name" data-testid="veh-name"></span></label>
       <div class="f stack"><span class="lb">Type</span><select class="loansel" data-vtype="${v.id}" aria-label="Vehicle type" data-testid="veh-type">${E.VEH_TYPES.map((t) => `<option value="${t.k}"${t.k === v.type ? ' selected' : ''}>${t.label}</option>`).join('')}</select></div>
+      ${kindSeg}
       ${field('Price paid', P + 'price', grp(v.price), { pre: '$' })}${field('Down payment', P + 'down', grp(v.down), { pre: '$' })}${field('Loan rate', P + 'rate', v.rate, { suf: '%' })}${field('Loan years', P + 'termY', v.termY, {})}
-      ${field('Insurance a month', P + 'ins', grp(v.ins), { pre: '$' })}${field('Fuel, upkeep and storage a month', P + 'upkeep', grp(v.upkeep), { pre: '$' })}${field('Loses value a year', P + 'dep', v.dep, { suf: '%' })}${field('Years you have owned it', P + 'owned', v.owned, {})}
+      ${field('Insurance a month', P + 'ins', grp(v.ins), { pre: '$' })}${field('Fuel, upkeep and storage a month', P + 'upkeep', grp(v.upkeep), { pre: '$' })}${field('Years old when you bought it', P + 'age', v.age, { info: 'vehdep' })}${field('Years you have owned it', P + 'owned', v.owned, {})}${hasMiles ? field('Miles a year (optional)', P + 'miles', v.miles == null ? '' : grp(v.miles), { ph: 'not given', info: 'vehdep' }) : ''}
+      <div class="f head"><span class="lb">Collector or appreciating${infoBtn('vehdep')}</span></div><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Collector vehicle">${[['0', 'No'], ['1', 'Yes, no loss']].map(([k, l]) => `<button type="button" role="radio" data-vcoll="${v.id}" data-val="${k}" class="${(v.coll ? '1' : '0') === k ? 'on' : ''}" aria-checked="${(v.coll ? '1' : '0') === k}" data-testid="veh-coll-${k}">${l}</button>`).join('')}</div>
+      ${field('Loses value a year', P + 'dep', v.dep == null ? '' : v.dep, { suf: '%', ph: 'Auto ' + Math.round(au.avg), info: 'vehdep' })}
+      <p class="note" data-testid="veh-auto-hint">${v.dep == null ? 'Auto: about ' + Math.round(au.avg) + '%/yr (' + esc(au.tier) + ').' : 'You typed ' + v.dep + '%/yr, so the automatic rate (about ' + Math.round(au.avg) + '%/yr, ' + esc(au.tier) + ') is not used. Clear the box to go back to it.'}</p>
       <div class="bk" data-testid="veh-sum"><h4>Today <small>${esc(E.vehType(v.type).label)}</small></h4>
         ${L('Worth today', $f(c.value))}${L('Loan left', c.debt > 0.5 ? '−' + $f(c.debt) : 'none')}${L('Net worth from it', $s(c.nw), 'tot')}${L('Loan payment a month', c.payment > 0.5 ? '−' + $f(c.payment) : 'none')}${L('Insurance, fuel and upkeep', '−' + $f(v.ins + v.upkeep))}${L('Cash flow a month', $s(-c.cost), 'tot ' + cfc(-c.cost))}
         <h4 style="margin-top:10px">In 5 years</h4>${L('Worth', $f(f5.value))}${L('Loan left', f5.debt > 0.5 ? '−' + $f(f5.debt) : 'none')}${L('Net worth from it', $s(f5.nw), 'tot')}</div>
@@ -2742,7 +2752,7 @@
         ([k, l]) =>
           `<button type="button" role="radio" data-vehon="${k}" class="${VEH.on === (k === 'on') ? 'on' : ''}" aria-checked="${VEH.on === (k === 'on')}" data-testid="veh-${k}">${l}</button>`,
       )
-      .join('')}</div><p class="note">Hidden is the default. Shown adds a Vehicles card to the Planned page and counts your vehicles in net worth, cash flow, cash on hand and debt-to-income (never as rent). ${VEH.items.length ? VEH.items.length + (VEH.items.length === 1 ? ' vehicle is' : ' vehicles are') + ' saved' : 'Nothing is saved yet'} for this account; hiding the card keeps them.</p></section>`;
+      .join('')}</div><p class="note">Hidden is the default. Shown adds a Vehicles card to the Planned page and counts your vehicles in net worth, cash flow, cash on hand and debt-to-income (never as rent). Each loses value on its own by kind and price${infoBtn('vehdep')}. ${VEH.items.length ? VEH.items.length + (VEH.items.length === 1 ? ' vehicle is' : ' vehicles are') + ' saved' : 'Nothing is saved yet'} for this account; hiding the card keeps them.</p></section>`;
   /* ---------- main page ---------- */
   function main() {
     const pl = PLAN(S);
@@ -7573,6 +7583,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     /^j\.[^.]+\.(end|tax|endY|endM)$/.test(p) ||
     /^p\.(portfolioTaxPct|salesTaxPct)$/.test(p) ||
     /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
+    /^v\.[^.]+\.(dep|miles)$/.test(p) ||
     /^a\.add\.(price|rent|job|mgr|dp|closing|rehab)$/.test(p);
   /* whole-month boxes (dates counted in months from today, months already paid, ...): rounded to a whole number and capped at 600 months (or the plan length + 10 years when that is longer), with a 'Rounded / Capped' note */
   const MONTHSBOX = (p) =>
@@ -7947,6 +7958,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       if (v) {
         const was = E.vehType(v.type).label;
         v.type = E.vehType(e.target.value).k;
+        v.kind = ''; /* the kind choice belongs to the type: back to its default */
+        Object.assign(v, E.vehClean(v));
         if (v.name === was) v.name = E.vehType(v.type).label; /* a name you typed is never replaced */
         vehSave();
         render();
@@ -8750,6 +8763,17 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       VEH.on = t.dataset.vehon === 'on';
       vehSave();
       render();
+      return;
+    }
+    if (t.dataset.vkind !== undefined || t.dataset.vcoll !== undefined) {
+      const v = vehById(t.dataset.vkind !== undefined ? t.dataset.vkind : t.dataset.vcoll);
+      if (v) {
+        if (t.dataset.vkind !== undefined) v.kind = t.dataset.val;
+        else v.coll = t.dataset.val === '1';
+        Object.assign(v, E.vehClean(v));
+        vehSave();
+        render();
+      }
       return;
     }
     if (t.dataset.vadd !== undefined) {

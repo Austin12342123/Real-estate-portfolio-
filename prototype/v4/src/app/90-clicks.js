@@ -713,6 +713,17 @@
       render();
       return;
     }
+    if (t.dataset.vkind !== undefined || t.dataset.vcoll !== undefined) {
+      const v = vehById(t.dataset.vkind !== undefined ? t.dataset.vkind : t.dataset.vcoll);
+      if (v) {
+        if (t.dataset.vkind !== undefined) v.kind = t.dataset.val;
+        else v.coll = t.dataset.val === '1';
+        Object.assign(v, E.vehClean(v));
+        vehSave();
+        render();
+      }
+      return;
+    }
     if (t.dataset.vadd !== undefined) {
       vehAdd('car');
       render();
