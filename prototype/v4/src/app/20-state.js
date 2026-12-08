@@ -364,6 +364,21 @@
       injectNotes();
     } catch (e) {}
   };
+  /* a failed save is retried with growing waits (1 s doubling to 30 s, back to 1 s after a save lands): a closed connection or a full disk must never leave the portfolio unsaved for good */
+  let IDB_RETRY = 0,
+    IDB_RETRY_T = 0;
+  const idbRetry = () => {
+    if (IDB_RETRY_T || STALE) return;
+    const wait = Math.min(30000, 1000 * Math.pow(2, IDB_RETRY));
+    IDB_RETRY++;
+    IDB_RETRY_T = setTimeout(() => {
+      IDB_RETRY_T = 0;
+      if (!IDB_BUSY && !STALE) {
+        IDB_DIRTY = true;
+        idbPump();
+      }
+    }, wait);
+  };
   const idbPump = () => {
     IDB_BUSY = true;
     IDB_DIRTY = false;
@@ -390,6 +405,7 @@
           storageOK = true;
           RW.ok = true;
           RW.err = '';
+          IDB_RETRY = 0;
           try {
             if (walPut === WALT) localStorage.removeItem(WALKEY); /* landed, and nothing newer is waiting */
           } catch (e) {}
@@ -399,6 +415,7 @@
           RW.ok = false;
           RW.err = String(r.error || 'save failed').slice(0, 80);
           logEv('storage', 'save failed: ' + RW.err);
+          idbRetry();
         }
       })
       .catch((e) => {
@@ -406,6 +423,7 @@
         RW.ok = false;
         RW.err = String((e && e.message) || e).slice(0, 80);
         logEv('storage', 'save failed: ' + RW.err);
+        idbRetry();
       })
       .then(() => {
         IDB_BUSY = false;
@@ -447,6 +465,11 @@
   window.addEventListener('pagehide', idbFlush);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) idbFlush();
+    else if (IDBMODE && RW.ok === false && !IDB_BUSY && !STALE) {
+      /* back on screen with the last save failed: try again now instead of waiting for the next edit */
+      IDB_DIRTY = true;
+      idbPump();
+    }
   });
   if (IDBMODE)
     IDBS.onChange((e) => {
