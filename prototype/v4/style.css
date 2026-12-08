@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"e2ae29e5"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"538ec8be"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -884,4 +884,5 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
 /* TH2: every section has a clear outline (--out, >=3.2:1 on bg and surfaces in all themes) and 14px between sections */
 .card:not(.plain),.sec.cs,.tlp .board{border:1px solid var(--out)}
 .card:not(.plain){margin-bottom:var(--gl)}
+.note b.bad{color:var(--bad)}.note b.ok{color:var(--ok)}.note b.warn{color:var(--warn)}
 /* end design system v10 */

@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'e2ae29e5'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'538ec8be'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -24,6 +24,7 @@
     horizon: 480,
     planYears: 20,
     autoPay: true,
+    gap: 4,
   };
   const TYPES = {
     house: { label: 'Single-family home', short: 'Home' },
@@ -1985,7 +1986,10 @@
           if (pool && (!best[N.id] || avail > best[N.id].avail)) best[N.id] = { avail, month: t };
           if (!pool && pp && (!best[N.id] || own > best[N.id].avail)) best[N.id] = { avail: own, month: t };
           if (pool && readyAt[N.id] === undefined && avail >= needAmt - 1e-6) readyAt[N.id] = t;
-          if (t < bi || (pool && readyAt[N.id] === undefined)) break;
+          /* months between purchases: an asset whose date the user did not set (buyIn 0) is not bought before the asset above it plus g.gap; a dated asset stays where it is */
+          const gp = Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : GDEF.gap))),
+            gateM = bi <= 0 && qi > 0 && isFinite(P0[queue[qi - 1].id]) ? P0[queue[qi - 1].id] + gp : 0;
+          if (t < bi || t < gateM || (pool && readyAt[N.id] === undefined)) break;
           if (pool && avail < needAmt - 1e-6) break;
           if (!pool && pp && own < needAmt - 1e-6) break;
           P0[N.id] = t;
@@ -2459,18 +2463,23 @@
       funds[h.id] = !!(fund[h.id] && fund[h.id].pool);
     });
     const trust = {};
-    let prevM = 0;
+    let prevM = 0,
+      tPrev = null; /* tPrev = purchase month of the planned asset above (null for the first) */
     hs.forEach((h) => {
       if (h.status === 'owned') return;
       const m = P0[h.id],
         f = fund[h.id] || null,
         bi = Math.max(0, Math.round(h.buyIn || 0)),
+        gp0 = Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : GDEF.gap))),
         rd = readyAt[h.id] === undefined ? Infinity : readyAt[h.id];
       /* month = the one clock everywhere: months from today. ready = the first month the pool could pay (room + cash >= need); month = ready, or the 'not before' month if that is later (held = true). */
       trust[h.id] = {
         month: m,
         ready: rd,
-        held: isFinite(m) && isFinite(rd) && m > rd,
+        held: isFinite(m) && isFinite(rd) && m > rd && bi > 0,
+        gated: isFinite(m) && isFinite(rd) && m > rd && bi <= 0 && gp0 > 0 && tPrev !== null,
+        gap: gp0,
+        gateFrom: tPrev,
         buyIn: bi,
         ok: isFinite(m),
         pooled: funds[h.id],
@@ -2487,6 +2496,7 @@
         gross: f ? f.gross : 0,
         best: best[h.id] || keepBest[h.id] || null,
       };
+      if (isFinite(m)) tPrev = m;
     });
     /* loans: balance at any month, and the month each loan is paid off (with the extra from your own profit and your job); 0 = no loan, Infinity = not within the plan horizon */
     const loanEnd = {},
@@ -4675,6 +4685,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       rate = (label) => (v < 0 ? "Can't be negative" : v > 100 ? label + ' is 0 to 100%' : null);
     const [t, x, k] = String(p).split('.');
     if (t === 'g' && RANGE_G[x]) return pct(RANGE_G[x]);
+    if (t === 'g' && x === 'gap') return v < 0 || v > 36 ? 'Months between purchases is 0 to 36' : null;
     if (t === 'g' && RATE_G[x]) return rate(RATE_G[x]);
     if (t === 'a' && x === 'add' && k === 'dp') return pct('Down payment');
     if (t === 'h' && k === 'dp') return pct('Down payment');
@@ -5346,6 +5357,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   function normalize(S) {
     S.g = Object.assign({}, GDEF, S.g || {});
     S.g.autoPay = S.g.autoPay !== false;
+    S.g.gap = isFinite(+S.g.gap) ? Math.max(0, Math.min(36, Math.round(+S.g.gap))) : GDEF.gap; /* months between purchases (additive: an old portfolio gets the default) */
     ['cap', 'capBiz', 'vac', 'refiRate', 'refiTerm'].forEach((k) => {
       if (!isFinite(+S.g[k])) S.g[k] = GDEF[k];
     });

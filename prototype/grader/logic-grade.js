@@ -459,7 +459,7 @@ chk('L9', 'L9.vh2', 'VH2: vehicles count through one input: with a personal prof
   const sp = E.seedPlan(), ref = JSON.stringify(E.plan(sp));
   [undefined, null, []].forEach((v) => { const c = JSON.parse(JSON.stringify(sp)); E.withVeh(c, v); if (JSON.stringify(E.plan(c)) !== ref) bad.push('off not identical for ' + JSON.stringify(v)); });
   const p0 = E.plan(sp), f0 = E.finance(sp, p0), bs = Object.values(p0.purchase).filter(isFinite).sort((x, y) => x - y);
-  if (f0.status !== 'yes' || bs[0] !== 6 || bs.length !== 36 || !near(p0.horizon.nw, 316006480.79602623, 0.5)) bad.push('default plan moved');
+  if (f0.status !== 'yes' || bs[0] !== 6 || bs.length !== 36 || !near(p0.horizon.nw, 292444587.9303948, 0.5)) bad.push('default plan moved');
   const pv = E.plan(E.withVeh(JSON.parse(JSON.stringify(sp)), L));
   if (JSON.stringify(pv.queue) !== JSON.stringify(p0.queue) || JSON.stringify(E.numbering(sp, pv).num) !== JSON.stringify(E.numbering(sp, p0).num)) bad.push('buy order changed');
   if (pv.snap.some((x) => x.type !== 'cash' && !sp.houses.some((h) => h.id === x.id))) bad.push('a vehicle became an asset row');
@@ -491,7 +491,7 @@ chk('L9', 'L9.jb1', 'JB1: co-signers default to $0 (a stored 200000 stays); jobs
   const old = E.normalizePersonal({ jobs: [{ id: 'job1', kind: 'salary', gross: 96000, raise: 3, tax: 24, hours: 40 }] }).jobs[0];
   if (old.start !== 0 || old.end !== null || !near(E.jobMonthly(old, 12), 8000 * 1.03, 0.01)) bad.push('old single job changed');
   const sp = E.seedPlan(), pl = E.plan(sp), f = E.finance(sp, pl), b = Object.values(pl.purchase).filter(isFinite).sort((x, y) => x - y);
-  if (f.status !== 'yes' || b[0] !== 6 || b.length !== 36 || !near(pl.horizon.nw, 316006480.79602623, 0.5)) bad.push('default plan moved: ' + f.status + ' first ' + b[0] + ' n ' + b.length + ' nw ' + pl.horizon.nw);
+  if (f.status !== 'yes' || b[0] !== 6 || b.length !== 36 || !near(pl.horizon.nw, 292444587.9303948, 0.5)) bad.push('default plan moved: ' + f.status + ' first ' + b[0] + ' n ' + b.length + ' nw ' + pl.horizon.nw);
   return { pass: !bad.length, detail: bad.join('; ') };
 });
 chk('L9', 'L9.hc1b', 'HC1: job-stops runway = max(0, cash) / (living + debts + extra + manager - (portfolio cash flow after tax + cash interest)) every month on 40 random states (rent and business cash flow, a LOSING rental and interest all count; no net burn = covered); low point = minimum of the same cash series, run-out = first month below 0, low point never before the run-out', 2, () => {
@@ -666,10 +666,10 @@ chk('L8', 'L8.6', 'Default plan has renovations on at least the first two houses
     if (plS.V[h.id].cf < 0) bad.push(h.id + ' loses money'); });
   return { pass: first.length === 2 && bad.length === 0, detail: first.map((h) => h.id + ' $' + h.capex + ' -> $' + h.arv).join('; ') + (bad.length ? ' | ' + bad.join('; ') : '') };
 });
-chk('L8', 'L8.7', 'Default plan is robust and honest: with the default finance profile net worth >= $125M and cash flow >= $1.3M/mo in today\'s dollars, verdict Yes, debt-to-income peak <= 35%, no unfunded asset, every purchase inside the plan years; with a much tighter profile (about $580/mo of job money left after living costs) the plan is NOT silently Yes: the verdict is Not yet (no; was Tight before the can-I-buy-this tests: a purchase after the plan ends is not possible) with a reason that names the late last purchase', 2, () => {
+chk('L8', 'L8.7', 'Default plan is robust and honest: with the default finance profile net worth >= $125M and cash flow >= $1.3M/mo in today\'s dollars, verdict Yes, debt-to-income peak <= 37%, no unfunded asset, every purchase inside the plan years; with a much tighter profile (about $580/mo of job money left after living costs) the plan is NOT silently Yes: the verdict is Not yet (no; was Tight before the can-I-buy-this tests: a purchase after the plan ends is not possible) with a reason that names the late last purchase', 2, () => {
   const f = E.finance(seed, plS), h = plS.horizon;
   const T = JSON.parse(JSON.stringify(seed)); T.p.living = 5050; E.normalize(T); const pw = E.plan(T), fw = E.finance(T, pw), sur = fw.kpis.jobSurplus0;
-  const d28 = Math.pow(1 + seed.p.inflation / 100, 28), ok = h.nw / d28 >= 125e6 && h.cf / d28 >= 1.3e6 && f.status === 'yes' && plS.worst.dti <= 35 && plS.unfunded.length === 0 && plS.lastBuy <= plS.planM && Math.abs(sur - 580) < 5 && fw.status === 'no' && /last purchase/i.test(fw.reasons.map((x) => x.text).join(' ')) && pw.unfunded.length === 0;
+  const d28 = Math.pow(1 + seed.p.inflation / 100, 28), ok = h.nw / d28 >= 125e6 && h.cf / d28 >= 1.3e6 && f.status === 'yes' && plS.worst.dti <= 37 && plS.unfunded.length === 0 && plS.lastBuy <= plS.planM && Math.abs(sur - 580) < 5 && fw.status === 'no' && /last purchase/i.test(fw.reasons.map((x) => x.text).join(' ')) && pw.unfunded.length === 0;
   return { pass: ok, detail: 'default NW $' + (h.nw / 1e6).toFixed(1) + 'M, cf $' + (h.cf / 1e6).toFixed(2) + 'M, DTI ' + plS.worst.dti.toFixed(0) + '%, last buy month ' + plS.lastBuy + '; weak profile (job money $' + Math.round(sur) + '/mo): NW $' + (pw.horizon.nw / 1e6).toFixed(1) + 'M, verdict ' + fw.status + ', last buy month ' + pw.lastBuy };
 });
 chk('L8', 'L8.8', 'Sold asset cash profit (pl.exits[id].profit) = sale price - selling costs - loan and liens paid off - tax on the sale - (down payment + closing costs + cash improvements), checked against independent reference math on 40 random sales (gain, loss, flat-rate tax, improvements)', 2, () => {

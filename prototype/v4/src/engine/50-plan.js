@@ -368,7 +368,10 @@
           if (pool && (!best[N.id] || avail > best[N.id].avail)) best[N.id] = { avail, month: t };
           if (!pool && pp && (!best[N.id] || own > best[N.id].avail)) best[N.id] = { avail: own, month: t };
           if (pool && readyAt[N.id] === undefined && avail >= needAmt - 1e-6) readyAt[N.id] = t;
-          if (t < bi || (pool && readyAt[N.id] === undefined)) break;
+          /* months between purchases: an asset whose date the user did not set (buyIn 0) is not bought before the asset above it plus g.gap; a dated asset stays where it is */
+          const gp = Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : GDEF.gap))),
+            gateM = bi <= 0 && qi > 0 && isFinite(P0[queue[qi - 1].id]) ? P0[queue[qi - 1].id] + gp : 0;
+          if (t < bi || t < gateM || (pool && readyAt[N.id] === undefined)) break;
           if (pool && avail < needAmt - 1e-6) break;
           if (!pool && pp && own < needAmt - 1e-6) break;
           P0[N.id] = t;
@@ -842,18 +845,23 @@
       funds[h.id] = !!(fund[h.id] && fund[h.id].pool);
     });
     const trust = {};
-    let prevM = 0;
+    let prevM = 0,
+      tPrev = null; /* tPrev = purchase month of the planned asset above (null for the first) */
     hs.forEach((h) => {
       if (h.status === 'owned') return;
       const m = P0[h.id],
         f = fund[h.id] || null,
         bi = Math.max(0, Math.round(h.buyIn || 0)),
+        gp0 = Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : GDEF.gap))),
         rd = readyAt[h.id] === undefined ? Infinity : readyAt[h.id];
       /* month = the one clock everywhere: months from today. ready = the first month the pool could pay (room + cash >= need); month = ready, or the 'not before' month if that is later (held = true). */
       trust[h.id] = {
         month: m,
         ready: rd,
-        held: isFinite(m) && isFinite(rd) && m > rd,
+        held: isFinite(m) && isFinite(rd) && m > rd && bi > 0,
+        gated: isFinite(m) && isFinite(rd) && m > rd && bi <= 0 && gp0 > 0 && tPrev !== null,
+        gap: gp0,
+        gateFrom: tPrev,
         buyIn: bi,
         ok: isFinite(m),
         pooled: funds[h.id],
@@ -870,6 +878,7 @@
         gross: f ? f.gross : 0,
         best: best[h.id] || keepBest[h.id] || null,
       };
+      if (isFinite(m)) tPrev = m;
     });
     /* loans: balance at any month, and the month each loan is paid off (with the extra from your own profit and your job); 0 = no loan, Infinity = not within the plan horizon */
     const loanEnd = {},
