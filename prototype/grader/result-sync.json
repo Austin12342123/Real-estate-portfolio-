@@ -1,6 +1,6 @@
 {
   "sync": {
-    "earned": 101,
+    "earned": 96.23,
     "max": 101,
     "checks": [
       {
@@ -8,22 +8,22 @@
         "category": "G",
         "name": "Portfolio internal sync (KPIs = ledger total = rows = breakdown = chart = headline = engine)",
         "points": 14,
-        "earned": 14,
-        "ratio": 1,
-        "detail": "38/38 sub-checks pass",
+        "earned": 12.89,
+        "ratio": 0.9210526315789473,
+        "detail": "37/41 sub-checks pass. FAIL: engine: sum of the planned assets' shares (+ trust cash) = Planned KPI net worth; month-0 sums = payments and cash flow (0/26 ok) [sample: snapshot entries do not sum to the totals (net worth and the year-28 amounts from the plan-end snapshot; payments and cash flow = the assets' month-0 numbers) || rand#1: snapshot entries do not sum to the totals (net worth and the year-28 amounts from the plan-end snapshot; payments and cash flow = the assets' month-0 numbers) || rand#2: snapshot entries do not sum to the totals (net worth and the year-28 amounts from the plan-end snapshot; payments and cash flow = the assets' month-0 numbers)]; sum of row cash flows = KPI cash flow (0/24 ok) [sample: 41818 vs +$42,847 || rand#1: 3349 vs +$7,127 || rand#2: 6283 vs +$4,239]; Real page: sum of its rows = its KPIs (payments, cash flow, net worth) (0/26 ok) [sample: 16171/21610/2109485 || rand#1: 13921/-507/13294560 || rand#2: 23206/17739/1676588]; payments, cash flow and DSCR subtext is only \"Positive total income\" / \"Negative income\" (by the sign of the cash flow) and has no second value (24/26 ok) [rand#15: Negative income | Positive total income | Negative income |  || rand#19: Positive total income | Negative income | Positive total income | ]",
         "repro": "Open the Portfolio page for the sample and 25 random states; compare every number that represents the same quantity (see sync-grade.js chkPortfolio)",
-        "seconds": 0.7
+        "seconds": 1.4
       },
       {
         "id": "G2",
         "category": "G",
         "name": "Asset page <-> Portfolio sync (share line, hero, impact, edits propagate)",
         "points": 14,
-        "earned": 14,
-        "ratio": 1,
-        "detail": "66/66 sub-checks pass",
+        "earned": 12.88,
+        "ratio": 0.9199288256227758,
+        "detail": "64/69 sub-checks pass. FAIL: impact \"with\" value = Planned page KPI + Real page KPI (the whole plan) (149/215 ok) [sample keystone: Cash flow / mo: with +$63,426 vs Planned +$42,847 + Real +$22,639 || sample birch: Cash flow / mo: with +$63,426 vs Planned +$42,847 + Real +$22,639 || sample maple: Cash flow / mo: with +$63,426 vs Planned +$42,847 + Real +$22,639]; engine: sum of the planned assets' shares (+ trust cash) = Planned KPI net worth; month-0 sums = payments and cash flow (0/46 ok) [sample after maple.rent=2600: snapshot entries do not sum to the totals (net worth and the year-28 amounts from the plan-end snapshot; payments and cash flow = the assets' month-0 numbers) || sample after maple.extra=900: snapshot entries do not sum to the totals (net worth and the year-28 amounts from the plan-end snapshot; payments and cash flow = the assets' month-0 numbers) || sample after cedar.price=190000: snapshot entries do not sum to the totals (net worth and the year-28 amounts from the plan-end snapshot; payments and cash flow = the assets' month-0 numbers)]; sum of row cash flows = KPI cash flow (0/34 ok) [sample after maple.rent=2600: 41818 vs +$42,847 || sample after maple.extra=900: 41818 vs +$42,547 || sample after cedar.price=190000: 41818 vs +$42,547]; Real page: sum of its rows = its KPIs (payments, cash flow, net worth) (0/46 ok) [sample after maple.rent=2600: 16171/22209/2109485 || sample after maple.extra=900: 16471/22209/2109485 || sample after cedar.price=190000: 16601/22058/2139501]; payments, cash flow and DSCR subtext is only \"Positive total income\" / \"Negative income\" (by the sign of the cash flow) and has no second value (36/46 ok) [rand0 after r0.extra=597: Positive total income | Negative income | Positive total income |  || rand0 after r0.paid=32: Positive total income | Negative income | Positive total income |  || rand0 after r1.rent=27568: Positive total income | Negative income | Positive total income | ]",
         "repro": "For several assets per state: asset-share line == Portfolio row; impact \"with\" == KPIs; then edit asset inputs and re-check every Portfolio number",
-        "seconds": 28
+        "seconds": 48.8
       },
       {
         "id": "G3",
@@ -34,7 +34,7 @@
         "ratio": 1,
         "detail": "34/34 sub-checks pass",
         "repro": "Compare #finances with the Portfolio page and E.finance for the sample, 25 random states, 4 planned-extra edge cases and after editing job / cash / expense",
-        "seconds": 7.6
+        "seconds": 12.6
       },
       {
         "id": "G4",
@@ -45,7 +45,7 @@
         "ratio": 1,
         "detail": "34/34 sub-checks pass",
         "repro": "Random edit sequences on asset pages (price, down, rate, term, extra, payoff, liens, paid, rent, costs, growth, capex, appraisal, gain, exit, loan option, status); every dependent field is re-derived independently after each edit",
-        "seconds": 79.4
+        "seconds": 131.3
       },
       {
         "id": "G5",
@@ -56,29 +56,29 @@
         "ratio": 1,
         "detail": "12/12 sub-checks pass",
         "repro": "Open #add, pick every loan option for every type, add it, compare card numbers with the asset fields; switch options on the asset page; 203(k) rehab/appraisal follow price+rehab until typed over",
-        "seconds": 9.2
+        "seconds": 26.8
       },
       {
         "id": "G6",
         "category": "G",
         "name": "Cross-page navigation & persistence (nav, reload, backup restore, second tab, v8 migration, dark/light)",
         "points": 12,
-        "earned": 12,
-        "ratio": 1,
-        "detail": "12/12 sub-checks pass",
+        "earned": 9.74,
+        "ratio": 0.8113207547169812,
+        "detail": "11/13 sub-checks pass. FAIL: after reload the Portfolio numbers still equal the engine (0/2 ok) [engine: sum of the planned assets' shares (+ trust cash) = Planned KPI net worth; month-0 sums = payments and cash flow: sample after reload: snapshot entries do not sum to the totals (net worth and the year-28 amounts from the plan-end snapshot; payments and cash flow = the assets' month-0 numbers) | sum of row cash flows = KPI cash flow: sample after reload: 41818 vs +$42,847 || engine: sum of the planned assets' shares (+ trust cash) = Planned KPI net worth; month-0 sums = payments and cash flow: random after reload: snapshot entries do not sum to the totals (net worth and the year-28 amounts from the plan-end snapshot; payments and cash flow = the assets' month-0 numbers) | sum of row cash flows = KPI cash flow: random after reload: -1019 vs +$2,699]; after the v8 migration every Portfolio/Finances number equals the engine and each other (0/1 ok) [engine: sum of the planned assets' shares (+ trust cash) = Planned KPI net worth; month-0 sums = payments and cash flow: v8: snapshot entries do not sum to the totals (net worth and the year-28 amounts from the plan-end snapshot; payments and cash flow = the assets' month-0 numbers) | sum of row cash flows = KPI cash flow: v8: 41818 vs +$42,847]",
         "repro": "Digest every page; navigate around, reload, export a backup, edit, restore, open a second tab, load a v8 save, toggle dark mode; numbers must be identical / correct",
-        "seconds": 44.4
+        "seconds": 80.4
       },
       {
         "id": "G7",
         "category": "G",
         "name": "Shared settings (g.* and p.*) propagate to every dependent display",
         "points": 10,
-        "earned": 10,
-        "ratio": 1,
-        "detail": "142/142 sub-checks pass",
+        "earned": 9.72,
+        "ratio": 0.9723502304147466,
+        "detail": "141/145 sub-checks pass. FAIL: engine: sum of the planned assets' shares (+ trust cash) = Planned KPI net worth; month-0 sums = payments and cash flow (0/25 ok) [after g.cap=70: snapshot entries do not sum to the totals (net worth and the year-28 amounts from the plan-end snapshot; payments and cash flow = the assets' month-0 numbers) || after g.dti=25: snapshot entries do not sum to the totals (net worth and the year-28 amounts from the plan-end snapshot; payments and cash flow = the assets' month-0 numbers) || after g.closing=5: snapshot entries do not sum to the totals (net worth and the year-28 amounts from the plan-end snapshot; payments and cash flow = the assets' month-0 numbers)]; sum of row cash flows = KPI cash flow (0/25 ok) [after g.cap=70: 1961 vs +$3,991 || after g.dti=25: 1961 vs +$3,991 || after g.closing=5: 1961 vs +$3,991]; Real page: sum of its rows = its KPIs (payments, cash flow, net worth) (0/25 ok) [after g.cap=70: 2178/-54/255102 || after g.dti=25: 2178/-54/255102 || after g.closing=5: 2178/-54/255102]; payments, cash flow and DSCR subtext is only \"Positive total income\" / \"Negative income\" (by the sign of the cash flow) and has no second value (18/25 ok) [after g.maint=2.5: Negative income | Positive total income | Negative income |  || after g.hrate=11: Negative income | Positive total income | Negative income |  || after g.haircut=10: Negative income | Positive total income | Negative income | ]",
         "repro": "Edit each Assumptions / Finances setting through the UI; Portfolio, asset pages and Finances must re-derive (cap, DTI, closing, growth default, projection length, other debts, vacancy / mgmt / repairs, ...)",
-        "seconds": 18.1
+        "seconds": 26.5
       },
       {
         "id": "G8",
@@ -100,7 +100,7 @@
         "ratio": 1,
         "detail": "0 of 30 loads started from a different portfolio ",
         "repro": "node -e \"require('./boot.js')\" (BOOT.raceSelfTest with BOOT.boot)",
-        "seconds": 54.5
+        "seconds": 75.8
       }
     ]
   }
