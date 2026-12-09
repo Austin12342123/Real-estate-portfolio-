@@ -190,7 +190,7 @@ exports.run = async function run(X) {
     if (heldPay.length) {
       const sum = (arr) => arr.reduce((a, t) => a + money(t), 0);
       T('sum of row payments = KPI monthly payments', Math.abs(sum(heldPay) - money(mon.v)) <= sumTol(heldPay) + dispTol(mon.v) + 1, 1, sum(heldPay) + ' vs ' + mon.v);
-      T('sum of row cash flows = KPI cash flow', Math.abs(sum(heldCf) - money(cf.v)) <= sumTol(heldCf) + dispTol(cf.v) + 1, 1, sum(heldCf) + ' vs ' + cf.v);
+      T('sum of row cash flows + your job (BUY2: the KPI now includes the job; was: sum of row cash flows) = KPI cash flow', Math.abs(sum(heldCf) + sn.job0 - money(cf.v)) <= sumTol(heldCf) + dispTol(cf.v) + 1, 1, sum(heldCf) + ' vs ' + cf.v);
       const cashPart = (sn.cash > 0.5 ? sn.cash : 0) + (Math.abs(sn.sav || 0) > 0.5 ? sn.sav : 0);
       T('sum of row equity + cash from sales = KPI net worth', Math.abs(sum(heldEq) + cashPart - money(nw.v)) <= sumTol(heldEq) + dispTol(nw.v) + 1, 1, sum(heldEq) + '+' + cashPart + ' vs ' + nw.v);
     }
@@ -198,7 +198,7 @@ exports.run = async function run(X) {
       const rk = (id) => g.real.kpis.find((k) => k.id === id) || { v: '' }, rh = HZ.realHz(S, pl), sum2 = (arr) => arr.reduce((a, t) => a + money(t), 0);
       T('Real page KPI net worth = engine (bought assets only)', eq(rk('kpi-networth').v, rh.nw), 1, rk('kpi-networth').v + ' vs ' + $f(rh.nw));
       T('Real page KPI payments / cash flow = engine (bought assets only)', eq(rk('kpi-monthly').v, rh.monthly) && eq(rk('kpi-cashflow').v, rh.cf), 1, rk('kpi-monthly').v + ' ' + rk('kpi-cashflow').v + ' vs ' + $f(rh.monthly) + ' ' + $f(rh.cf));
-      T('Real page: sum of its rows = its KPIs (payments, cash flow, net worth)', Math.abs(sum2(rPay) - money(rk('kpi-monthly').v)) <= sumTol(rPay) + dispTol(rk('kpi-monthly').v) + 1 && Math.abs(sum2(rCf) - money(rk('kpi-cashflow').v)) <= sumTol(rCf) + dispTol(rk('kpi-cashflow').v) + 1 && Math.abs(sum2(rEq) - money(rk('kpi-networth').v)) <= sumTol(rEq) + dispTol(rk('kpi-networth').v) + 1, 1, sum2(rPay) + '/' + sum2(rCf) + '/' + sum2(rEq));
+      T('Real page: sum of its rows = its KPIs (payments, cash flow, net worth)', Math.abs(sum2(rPay) - money(rk('kpi-monthly').v)) <= sumTol(rPay) + dispTol(rk('kpi-monthly').v) + 1 && Math.abs(sum2(rCf) + rh.job0 - money(rk('kpi-cashflow').v)) <= sumTol(rCf) + dispTol(rk('kpi-cashflow').v) + 1 && Math.abs(sum2(rEq) - money(rk('kpi-networth').v)) <= sumTol(rEq) + dispTol(rk('kpi-networth').v) + 1, 1, sum2(rPay) + '/' + sum2(rCf) + '/' + sum2(rEq));
     }
     /* breakdown */
     const bd = (g.tables.breakdown || []).filter((r) => /\$/.test(r[1] || '')), find = (re) => bd.find((r) => re.test(r[0])), port = find(/^Portfolio$/);
