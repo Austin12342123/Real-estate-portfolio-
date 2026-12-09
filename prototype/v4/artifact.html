@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"e2ae29e5"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"3801b6d7"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -910,18 +910,19 @@ h1,h2,h3,th,.addr,.btn{font-weight:var(--th-weight-heading)}
 .cs .cx{max-width:none;flex:none;overflow:visible;text-overflow:clip;white-space:nowrap}.sec.cs[aria-expanded=true] .cx{max-width:none;flex:none;overflow:visible;text-overflow:clip}.cs>:first-child{min-width:0}
 /* TH1: wider number faces (Tech Noir) need a little more room in the big-figure boxes, and a turned chevron keeps 8px from the card edge */
 table.cmp[data-testid=breakdown] th:not(:first-child){letter-spacing:-.03em} /* TH1: the wider serif faces keep 4px between the breakdown headings at 320 */
-label.f .iw{width:124px}.rowbtn .chev,.cath .chev{margin-right:var(--gxs)}
+label.f .iw{width:124px}label.f .iw:has([data-k="a.add.mgr"]){width:132px}label.f .iw input[data-k$=Y]{flex:2} /* year boxes get twice the share of the month box beside them, so "never" keeps >= 6px spare */.rowbtn .chev,.cath .chev{margin-right:var(--gxs)}
 /* one ring on focus: the resting inset border of a standalone select or text area gives way to its outline */
 select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box-shadow:none}
 /* TH2: every section has a clear outline (--out, >=3.2:1 on bg and surfaces in all themes) and 14px between sections */
 .card:not(.plain),.sec.cs,.tlp .board{border:1px solid var(--out)}
 .card:not(.plain){margin-bottom:var(--gl)}
+.note b.bad{color:var(--bad)}.note b.ok{color:var(--ok)}.note b.warn{color:var(--warn)}
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'e2ae29e5'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'3801b6d7'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -947,6 +948,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
     horizon: 480,
     planYears: 20,
     autoPay: true,
+    gap: 4,
   };
   const TYPES = {
     house: { label: 'Single-family home', short: 'Home' },
@@ -2908,7 +2910,10 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
           if (pool && (!best[N.id] || avail > best[N.id].avail)) best[N.id] = { avail, month: t };
           if (!pool && pp && (!best[N.id] || own > best[N.id].avail)) best[N.id] = { avail: own, month: t };
           if (pool && readyAt[N.id] === undefined && avail >= needAmt - 1e-6) readyAt[N.id] = t;
-          if (t < bi || (pool && readyAt[N.id] === undefined)) break;
+          /* months between purchases: an asset whose date the user did not set (buyIn 0) is not bought before the asset above it plus g.gap; a dated asset stays where it is */
+          const gp = Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : GDEF.gap))),
+            gateM = bi <= 0 && qi > 0 && isFinite(P0[queue[qi - 1].id]) ? P0[queue[qi - 1].id] + gp : 0;
+          if (t < bi || t < gateM || (pool && readyAt[N.id] === undefined)) break;
           if (pool && avail < needAmt - 1e-6) break;
           if (!pool && pp && own < needAmt - 1e-6) break;
           P0[N.id] = t;
@@ -3382,18 +3387,23 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
       funds[h.id] = !!(fund[h.id] && fund[h.id].pool);
     });
     const trust = {};
-    let prevM = 0;
+    let prevM = 0,
+      tPrev = null; /* tPrev = purchase month of the planned asset above (null for the first) */
     hs.forEach((h) => {
       if (h.status === 'owned') return;
       const m = P0[h.id],
         f = fund[h.id] || null,
         bi = Math.max(0, Math.round(h.buyIn || 0)),
+        gp0 = Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : GDEF.gap))),
         rd = readyAt[h.id] === undefined ? Infinity : readyAt[h.id];
       /* month = the one clock everywhere: months from today. ready = the first month the pool could pay (room + cash >= need); month = ready, or the 'not before' month if that is later (held = true). */
       trust[h.id] = {
         month: m,
         ready: rd,
-        held: isFinite(m) && isFinite(rd) && m > rd,
+        held: isFinite(m) && isFinite(rd) && m > rd && bi > 0,
+        gated: isFinite(m) && isFinite(rd) && m > rd && bi <= 0 && gp0 > 0 && tPrev !== null,
+        gap: gp0,
+        gateFrom: tPrev,
         buyIn: bi,
         ok: isFinite(m),
         pooled: funds[h.id],
@@ -3410,6 +3420,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
         gross: f ? f.gross : 0,
         best: best[h.id] || keepBest[h.id] || null,
       };
+      if (isFinite(m)) tPrev = m;
     });
     /* loans: balance at any month, and the month each loan is paid off (with the extra from your own profit and your job); 0 = no loan, Infinity = not within the plan horizon */
     const loanEnd = {},
@@ -5598,6 +5609,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       rate = (label) => (v < 0 ? "Can't be negative" : v > 100 ? label + ' is 0 to 100%' : null);
     const [t, x, k] = String(p).split('.');
     if (t === 'g' && RANGE_G[x]) return pct(RANGE_G[x]);
+    if (t === 'g' && x === 'gap') return v < 0 || v > 36 ? 'Months between purchases is 0 to 36' : null;
     if (t === 'g' && RATE_G[x]) return rate(RATE_G[x]);
     if (t === 'a' && x === 'add' && k === 'dp') return pct('Down payment');
     if (t === 'h' && k === 'dp') return pct('Down payment');
@@ -6269,6 +6281,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   function normalize(S) {
     S.g = Object.assign({}, GDEF, S.g || {});
     S.g.autoPay = S.g.autoPay !== false;
+    S.g.gap = isFinite(+S.g.gap) ? Math.max(0, Math.min(36, Math.round(+S.g.gap))) : GDEF.gap; /* months between purchases (additive: an old portfolio gets the default) */
     ['cap', 'capBiz', 'vac', 'refiRate', 'refiTerm'].forEach((k) => {
       if (!isFinite(+S.g[k])) S.g[k] = GDEF[k];
     });
@@ -10294,7 +10307,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'e2ae29e5'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'3801b6d7'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -10489,7 +10502,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'e2ae29e5'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'3801b6d7'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -10709,6 +10722,44 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     const now = o.now || (() => Date.now());
     const name = o.name || DB_NAME + suffix(), LOCK_NAME = LOCK_BASE + suffix(), CHAN_NAME = CHAN_BASE + suffix();
     let db = null, rev = null, isWriter = !locks, needsReload = false, chan = null, releaseLock = null, listeners = [];
+    /* ONE in-flight open. The browser may close the connection under the app (db.onclose, versionchange, storage pressure): forget it, and the next
+       transaction reopens it once, so a closed connection never turns into 'storage unavailable' */
+    let opening = null;
+    const isClosed = (e) => !!e && (e.name === 'InvalidStateError' || /connection is closing|database connection is closing|has been closed/i.test(String(e.message || '')));
+    const forget = (d) => () => { if (db === d) db = null; };
+    function openDb() {
+      if (db) return Promise.resolve(db);
+      if (opening) return opening;
+      if (!idb) return Promise.reject(new Error('IndexedDB is not available'));
+      opening = new Promise((res, rej) => {
+        const r = idb.open(name, DB_VER);
+        r.onupgradeneeded = () => {
+          const d = r.result;
+          d.createObjectStore('portfolio', { keyPath: 'id' });
+          d.createObjectStore('saved', { keyPath: 'id' });
+          d.createObjectStore('snapshots', { keyPath: 'seq', autoIncrement: true });
+          d.createObjectStore('kv', { keyPath: 'key' });
+        };
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+        r.onblocked = () => rej(new Error('open blocked'));
+      }).then((d) => {
+        db = d;
+        d.onclose = forget(d);
+        d.onversionchange = () => { try { d.close(); } catch (e) {} forget(d)(); };
+        return d;
+      }).finally(() => { opening = null; });
+      return opening;
+    }
+    /* a transaction that survives a closed connection: reopen once and retry */
+    async function T(names, mode) {
+      const d = await openDb();
+      try { return d.transaction(names, mode); } catch (e) {
+        if (!isClosed(e)) throw e;
+        if (db === d) db = null;
+        return (await openDb()).transaction(names, mode);
+      }
+    }
     const st = {
       get rev() { return rev; },
       get isWriter() { return isWriter; },
@@ -10716,22 +10767,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       onChange(fn) { listeners.push(fn); },
       async open() {
         if (db) return st;
-        if (!idb) throw new Error('IndexedDB is not available');
-        db = await new Promise((res, rej) => {
-          const r = idb.open(name, DB_VER);
-          r.onupgradeneeded = () => {
-            const d = r.result;
-            d.createObjectStore('portfolio', { keyPath: 'id' });
-            d.createObjectStore('saved', { keyPath: 'id' });
-            d.createObjectStore('snapshots', { keyPath: 'seq', autoIncrement: true });
-            d.createObjectStore('kv', { keyPath: 'key' });
-          };
-          r.onsuccess = () => res(r.result);
-          r.onerror = () => rej(r.error);
-          r.onblocked = () => rej(new Error('open blocked'));
-        });
-        db.onversionchange = () => { db.close(); db = null; };
-        if (BC) {
+        await openDb();
+        if (BC && !chan) {
           chan = new BC(CHAN_NAME);
           chan.onmessage = (e) => {
             const m = e.data || {};
@@ -10769,7 +10806,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       },
       /* read the working portfolio; remembers its rev for the stale guard */
       async load() {
-        const tx = db.transaction('portfolio', 'readonly');
+        const tx = await T('portfolio', 'readonly');
         const r = await req(tx.objectStore('portfolio').get('current'));
         rev = r ? r.rev : 0;
         needsReload = false;
@@ -10785,7 +10822,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       /* a major change that is not a save (nothing new to write, e.g. before deleting rows elsewhere): file a copy of the stored portfolio now */
       async snapshotNow(reason, build) {
         if (!isMajor(reason)) return { ok: false, error: 'not a major change: ' + reason };
-        const tx = db.transaction(['portfolio', 'snapshots'], 'readwrite');
+        const tx = await T(['portfolio', 'snapshots'], 'readwrite');
         const cur = await req(tx.objectStore('portfolio').get('current'));
         if (cur) addSnap(tx, cur, reason, build);
         await done(tx);
@@ -10794,7 +10831,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       /* file a copy of a portfolio the caller holds (the state BEFORE a major change, which may not be stored yet); prunes to the 3 newest in the same transaction */
       async snapshotData(reason, portfolio, build, label) {
         if (!isMajor(reason)) return { ok: false, error: 'not a major change: ' + reason };
-        const tx = db.transaction('snapshots', 'readwrite');
+        const tx = await T('snapshots', 'readwrite');
         addSnap(tx, { hash: SCH.hashOf(portfolio), rev: rev || 0, data: portfolio }, reason, build, label);
         await done(tx);
         return { ok: true };
@@ -10804,7 +10841,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         if (needsReload) return { ok: false, stale: true };
         const errs = SCH.validate(portfolio);
         if (errs.length) return { ok: false, error: 'invalid portfolio: ' + errs.join(', ') };
-        const tx = db.transaction(['portfolio', 'snapshots'], 'readwrite');
+        const tx = await T(['portfolio', 'snapshots'], 'readwrite');
         const ps = tx.objectStore('portfolio');
         const cur = await req(ps.get('current'));
         if ((cur ? cur.rev : 0) !== rev) { try { tx.abort(); } catch (e) {} await done(tx).catch(() => {}); needsReload = true; return { ok: false, stale: true }; }
@@ -10817,29 +10854,30 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         return { ok: true, rev };
       },
       async snapshots() {
-        const tx = db.transaction('snapshots', 'readonly');
+        const tx = await T('snapshots', 'readonly');
         const all = await req(tx.objectStore('snapshots').getAll());
         return all.sort((a, b) => b.seq - a.seq);
       },
       async restoreSnapshot(seq, build) { /* restoring is itself a major change: the current portfolio is filed first */
-        const tx0 = db.transaction('snapshots', 'readonly');
+        const tx0 = await T('snapshots', 'readonly');
         const s = await req(tx0.objectStore('snapshots').get(seq));
         if (!s) return { ok: false, error: 'no such copy' };
         return st.saveMajor('restore', Object.assign({}, s.data), build);
       },
-      async getSaved() { return req(db.transaction('saved', 'readonly').objectStore('saved').getAll()); },
+      async getSaved() { return req((await T('saved', 'readonly')).objectStore('saved').getAll()); },
       async putSaved(list) { /* replace the saved list */
-        const tx = db.transaction('saved', 'readwrite');
+        const tx = await T('saved', 'readwrite');
         const s = tx.objectStore('saved');
         s.clear();
         (list || []).forEach((x) => s.put(x));
         await done(tx);
       },
-      async kvGet(key) { const r = await req(db.transaction('kv', 'readonly').objectStore('kv').get(key)); return r ? r.value : undefined; },
-      async kvSet(key, value) { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put({ key, value }); await done(tx); },
-      async kvDelete(key) { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(key); await done(tx); },
+      async kvGet(key) { const r = await req((await T('kv', 'readonly')).objectStore('kv').get(key)); return r ? r.value : undefined; },
+      async kvSet(key, value) { const tx = await T('kv', 'readwrite'); tx.objectStore('kv').put({ key, value }); await done(tx); },
+      async kvDelete(key) { const tx = await T('kv', 'readwrite'); tx.objectStore('kv').delete(key); await done(tx); },
       /* raw transaction for the migration (copy / verify / roll back) */
       _db: () => db,
+      _T: T,
       /* ask the browser not to evict this origin's storage; resolves true / false / null (unsupported) and records the answer */
       async persist() {
         try {
@@ -10872,7 +10910,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       if (have) return { ok: true, already: true, assets: SCH.countAssets(have.portfolio) };
       if (!cur) return { ok: true, empty: true, assets: 0 };
       const saved = await src.getSaved(), snaps = await src.snapshots();
-      const tx = dst._db().transaction(['portfolio', 'saved', 'snapshots', 'kv'], 'readwrite');
+      const tx = await dst._T(['portfolio', 'saved', 'snapshots', 'kv'], 'readwrite');
       tx.objectStore('portfolio').put({ id: 'current', rev: 1, hash: cur.hash, savedAt: Date.now(), data: cur.portfolio });
       saved.forEach((x) => tx.objectStore('saved').put(x));
       snaps.slice().reverse().forEach((x) => { const y = Object.assign({}, x); delete y.seq; tx.objectStore('snapshots').add(y); });
@@ -10880,7 +10918,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       await done(tx);
       const back = await dst.load(), n = SCH.countAssets(cur.portfolio);
       if (!back || SCH.countAssets(back.portfolio) !== n || SCH.hashOf(back.portfolio) !== SCH.hashOf(cur.portfolio)) {
-        try { const t2 = dst._db().transaction(['portfolio', 'saved', 'snapshots', 'kv'], 'readwrite'); t2.objectStore('portfolio').delete('current'); t2.objectStore('saved').clear(); t2.objectStore('snapshots').clear(); t2.objectStore('kv').delete('claimedFrom'); await done(t2); } catch (e) {} /* a bad copy is removed so a retry is not mistaken for 'already claimed' */
+        try { const t2 = await dst._T(['portfolio', 'saved', 'snapshots', 'kv'], 'readwrite'); t2.objectStore('portfolio').delete('current'); t2.objectStore('saved').clear(); t2.objectStore('snapshots').clear(); t2.objectStore('kv').delete('claimedFrom'); await done(t2); } catch (e) {} /* a bad copy is removed so a retry is not mistaken for 'already claimed' */
         return { ok: false, error: 'claimed copy does not match' };
       }
       await src.kvSet('claimedBy', uid);
@@ -11629,9 +11667,12 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         flags: j.flags && typeof j.flags === 'object' ? j.flags : {},
       };
   } catch (e) {}
+  /* 'cleared' only when the legacy localStorage key was seen at least once this session: a portfolio kept only in IndexedDB never had it and is not cleared */
+  let DG_KEYSEEN = false;
   const dgSave = () => {
     try {
-      if (STARTED && DG.fp && localStorage.getItem(KEY) === null) {
+      if (localStorage.getItem(KEY) !== null) DG_KEYSEEN = true;
+      if (DG_KEYSEEN && STARTED && DG.fp && localStorage.getItem(KEY) === null) {
         DG.fp = null;
         DG.flags = {};
         DG.ev.push({
@@ -12140,6 +12181,21 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       injectNotes();
     } catch (e) {}
   };
+  /* a failed save is retried with growing waits (1 s doubling to 30 s, back to 1 s after a save lands): a closed connection or a full disk must never leave the portfolio unsaved for good */
+  let IDB_RETRY = 0,
+    IDB_RETRY_T = 0;
+  const idbRetry = () => {
+    if (IDB_RETRY_T || STALE) return;
+    const wait = Math.min(30000, 1000 * Math.pow(2, IDB_RETRY));
+    IDB_RETRY++;
+    IDB_RETRY_T = setTimeout(() => {
+      IDB_RETRY_T = 0;
+      if (!IDB_BUSY && !STALE) {
+        IDB_DIRTY = true;
+        idbPump();
+      }
+    }, wait);
+  };
   const idbPump = () => {
     IDB_BUSY = true;
     IDB_DIRTY = false;
@@ -12166,6 +12222,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           storageOK = true;
           RW.ok = true;
           RW.err = '';
+          IDB_RETRY = 0;
           try {
             if (walPut === WALT) localStorage.removeItem(WALKEY); /* landed, and nothing newer is waiting */
           } catch (e) {}
@@ -12175,6 +12232,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           RW.ok = false;
           RW.err = String(r.error || 'save failed').slice(0, 80);
           logEv('storage', 'save failed: ' + RW.err);
+          idbRetry();
         }
       })
       .catch((e) => {
@@ -12182,6 +12240,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         RW.ok = false;
         RW.err = String((e && e.message) || e).slice(0, 80);
         logEv('storage', 'save failed: ' + RW.err);
+        idbRetry();
       })
       .then(() => {
         IDB_BUSY = false;
@@ -12223,6 +12282,11 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   window.addEventListener('pagehide', idbFlush);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) idbFlush();
+    else if (IDBMODE && RW.ok === false && !IDB_BUSY && !STALE) {
+      /* back on screen with the last save failed: try again now instead of waiting for the next edit */
+      IDB_DIRTY = true;
+      idbPump();
+    }
   });
   if (IDBMODE)
     IDBS.onChange((e) => {
@@ -12782,7 +12846,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   const imFor = (p, pre) =>
     pre === '$' || /\.(growth|gain|raise)$/.test(p) || p === 'g.appr'
       ? 'text'
-      : /\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth|pos|units|end|start|startY|startM|endY|endM|month|operating|rentCount)$/.test(
+      : /\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth|pos|units|end|start|startY|startM|endY|endM|month|operating|rentCount|gap)$/.test(
             p,
           )
         ? 'numeric'
@@ -13058,7 +13122,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       return S.p
         ? `needs ${$f(need)} · ${tr.rsv > 0.5 ? 'your savings above the cushion you set' : 'your savings'} + job money reach ${$f(tr.have)} by ${mondH(tr.month)}`
         : `needs ${$f(need)} · paid from your own cash`;
-    return `needs ${$f(need)} · pool of ${tr.n} has ${$f(tr.have)} (room ${$f(tr.room)} + cash ${$f(tr.heldCash)}) · by ${mondH(tr.ready)}${tr.held ? ', held to ' + mondH(tr.buyIn) : ''}`;
+    return `needs ${$f(need)} · pool of ${tr.n} has ${$f(tr.have)} (room ${$f(tr.room)} + cash ${$f(tr.heldCash)}) · by ${mondH(tr.ready)}${tr.held ? ', held to ' + mondH(tr.buyIn) : ''}${tr.gated ? ', ' + tr.gap + '-mo gap' : ''}`;
   }
   /* the job money saved up in "Can the plan buy it?": Auto (empty) = the plan's own number; a typed amount replaces it for this asset's first purchase. Shown only where that sentence has the job-money part. */
   function jobSavedRow(pl, h) {
@@ -13088,7 +13152,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       return S.p
         ? `needs ${$f(need)} cash · ${tr.rsv > 0.5 ? 'savings above the cushion you set' : 'your savings'} ${$f(tr.savings)} + job money saved up ${$f(Math.max(0, tr.have - tr.savings))} = ${$f(tr.have)} · ready ${inm(tr.month)}${tr.rsv > 0.5 ? ` (the ${$f(tr.rsv)} cushion at that month grows with inflation)` : ''}`
         : `needs ${$f(need)} cash · nothing above it to borrow against, so it is paid from your own cash`;
-    return `needs ${$f(need)} cash · pool of ${tr.n}: borrowing room ${$f(tr.room)} + cash ${$f(tr.heldCash)} = ${$f(tr.have)} · +${$f(tr.cf)}/mo reinvested · funded by the trust ${at(tr.ready)}${tr.held ? ', held until your date (' + mond(tr.buyIn) + ')' : ''}`;
+    return `needs ${$f(need)} cash · pool of ${tr.n}: borrowing room ${$f(tr.room)} + cash ${$f(tr.heldCash)} = ${$f(tr.have)} · +${$f(tr.cf)}/mo reinvested · funded by the trust ${at(tr.ready)}${tr.held ? ', held until your date (' + mond(tr.buyIn) + ')' : ''}${tr.gated ? ' · waits for the ' + tr.gap + '-month gap after the asset above (Settings)' : ''}`;
   }
 
   /* MF1 manager fee: inline cards (never a modal). A card shows while an asset has no chosen manager percent and was not dismissed. Nothing changes until the user taps Use. */
@@ -14274,7 +14338,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       h.status === 'planned' && exSold
         ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="sold-timing">${isFinite(p0) ? 'Bought ' + at(p0) + ', then sold ' + at(pl.sellAt[h.id]) + '.' : 'Sold ' + at(pl.sellAt[h.id]) + '.'}</p>`
         : h.status === 'planned'
-          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${isFinite(p0) ? (tr && tr.pooled ? 'The trust can pay for this ' + at(tr.ready) : 'Nothing comes before it, so it is paid from ' + (tr && tr.rsv > 0.5 ? 'your savings above your cushion' : 'your savings') + ' plus your job money, ready ' + at(p0)) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + '. Leave 0 to buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>`
+          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${isFinite(p0) ? (tr && tr.pooled ? 'The trust can pay for this ' + at(tr.ready) : 'Nothing comes before it, so it is paid from ' + (tr && tr.rsv > 0.5 ? 'your savings above your cushion' : 'your savings') + ' plus your job money, ready ' + at(p0)) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + (tr && tr.gated ? ', then waits for the ' + tr.gap + '-month gap after the asset above it (Settings)' : '') + '. Leave 0 to buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>`
           : field('Months already paid', P + 'paid', h.paid);
     const age0 = h.status === 'owned' ? Math.max(0, h.paid || 0) : 0,
       depM = (E.depCum(S, h, age0 + 13) - E.depCum(S, h, age0 + 1)) / 12,
@@ -15394,7 +15458,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     <div class="sec">Borrowing</div><section class="card">${F('Max loan vs value', 'cap', { suf: '%' })}${F('Max loan vs value (business)', 'capBiz', { suf: '%' })}${F('Appraisal cut', 'haircut', { suf: '%' })}${F('Closing costs', 'closing', { suf: '%' })}<p class="note" data-testid="closing-g-note">Used by homes with no loan picked (${S.houses.filter((x) => x.closingPct == null).length} use it). A home with a loan uses that loan's own closing %.</p>${F('Line of credit rate', 'hrate', { suf: '%' })}${F('Refinance rate', 'refiRate', { suf: '%' })}${field('Refinance term (years)', 'g.refiTermY', r(g.refiTerm / 12, 1), { info: 'refi' })}<p class="note">Appraisal cut: what lenders subtract from a home's value. Rent counted: the share of rent lenders accept as income.</p></section>
     ${colSec('set-pay', 'Paying loans down', g.autoPay === false ? 'off' : 'on', `<section class="card" data-testid="autopay-card"><div class="subh"><h3>Paying loans down</h3>${infoBtn('autopay')}</div><div class="f" style="border-top:0;min-height:36px"><span class="lb">Send profit and job money to loans</span></div><div class="seg" style="margin-top:0" role="tablist" aria-label="Send profit and job money to loans"><button data-autopay="on" class="${g.autoPay !== false ? 'on' : ''}" data-testid="autopay-on">On</button><button data-autopay="off" class="${g.autoPay === false ? 'on' : ''}" data-testid="autopay-off">Off</button></div>${jobAllocUI(g)}</section>`, true)}
     ${colSec('set-qual', 'Who helps you qualify', 'DTI limit ' + g.dti + '%', `<section class="card"><div class="subh"><h3>Who helps you qualify</h3>${infoBtn('qualifying')}</div>${F('Co-signer 1 / yr', 'p1', { pre: '$' })}${F('Co-signer 2 / yr', 'p2', { pre: '$' })}${F('Debt-to-income limit', 'dti', { suf: '%' })}${F('Rent counted', 'rentCount', { suf: '%' })}${F('Other monthly debts', 'otherDebt', { pre: '$' })}</section>`, true)}
-    ${colSec('set-ops', 'Operating costs', 'vacancy ' + g.vac + '%', `<section class="card">${F('Vacancy', 'vac', { suf: '%' })}${F('Management (of rent)', 'mgmt', { suf: '%' })}${F('Repairs / yr', 'maint', { suf: '%' })}${F('Growth / yr', 'appr', { suf: '%' })}${F('Projection length (years)', 'planYears', {})}<div class="f stack"><span class="lb">DSCR basis${infoBtn('dscr')}</span><select class="loansel" data-dscrbasis aria-label="DSCR basis" data-testid="dscr-basis-sel"><option value="lender"${E.dscrBasisOf(S) === 'lender' ? ' selected' : ''}>Lender: rent / full payment (homes)</option><option value="noi"${E.dscrBasisOf(S) === 'noi' ? ' selected' : ''}>Income after costs / loan payment</option></select></div></section>`, true)}
+    ${colSec('set-ops', 'Operating costs', 'vacancy ' + g.vac + '%', `<section class="card">${F('Vacancy', 'vac', { suf: '%' })}${F('Management (of rent)', 'mgmt', { suf: '%' })}${F('Repairs / yr', 'maint', { suf: '%' })}${F('Growth / yr', 'appr', { suf: '%' })}${F('Projection length (years)', 'planYears', {})}${F('Months between purchases', 'gap', {})}<div class="f stack"><span class="lb">DSCR basis${infoBtn('dscr')}</span><select class="loansel" data-dscrbasis aria-label="DSCR basis" data-testid="dscr-basis-sel"><option value="lender"${E.dscrBasisOf(S) === 'lender' ? ' selected' : ''}>Lender: rent / full payment (homes)</option><option value="noi"${E.dscrBasisOf(S) === 'noi' ? ' selected' : ''}>Income after costs / loan payment</option></select></div></section>`, true)}
     <div class="sec">Money view${infoBtn('units')}</div><section class="card" data-testid="unit-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Money view">${[
       ['today', "Today's money only"],
       ['future', 'Future money only'],

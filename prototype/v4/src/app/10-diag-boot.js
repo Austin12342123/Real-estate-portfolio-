@@ -26,9 +26,12 @@
         flags: j.flags && typeof j.flags === 'object' ? j.flags : {},
       };
   } catch (e) {}
+  /* 'cleared' only when the legacy localStorage key was seen at least once this session: a portfolio kept only in IndexedDB never had it and is not cleared */
+  let DG_KEYSEEN = false;
   const dgSave = () => {
     try {
-      if (STARTED && DG.fp && localStorage.getItem(KEY) === null) {
+      if (localStorage.getItem(KEY) !== null) DG_KEYSEEN = true;
+      if (DG_KEYSEEN && STARTED && DG.fp && localStorage.getItem(KEY) === null) {
         DG.fp = null;
         DG.flags = {};
         DG.ev.push({
