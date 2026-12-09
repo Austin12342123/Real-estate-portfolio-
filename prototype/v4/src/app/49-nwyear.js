@@ -5,7 +5,7 @@
     ['last', 'The year the last asset is bought'],
     ['after', 'Years after the last asset is bought'],
   ];
-  let NWR = { rule: 'now', n: 5 },
+  let NWR = { rule: 'last', n: 5 },
     NWPICK = null; /* NWPICK: a year picked on the card this visit (null = the default rule) */
   try {
     const q = JSON.parse(localStorage.getItem(NWK) || 'null');
@@ -23,7 +23,7 @@
       list = E.nwYearList(pl, base),
       dflt = E.nwDefaultYear(s, pl, base, NWR.rule, NWR.n),
       year = NWPICK != null && list.indexOf(NWPICK) >= 0 ? NWPICK : dflt;
-    return { base, list, dflt, year, m: E.nwYearMonth(pl, base, year), explicit: NWPICK != null || NWR.rule !== 'now' };
+    return { base, list, dflt, year, m: E.nwYearMonth(pl, base, year), explicit: true };
   };
   const nwPickerHtml = (st, open) =>
     `<div class="nwyr" data-testid="nwyear-row"><label class="nwy">Year <select class="loansel" data-nwyear aria-label="Net worth year" data-testid="nwyear-sel">${st.list.map((y) => `<option value="${y}"${y === st.year ? ' selected' : ''}>${y === st.base.year ? y + ' (today)' : y}</option>`).join('')}</select></label><button type="button" class="chip link chkbtn" data-coll="nwdef" aria-expanded="${open}" data-testid="nwdef-toggle">Opens on ${open ? '▾' : '▸'}</button></div>${open ? '<div class="fold" data-testid="nwdef-body">' : ''}<div class="f stack"><span class="lb">Open on</span><select class="loansel" data-nwrule aria-label="Year the card opens on" data-testid="nwrule-sel">${NWRULES.map((x) => `<option value="${x[0]}"${NWR.rule === x[0] ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></div>${NWR.rule === 'after' ? `<div class="f stack"><span class="lb">Years after the last purchase</span><input class="loansel" type="number" inputmode="numeric" min="0" max="99" step="1" value="${NWR.n}" data-nwn aria-label="Years after the last purchase" data-testid="nwn-input"></div>` : ''}<p class="note">Saved on this device. It follows the plan when assets or dates change.</p></div>' : ''}`;
