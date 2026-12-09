@@ -465,7 +465,7 @@ chk('L9', 'L9.vh2', 'VH2: vehicles count through one input: with a personal prof
   if (pv.snap.some((x) => x.type !== 'cash' && !sp.houses.some((h) => h.id === x.id))) bad.push('a vehicle became an asset row');
   return { pass: !bad.length, detail: bad.join('; ') };
 });
-chk('L9', 'L9.hc1a', 'HC1: no required cushion: a new profile has 0 reserve months, a $200,000 home (20% down + 3% closing = $46,000) with $60,000 of savings is bought in month 0, no Health row is below ok, and the row is named "Cash on hand"; the old stored default (6 months, no marker) is moved to 0 once and a typed value (9) is kept', 1, () => {
+chk('L9', 'L9.hc1a', 'HC1: no required cushion: a new profile has 0 reserve months, a $200,000 home (20% down + 3% closing = $46,000) with $60,000 of savings is bought in month 0, no Health row is below ok, and the row is named "Cash on hand"; the old stored default (6 months, no marker) is moved to 0 and then once to the 4-month default (BUY1; was: moved to 0) and a typed value (9) is kept', 1, () => {
   const bad = [], P = (o) => Object.assign(E.samplePersonal(), { cashApy: 0, inflation: 0, housing: 0, portfolioTaxPct: 0, living: 3600, cash: 60000, jobs: [{ id: 'j', name: 'Job', kind: 'salary', gross: 96000, raise: 0, tax: 25, hours: 40, start: 0, end: null }] }, o || {});
   if (E.samplePersonal().emergencyMonths !== 0) bad.push('default months ' + E.samplePersonal().emergencyMonths);
   const mkH = () => E.newHouse({ type: 'house', id: 'w', status: 'planned', price: 200000, dp: 20, rate: 7, io: false, rent: 2400, tax: 200, ins: 80, loanId: 'conv30', closingPct: 3, hoa: 0, growth: 0 });
@@ -476,7 +476,7 @@ chk('L9', 'L9.hc1a', 'HC1: no required cushion: a new profile has 0 reserve mont
   const own = E.normalize({ g: Object.assign({}, E.GDEF, { otherDebt: 0, closing: 0 }), p: P({ emergencyMonths: 6 }), houses: [mkH()] });
   if (!(E.plan(own).purchase.w > 0)) bad.push('a typed 6-month reserve of your own no longer reserves cash');
   const old = E.samplePersonal(); delete old.rsvV; old.emergencyMonths = 6; const typed = E.samplePersonal(); delete typed.rsvV; typed.emergencyMonths = 9;
-  if (E.normalizePersonal(old).emergencyMonths !== 0 || E.normalizePersonal(typed).emergencyMonths !== 9) bad.push('legacy move');
+  if (E.normalizePersonal(old).emergencyMonths !== 4 /* BUY2 LOGGED REQUIREMENT CHANGE from BUY1 (user wants a 4-month cushion): old = the legacy stored 6 moves to 0; new = it moves to 0 and then once to the 4-month default; a typed 9 is still kept */ || E.normalizePersonal(typed).emergencyMonths !== 9) bad.push('legacy move');
   return { pass: !bad.length, detail: bad.join('; ') };
 });
 chk('L9', 'L9.jb1', 'JB1: co-signers default to $0 (a stored 200000 stays); jobs count only between start and end (future start = no pay before, end month = no pay from it, overlapping jobs add up, hourly = rate x hours x weeks / 12, an old single job keeps its numbers); the default 36-asset plan keeps month-6 first buy, 36 buys, net worth, verdict yes', 1, () => {
