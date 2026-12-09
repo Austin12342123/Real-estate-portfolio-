@@ -372,7 +372,7 @@
           ? '' /* sold in this plan: whether the plan can buy it is no longer the question */
           : (() => {
               const vd = verdictFor(pl, h);
-              return `<section class="card" data-testid="plan-card-asset"><div class="f"><span class="lb">Can the plan buy it?</span><span class="vchip ${vd.cls}" data-testid="plan-verdict">${vd.word}</span></div><p class="note" data-testid="plan-math">${mathFor(pl, h)}${vd.why ? ' · ' + esc(vd.why) : ''}</p>${jobSavedRow(pl, h)}${splitLines}</section>`;
+              return `<section class="card" data-testid="plan-card-asset"><div class="f"><span class="lb">Can the plan buy it?</span><span class="vchip ${vd.cls}" data-testid="plan-verdict">${vd.word}</span></div><p class="note" data-testid="plan-math">${mathFor(pl, h)}${vd.why ? ' · ' + esc(vd.why) : ''}</p>${cushionRow(h)}${jobSavedRow(pl, h)}${splitLines}</section>`;
             })();
     const saleCard = exS
       ? (() => {

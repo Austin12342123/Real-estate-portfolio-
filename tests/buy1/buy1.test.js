@@ -56,3 +56,9 @@ describe('BUY1 home breakdown', () => {
     expect(E.jobMoney(S, pl).surplus0).toBeGreaterThan(1000);
   });
 });
+describe('BUY1 asset screen field', () => {
+  it('the asset screen has the cushion box wired to h.cushion', () => {
+    const a = fs.readFileSync('prototype/v4/src/app/60-asset-editor.js', 'utf8'), b = fs.readFileSync('prototype/v4/src/app/85-edit-actions.js', 'utf8');
+    expect(a).toMatch(/cushionRow\(h\)/); expect(b).toMatch(/k === 'cushion'/);
+  });
+});

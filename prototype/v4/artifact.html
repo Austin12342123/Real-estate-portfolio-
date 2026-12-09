@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"2264bd36"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"484c7053"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -921,7 +921,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'2264bd36'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'484c7053'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -2910,7 +2910,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
           const jso = N.jobSavedOverride,
             own = pp
               ? jso !== null && jso !== undefined && !pool
-                ? Math.max(0, (+pp.cash || 0) - rsv0) + Math.max(jso, Math.max(0, L - (+pp.cash || 0))) /* BUY1: a typed amount is a floor: it never freezes the job money that keeps accruing (a typed 0 used to hold savings at today's amount forever) */
+                ? Math.max(0, (+pp.cash || 0) - rsv0) + jso
                 : Math.max(0, L - rsv0)
               : Infinity; /* jso: the job money saved up is typed in (Auto = null) and replaces the accrued amount for a first purchase */ /* nothing is owned yet: the first purchase is paid from your savings above the cushion plus the job money saved since */
           if (pool && (!best[N.id] || avail > best[N.id].avail)) best[N.id] = { avail, month: t };
@@ -2944,7 +2944,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
             const nd = base + cap0;
             out += nd;
             if (pp && jso !== null && jso !== undefined) {
-              const dj = Math.max(0, jso - Math.max(0, L - (+pp.cash || 0)));
+              const dj = jso - Math.max(0, L - (+pp.cash || 0));
               L += dj;
               JCR[t] += dj;
             }
@@ -6156,7 +6156,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       }
       ch.push(o);
     }
-    return {
+    const res = {
       id,
       verdict: A.verdict,
       cash: c,
@@ -6298,6 +6298,9 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         },
       },
     };
+    if (h.jobSavedOverride !== null && h.jobSavedOverride !== undefined)
+      res.lines.savings.how += '. You typed ' + fm(h.jobSavedOverride) + ' of job money saved up on this asset page, which replaces the plan own number; clear it to follow your job pay';
+    return res;
   }
 
   function normalize(S) {
@@ -10329,7 +10332,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'2264bd36'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'484c7053'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -10524,7 +10527,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'2264bd36'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'484c7053'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -13147,6 +13150,15 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     return `needs ${$f(need)} · pool of ${tr.n} has ${$f(tr.have)} (room ${$f(tr.room)} + cash ${$f(tr.heldCash)}) · by ${mondH(tr.ready)}${tr.held ? ', held to ' + mondH(tr.buyIn) : ''}`;
   }
   /* the job money saved up in "Can the plan buy it?": Auto (empty) = the plan's own number; a typed amount replaces it for this asset's first purchase. Shown only where that sentence has the job-money part. */
+  /* BUY1: how many months of your outflow (living costs, other debts, vehicles) this purchase must leave in cash after closing; empty = the Finances cushion. The plan buys on the earliest month that leaves it, assuming your job continues and this asset earns nothing. */
+  function cushionRow(h) {
+    if (!S.p || h.status === 'owned') return '';
+    const own = h.cushion !== null && h.cushion !== undefined;
+    return (
+      field('Cash cushion after buying (months)', 'h.' + h.id + '.cushion', own ? String(h.cushion) : '', { ph: String(S.p.emergencyMonths || 0) }) +
+      `<p class="note" data-testid="cushion-note">${own ? 'You set this for this asset.' : 'Empty = your Finances cushion (' + (S.p.emergencyMonths || 0) + ' months).'} The earliest month is used when, after paying cash to close, you still have this many months of living costs and other debts in cash. Your job continues and this asset is assumed to earn nothing for this test.</p>`
+    );
+  }
   function jobSavedRow(pl, h) {
     const tr = pl.trust && pl.trust[h.id];
     if (!S.p || !tr || h.status === 'owned') return '';
@@ -14558,7 +14570,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           ? '' /* sold in this plan: whether the plan can buy it is no longer the question */
           : (() => {
               const vd = verdictFor(pl, h);
-              return `<section class="card" data-testid="plan-card-asset"><div class="f"><span class="lb">Can the plan buy it?</span><span class="vchip ${vd.cls}" data-testid="plan-verdict">${vd.word}</span></div><p class="note" data-testid="plan-math">${mathFor(pl, h)}${vd.why ? ' · ' + esc(vd.why) : ''}</p>${jobSavedRow(pl, h)}${splitLines}</section>`;
+              return `<section class="card" data-testid="plan-card-asset"><div class="f"><span class="lb">Can the plan buy it?</span><span class="vchip ${vd.cls}" data-testid="plan-verdict">${vd.word}</span></div><p class="note" data-testid="plan-math">${mathFor(pl, h)}${vd.why ? ' · ' + esc(vd.why) : ''}</p>${cushionRow(h)}${jobSavedRow(pl, h)}${splitLines}</section>`;
             })();
     const saleCard = exS
       ? (() => {
@@ -17274,10 +17286,11 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       H(x).addr = s;
       return true;
     }
-    if (t === 'h' && (k === 'comp' || k === 'jobSavedOverride') && String(s).trim() === '') {
+    if (t === 'h' && (k === 'comp' || k === 'jobSavedOverride' || k === 'cushion') && String(s).trim() === '') {
       const hj = H(x);
       if (!hj) return false;
       if (k === 'jobSavedOverride') hj.jobSavedOverride = null;
+      else if (k === 'cushion') hj.cushion = null;
       else {
         const wa = E.arvIsAuto(hj);
         hj.comp = null;
@@ -17475,6 +17488,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       }
       h.extra = hi;
       h.driver = 'extra';
+    } else if (k === 'cushion') {
+      h.cushion = Math.min(36, Math.max(0, n));
     } else if (k === 'jobSavedOverride') {
       h.jobSavedOverride = Math.max(0, n);
     } else if (k === 'comp') {
@@ -18159,7 +18174,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   const EMPTYOK = (p) =>
     /^j\.[^.]+\.(end|tax|endY|endM)$/.test(p) ||
     /^p\.(portfolioTaxPct|salesTaxPct)$/.test(p) ||
-    /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
+    /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|jobSavedOverride|cushion)$/.test(p) ||
     /^v\.[^.]+\.(dep|miles)$/.test(p) ||
     /^a\.add\.(price|rent|job|mgr|dp|closing|rehab)$/.test(p);
   /* whole-month boxes (dates counted in months from today, months already paid, ...): rounded to a whole number and capped at 600 months (or the plan length + 10 years when that is longer), with a 'Rounded / Capped' note */

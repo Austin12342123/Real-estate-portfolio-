@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'988c18ee'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'484c7053'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2621,6 +2621,15 @@
     return `needs ${$f(need)} · pool of ${tr.n} has ${$f(tr.have)} (room ${$f(tr.room)} + cash ${$f(tr.heldCash)}) · by ${mondH(tr.ready)}${tr.held ? ', held to ' + mondH(tr.buyIn) : ''}`;
   }
   /* the job money saved up in "Can the plan buy it?": Auto (empty) = the plan's own number; a typed amount replaces it for this asset's first purchase. Shown only where that sentence has the job-money part. */
+  /* BUY1: how many months of your outflow (living costs, other debts, vehicles) this purchase must leave in cash after closing; empty = the Finances cushion. The plan buys on the earliest month that leaves it, assuming your job continues and this asset earns nothing. */
+  function cushionRow(h) {
+    if (!S.p || h.status === 'owned') return '';
+    const own = h.cushion !== null && h.cushion !== undefined;
+    return (
+      field('Cash cushion after buying (months)', 'h.' + h.id + '.cushion', own ? String(h.cushion) : '', { ph: String(S.p.emergencyMonths || 0) }) +
+      `<p class="note" data-testid="cushion-note">${own ? 'You set this for this asset.' : 'Empty = your Finances cushion (' + (S.p.emergencyMonths || 0) + ' months).'} The earliest month is used when, after paying cash to close, you still have this many months of living costs and other debts in cash. Your job continues and this asset is assumed to earn nothing for this test.</p>`
+    );
+  }
   function jobSavedRow(pl, h) {
     const tr = pl.trust && pl.trust[h.id];
     if (!S.p || !tr || h.status === 'owned') return '';
@@ -4032,7 +4041,7 @@
           ? '' /* sold in this plan: whether the plan can buy it is no longer the question */
           : (() => {
               const vd = verdictFor(pl, h);
-              return `<section class="card" data-testid="plan-card-asset"><div class="f"><span class="lb">Can the plan buy it?</span><span class="vchip ${vd.cls}" data-testid="plan-verdict">${vd.word}</span></div><p class="note" data-testid="plan-math">${mathFor(pl, h)}${vd.why ? ' · ' + esc(vd.why) : ''}</p>${jobSavedRow(pl, h)}${splitLines}</section>`;
+              return `<section class="card" data-testid="plan-card-asset"><div class="f"><span class="lb">Can the plan buy it?</span><span class="vchip ${vd.cls}" data-testid="plan-verdict">${vd.word}</span></div><p class="note" data-testid="plan-math">${mathFor(pl, h)}${vd.why ? ' · ' + esc(vd.why) : ''}</p>${cushionRow(h)}${jobSavedRow(pl, h)}${splitLines}</section>`;
             })();
     const saleCard = exS
       ? (() => {
@@ -6748,10 +6757,11 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       H(x).addr = s;
       return true;
     }
-    if (t === 'h' && (k === 'comp' || k === 'jobSavedOverride') && String(s).trim() === '') {
+    if (t === 'h' && (k === 'comp' || k === 'jobSavedOverride' || k === 'cushion') && String(s).trim() === '') {
       const hj = H(x);
       if (!hj) return false;
       if (k === 'jobSavedOverride') hj.jobSavedOverride = null;
+      else if (k === 'cushion') hj.cushion = null;
       else {
         const wa = E.arvIsAuto(hj);
         hj.comp = null;
@@ -6949,6 +6959,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       }
       h.extra = hi;
       h.driver = 'extra';
+    } else if (k === 'cushion') {
+      h.cushion = Math.min(36, Math.max(0, n));
     } else if (k === 'jobSavedOverride') {
       h.jobSavedOverride = Math.max(0, n);
     } else if (k === 'comp') {
@@ -7633,7 +7645,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   const EMPTYOK = (p) =>
     /^j\.[^.]+\.(end|tax|endY|endM)$/.test(p) ||
     /^p\.(portfolioTaxPct|salesTaxPct)$/.test(p) ||
-    /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
+    /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|jobSavedOverride|cushion)$/.test(p) ||
     /^v\.[^.]+\.(dep|miles)$/.test(p) ||
     /^a\.add\.(price|rent|job|mgr|dp|closing|rehab)$/.test(p);
   /* whole-month boxes (dates counted in months from today, months already paid, ...): rounded to a whole number and capped at 600 months (or the plan length + 10 years when that is longer), with a 'Rounded / Capped' note */

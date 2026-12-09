@@ -56,10 +56,11 @@
       H(x).addr = s;
       return true;
     }
-    if (t === 'h' && (k === 'comp' || k === 'jobSavedOverride') && String(s).trim() === '') {
+    if (t === 'h' && (k === 'comp' || k === 'jobSavedOverride' || k === 'cushion') && String(s).trim() === '') {
       const hj = H(x);
       if (!hj) return false;
       if (k === 'jobSavedOverride') hj.jobSavedOverride = null;
+      else if (k === 'cushion') hj.cushion = null;
       else {
         const wa = E.arvIsAuto(hj);
         hj.comp = null;
@@ -257,6 +258,8 @@
       }
       h.extra = hi;
       h.driver = 'extra';
+    } else if (k === 'cushion') {
+      h.cushion = Math.min(36, Math.max(0, n));
     } else if (k === 'jobSavedOverride') {
       h.jobSavedOverride = Math.max(0, n);
     } else if (k === 'comp') {
