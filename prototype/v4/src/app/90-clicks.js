@@ -435,16 +435,6 @@
       render();
       return;
     }
-    const jsa = t.closest('[data-jobsaved-auto]');
-    if (jsa) {
-      const hj = H(jsa.dataset.jobsavedAuto);
-      if (hj) {
-        hj.jobSavedOverride = null;
-        save();
-        render();
-      }
-      return;
-    }
     const jr = t.closest('[data-jobreset]');
     if (jr) {
       const hj = H(jr.dataset.jobreset);

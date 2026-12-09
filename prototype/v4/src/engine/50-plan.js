@@ -43,6 +43,7 @@
       CALLS,
       FUT = null,
       JS,
+      JN,
       JU,
       JLN,
       JC,
@@ -258,6 +259,7 @@
       outsideA = new Array(TS + 1).fill(0);
       reinv = new Array(TS + 1).fill(0);
       JS = new Array(TS + 1).fill(0);
+      JN = new Array(TS + 1).fill(0);
       JU = new Array(TS + 1).fill(0);
       JLN = new Array(TS + 1).fill(0);
       JC = new Array(TS + 1).fill(0);
@@ -360,12 +362,7 @@
             needAmt = base + cap0,
             sm = sumSnap(snap, t),
             avail = Math.max(0, sm.head) + C;
-          const jso = N.jobSavedOverride,
-            own = pp
-              ? jso !== null && jso !== undefined && !pool
-                ? Math.max(0, (+pp.cash || 0) - rsv0) + jso
-                : Math.max(0, L - rsv0)
-              : Infinity; /* jso: the job money saved up is typed in (Auto = null) and replaces the accrued amount for a first purchase */ /* nothing is owned yet: the first purchase is paid from your savings above the cushion plus the job money saved since */
+          const own = pp ? Math.max(0, L - rsv0) : Infinity; /* BUY2: nothing is owned yet: the first purchase is paid from your savings above the cushion; L is the ONE savings series (today's cash plus the job money saved each month), the same one Finances and the Home breakdown show */
           if (pool && (!best[N.id] || avail > best[N.id].avail)) best[N.id] = { avail, month: t };
           if (!pool && pp && (!best[N.id] || own > best[N.id].avail)) best[N.id] = { avail: own, month: t };
           if (pool && readyAt[N.id] === undefined && avail >= needAmt - 1e-6) readyAt[N.id] = t;
@@ -396,14 +393,7 @@
           } else {
             const nd = base + cap0;
             out += nd;
-            if (pp && jso !== null && jso !== undefined) {
-              const dj = jso - Math.max(0, L - (+pp.cash || 0));
-              L += dj;
-              JCR[t] += dj;
-            }
-            /* the typed job money is REAL cash: it replaces the job money accrued so far (L - today's savings), counted once, at the purchase month */ fund[
-              N.id
-            ] = {
+fund[N.id] = {
               pool: false,
               n: 0,
               room: 0,
@@ -501,6 +491,7 @@
             autoPay && cand > 0
               ? Math.min(cand, Math.max(0, L + cashA[t] + flow - rsv - (FUT ? FUT[t] : 0))) / cand
               : 0;
+          JN[t] = inc - liv - dbt - Xu;
           /* FUT = costs still to come (one-time expenses, sale taxes, outside cash for purchases): that money stays in your cash */ JS[
             t
           ] = Math.max(0, G);
@@ -899,6 +890,7 @@
     const jobs = {
       short: JSH.slice(0, T + 1),
       surplus: JS.slice(0, T + 1),
+      net: JN.slice(0, T + 1) /* BUY2: your job's monthly cash flow, signed: take-home pay minus living costs, other debts, vehicles and extra payments (the part of the total cash flow that is not rent) */,
       avail: JAV.slice(0, T + 1),
       used: JU.slice(0, T + 1),
       line: JLN.slice(0, T + 1),

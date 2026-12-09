@@ -421,6 +421,7 @@
         y28ds = y28inc - y28.cf,
         y28dscr =
           y28ds > 0.5 && E.dscrBasisOf(S) === 'noi' ? y28inc / y28ds : null; /* year-28 amounts in future dollars (the small lines) */
+      const cfRealTot = totCf(tdR.cf, pl, 0); /* BUY2: rent from the bought assets + your job pay left after living costs: one series */
       const signR = tdR.cf < -0.5 ? 'Negative income' : 'Positive total income',
         fut = ' (future dollars)';
       const badOwn = ownedAll.filter((h) => (h.type || 'house') === 'house' && pl.V[h.id].cf < 0);
@@ -434,11 +435,12 @@
         `<section class="card" data-testid="summary"><div class="kg">
         ${kpi('kpi-networth', 'Net worth', $f(isToday() ? tdR.nw : rs.nw), `${ownedAll.length} bought asset${ownedAll.length === 1 ? '' : 's'}`, '', 0, `${$f(rsA.nw)} at year ${endYr}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(rs.nw))}
         ${kpi('kpi-monthly', 'Total monthly payments', $f(tdR.payment), signR, '', 0, `${$f(y28.pay)}/mo at year ${endYr}${fut}`)}
-        ${kpi('kpi-cashflow', 'Cash flow / mo', $s(tdR.cf), signR, cfc(tdR.cf), 1, `${$s(y28.cf)}/mo at year ${endYr}${fut}`)}
+        ${kpi('kpi-cashflow', 'Cash flow / mo', $s(cfRealTot), cfRealTot < -0.5 ? 'Negative income' : 'Positive total income', cfc(cfRealTot), 1, `${$s(y28.cf + E.jobCfAt(isToday() ? plAlt : pl, Math.min(pl.T, pl.planM)))}/mo at year ${endYr}${fut}`)}
         ${kpi('kpi-dscr', 'DSCR', tdR.dscr !== null ? r(tdR.dscr, 2) : '—', tdR.dscr !== null ? signR : 'no loan left', tdR.dscr !== null && tdR.dscr < 1 ? 'bad' : '', 1, y28dscr !== null ? `${r(y28dscr, 2)} at year ${endYr}${fut}` : '')}</div>
+       <p class="note" data-testid="cf-basis">Cash flow / mo = rent from the bought assets after their costs and loan payments + your job pay left after living costs${E.jobCfAt(pl, 0) !== 0 ? ' (job ' + $s(E.jobCfAt(pl, 0)) + '/mo)' : ''}.</p>
        <p class="note" data-testid="dscr-basis">${esc(dscrBasisLine())}${infoBtn('dscr')}</p>
         <p class="plan-line" data-testid="real-loans">Loans due today <b data-testid="real-due">${$f(dueTot)}</b> · credit line <b data-testid="real-line">${$f(lineTot)}</b>${infoBtn('creditline')} · ${payTxt}.</p><p class="note unitnote" data-testid="unit-note">${isToday() ? "2026*: net worth is in today's dollars (no inflation); payments, cash flow and DSCR are today's." + (isSub() ? ' The small lines are the year-' + endYr + ' amounts.' : '') : "Net worth is in the dollars of year " + FY(S) + "; payments, cash flow and DSCR are today's."}</p></section>
-      <section class="card" id="ledger" style="margin-top:10px" data-testid="ledger"><div class="row totrow" data-testid="ledger-total"><div class="r1"><span class="nm"><span class="addr">Bought total</span><div class="pay">${$f(tdR.payment)}/mo payments<br><span data-testid="total-extra" data-k="tot">${$f(xOwn)}/mo extra now</span></div></span><span class="cfl ${tdR.cf < 0 ? 'bad' : 'ok'}"><b data-testid="total-cf">${$s(tdR.cf)}/mo</b><small>${tdR.cf < -0.5 ? 'Negative income' : 'Positive income'}</small></span></div></div></section>
+      <section class="card" id="ledger" style="margin-top:10px" data-testid="ledger"><div class="row totrow" data-testid="ledger-total"><div class="r1"><span class="nm"><span class="addr">Bought total</span><div class="pay">${$f(tdR.payment)}/mo payments<br><span data-testid="total-extra" data-k="tot">${$f(xOwn)}/mo extra now</span></div></span><span class="cfl ${cfRealTot < 0 ? 'bad' : 'ok'}"><b data-testid="total-cf">${$s(cfRealTot)}/mo</b><small>${cfRealTot < -0.5 ? 'Negative income' : 'Positive income'}</small></span></div></div></section>
       ${badOwn.length ? `<div class="warnbox" data-testid="home-warning">⚠ Homes must cash flow positive. Losing money each month at today's terms: ${badOwn.map((h) => esc(h.addr)).join(', ')}.</div>` : ''}
       <div class="sech" data-testid="sec-bought"><b>Bought</b><span class="sechs" data-testid="bought-sum">${ownedAll.length} asset${ownedAll.length === 1 ? '' : 's'} · loans due <b>${$f(dueTot)}</b> · credit line <b>${$f(lineTot)}</b></span></div>${ownedSecs}${ownedAll.length ? '<button class="addrow" data-add-owned data-testid="add-owned">+ Add something you already own</button>' : ''}${soldSecO}`
       );
@@ -482,9 +484,9 @@
       )
         .map((g) => bRow(g.label + ' (' + g.n + ')', bt(g.ids), '', ` data-testid="bd-kind-${g.key}" data-n="${g.n}"`))
         .join('')}
-      ${Math.abs(sn.sav || 0) > 0.5 ? bRow('Your savings <small>(+ job money added each month)</small>', { value: sn.sav, equity: sn.sav, cf: Math.max(0, (E.jobMoney(S, pl).surplus0 || 0)) }) : ''}
+      ${Math.abs(sn.sav || 0) > 0.5 || Math.abs(E.jobCfAt(pl, 0)) > 0.5 ? bRow('Your savings <small>(+ your job pay left after living costs each month)</small>', { value: sn.sav, equity: sn.sav, cf: E.jobCfAt(pl, 0) }, '', ' data-testid="bd-savings"') : ''}
       ${sn.cash > 0.5 ? bRow('Trust cash', { value: sn.cash, equity: sn.cash, cf: 0 }) : ''}
-      ${bRow(td.cf === 0 && !S.houses.some((x) => x.status === 'owned') ? 'Portfolio <small>(no asset bought yet, so $0 rent)</small>' : 'Portfolio', { value: restSn.reduce((a, x) => a + x.value, 0), equity: sn.nw, cf: td.cf }, 'tot')}</tbody></table>`;
+      ${bRow(td.cf === 0 && !S.houses.some((x) => x.status === 'owned') ? 'Portfolio <small>(no asset bought yet, so $0 rent)</small>' : 'Portfolio', { value: restSn.reduce((a, x) => a + x.value, 0), equity: sn.nw, cf: td.cf + E.jobCfAt(pl, 0) }, 'tot')}</tbody></table>`;
     /* Checks: one plain row per number; a row is highlighted only when its number passes a safe amount (see SAFE). One root cause is one row: debt-to-income covers the lenders too. */
     const kp = fin ? fin.kpis : null,
       hasCap = !!(S.p && S.p.capital.some((c) => c.amount > 0));
@@ -593,6 +595,7 @@
           pl,
           ownedAll.map((h) => h.id),
         ).nw + vn.nw; /* net worth NOW: bought assets + savings (one engine function, same as the Real page) + vehicles */
+    const cfPlanTot = S.p ? totCf(td.cf, pl, 0) : td.cf - vn.cost; /* BUY2: vehicles are already inside the job part (E.jobCfAt takes the vehicle cost off) */
     const plSn = pl.snap.filter((x) => x.type !== 'cash'),
       isOwnSn = (x) => S.houses.some((h) => h.id === x.id && h.status === 'owned'),
       bCf = plSn.filter(isOwnSn).reduce((a, x) => a + x.cf, 0),
@@ -604,7 +607,8 @@
     <section class="card hero" data-testid="summary"><p class="plantarget" data-testid="plan-target"><b data-testid="unit-label">${isToday() ? '2026*' : 'Future dollars, year ' + FY(S)}</b>${infoBtn('units')}${isToday() ? '' : '<span class="note" data-testid="unit-foot"> every figure in the dollars of that year</span>'}</p>
       <div class="kg herokg">
       ${kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
-      ${kpi('kpi-cashflow', 'Cash flow / mo', $s(td.cf - vn.cost), td.cf - vn.cost < -0.5 ? 'Negative income' : 'Positive total income', cfc(td.cf - vn.cost), 1, '')}</div>
+      ${kpi('kpi-cashflow', 'Cash flow / mo', $s(cfPlanTot), cfPlanTot < -0.5 ? 'Negative income' : 'Positive total income', cfc(cfPlanTot), 1, '')}</div>
+      <p class="note" data-testid="cf-basis">Cash flow / mo = rent from every asset in the plan after costs and loan payments + your job pay left after living costs${S.p ? ' (job ' + $s(E.jobCfAt(pl, 0)) + '/mo)' : ''}.</p>
       <p class="note" data-testid="nw-note">${n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' + (vn.n ? ' and your vehicles' : '') : 'Net worth today is your savings' + (vn.n ? ' and your vehicles' : '') + ' only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>${vehNote()}
       ${fin ? `<div class="vrow big ${affS}" data-go="finances" data-testid="afford-line" role="link"><span class="vq"><b>Can I afford this?</b><span class="note">${esc(affS !== fin.status ? 'Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : fin.headline.replace(/^(Yes|Tight|Not yet)\.\s*/, ''))}</span></span><span class="vgo"><span class="vchip ${affS}" data-testid="afford-chip" data-lvl="${affS === 'yes' ? 'ok' : affS === 'tight' ? 'warn' : 'bad'}">${VL[affS]}</span> ›</span></div>` : ''}
       ${(() => {
@@ -635,7 +639,7 @@
           snF = isToday() ? snAlt : sn;
         return `<div class="tgt" data-testid="target-years"><button type="button" class="linkbtn leftbtn tgtb" data-coll="tgt" aria-expanded="${open}" data-testid="target-toggle">By year ${yrs}: ${$f(snAlt.nw)} ${isToday() ? 'in future' : "in today's"} <span class="nw">dollars ${open ? '▾' : '▸'}</span></button>${open ? `<div class="tgtf">${field('Years to reach this net worth', 'g.planYears', g.planYears, { info: 'projection' })}${S.p ? field('Cost increase / year', 'p.inflation', r(pp.inflation, 2), { suf: '%', info: 'inflation' }) : ''}</div><p class="note" data-testid="real-nw">${$f(snF.nw)} in ${yrs} year${+yrs === 1 ? '' : 's'} buys what ${$f(snT.nw)} buys today, at ${r(inf, 1)}% cost increase a year. Planned prices are today's; nothing is inflated. Change the years to move the target date.</p>` : ''}</div>`;
       })()}
-    <section class="card plain" id="ledger" data-testid="ledger"><div class="row totrow" data-testid="ledger-total"><div class="r1"><span class="nm"><span class="addr">Portfolio total</span><div class="pay">${$f(td.payment)}/mo payments<br><span data-testid="total-extra" data-k="tot">${$f(totNow)}/mo extra now${totLater > 0.5 ? ' · +' + $f(totLater) + ' later' : ''}</span></div></span><span class="cfl ${td.cf < 0 ? 'bad' : 'ok'}"><b data-testid="total-cf">${$s(td.cf)}/mo</b><small>${td.cf < -0.5 ? 'Negative income' : 'Positive income'}</small></span></div></div></section>
+    <section class="card plain" id="ledger" data-testid="ledger"><div class="row totrow" data-testid="ledger-total"><div class="r1"><span class="nm"><span class="addr">Portfolio total</span><div class="pay">${$f(td.payment)}/mo payments<br><span data-testid="total-extra" data-k="tot">${$f(totNow)}/mo extra now${totLater > 0.5 ? ' · +' + $f(totLater) + ' later' : ''}</span></div></span><span class="cfl ${cfPlanTot < 0 ? 'bad' : 'ok'}"><b data-testid="total-cf">${$s(cfPlanTot)}/mo</b><small>${cfPlanTot < -0.5 ? 'Negative income' : 'Positive income'}</small></span></div></div></section>
     </div></section>${soldSecP}</aside>
     <div class="mainc">
     <div class="listh"><h2>The buy order</h2></div>

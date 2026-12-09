@@ -116,7 +116,6 @@
         : `needs ${$f(need)} · paid from your own cash`;
     return `needs ${$f(need)} · pool of ${tr.n} has ${$f(tr.have)} (room ${$f(tr.room)} + cash ${$f(tr.heldCash)}) · by ${mondH(tr.ready)}${tr.held ? ', held to ' + mondH(tr.buyIn) : ''}`;
   }
-  /* the job money saved up in "Can the plan buy it?": Auto (empty) = the plan's own number; a typed amount replaces it for this asset's first purchase. Shown only where that sentence has the job-money part. */
   /* BUY1: how many months of your outflow (living costs, other debts, vehicles) this purchase must leave in cash after closing; empty = the Finances cushion. The plan buys on the earliest month that leaves it, assuming your job continues and this asset earns nothing. */
   function cushionRow(h) {
     if (!S.p || h.status === 'owned') return '';
@@ -126,24 +125,6 @@
       `<p class="note" data-testid="cushion-note">${own ? 'You set this for this asset.' : 'Empty = your Finances cushion (' + (S.p.emergencyMonths || 0) + ' months).'} The earliest month is used when, after paying cash to close, you still have this many months of living costs and other debts in cash. Your job continues and this asset is assumed to earn nothing for this test.</p>`
     );
   }
-  function jobSavedRow(pl, h) {
-    const tr = pl.trust && pl.trust[h.id];
-    if (!S.p || !tr || h.status === 'owned') return '';
-    const set = h.jobSavedOverride !== null && h.jobSavedOverride !== undefined,
-      auto = Math.max(0, (tr.have || 0) - (tr.savings || 0));
-    if (!set && (!tr.ok || tr.pooled)) return '';
-    return (
-      field('Job money saved up', 'h.' + h.id + '.jobSavedOverride', set ? grp(h.jobSavedOverride) : '', {
-        pre: '$',
-        ph: grp(Math.round(auto)),
-        info: 'jobsaved',
-      }) +
-      `<p class="note" data-testid="jobsaved-note">${set ? "You set this amount: it counts as real cash and replaces the plan's own." : "Empty = Auto: the plan's own " + $f(auto) + '.'} Type your own to replace it.</p>` +
-      (set
-        ? `<button type="button" class="btn plain" data-jobsaved-auto="${h.id}" data-testid="jobsaved-auto">Reset to auto</button>`
-        : '')
-    );
-  }
   function mathFor(pl, h) {
     const tr = pl.trust[h.id],
       need = tr.need || E.needFor(S, h);
@@ -151,7 +132,7 @@
       return `needs ${$f(need)} cash · the pool of everything above it never gets there${tr.best ? ' (closest: ' + $f(tr.best.avail) + ' ' + inm(tr.best.month) + ')' : ''}`;
     if (!tr.pooled)
       return S.p
-        ? `needs ${$f(need)} cash · ${tr.rsv > 0.5 ? 'savings above the cushion you set' : 'your savings'} ${$f(tr.savings)} + job money saved up ${$f(Math.max(0, tr.have - tr.savings))} = ${$f(tr.have)} · ready ${inm(tr.month)}${tr.rsv > 0.5 ? ` (the ${$f(tr.rsv)} cushion at that month grows with inflation)` : ''}`
+        ? `needs ${$f(need)} cash · ${tr.rsv > 0.5 ? 'savings above the cushion you set' : 'your savings'} ${$f(tr.savings)} + job pay saved by then ${$f(Math.max(0, tr.have - tr.savings))} = ${$f(tr.have)} · ready ${inm(tr.month)}${tr.rsv > 0.5 ? ` (the ${$f(tr.rsv)} cushion at that month grows with inflation)` : ''}`
         : `needs ${$f(need)} cash · nothing above it to borrow against, so it is paid from your own cash`;
     return `needs ${$f(need)} cash · pool of ${tr.n}: borrowing room ${$f(tr.room)} + cash ${$f(tr.heldCash)} = ${$f(tr.have)} · +${$f(tr.cf)}/mo reinvested · funded by the trust ${at(tr.ready)}${tr.held ? ', held until your date (' + mond(tr.buyIn) + ')' : ''}`;
   }

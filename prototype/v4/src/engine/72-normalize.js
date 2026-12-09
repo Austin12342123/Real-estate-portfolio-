@@ -87,16 +87,17 @@
         isFinite(Date.parse(h.boughtOn))
           ? h.boughtOn
           : null; /* the day the user marked it bought (YYYY-MM-DD); old owned assets have none: the page says 'date not recorded' */
-      h.jobSavedOverride =
-        h.jobSavedOverride === null ||
-        h.jobSavedOverride === '' ||
-        h.jobSavedOverride === undefined ||
-        !isFinite(+h.jobSavedOverride)
-          ? null
-          : Math.max(
-              0,
-              +h.jobSavedOverride,
-            ); /* job money saved up counted for this asset's first purchase; null = Auto (the plan's own number) */
+      /* BUY2: the "Job money saved up" box is gone (it replaced the plan's own savings and froze them). A stored value is never lost: a nonzero one becomes ONE note on the asset (fixed id, so it is added once); 0 or empty carries no information and is dropped. */
+      if ('jobSavedOverride' in h) {
+        const jv = +h.jobSavedOverride;
+        if (isFinite(jv) && jv > 0) {
+          if (!Array.isArray(S.notes)) S.notes = [];
+          const nid = 'jsv-' + h.id;
+          if (!S.notes.some((q) => q && q.id === nid))
+            S.notes.push({ id: nid, text: 'Job money saved up (an old box on this asset page, now removed; the plan counts your savings and job pay itself): ' + Math.round(jv).toLocaleString('en-US') + ' dollars.', pinned: false, assetId: h.id, createdAt: Date.now(), updatedAt: Date.now() });
+        }
+        delete h.jobSavedOverride;
+      }
       h.cushion = h.cushion === null || h.cushion === '' || h.cushion === undefined || !isFinite(+h.cushion) ? null : Math.min(36, Math.max(0, +h.cushion)); /* BUY1: months of outflow this asset's purchase must leave in cash; null = the Finances cushion */
       h.comp =
         h.comp === null || h.comp === '' || h.comp === undefined || !isFinite(+h.comp) || +h.comp <= 0

@@ -137,7 +137,7 @@
       page,
       sold: pl ? S.houses.filter((h) => pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM).length : null,
       nw: pl ? pl.horizon.nw : null,
-      cf: pl ? pl.horizon.cf : null,
+      cf: pl ? hzCf(pl) : null,
     };
     return {
       text: D.report({

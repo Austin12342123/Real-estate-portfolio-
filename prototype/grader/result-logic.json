@@ -1,67 +1,72 @@
 {
- "run": "2026-12-02T00:48:10.614Z",
- "total": 100,
+ "run": "2026-12-09T19:11:07.219Z",
+ "total": 99.12,
  "max": 100,
  "categories": {
   "L1": {
    "name": "Loan / amortization / payoff math",
-   "earned": 8.2,
-   "max": 8.2
+   "earned": 7.08,
+   "max": 7.08
   },
   "L2": {
    "name": "Income, expense and NOI model",
-   "earned": 5.13,
-   "max": 5.13
+   "earned": 4.42,
+   "max": 4.42
   },
   "L3": {
    "name": "Leverage, LTV/CLTV and credit-line rules",
-   "earned": 10,
-   "max": 10
+   "earned": 8.63,
+   "max": 8.63
   },
   "L4": {
    "name": "Lender qualification (DTI / DSCR / rental haircut)",
-   "earned": 5.64,
-   "max": 5.64
+   "earned": 6.64,
+   "max": 6.64
   },
   "L5": {
    "name": "Loan-product terms vs sources (every LOANS preset)",
-   "earned": 4.39,
-   "max": 4.39
+   "earned": 3.79,
+   "max": 3.79
   },
   "L6": {
    "name": "Appreciation, rent growth, inflation and time basis",
-   "earned": 7.69,
-   "max": 7.69
+   "earned": 6.64,
+   "max": 6.64
   },
   "L7": {
    "name": "Taxes, selling costs and depreciation",
-   "earned": 7.43,
-   "max": 7.43
+   "earned": 6.86,
+   "max": 6.86
   },
   "L8": {
    "name": "Business valuation, growth and operating model",
-   "earned": 8.2,
-   "max": 8.2
+   "earned": 7.08,
+   "max": 7.08
   },
   "L9": {
    "name": "Plan integrity (ordering, trust funding, cash recycling, stress test)",
-   "earned": 12.56,
-   "max": 12.56
+   "earned": 13.93,
+   "max": 14.38
   },
   "L10": {
    "name": "Disclosure, labels, units and glossary accuracy",
-   "earned": 3.08,
-   "max": 3.08
+   "earned": 4.42,
+   "max": 4.42
+  },
+  "L13": {
+   "name": "Loan types, the cash-out refinance what-if and Apply (B1, B2)",
+   "earned": 4.87,
+   "max": 4.87
   },
   "L12": {
    "name": "Can-I-buy-this feasibility, shortfall and buy order (engine)",
-   "earned": 18.97,
-   "max": 18.97
+   "earned": 17.25,
+   "max": 17.69
   },
   "L11": {
    "name": "Purchase examples (16 typical purchases)",
-   "earned": 8.71,
-   "max": 8.71
+   "earned": 7.52,
+   "max": 7.52
   }
  },
  "checks": [
@@ -424,7 +429,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "peak DTI 9.9% at month 116 vs limit 43",
+   "detail": "peak DTI 33.6% at month 116 vs limit 43",
    "source": "",
    "disclosedOnly": false
   },
@@ -798,7 +803,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "NW (today's dollars) 25y $88.9M, 28y $138.7M (future $317.4M); step ratios 1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23; assets 36; business growth 4",
+   "detail": "NW (today's dollars) 25y $88.3M, 28y $138.1M (future $316.0M); step ratios 1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23; assets 36; business growth 4",
    "source": "",
    "disclosedOnly": false
   },
@@ -809,7 +814,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "after-tax cash flow today's dollars $1388032/mo (before tax $1963469, tax $575437), NW $138.7M, verdict yes",
+   "detail": "after-tax cash flow today's dollars $1386600/mo (before tax $1961191, tax $574591), NW $138.1M, verdict yes",
    "source": "",
    "disclosedOnly": false
   },
@@ -820,7 +825,7 @@
    "pts": 1.5,
    "earned": 1.5,
    "pass": true,
-   "detail": "today's dollars NW $138.73M, cash flow $1.963M/mo; future dollars NW $317.41M, cash flow $4.492M/mo (rows $4.492M), income before loans $4.492M, loan payments $0.000M",
+   "detail": "today's dollars NW $138.12M, cash flow $1.961M/mo; future dollars NW $316.01M, cash flow $4.487M/mo (rows $4.487M), income before loans $4.487M, loan payments $0.000M",
    "source": "",
    "disclosedOnly": false
   },
@@ -842,7 +847,7 @@
    "pts": 1.5,
    "earned": 1.5,
    "pass": true,
-   "detail": "6,11,14,18,18,21,21,29,39,45,53,64,84,93,101,116,125,125,127,132,147,150,160,171,188,189,198,207,221,224,234,244,255,259,269,269; verdict yes, lowest liquid cash $24844",
+   "detail": "6,11,14,18,18,21,21,29,39,45,53,65,84,93,101,116,125,125,127,132,147,150,160,171,189,189,199,208,221,224,235,244,255,260,269,269; verdict yes, lowest liquid cash $24844",
    "source": "",
    "disclosedOnly": false
   },
@@ -854,6 +859,50 @@
    "earned": 1.5,
    "pass": true,
    "detail": "0 months disagree",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L9",
+   "id": "L9.vh2",
+   "name": "VH2: vehicles count through one input: with a personal profile and no cash interest net worth moves by (worth - loan) less the cumulative vehicle cost, cash flow / burn / cash on hand move by payment + insurance + upkeep every month, DTI debt by the loan payment only; switch off / no vehicles / empty list = byte-identical default plan (month-6 first buy, 36 buys, NW 316,006,480.80, verdict yes); the buy order, rent and the asset rows never change",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L9",
+   "id": "L9.hc1a",
+   "name": "HC1: no required cushion: a new profile has 0 reserve months, a $200,000 home (20% down + 3% closing = $46,000) with $60,000 of savings is bought in month 0, no Health row is below ok, and the row is named \"Cash on hand\"; the old stored default (6 months, no marker) is moved to 0 once and a typed value (9) is kept",
+   "pts": 1,
+   "earned": 0,
+   "pass": false,
+   "detail": "legacy move",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L9",
+   "id": "L9.jb1",
+   "name": "JB1: co-signers default to $0 (a stored 200000 stays); jobs count only between start and end (future start = no pay before, end month = no pay from it, overlapping jobs add up, hourly = rate x hours x weeks / 12, an old single job keeps its numbers); the default 36-asset plan keeps month-6 first buy, 36 buys, net worth, verdict yes",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L9",
+   "id": "L9.hc1b",
+   "name": "HC1: job-stops runway = max(0, cash) / (living + debts + extra + manager - (portfolio cash flow after tax + cash interest)) every month on 40 random states (rent and business cash flow, a LOSING rental and interest all count; no net burn = covered); low point = minimum of the same cash series, run-out = first month below 0, low point never before the run-out",
+   "pts": 2,
+   "earned": 2,
+   "pass": true,
+   "detail": "0 disagree ",
    "source": "",
    "disclosedOnly": false
   },
@@ -919,7 +968,7 @@
    "pts": 1.5,
    "earned": 1.5,
    "pass": true,
-   "detail": "0 / 25 disagree; 16 bought with the sale cash",
+   "detail": "0 / 25 disagree; 9 bought with the sale cash",
    "source": "",
    "disclosedOnly": false
   },
@@ -952,7 +1001,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "0 violations in 778 pooled purchases ",
+   "detail": "0 violations in 774 pooled purchases ",
    "source": "",
    "disclosedOnly": false
   },
@@ -1007,7 +1056,18 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "owned false first pooled false no-job unfunded 36 NW on/off 317.4/56.9",
+   "detail": "owned false first pooled false no-job unfunded 36 NW on/off 316.0/56.9",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L9",
+   "id": "L9.13",
+   "name": "AL1 job money: each owned home gets an Auto box that takes it to +$50/mo cash flow; the part of the box that covers the home's negative cash flow is counted once (it is not also paid to that loan as a box payment), only the rest of the box pays the loan; what is left after the boxes goes to the loans split equally once nothing is left to buy, or to the trust line and cash while a planned asset waits (month 0, independent arithmetic)",
+   "pts": 3,
+   "earned": 3,
+   "pass": true,
+   "detail": "box 159 (covers 109), leftover 1625 to each loan",
    "source": "",
    "disclosedOnly": false
   },
@@ -1084,7 +1144,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "default NW $317.4M, cf $4.49M, DTI 10%, last buy month 269; weak profile (job money $580/mo): NW $35.4M, verdict no, last buy month 378",
+   "detail": "default NW $316.0M, cf $4.49M, DTI 34%, last buy month 269; weak profile (job money $580/mo): NW $35.3M, verdict no, last buy month 378",
    "source": "",
    "disclosedOnly": false
   },
@@ -1106,7 +1166,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "bought in month 169 (plan 240), verdict no, NW end $551M, cash flow after $1884551 vs carry $287500/mo",
+   "detail": "bought in month 169 (plan 240), verdict no, NW end $551M, cash flow after $1884535 vs carry $287500/mo",
    "source": "",
    "disclosedOnly": false
   },
@@ -1172,7 +1232,7 @@
    "pts": 3,
    "earned": 3,
    "pass": true,
-   "detail": "1128 runs; ",
+   "detail": "1160 runs; ",
    "source": "",
    "disclosedOnly": false
   },
@@ -1183,7 +1243,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": " fired {\"dscr\":1518,\"cf\":1450,\"elig\":121,\"mult\":592,\"cap\":556,\"rule\":85,\"sba\":100}",
+   "detail": " fired {\"cf\":1455,\"dscr\":1295,\"elig\":121,\"mult\":592,\"cap\":556,\"rule\":85,\"sba\":100}",
    "source": "",
    "disclosedOnly": false
   },
@@ -1315,14 +1375,25 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "yes  138733896",
+   "detail": "yes  138119087",
    "source": "",
    "disclosedOnly": false
   },
   {
    "cat": "L12",
    "id": "L12.11",
-   "name": "Nothing planned: one bought asset at 98% debt and no planned asset gives no plan-only rows (no 'last 0 mo', no check-buy, no outside-cash), verdict is never 'no', feasible.none is set; the default plan and an owned + planned plan keep their rows and verdicts",
+   "name": "Nothing planned: one bought asset at 98% debt and no planned asset gives no plan-only rows (no 'last 0 mo', no check-buy, no outside-cash); the default plan and an owned + planned plan keep their Health rows and verdicts, verdict is never 'no', feasible.none is set; the default plan and an owned + planned plan keep their rows and verdicts",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L12",
+   "id": "L12.13",
+   "name": "HP1: Health lists exactly 4 rows (cash, paycheck stops, debt-to-income, debt vs value) on the default plan; with a financed rehab (203(k)) the debt-vs-value test counts the finished appraised value from the purchase day (not the as-is price), shows its dollars, and an appraisal below the price is flagged 'Check the appraised value' instead of a verdict",
    "pts": 1,
    "earned": 1,
    "pass": true,
@@ -1366,7 +1437,7 @@
   {
    "cat": "L12",
    "id": "L12.15",
-   "name": "Job money saved up override (h.jobSavedOverride, null = Auto): empty is byte-identical to the baseline plan; a larger amount buys the first planned asset no later (and sooner here), a zero amount no sooner; the counted cash = savings above the cushion + the typed amount; normalize keeps it through export / import and defaults old assets to null",
+   "name": "BUY2 (requirement change, user: \"remove this section\"; was: Job money saved up override h.jobSavedOverride): the field no longer exists; a stored legacy value (0, 5000, 1,000,000) never changes the plan (purchase, net-worth series and trust verdict byte-identical to the baseline); normalize drops it and keeps a nonzero value as ONE note on that asset (added once), 0 adds none; the first purchase cash = savings above the cushion + the job money accrued",
    "pts": 2,
    "earned": 2,
    "pass": true,
@@ -1377,7 +1448,7 @@
   {
    "cat": "L12",
    "id": "L12.16",
-   "name": "Job money saved up override reaches the verdict, shortfall and totals: a typed amount reaches feasibility (month and the funding line); a big amount buys sooner, a zero amount not sooner; the plan totals still equal the sum of the rows",
+   "name": "BUY2 (requirement change; was: the override reaches the verdict and shortfall): a stored legacy job-money value does NOT reach feasibility, the funding line or the shortfall (same month and funding text as the baseline for 0 and 1,000,000); the plan totals still equal the sum of the rows",
    "pts": 2,
    "earned": 2,
    "pass": true,
@@ -1421,9 +1492,86 @@
   {
    "cat": "L12",
    "id": "L12.20",
-   "name": "Job money saved up override is REAL cash, counted once: the credit equals typed amount - the accrued job money (one entry, at the purchase month); two typed amounts 1,000 apart change the cash balance by exactly 1,000 from the purchase on and nothing before; the Health cash check and the plan totals follow; empty = byte-identical; Reset to auto (null) restores the baseline",
+   "name": "BUY2 (requirement change; was: the override is REAL cash credited once): there is ONE savings series: no job credit exists (jobs.credit all 0) whatever a legacy value was; the finance cash series is identical with and without a legacy 0 / 1,000,000; before the first purchase the plan savings equal the finance cash series (months 1..buy-1); E.jobCfAt = jobs.net",
    "pts": 2,
    "earned": 2,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L4",
+   "id": "L4.B1",
+   "name": "A3 One DSCR: the asset page, the Can-I-buy-this test and the portfolio total give the SAME value for a home (rent / full payment incl. mortgage insurance, tax, insurance, HOA), a switch (S.g.dscrBasis = noi) gives income after costs / loan payment everywhere, a custom loan wants 1.25 (the default, unchanged), and every value comes with a one-line explanation",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L4",
+   "id": "L4.B2",
+   "name": "A3 No mortgage insurance on a loan type that has none: a custom loan (typed down payment or rate, or an older save) has $0 mortgage insurance and is not owner-occupied; FHA keeps its 0.55% / 1.75%",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L4",
+   "id": "L4.B3",
+   "name": "A4 FHA / owner-occupied: no DSCR test (an 88 Meridian fourplex on FHA 203(b) is not blocked at DSCR 0.73); the unit you live in is ASKED, never guessed (liveUnits stays blank/null after picking the loan, a live-units prompt row shows, nothing is left out until answered); an answer of 1 leaves that unit rent out of income; 0 changes nothing",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L4",
+   "id": "L4.B4",
+   "name": "A4 Negative cash flow on an owner-occupied home is a warning (caution, not a hard fail); more than one FHA owner-occupied loan held at once is warned (fha-one) on each; a single FHA loan has no such row",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L12",
+   "id": "L12.B5",
+   "name": "A5 The lender rule is shown apart from plan affordability: a DSCR fail with cash flow covered is kind nolender and its reason says \"Lender rule\", never \"Not possible\"; a cash shortfall still says \"Not possible: needs ...\"; the Timeline model keeps EVERY planned asset (a blocked one stays scheduled and carries blocked = true; unblocked carry false)",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L12",
+   "id": "L12.B6",
+   "name": "A6 \"What needs to change\" has one-click Apply data: rent, price and down-payment changes carry apply {key, value}; alternatives (a bigger down payment, switch loan) are offered for a DSCR fail; applying the rent or the down payment makes the DSCR reach the minimum; the app has the Apply buttons",
+   "pts": 1,
+   "earned": 0,
+   "pass": false,
+   "detail": "app: no Apply buttons",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L7",
+   "id": "L7.B7",
+   "name": "A7 State field per home: tax and insurance default from a cited table (Tax Foundation effective property-tax rate, all 50 states + DC; Bankrate premiums where published, null = flat default); they follow the state and price only while on auto, a typed value is never overwritten; no state keeps the flat $300 / $110",
+   "pts": 1,
+   "earned": 1,
    "pass": true,
    "detail": "",
    "source": "",
@@ -1436,7 +1584,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "[[1436,207784,43319824,234677,100],[10846,1053074,317413120,3175717,269],[3220,451709,550692506,1091789,169]]",
+   "detail": "[[1436,207784,43319852,234677,100],[10818,1049970,316006481,3172440,269],[3220,451709,550693692,1091789,169]]",
    "source": "",
    "disclosedOnly": false
   },
@@ -1447,7 +1595,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "at5 506.1961619615092 want 506.1961619615092 end 120->88 default {\"amount\":128.69676450099058,\"from\":100}",
+   "detail": "at5 506.1961619615092 want 506.1961619615092 end 120->88 default {\"amount\":0,\"from\":-1} low-rent default {\"amount\":1443.7717414362555,\"from\":0}",
    "source": "",
    "disclosedOnly": false
   },
@@ -1458,7 +1606,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "{\"surplus0\":1030,\"assigned\":15000,\"count\":3,\"over\":true,\"shortMonths\":102,\"firstShort\":0,\"short0\":13970} worst 7.275957614183426e-12",
+   "detail": "{\"surplus0\":1030,\"assigned\":15000,\"count\":3,\"over\":true,\"shortMonths\":241,\"firstShort\":0,\"short0\":13970} worst 7.275957614183426e-12",
    "source": "",
    "disclosedOnly": false
   },
@@ -1470,6 +1618,171 @@
    "earned": 1,
    "pass": true,
    "detail": "[null,0,250,null] maple 0",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L10",
+   "id": "L10.61",
+   "name": "Summaries count the real kinds: E.kindGroups splits single-family homes, multi-family buildings (duplex, fourplex ...), packs of houses, commercial and businesses; a fourplex, two duplexes and a 5-house pack are never \"single-family homes\"",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "[[\"single\",1,\"Single-family homes\"],[\"multi\",3,\"Multi-family buildings\"],[\"pack\",1,\"Packs of houses\"],[\"commercial\",1,\"Commercial properties\"],[\"business\",1,\"Businesses\"]]",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L10",
+   "id": "L10.62",
+   "name": "Ranges: E.rangeCheck refuses Max loan vs value (and the business one) outside 0-100%, down payment / LTV outside 0-100%, negative rates, and returns null for good values",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L10",
+   "id": "L10.63",
+   "name": "A job must end after it starts: E.rangeCheck refuses an end before the start and a start after the end (start 6, end 3); ending in the very month it starts is still allowed (the existing ends-in-0-months rule), and E.assumptionIssues flags a stored job that ends before it starts or a Max loan vs value above 100% (nothing is silently $0 or clamped)",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L10",
+   "id": "L10.64",
+   "name": "Add screen: E.addMissing lists what is missing (name, price, rent / profit) and never fills a silent default; a picked example needs nothing typed; a typed price + rent + name is complete",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L13",
+   "id": "L13.1",
+   "name": "Home loan list: the six original presets come first with their numbers unchanged, then VA, seller financing, hard money, HELOC, interest-only, subject-to, private money and 40-year; each is complete and appears in the Add / editor list; Custom stays",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L13",
+   "id": "L13.2",
+   "name": "New loan types carry CURRENT published numbers with a dated source: VA 0% down + 2.15% funding fee + owner-occupied; hard money 10.4% (survey averages 10.0% to 10.4%), 12 months, interest-only; HELOC 7.5% (Bankrate 7.49%, prime 7.00%); interest-only 8.0% (DSCR 7.75 + 0.25); 40-year 480 months at 8.0% (+0.5 over the 7.5% 30-year, Bankrate); seller financing with a balloon; only private money and subject-to stay labelled \"Template:\"; every preset cites a source with a 2026 date",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L13",
+   "id": "L13.3",
+   "name": "Interest-only and balloon presets run through the plan: an asset on hard money is due at its term and refinanced at the Assumptions rate; the seller-financing balloon resets to 0 when the loan is switched back to a level loan (no stale balloon)",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L13",
+   "id": "L13.4",
+   "name": "Cash-out refinance: proceeds = new loan - payoff - costs; new loan = LTV x value; new payment is the level payment on the new loan; cash flow change = old payment - new payment",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L13",
+   "id": "L13.5",
+   "name": "What-ifs never change the real plan: the portfolio object and its plan are identical after cashOutRefi / rankRefi; a refinance that returns no cash (LTV below payoff) says so and moves nothing",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L13",
+   "id": "L13.6",
+   "name": "Reinvesting the proceeds into the next down payment: the next purchase month comes from a REAL re-run of the plan on a copy (the same record Apply writes), never before the refinance month, monthsEarlier = plan month - re-run month, \"later\" flags a slip; at 75% (below the credit-line cap 85%) nothing is unlocked; at 95% cash is unlocked and the plan date is never later than at 75%; without reinvesting the date does not move",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": " 75% -> 39, 95% -> 39, plan 39",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L13",
+   "id": "L13.7",
+   "name": "BRRRR ranking: every asset with a purchase is ranked by return on the cash left in the deal (cash left = cash put in - proceeds; none left = best), sorted best first with a rank number, and rankRefi agrees with cashOutRefi per asset",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L13",
+   "id": "L13.8",
+   "name": "Golden plan untouched: the seeded plan has 36 assets, none on a new loan type, planned net worth >= $125M and the plan does not depend on the new modules",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": " nw=316006481",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L13",
+   "id": "L13.9",
+   "name": "Apply to plan (engine): applyCashOut changes nothing by itself; with the record on the asset the plan re-runs: the loan balance steps to the new loan in the refinance month and the payment is the level payment on it, months before are identical, the cash lands in the pool; removing the record (Undo) gives back the identical plan",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L13",
+   "id": "L13.10",
+   "name": "Apply is refused honestly (ok false + reason) when no cash comes out, the cash is not reinvested, the loan has mortgage insurance, or it is already applied; a stored record is kept by normalize and the data round trip, a broken one is dropped, and assets without one are not given a new field",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L13",
+   "id": "L13.11",
+   "name": "AFF1a affordable price range (engine only): the plan is not touched, the golden 203(k) deal gives $200k on $18.4k saved, and for every house loan (the new loan types too) the lender max holds the one DSCR (E.dscrOf) and the minimum, or says honestly that no price qualifies",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
    "source": "",
    "disclosedOnly": false
   }

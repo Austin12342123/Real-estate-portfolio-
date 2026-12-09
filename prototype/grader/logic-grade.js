@@ -897,29 +897,21 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
     if (Math.abs(E.plan(S0).horizon.nw - end0) > 1e-9) bad.push('plan-end net worth changed');
     const S4 = clone2(S0); S4.p.cash = cash + 1000; if (Math.abs(E.todayTotals(S4, E.plan(S4), []).nw - (cash + 1000)) > 0.005) bad.push('savings are counted');
     return { pass: !bad.length, detail: bad.join('; ') }; });
-  chk('L12', 'L12.15', 'Job money saved up override (h.jobSavedOverride, null = Auto): empty is byte-identical to the baseline plan; a larger amount buys the first planned asset no later (and sooner here), a zero amount no sooner; the counted cash = savings above the cushion + the typed amount; normalize keeps it through export / import and defaults old assets to null', 2, () => {
+  chk('L12', 'L12.15', 'BUY2 (requirement change, user: "remove this section"; was: Job money saved up override h.jobSavedOverride): the field no longer exists; a stored legacy value (0, 5000, 1,000,000) never changes the plan (purchase, net-worth series and trust verdict byte-identical to the baseline); normalize drops it and keeps a nonzero value as ONE note on that asset (added once), 0 adds none; the first purchase cash = savings above the cushion + the job money accrued', 2, () => {
     const bad = [], S0 = seed2(), h0 = firstPl(S0), id = h0.id, base = E.plan(S0), tr0 = base.trust[id];
-    const Sn = clone2(S0); Sn.houses.forEach((h) => { delete h.jobSavedOverride; delete h.comp; }); const pn = E.plan(E.normalize(Sn));
-    if (JSON.stringify(pn.purchase) !== JSON.stringify(base.purchase) || pn.horizon.nw !== base.horizon.nw || JSON.stringify(pn.series.nw) !== JSON.stringify(base.series.nw)) bad.push('empty override changed numbers');
-    if (h0.jobSavedOverride !== null) bad.push('default is not null');
+    if ('jobSavedOverride' in h0) bad.push('the field still exists on new assets');
     if (!(tr0.ok && !tr0.pooled && tr0.month > 0)) bad.push('seed first asset not a month>0 non-pooled purchase: ' + JSON.stringify([tr0.ok, tr0.pooled, tr0.month]));
-    const Sa = clone2(S0); Sa.houses.find((h) => h.id === id).jobSavedOverride = 1000000; const pa = E.plan(E.normalize(Sa)), tra = pa.trust[id];
-    if (!(tra.ok && tra.month < tr0.month)) bad.push('big override should buy sooner: ' + tra.month + ' vs ' + tr0.month);
-    const Sz = clone2(S0); Sz.houses.find((h) => h.id === id).jobSavedOverride = 0; const pz = E.plan(E.normalize(Sz)), trz = pz.trust[id];
-    if (trz.ok && !(trz.month >= tr0.month)) bad.push('zero override should not be sooner: ' + trz.month);
-    const sav = Math.max(0, S0.p.cash - S0.p.emergencyMonths * (S0.p.living * Math.pow(1 + S0.p.inflation / 100, tra.month / 12) + (S0.g.otherDebt || 0))), want = Math.min(tra.need, sav) + 0;
-    if (Math.abs(tra.have - (sav + 1000000)) > 0.5) bad.push('counted cash ' + tra.have + ' want ' + (sav + 1000000));
-    const Sm = clone2(S0); Sm.houses.find((h) => h.id === id).jobSavedOverride = 5000; const rt = E.normalize(JSON.parse(JSON.stringify(Sm))); if (rt.houses.find((h) => h.id === id).jobSavedOverride !== 5000) bad.push('lost in a save / load round trip');
-    const old = clone2(S0); delete old.houses[0].jobSavedOverride; if (E.normalize(old).houses[0].jobSavedOverride !== null) bad.push('old asset not null');
+    const sig = (p) => JSON.stringify([p.purchase, p.horizon.nw, p.series.nw, p.trust[id].ok, p.trust[id].month]);
+    [0, 5000, 1000000].forEach((v) => { const Sa = clone2(S0); Sa.houses.find((h) => h.id === id).jobSavedOverride = v; const Sn = E.normalize(Sa); if ('jobSavedOverride' in Sn.houses.find((h) => h.id === id)) bad.push('normalize kept ' + v); if (sig(E.plan(Sn)) !== sig(base)) bad.push('a legacy ' + v + ' changed the plan'); const nn = (Sn.notes || []).filter((q) => q.assetId === id).length; if (nn !== (v > 0 ? 1 : 0)) bad.push('legacy ' + v + ' made ' + nn + ' notes'); if (v > 0 && (E.normalize(clone2(Sn)).notes || []).filter((q) => q.assetId === id).length !== 1) bad.push('note not added once'); });
+    const sav = Math.max(0, S0.p.cash - S0.p.emergencyMonths * (S0.p.living * Math.pow(1 + S0.p.inflation / 100, tr0.month / 12) + (S0.g.otherDebt || 0)));
+    if (!(tr0.have >= sav - 0.5)) bad.push('counted cash ' + tr0.have + ' is below the savings above the cushion ' + sav);
     return { pass: !bad.length, detail: bad.join('; ') }; });
-  chk('L12', 'L12.16', 'Job money saved up override reaches the verdict, shortfall and totals: a typed amount reaches feasibility (month and the funding line); a big amount buys sooner, a zero amount not sooner; the plan totals still equal the sum of the rows', 2, () => {
-    const bad = [], S0 = seed2(), id = firstPl(S0).id, f0 = E.feasible(S0, E.plan(S0), null).assets[id];
-    const Sb = clone2(S0); Sb.houses.find((h) => h.id === id).jobSavedOverride = 1000000; const fb = E.feasible(E.normalize(Sb), E.plan(E.normalize(Sb)), null).assets[id];
-    const fund = (f) => ((f.criteria.find((c) => c.id === 'funding') || {}).measured || ''), fz0 = E.feasible(E.normalize(clone2(S0)), E.plan(E.normalize(clone2(S0))), null).assets[id];
-    if (!(fb.month < f0.month) || fz0.month !== f0.month || !/1\.02M/.test(fund(fb)) || fund(fb) === fund(f0)) bad.push('feasibility ignores the typed amount: month ' + f0.month + ' -> ' + fb.month + ' funding ' + fund(f0) + ' -> ' + fund(fb));
-    const Sz = clone2(S0); Sz.houses.find((h) => h.id === id).jobSavedOverride = 0; const Szn = E.normalize(Sz), pz = E.plan(Szn), fz = E.feasible(Szn, pz, null).assets[id];
-    if (fz.month < f0.month || (isFinite(fz.month) && fund(fz) === fund(f0) && fz.month === f0.month)) bad.push('zero override should not look the same as Auto: ' + fz.month + ' ' + fund(fz));
-    [Sb, Szn].forEach((S, i) => { const n = E.normalize(clone2(S)), p = E.plan(n), ids = n.houses.map((h) => h.id), tt = E.todayTotals(n, p, ids); const sum = ids.reduce((a, k) => a + p.V[k].cf, 0); if (Math.abs(sum - tt.cf) > 0.01) bad.push('totals != sum of rows (' + i + ')'); });
+  chk('L12', 'L12.16', 'BUY2 (requirement change; was: the override reaches the verdict and shortfall): a stored legacy job-money value does NOT reach feasibility, the funding line or the shortfall (same month and funding text as the baseline for 0 and 1,000,000); the plan totals still equal the sum of the rows', 2, () => {
+    const bad = [], S0 = seed2(), id = firstPl(S0).id, f0 = E.feasible(E.normalize(clone2(S0)), E.plan(E.normalize(clone2(S0))), null).assets[id];
+    const fund = (f) => ((f.criteria.find((c) => c.id === 'funding') || {}).measured || '');
+    [0, 1000000].forEach((v, i) => { const Sb = clone2(S0); Sb.houses.find((h) => h.id === id).jobSavedOverride = v; const Sn = E.normalize(Sb), pn = E.plan(Sn), fb = E.feasible(Sn, pn, null).assets[id];
+      if (fb.month !== f0.month || fund(fb) !== fund(f0)) bad.push('legacy ' + v + ' changed feasibility: month ' + f0.month + ' -> ' + fb.month + ' funding ' + fund(f0) + ' -> ' + fund(fb));
+      const ids = Sn.houses.map((h) => h.id), tt = E.todayTotals(Sn, pn, ids), sum = ids.reduce((a, k) => a + pn.V[k].cf, 0); if (Math.abs(sum - tt.cf) > 0.01) bad.push('totals != sum of rows (' + i + ')'); });
     return { pass: !bad.length, detail: bad.join('; ') }; });
   chk('L12', 'L12.18', 'Borrowing rules edited on the asset page are the SAME global fields as Assumptions (g.hrate, g.cap, g.capBiz, g.haircut): untouched = byte-identical plan; changing each one moves the dependent trust numbers (borrowing room, ready month, plan-end net worth, feasibility month); the values survive a save / load round trip; pool total = room + cash for every pooled asset', 3, () => {
     const bad = [], S0 = seed2(), ids = S0.houses.map((h) => h.id), last = ids[ids.length - 1], p0 = E.plan(S0), sig = (p) => JSON.stringify([p.purchase, p.horizon.nw, ids.map((i) => p.trust[i].room)]);
@@ -961,25 +953,17 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
     const plE = E.plan(S0); plE.series.cash[0] = 7000; chkNw('trust cash, nothing owned', S0, plE, [], 7000);
     if (Math.abs(E.plan(S0).horizon.nw - end0) > 1e-9) bad.push('plan-end net worth changed');
     return { pass: !bad.length, detail: bad.join('; ') }; });
-  chk('L12', 'L12.20', 'Job money saved up override is REAL cash, counted once: the credit equals typed amount - the accrued job money (one entry, at the purchase month); two typed amounts 1,000 apart change the cash balance by exactly 1,000 from the purchase on and nothing before; the Health cash check and the plan totals follow; empty = byte-identical; Reset to auto (null) restores the baseline', 2, () => {
+  chk('L12', 'L12.20', 'BUY2 (requirement change; was: the override is REAL cash credited once): there is ONE savings series: no job credit exists (jobs.credit all 0) whatever a legacy value was; the finance cash series is identical with and without a legacy 0 / 1,000,000; before the first purchase the plan savings equal the finance cash series (months 1..buy-1); E.jobCfAt = jobs.net', 2, () => {
     const bad = [], S0 = seed2(), id = firstPl(S0).id, base = E.plan(S0);
-    if (!base.jobs || !Array.isArray(base.jobs.credit) || base.jobs.credit.some((x) => x !== 0)) bad.push('Auto must credit nothing (jobs.credit missing or non-zero)');
-    const mkS = (v) => { const S = clone2(S0); S.g.autoPay = false; S.p.cashApy = 0; S.houses.find((h) => h.id === id).jobSavedOverride = v; return E.normalize(S); };
-    const pA = E.plan(mkS(1000000)), pB = E.plan(mkS(1001000)), fA = E.finance(mkS(1000000), pA), fB = E.finance(mkS(1001000), pB), m = pA.purchase[id];
-    if (!(isFinite(m) && m === pB.purchase[id])) bad.push('both buy in the same month: ' + m + ' ' + pB.purchase[id]);
-    else {
-      const cr = pA.jobs && pA.jobs.credit ? pA.jobs.credit : [], nz = cr.map((x, t) => [t, x]).filter((q) => Math.abs(q[1]) > 0.005);
-      if (nz.length !== 1 || nz[0][0] !== m) bad.push('credit must be one entry at the purchase month ' + m + ': ' + JSON.stringify(nz.slice(0, 4)));
-      else if (pB.jobs.credit[m] - cr[m] < 999.99 || pB.jobs.credit[m] - cr[m] > 1000.01) bad.push('credit moves 1:1 with the typed amount: ' + (pB.jobs.credit[m] - cr[m]));
-      for (let t = 0; t <= Math.min(fA.T, 60); t++) { const d = fB.series.liquid[t] - fA.series.liquid[t], w = t >= m ? 1000 : 0; if (Math.abs(d - w) > 0.01) { bad.push('cash balance at month ' + t + ' differs by ' + d + ' want ' + w); break; } }
-    }
-    const f0 = E.finance(E.normalize(S0), base), fz = E.finance(mkS(null), E.plan(mkS(null))); const fl = E.finance(mkS(1000000), pA);
-    if (!(fl.kpis.minLiquid > fz.kpis.minLiquid)) bad.push('Health cash check ignores the typed cash: ' + fl.kpis.minLiquid + ' vs ' + fz.kpis.minLiquid);
-    const Sr = clone2(S0); Sr.houses.find((h) => h.id === id).jobSavedOverride = 50000; const Srn = E.normalize(Sr), Sre = clone2(Srn); Sre.houses.find((h) => h.id === id).jobSavedOverride = null; const pr = E.plan(E.normalize(Sre));
-    if (JSON.stringify(pr.series.nw) !== JSON.stringify(base.series.nw) || JSON.stringify(pr.purchase) !== JSON.stringify(base.purchase) || pr.jobs.credit.some((x) => x !== 0)) bad.push('Reset to auto does not restore the baseline');
-    [mkS(1000000), mkS(0)].forEach((S, i) => { const p = E.plan(S), ids = S.houses.map((h) => h.id), tt = E.todayTotals(S, p, ids), sum = ids.reduce((a, k) => a + p.V[k].cf, 0); if (Math.abs(sum - tt.cf) > 0.01) bad.push('totals != sum of rows (' + i + ')'); });
-    const rt = E.normalize(JSON.parse(JSON.stringify(mkS(5000)))); if (rt.houses.find((h) => h.id === id).jobSavedOverride !== 5000) bad.push('lost in export / import');
-    if (!f0) bad.push('no finance');
+    if (!base.jobs || !Array.isArray(base.jobs.credit) || base.jobs.credit.some((x) => x !== 0)) bad.push('jobs.credit must stay all zero');
+    if (!Array.isArray(base.jobs.net) || typeof E.jobCfAt !== 'function') bad.push('jobs.net / E.jobCfAt missing');
+    const mkS = (v) => { const S = clone2(S0); S.g.autoPay = false; S.p.cashApy = 0; if (v !== undefined) S.houses.find((h) => h.id === id).jobSavedOverride = v; return E.normalize(S); };
+    const f0 = E.finance(mkS(), E.plan(mkS()));
+    [0, 1000000].forEach((v) => { const Sv = mkS(v), pv = E.plan(Sv), fv = E.finance(Sv, pv); if (pv.jobs.credit.some((x) => x !== 0)) bad.push('credit appeared for ' + v); if (JSON.stringify(fv.series.liquid) !== JSON.stringify(f0.series.liquid)) bad.push('finance cash series changed for legacy ' + v); });
+    const p0 = E.plan(mkS()), m = p0.purchase[id];
+    if (isFinite(m)) for (let t = 1; t < m; t++) if (Math.abs(p0.series.sav[t] - f0.series.liquid[t]) > 0.01) { bad.push('plan savings != finance cash at month ' + t + ': ' + p0.series.sav[t] + ' vs ' + f0.series.liquid[t]); break; }
+    if (Math.abs(E.jobCfAt(p0, 0) - p0.jobs.net[0]) > 1e-9) bad.push('jobCfAt != jobs.net[0]');
+    [mkS(), mkS(0)].forEach((S, i) => { const p = E.plan(S), ids = S.houses.map((h) => h.id), tt = E.todayTotals(S, p, ids), sum = ids.reduce((a, k) => a + p.V[k].cf, 0); if (Math.abs(sum - tt.cf) > 0.01) bad.push('totals != sum of rows (' + i + ')'); });
     return { pass: !bad.length, detail: bad.join('; ') }; });
 }
 

@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'484c7053'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'a5dde3ab'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -954,7 +954,6 @@
         maintPct: null,
         boughtOn: null,
         jobPay: null,
-        jobSavedOverride: null,
         cushion: null,
         comp: null,
       },
@@ -1667,6 +1666,7 @@
       CALLS,
       FUT = null,
       JS,
+      JN,
       JU,
       JLN,
       JC,
@@ -1882,6 +1882,7 @@
       outsideA = new Array(TS + 1).fill(0);
       reinv = new Array(TS + 1).fill(0);
       JS = new Array(TS + 1).fill(0);
+      JN = new Array(TS + 1).fill(0);
       JU = new Array(TS + 1).fill(0);
       JLN = new Array(TS + 1).fill(0);
       JC = new Array(TS + 1).fill(0);
@@ -1984,12 +1985,7 @@
             needAmt = base + cap0,
             sm = sumSnap(snap, t),
             avail = Math.max(0, sm.head) + C;
-          const jso = N.jobSavedOverride,
-            own = pp
-              ? jso !== null && jso !== undefined && !pool
-                ? Math.max(0, (+pp.cash || 0) - rsv0) + jso
-                : Math.max(0, L - rsv0)
-              : Infinity; /* jso: the job money saved up is typed in (Auto = null) and replaces the accrued amount for a first purchase */ /* nothing is owned yet: the first purchase is paid from your savings above the cushion plus the job money saved since */
+          const own = pp ? Math.max(0, L - rsv0) : Infinity; /* BUY2: nothing is owned yet: the first purchase is paid from your savings above the cushion; L is the ONE savings series (today's cash plus the job money saved each month), the same one Finances and the Home breakdown show */
           if (pool && (!best[N.id] || avail > best[N.id].avail)) best[N.id] = { avail, month: t };
           if (!pool && pp && (!best[N.id] || own > best[N.id].avail)) best[N.id] = { avail: own, month: t };
           if (pool && readyAt[N.id] === undefined && avail >= needAmt - 1e-6) readyAt[N.id] = t;
@@ -2020,14 +2016,7 @@
           } else {
             const nd = base + cap0;
             out += nd;
-            if (pp && jso !== null && jso !== undefined) {
-              const dj = jso - Math.max(0, L - (+pp.cash || 0));
-              L += dj;
-              JCR[t] += dj;
-            }
-            /* the typed job money is REAL cash: it replaces the job money accrued so far (L - today's savings), counted once, at the purchase month */ fund[
-              N.id
-            ] = {
+fund[N.id] = {
               pool: false,
               n: 0,
               room: 0,
@@ -2125,6 +2114,7 @@
             autoPay && cand > 0
               ? Math.min(cand, Math.max(0, L + cashA[t] + flow - rsv - (FUT ? FUT[t] : 0))) / cand
               : 0;
+          JN[t] = inc - liv - dbt - Xu;
           /* FUT = costs still to come (one-time expenses, sale taxes, outside cash for purchases): that money stays in your cash */ JS[
             t
           ] = Math.max(0, G);
@@ -2523,6 +2513,7 @@
     const jobs = {
       short: JSH.slice(0, T + 1),
       surplus: JS.slice(0, T + 1),
+      net: JN.slice(0, T + 1) /* BUY2: your job's monthly cash flow, signed: take-home pay minus living costs, other debts, vehicles and extra payments (the part of the total cash flow that is not rent) */,
       avail: JAV.slice(0, T + 1),
       used: JU.slice(0, T + 1),
       line: JLN.slice(0, T + 1),
@@ -2639,7 +2630,7 @@
   const AS_K = ['equity', 'value', 'debt', 'payment', 'cf', 'income', 'extra'],
     PO_K = ['room', 'drawn', 'head', 'cf', 'tax', 'gm', 'sweep', 'cash'],
     EX_K = ['proceeds', 'price', 'net', 'dep', 'cost', 'tax', 'cashIn', 'profit'],
-    JB_K = ['short', 'surplus', 'used', 'line', 'cash', 'loans', 'liquid'];
+    JB_K = ['short', 'surplus', 'net', 'used', 'line', 'cash', 'loans', 'liquid'];
   const scaleKeys = (o, ks, f) => {
     const c = Object.assign({}, o);
     ks.forEach((k) => {
@@ -5375,8 +5366,6 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         },
       },
     };
-    if (h.jobSavedOverride !== null && h.jobSavedOverride !== undefined)
-      res.lines.savings.how += '. You typed ' + fm(h.jobSavedOverride) + ' of job money saved up on this asset page, which replaces the plan own number; clear it to follow your job pay';
     return res;
   }
 
@@ -5469,16 +5458,17 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         isFinite(Date.parse(h.boughtOn))
           ? h.boughtOn
           : null; /* the day the user marked it bought (YYYY-MM-DD); old owned assets have none: the page says 'date not recorded' */
-      h.jobSavedOverride =
-        h.jobSavedOverride === null ||
-        h.jobSavedOverride === '' ||
-        h.jobSavedOverride === undefined ||
-        !isFinite(+h.jobSavedOverride)
-          ? null
-          : Math.max(
-              0,
-              +h.jobSavedOverride,
-            ); /* job money saved up counted for this asset's first purchase; null = Auto (the plan's own number) */
+      /* BUY2: the "Job money saved up" box is gone (it replaced the plan's own savings and froze them). A stored value is never lost: a nonzero one becomes ONE note on the asset (fixed id, so it is added once); 0 or empty carries no information and is dropped. */
+      if ('jobSavedOverride' in h) {
+        const jv = +h.jobSavedOverride;
+        if (isFinite(jv) && jv > 0) {
+          if (!Array.isArray(S.notes)) S.notes = [];
+          const nid = 'jsv-' + h.id;
+          if (!S.notes.some((q) => q && q.id === nid))
+            S.notes.push({ id: nid, text: 'Job money saved up (an old box on this asset page, now removed; the plan counts your savings and job pay itself): ' + Math.round(jv).toLocaleString('en-US') + ' dollars.', pinned: false, assetId: h.id, createdAt: Date.now(), updatedAt: Date.now() });
+        }
+        delete h.jobSavedOverride;
+      }
       h.cushion = h.cushion === null || h.cushion === '' || h.cushion === undefined || !isFinite(+h.cushion) ? null : Math.min(36, Math.max(0, +h.cushion)); /* BUY1: months of outflow this asset's purchase must leave in cash; null = the Finances cushion */
       h.comp =
         h.comp === null || h.comp === '' || h.comp === undefined || !isFinite(+h.comp) || +h.comp <= 0
@@ -9219,6 +9209,11 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       short0: sh[0] || 0,
     };
   };
+  /* BUY2: your job's cash flow at month t (take-home pay minus living costs, other debts, vehicles and extra payments; signed). Total cash flow shown anywhere = the portfolio's cash flow + this, from the plan's one series. Works on a future-dollar plan and on a realPlan (today's dollars). */
+  const jobCfAt = (pl, t) => {
+    const a = pl && pl.jobs && pl.jobs.net;
+    return a && a.length ? a[Math.max(0, Math.min(a.length - 1, Math.round(t || 0)))] || 0 : 0;
+  };
   const E = {
     appraisalAuto,
     costBasisArv,
@@ -9226,6 +9221,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     capVerdict,
     capKind,
     jobMoney,
+    jobCfAt,
     jobDefault,
     CF_TARGET,
     Diag,

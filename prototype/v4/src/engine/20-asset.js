@@ -173,7 +173,6 @@
         maintPct: null,
         boughtOn: null,
         jobPay: null,
-        jobSavedOverride: null,
         cushion: null,
         comp: null,
       },

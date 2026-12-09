@@ -337,8 +337,6 @@
         },
       },
     };
-    if (h.jobSavedOverride !== null && h.jobSavedOverride !== undefined)
-      res.lines.savings.how += '. You typed ' + fm(h.jobSavedOverride) + ' of job money saved up on this asset page, which replaces the plan own number; clear it to follow your job pay';
     return res;
   }
 

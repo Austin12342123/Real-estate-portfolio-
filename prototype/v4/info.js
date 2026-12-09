@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'484c7053'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'a5dde3ab'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -36,7 +36,6 @@
     growth: { t: 'Growth per year', b: "How fast the value or income rises each year. U.S. house prices rose about 4.3% a year from 1991 to 2026 (FHFA); the Federal Reserve's long-run nominal growth of the economy is about 4%, and a rate well above it is optimistic. Rent and costs grow at this same rate. The business default is 4%." },
     arv: { t: 'New appraised value', b: "What an appraiser says the asset will be worth once the work is finished (after-repair value). Type your own value to override the automatic one.", e: '$100,000 price and a $20,000 budget give $128,000.' },
     comp: { t: 'Average comp value', b: "The average sale price of similar nearby assets, used to check your new value. Optional. When filled, the auto appraisal becomes the midpoint of price plus 1.4 times the budget and this value.", e: '$100,000 price and a $20,000 budget give $128,000. With comps at $160,000 the auto appraisal is $144,000.' },
-    jobsaved: { t: 'Job money saved up', b: 'The part of the cash for the first purchase that comes from your job pay, saved after living costs. On Auto the plan works it out month by month. Type your own amount and it counts as real cash: it replaces the job money the plan had saved by then, is added to your cash at the purchase, and the verdict, reserve check and balance follow. Reset to auto goes back.', e: 'Auto says $7,950. Type $15,000: the cash counted rises by $7,050, so the purchase can come sooner and your cash after it is $7,050 higher.' },
     gain: { t: 'Value gained', b: "How much the new appraisal is above the price plus the repair cost. Type a gain and the new appraisal fills itself in." },
     capex: { t: 'Improvement budget', b: 'Money spent to renovate or improve the asset. You pay it from your cash, unless the loan finances it (like a 203(k) loan).' },
     capexmonths: { t: 'Months to finish', b: "How many months the work takes. The new value and higher rent start the month the work is done." },

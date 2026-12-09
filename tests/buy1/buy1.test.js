@@ -51,7 +51,7 @@ describe('BUY1', () => {
 describe('BUY1 home breakdown', () => {
   it('the savings row cash flow is the monthly job surplus (not $0)', () => {
     const src = fs.readFileSync('prototype/v4/src/app/50-planned.js', 'utf8');
-    expect(src).toMatch(/bRow\('Your savings[^]*cf: Math\.max\(0, \(E\.jobMoney\(S, pl\)\.surplus0/);
+    /* BUY2: was the max(0, jobMoney.surplus0) form; now the signed E.jobCfAt (one series, same number the Home KPI adds) */ expect(src).toMatch(/bRow\('Your savings[^]*cf: E\.jobCfAt\(pl, 0\)/);
     const S = mk(), pl = E.plan(S);
     expect(E.jobMoney(S, pl).surplus0).toBeGreaterThan(1000);
   });

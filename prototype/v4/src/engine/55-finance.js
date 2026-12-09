@@ -27,7 +27,7 @@
   const AS_K = ['equity', 'value', 'debt', 'payment', 'cf', 'income', 'extra'],
     PO_K = ['room', 'drawn', 'head', 'cf', 'tax', 'gm', 'sweep', 'cash'],
     EX_K = ['proceeds', 'price', 'net', 'dep', 'cost', 'tax', 'cashIn', 'profit'],
-    JB_K = ['short', 'surplus', 'used', 'line', 'cash', 'loans', 'liquid'];
+    JB_K = ['short', 'surplus', 'net', 'used', 'line', 'cash', 'loans', 'liquid'];
   const scaleKeys = (o, ks, f) => {
     const c = Object.assign({}, o);
     ks.forEach((k) => {
