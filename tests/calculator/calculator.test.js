@@ -12,7 +12,7 @@ describe('RN1', () => {
   });
   it('the bundle has the calculator, the header tabs and no Assumptions label', () => {
     expect(app).toContain('data-calc-open');
-    expect(app).toContain('class="mtabs"');
+    expect(app).toContain('data-testid="page-tabs"');
     expect(app).toContain('<h2>Settings</h2>');
     expect(app).not.toContain('<h2>Assumptions</h2>');
   });
