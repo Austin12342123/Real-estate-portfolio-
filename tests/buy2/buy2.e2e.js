@@ -47,7 +47,7 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
     ok(!bad, tag + 'Planned page: no "nothing can be bought / never gets there / Not possible / short $5,000" (Health may still say the job-stops runway is short: that is a separate, real finding) ' + (bad ? '[' + t.slice(Math.max(0, bad.index - 80), bad.index + 120) + ']' : ''));
     ok(await page.locator('[data-testid=cf-basis]').count() >= 1, tag + 'Planned page labels the cash flow figure (rent + job)');
     const cfP = num(await page.locator('[data-testid=kpi-cashflow]').first().innerText());
-    ok(cfP > 1000, tag + 'Planned KPI Cash flow / mo includes the job surplus (' + cfP + ')');
+    { const S2 = E.normalize(JSON.parse(JSON.stringify(S))), pr = E.planR(S2), want = E.jobCfAt(pr, 0) + E.todayTotals(S2, pr, S2.houses.map((x) => x.id)).cf; ok(Math.abs(cfP - want) < 2 && want > E.todayTotals(S2, pr, S2.houses.map((x) => x.id)).cf + 1000, tag + 'Planned KPI Cash flow / mo = the asset cash flow + the job surplus (' + cfP + ' vs ' + Math.round(want) + ')'); }
     /* the same savings at month m on every screen: plan series (engine) = what the pages quote */
     const pl = E.plan(E.normalize(JSON.parse(JSON.stringify(S)))), tr = pl.trust[id];
     ok(tr.ok && tr.month === 4 && tr.have >= tr.need, tag + 'engine: buy month ' + tr.month + ', savings ' + Math.round(tr.have) + ' >= ' + Math.round(tr.need));
