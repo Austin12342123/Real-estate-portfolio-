@@ -70,3 +70,11 @@ Counts of 21: LIVE 3 | PARTIAL 10 | NOT DONE 2 | UNCLEAR / needs user 5 | NOT-IN
 | 20 | Wider hands-off examples + manager fee | PARTIAL: manager fee MF1 live; hands-off example set not found | D4-20 |
 | 21 | Typed % allowed in fields | LIVE for percent boxes; a % typed in a $ box is rejected (may be wanted) | D4-21 question |
 Queue order: BUY2 (changes numbers), SP1, D4-2, then D4-13/19, D4-15/17/12 (test-first), the rest, then two accounts, Best available.
+
+## Dec 4 clarifications from the user (relayed 2026-12-09, orchestrator updates)
+- #1 ~$30K/mo drain: user fixed some numbers and it went away. CLOSED, not a bug, no card.
+- #2 auto-place rule: its cushion is the SAME editable per-asset cushion as the buy-date cushion (default 4 months, editable on the asset screen); drop the separate 8-9 month figure. Card D4-2 uses h.cushion.
+- #5 furthest-purchase year label: "When the user adds an additional asset, the year that determines this asset should reflect the net worth the user would have when the asset bought at the furthest date from the present." Covered by NW1 (Opens-on rule "the year the last asset is bought"); fold into NW1, no separate card. NW1 must make this the behaviour when the last asset changes.
+- #8 percent changes = manager fee %: "The percent the person managing it should increase proportionally to the total cost of the business and how much revenue it generates. The manager fee should be reflective of what it would be in real life." Card MF2: per-business manager fee % follows real-world pay for its size/revenue (dollar pay rises with size, % of revenue usually falls); stays a % of revenue.
+- #10 duplicate 40% warning: an error/warning message (the 40% one) appeared twice on the same screen; it must show once. Card D4-10: find the 40% message (not found by grep of src; may be built from a number), failing test first.
+- #20 wider hands-off examples: more example businesses that run hands-off with a manager, added on Dec 4 with the manager-fee change. Card D4-20: check what landed (MF1 examples) and add the rest.
