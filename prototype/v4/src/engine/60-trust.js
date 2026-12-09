@@ -780,7 +780,7 @@
       },
       nPl = planned.length,
       nUn = pl.unfunded.length,
-      late = pl.lastBuy > pl.planM;
+      late = pl.lastBuy > pl.planMSet;
     if (nPl)
       add(
         nUn
@@ -810,10 +810,10 @@
           : mkC(
               'p-funding',
               'Every planned asset can be funded',
-              late ? 'fail' : pl.lastBuy > FEAS.pace * pl.planM ? 'caution' : 'ok',
+              late ? 'fail' : pl.lastBuy > FEAS.pace * pl.planMSet ? 'caution' : 'ok',
               nPl ? 'last ' + inM(pl.lastBuy) : 'none planned',
-              'by ' + mAt(pl.planM),
-              'the last purchase is ' + inM(pl.lastBuy) + '; the plan runs ' + pl.planM + ' months',
+              'by ' + mAt(pl.planMSet),
+              'the last purchase is ' + inM(pl.lastBuy) + '; the plan runs ' + pl.planMSet + ' months',
               {
                 hard: late,
                 kind: 'nofund',

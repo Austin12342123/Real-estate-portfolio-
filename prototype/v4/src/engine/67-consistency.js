@@ -44,6 +44,7 @@
       rate = (label) => (v < 0 ? "Can't be negative" : v > 100 ? label + ' is 0 to 100%' : null);
     const [t, x, k] = String(p).split('.');
     if (t === 'g' && RANGE_G[x]) return pct(RANGE_G[x]);
+    if (t === 'g' && x === 'gap') return v < 0 || v > 36 ? 'Months between purchases is 0 to 36' : null;
     if (t === 'g' && RATE_G[x]) return rate(RATE_G[x]);
     if (t === 'a' && x === 'add' && k === 'dp') return pct('Down payment');
     if (t === 'h' && k === 'dp') return pct('Down payment');

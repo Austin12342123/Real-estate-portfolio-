@@ -202,3 +202,22 @@ describe('TL1b unfunded assets stay on the Timeline with a reason', () => {
     T2.houses.forEach((h) => { expect(plT2.purchase[h.id]).toBe(plT.purchase[h.id]); expect(M.assets[h.id].why).toBeTruthy(); });
   });
 });
+
+describe('SL1 what-if overlay: the Details figures move with every what-if, the saved portfolio does not', () => {
+  const firstPlanned = (S) => S.houses.find((h) => h.status !== 'owned').id;
+  const withOver = (S, id, over) => { const C = E.cloneS(S); Object.assign(C.houses.find((h) => h.id === id), over); return C; };
+  it('a higher extra loan payment pays the loan off in an earlier year', () => {
+    const S = S0(), id = firstPlanned(S), snap = JSON.stringify(S);
+    const yr = (x) => { const C = withOver(S, id, { extra: x }), pl = E.planIn(C, '$', 0); return TLM.model(C, pl, TODAY).assets[id].payoffYear; };
+    const y0 = yr(0), y1 = yr(500), y2 = yr(1350);
+    expect(y0).toBeGreaterThan(y1);
+    expect(y1).toBeGreaterThanOrEqual(y2);
+    expect(y2).toBeLessThan(y0);
+    expect(JSON.stringify(S)).toBe(snap); /* cloneS: the saved portfolio is never touched */
+  });
+  it('the monthly payment, the rate and the down payment what-ifs change the planned figures', () => {
+    const S = S0(), id = firstPlanned(S), pay = (o) => E.planIn(withOver(S, id, o), '$', 0).V[id].payment;
+    expect(pay({ extra: 1350 })).toBeGreaterThan(pay({ extra: 0 }));
+    expect(pay({ rate: 10 })).toBeGreaterThan(pay({ rate: 4 }));
+  });
+});

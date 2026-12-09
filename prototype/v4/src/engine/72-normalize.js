@@ -1,6 +1,7 @@
   function normalize(S) {
     S.g = Object.assign({}, GDEF, S.g || {});
     S.g.autoPay = S.g.autoPay !== false;
+    S.g.gap = isFinite(+S.g.gap) ? Math.max(0, Math.min(36, Math.round(+S.g.gap))) : GDEF.gap; /* months between purchases (additive: an old portfolio gets the default) */
     ['cap', 'capBiz', 'vac', 'refiRate', 'refiTerm'].forEach((k) => {
       if (!isFinite(+S.g[k])) S.g[k] = GDEF[k];
     });
