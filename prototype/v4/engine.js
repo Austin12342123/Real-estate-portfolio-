@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'800f57aa'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'988c18ee'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -955,6 +955,7 @@
         boughtOn: null,
         jobPay: null,
         jobSavedOverride: null,
+        cushion: null,
         comp: null,
       },
       DEFAULTS[type],
@@ -1346,7 +1347,7 @@
     living: 3600,
     inflation: 3,
     emergencyMonths: 0 /* HC1: no required cash cushion; this is the user's OWN optional reserve (months of costs to keep), 0 = none */,
-    rsvV: 1 /* HC1: marks a profile that has seen the cushion change (the old default of 6 months is moved to 0 once) */,
+    rsvV: 2 /* marks a profile that has seen the cushion changes: HC1 moved the old default of 6 months to 0; BUY1 moves a stored 0 to the 4-month cushion once (samples and test fixtures start at 2 and keep what they say) */,
     portfolioTaxPct: null,
     salesTaxPct: null,
     statePct: 0,
@@ -1416,6 +1417,8 @@
     return Math.round(((fed + fica) / gross) * 1000) / 10;
   }
   const num0 = (v, d) => (isFinite(+v) && v !== '' && v !== null ? +v : d);
+  /* BUY1: the cash cushion (months of outflow) a purchase must leave: this asset's own typed number (h.cushion), else the Finances cushion */
+  const cushionMonthsOf = (pp, h) => (h && h.cushion !== null && h.cushion !== undefined && isFinite(+h.cushion) ? Math.max(0, +h.cushion) : (pp && +pp.emergencyMonths) || 0);
   function normalizePersonal(p) {
     const d = samplePersonal(),
       legacyRsv = !!p && typeof p === 'object' && !p.rsvV; /* HC1: a stored profile from before the cushion change */
@@ -1423,6 +1426,10 @@
     if (legacyRsv) {
       if (+p.emergencyMonths === 6) p.emergencyMonths = 0; /* the old default is no longer required; any other value was typed by the user and is kept */
       p.rsvV = 1;
+    }
+    if (+p.rsvV === 1) {
+      if (+p.emergencyMonths === 0) p.emergencyMonths = 4; /* BUY1: the user wants a 4-month cash cushion after buying; a typed value (anything but 0) is kept, and it stays editable in Finances and per asset */
+      p.rsvV = 2;
     }
     [
       'cash',
@@ -1964,12 +1971,13 @@
           }
         /* 2) the next planned asset in the list is bought when the pool can pay for it. Nothing is ever bought before an asset above it in the list: the queue is walked in list order and stops at the first one that is not ready. */
         let snap = snapOf(t);
-        const rsv0 = pp
-          ? (pp.emergencyMonths || 0) * ((pp.living || 0) * Math.pow(1 + infl, t / 12) + (g.otherDebt || 0) + vcost(t))
-          : 0; /* the cash cushion stays in your savings */
+        const out0 = pp ? (pp.living || 0) * Math.pow(1 + infl, t / 12) + (g.otherDebt || 0) + vcost(t) : 0; /* BUY1: one month of your outflow: living costs, other debts, vehicles (the new asset yields no income in this test, your job continues) */
+        let rsv0 = pp ? (pp.emergencyMonths || 0) * out0 : 0; /* the cash cushion stays in your savings */
         while (qi < queue.length) {
           const N = queue[qi],
-            pool = bought.length > 0,
+            pool = bought.length > 0;
+          rsv0 = pp ? cushionMonthsOf(pp, N) * out0 : 0; /* BUY1: this asset's own cushion (months of outflow left after closing), else the Finances cushion */
+          const
             bi = Math.max(0, Math.round(N.buyIn || 0)),
             base = downAmt(N) + (N.price * clPct(S, N)) / 100;
           const cap0 = N.finCapex ? 0 : Math.max(0, N.capex || 0),
@@ -3801,23 +3809,38 @@
       const tot = fin.series.total[mi2],
         rsv = fin.series.reserve[mi2],
         runw = fin.series.runway[mi2];
+      /* BUY1: cash after closing, worked out the way the plan tests the purchase: savings at the buy month (cash on hand + job money saved by then) - cash to close = what is left; that left over in months of your outflow, tested against the cushion (this asset's own, else Finances) */
+      const cm = cushionMonthsOf(S.p, h),
+        sr = fin.series,
+        outf = (sr.living[mi2] || 0) + (sr.debts[mi2] || 0) + (sr.veh ? sr.veh[mi2] || 0 : 0),
+        rsvN = cm * outf,
+        have0 = pooled ? null : have + (ok ? tr.rsv || 0 : rsvN),
+        left = pooled || have0 === null ? tot : have0 - need,
+        leftM = outf > 0.5 ? left / outf : Infinity,
+        rs = left < 0 ? 'fail' : cm > 0 && left < rsvN - 0.5 ? 'caution' : 'ok';
       add(
         mkC(
           'reserve',
           'Cash after closing',
-          tot < 0 ? 'fail' : tot < rsv - 0.5 ? 'caution' : 'ok',
-          fm(tot / dfm),
-          rsv > 0.5 ? 'keep ' + fm(rsv / dfm) : 'not below $0',
-          rsv > 0.5
-            ? 'cash after closing ' + fm(tot / dfm) + ' vs the ' + ((S.p && S.p.emergencyMonths) || 0) + '-month reserve you chose, ' + fm(rsv / dfm)
-            : 'cash after closing ' + fm(tot / dfm) + '; there is no required cushion, it only has to stay above $0',
+          rs,
+          fm(left / dfm) + (isFinite(leftM) ? ' (' + (Math.round(leftM * 10) / 10) + ' mo of cushion)' : ''),
+          cm > 0 ? 'keep ' + cm + ' mo (' + fm(rsvN / dfm) + ')' : 'not below $0',
+          (pooled
+            ? 'cash after closing ' + fm(left / dfm) + ' (the trust pays the purchase; your cash after it)'
+            : 'savings ' + (ok ? 'at the buy month' : 'at the closest month') + ' ' + fm(have0 / dfm) + ' (cash on hand + job money saved by then) - cash to close ' + fm(need / dfm) + ' (down ' + fm(down / dfm) + ' + closing ' + fm(closing / dfm) + (rehab > 0 ? ' + rehab ' + fm(rehab / dfm) : '') + ') = ' + fm(left / dfm) + ' left') +
+            '. One month of your outflow is ' + fm(outf / dfm) + ' (living costs, other debts, vehicles), so that is ' + (isFinite(leftM) ? (Math.round(leftM * 10) / 10) + ' months' : 'no limit') + ' of cushion. ' +
+            (cm > 0 ? 'Your cushion is ' + cm + ' months = ' + fm(rsvN / dfm) + (rs === 'ok' ? ': covered.' : left < 0 ? ': you cannot even close.' : ': not covered.') : 'No cushion is set; it only has to stay above $0.') +
+            ' The job continues and the new asset is assumed to earn nothing for this test.',
           {
+            num: left / dfm,
+            mo: isFinite(leftM) ? Math.round(leftM * 10) / 10 : null,
+            cm,
             kind: 'nocashflow',
             text:
-              tot < 0
+              left < 0
                 ? 'Cash runs out around closing'
-                : 'Cash after closing is below the ' + ((S.p && S.p.emergencyMonths) || 0) + '-month reserve you chose',
-            short: 'Tight - cash below your own reserve',
+                : 'Cash after closing is ' + (Math.round(leftM * 10) / 10) + ' months of cushion, below the ' + cm + ' months you set',
+            short: left < 0 ? 'Not possible - cash runs out at closing' : 'Tight - cash below your ' + cm + '-month cushion',
           },
         ),
       );
@@ -5210,7 +5233,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       }
       ch.push(o);
     }
-    return {
+    const res = {
       id,
       verdict: A.verdict,
       cash: c,
@@ -5238,6 +5261,17 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
               ? 'cash on hand above the ' + S.p.emergencyMonths + '-month cushion you set, plus job money saved by then'
               : 'cash on hand, plus job money saved by then',
         },
+        afterClose: (() => {
+          const rc = A.criteria.find((x) => x.id === 'reserve');
+          return rc && rc.num !== undefined
+            ? {
+                label: 'Cash after closing',
+                value: rc.num,
+                how: rc.how,
+                suf: rc.mo === null ? '' : ' = ' + rc.mo + ' mo of cushion' + (rc.cm > 0 ? ' (you want ' + rc.cm + ')' : ''),
+              }
+            : null;
+        })(),
         trustCash: {
           label: 'Cash the trust holds',
           value: c.trustCash,
@@ -5341,6 +5375,9 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         },
       },
     };
+    if (h.jobSavedOverride !== null && h.jobSavedOverride !== undefined)
+      res.lines.savings.how += '. You typed ' + fm(h.jobSavedOverride) + ' of job money saved up on this asset page, which replaces the plan own number; clear it to follow your job pay';
+    return res;
   }
 
   function normalize(S) {
@@ -5442,6 +5479,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
               0,
               +h.jobSavedOverride,
             ); /* job money saved up counted for this asset's first purchase; null = Auto (the plan's own number) */
+      h.cushion = h.cushion === null || h.cushion === '' || h.cushion === undefined || !isFinite(+h.cushion) ? null : Math.min(36, Math.max(0, +h.cushion)); /* BUY1: months of outflow this asset's purchase must leave in cash; null = the Finances cushion */
       h.comp =
         h.comp === null || h.comp === '' || h.comp === undefined || !isFinite(+h.comp) || +h.comp <= 0
           ? null

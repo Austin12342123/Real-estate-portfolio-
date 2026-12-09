@@ -402,23 +402,38 @@
       const tot = fin.series.total[mi2],
         rsv = fin.series.reserve[mi2],
         runw = fin.series.runway[mi2];
+      /* BUY1: cash after closing, worked out the way the plan tests the purchase: savings at the buy month (cash on hand + job money saved by then) - cash to close = what is left; that left over in months of your outflow, tested against the cushion (this asset's own, else Finances) */
+      const cm = cushionMonthsOf(S.p, h),
+        sr = fin.series,
+        outf = (sr.living[mi2] || 0) + (sr.debts[mi2] || 0) + (sr.veh ? sr.veh[mi2] || 0 : 0),
+        rsvN = cm * outf,
+        have0 = pooled ? null : have + (ok ? tr.rsv || 0 : rsvN),
+        left = pooled || have0 === null ? tot : have0 - need,
+        leftM = outf > 0.5 ? left / outf : Infinity,
+        rs = left < 0 ? 'fail' : cm > 0 && left < rsvN - 0.5 ? 'caution' : 'ok';
       add(
         mkC(
           'reserve',
           'Cash after closing',
-          tot < 0 ? 'fail' : tot < rsv - 0.5 ? 'caution' : 'ok',
-          fm(tot / dfm),
-          rsv > 0.5 ? 'keep ' + fm(rsv / dfm) : 'not below $0',
-          rsv > 0.5
-            ? 'cash after closing ' + fm(tot / dfm) + ' vs the ' + ((S.p && S.p.emergencyMonths) || 0) + '-month reserve you chose, ' + fm(rsv / dfm)
-            : 'cash after closing ' + fm(tot / dfm) + '; there is no required cushion, it only has to stay above $0',
+          rs,
+          fm(left / dfm) + (isFinite(leftM) ? ' (' + (Math.round(leftM * 10) / 10) + ' mo of cushion)' : ''),
+          cm > 0 ? 'keep ' + cm + ' mo (' + fm(rsvN / dfm) + ')' : 'not below $0',
+          (pooled
+            ? 'cash after closing ' + fm(left / dfm) + ' (the trust pays the purchase; your cash after it)'
+            : 'savings ' + (ok ? 'at the buy month' : 'at the closest month') + ' ' + fm(have0 / dfm) + ' (cash on hand + job money saved by then) - cash to close ' + fm(need / dfm) + ' (down ' + fm(down / dfm) + ' + closing ' + fm(closing / dfm) + (rehab > 0 ? ' + rehab ' + fm(rehab / dfm) : '') + ') = ' + fm(left / dfm) + ' left') +
+            '. One month of your outflow is ' + fm(outf / dfm) + ' (living costs, other debts, vehicles), so that is ' + (isFinite(leftM) ? (Math.round(leftM * 10) / 10) + ' months' : 'no limit') + ' of cushion. ' +
+            (cm > 0 ? 'Your cushion is ' + cm + ' months = ' + fm(rsvN / dfm) + (rs === 'ok' ? ': covered.' : left < 0 ? ': you cannot even close.' : ': not covered.') : 'No cushion is set; it only has to stay above $0.') +
+            ' The job continues and the new asset is assumed to earn nothing for this test.',
           {
+            num: left / dfm,
+            mo: isFinite(leftM) ? Math.round(leftM * 10) / 10 : null,
+            cm,
             kind: 'nocashflow',
             text:
-              tot < 0
+              left < 0
                 ? 'Cash runs out around closing'
-                : 'Cash after closing is below the ' + ((S.p && S.p.emergencyMonths) || 0) + '-month reserve you chose',
-            short: 'Tight - cash below your own reserve',
+                : 'Cash after closing is ' + (Math.round(leftM * 10) / 10) + ' months of cushion, below the ' + cm + ' months you set',
+            short: left < 0 ? 'Not possible - cash runs out at closing' : 'Tight - cash below your ' + cm + '-month cushion',
           },
         ),
       );

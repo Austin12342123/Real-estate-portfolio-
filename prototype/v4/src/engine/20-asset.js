@@ -174,6 +174,7 @@
         boughtOn: null,
         jobPay: null,
         jobSavedOverride: null,
+        cushion: null,
         comp: null,
       },
       DEFAULTS[type],

@@ -97,6 +97,7 @@
               0,
               +h.jobSavedOverride,
             ); /* job money saved up counted for this asset's first purchase; null = Auto (the plan's own number) */
+      h.cushion = h.cushion === null || h.cushion === '' || h.cushion === undefined || !isFinite(+h.cushion) ? null : Math.min(36, Math.max(0, +h.cushion)); /* BUY1: months of outflow this asset's purchase must leave in cash; null = the Finances cushion */
       h.comp =
         h.comp === null || h.comp === '' || h.comp === undefined || !isFinite(+h.comp) || +h.comp <= 0
           ? null

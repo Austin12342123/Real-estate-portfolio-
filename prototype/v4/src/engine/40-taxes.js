@@ -5,7 +5,7 @@
     living: 3600,
     inflation: 3,
     emergencyMonths: 0 /* HC1: no required cash cushion; this is the user's OWN optional reserve (months of costs to keep), 0 = none */,
-    rsvV: 1 /* HC1: marks a profile that has seen the cushion change (the old default of 6 months is moved to 0 once) */,
+    rsvV: 2 /* marks a profile that has seen the cushion changes: HC1 moved the old default of 6 months to 0; BUY1 moves a stored 0 to the 4-month cushion once (samples and test fixtures start at 2 and keep what they say) */,
     portfolioTaxPct: null,
     salesTaxPct: null,
     statePct: 0,
@@ -75,6 +75,8 @@
     return Math.round(((fed + fica) / gross) * 1000) / 10;
   }
   const num0 = (v, d) => (isFinite(+v) && v !== '' && v !== null ? +v : d);
+  /* BUY1: the cash cushion (months of outflow) a purchase must leave: this asset's own typed number (h.cushion), else the Finances cushion */
+  const cushionMonthsOf = (pp, h) => (h && h.cushion !== null && h.cushion !== undefined && isFinite(+h.cushion) ? Math.max(0, +h.cushion) : (pp && +pp.emergencyMonths) || 0);
   function normalizePersonal(p) {
     const d = samplePersonal(),
       legacyRsv = !!p && typeof p === 'object' && !p.rsvV; /* HC1: a stored profile from before the cushion change */
@@ -82,6 +84,10 @@
     if (legacyRsv) {
       if (+p.emergencyMonths === 6) p.emergencyMonths = 0; /* the old default is no longer required; any other value was typed by the user and is kept */
       p.rsvV = 1;
+    }
+    if (+p.rsvV === 1) {
+      if (+p.emergencyMonths === 0) p.emergencyMonths = 4; /* BUY1: the user wants a 4-month cash cushion after buying; a typed value (anything but 0) is kept, and it stays editable in Finances and per asset */
+      p.rsvV = 2;
     }
     [
       'cash',
