@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"800f57aa"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"5b812fcd"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -916,12 +916,15 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
 /* TH2: every section has a clear outline (--out, >=3.2:1 on bg and surfaces in all themes) and 14px between sections */
 .card:not(.plain),.sec.cs,.tlp .board{border:1px solid var(--out)}
 .card:not(.plain){margin-bottom:var(--gl)}
+.nwyr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0}
+.nwy{display:flex;align-items:center;gap:8px}
+.cmp .byr td{font-size:.78rem;color:var(--muted,inherit);text-align:right;padding-top:0}
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'800f57aa'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'5b812fcd'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -10067,6 +10070,59 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       CODE,
     };
   })();
+  /* ---------- NW1: NET WORTH AT A CHOSEN YEAR ----------
+     Pure (no DOM, no storage). Every figure comes from the plan's own monthly series (pl.at(m), pl.assetsAt(m), pl.jobs.surplus); nothing is recomputed here.
+     pl is the plan in the money view being shown (today's dollars or future dollars), so a figure here is in the same dollars as the rest of the page.
+     base = { year, month } of month 0 (today); a calendar year Y means the LAST month of Y (December), the first year (today's) means month 0, and no year goes past the plan end. */
+  const nwYearOf = (base, m) => base.year + Math.floor((base.month + Math.max(0, Math.round(m))) / 12);
+  const nwYearList = (pl, base) => {
+    const out = [];
+    for (let y = base.year; y <= nwYearOf(base, pl.planM); y++) out.push(y);
+    return out;
+  };
+  const nwYearMonth = (pl, base, year) => {
+    const y = Math.round(+year);
+    if (!(y > base.year)) return 0;
+    return Math.min(pl.planM, (y - base.year) * 12 + (11 - base.month));
+  };
+  /* the month the last planned asset is bought (null when nothing planned can be funded) */
+  const nwLastBuyMonth = (S, pl) => {
+    const ms = (S.houses || [])
+      .filter((h) => h.status !== 'owned')
+      .map((h) => pl.purchase[h.id])
+      .filter(isFinite);
+    return ms.length ? Math.max(...ms) : null;
+  };
+  /* the year the card opens on: rule 'now' (this year) | 'last' (the year the last asset is bought) | 'after' (n years after that); with no purchase the base is this year; kept inside the plan */
+  const nwDefaultYear = (S, pl, base, rule, n) => {
+    const lm = nwLastBuyMonth(S, pl),
+      by = lm == null ? base.year : nwYearOf(base, lm),
+      want = rule === 'last' ? by : rule === 'after' ? by + Math.max(0, Math.round(+n) || 0) : base.year,
+      list = nwYearList(pl, base);
+    return Math.max(list[0], Math.min(list[list.length - 1], want));
+  };
+  /* the Planned-page figures at the end of month m: bought assets are left out (they belong to the Real page), exactly as the plan-end figures are */
+  const nwAtMonth = (S, pl, m) => {
+    m = Math.max(0, Math.min(pl.T, Math.round(m)));
+    const t = pl.at(m),
+      list = pl.assetsAt(m),
+      isOwn = (x) => (S.houses || []).some((q) => q.id === x.id && q.status === 'owned'),
+      own = list.filter((x) => x.type !== 'cash' && isOwn(x)),
+      sum = (k) => own.reduce((a, x) => a + (x[k] || 0), 0),
+      sur = (pl.jobs && pl.jobs.surplus) || [];
+    let job = 0;
+    for (let i = 1; i <= m; i++) job += sur[i] || 0;
+    return {
+      month: m,
+      nw: t.nw - sum('equity'),
+      cf: t.cf - sum('cf') - (t.vcost || 0),
+      sav: t.sav,
+      cash: t.cash,
+      startSav: S.p ? +S.p.cash || 0 : 0,
+      jobSaved: job,
+      assets: list.filter((x) => x.type !== 'cash' && !isOwn(x)),
+    };
+  };
   const CF_TARGET = 1300000; /* the user's cash-flow target: $1.3M a month AFTER TAX, in today's dollars (2026*), at the plan end */
   /* Your job money in the trust: the amounts you set per home (h.jobPay) against the job pay left after living costs. null = the plan's own split (the default). Never cuts anything silently: 'over' says the amounts add up to more than there is. */
   const jobDefault = (S, id, pl) => {
@@ -10111,6 +10167,12 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     capVerdict,
     capKind,
     jobMoney,
+    nwYearOf,
+    nwYearList,
+    nwYearMonth,
+    nwLastBuyMonth,
+    nwDefaultYear,
+    nwAtMonth,
     jobDefault,
     CF_TARGET,
     Diag,
@@ -10294,7 +10356,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'800f57aa'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'5b812fcd'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -10489,7 +10551,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'800f57aa'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'5b812fcd'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -13295,6 +13357,35 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           `<button type="button" role="radio" data-vehon="${k}" class="${VEH.on === (k === 'on') ? 'on' : ''}" aria-checked="${VEH.on === (k === 'on')}" data-testid="veh-${k}">${l}</button>`,
       )
       .join('')}</div><p class="note">Hidden is the default. Shown adds a Vehicles card to the Planned page and counts your vehicles in net worth, cash flow, cash on hand and debt-to-income (never as rent). Each loses value on its own by kind and price${infoBtn('vehdep')}. ${VEH.items.length ? VEH.items.length + (VEH.items.length === 1 ? ' vehicle is' : ' vehicles are') + ' saved' : 'Nothing is saved yet'} for this account; hiding the card keeps them.</p></section>`;
+  /* ---------- NW1: the year the Home net worth card shows. Pick any year in the plan; the default rule is saved on this device (never in the portfolio). ---------- */
+  const NWK = 'rep-nw-year';
+  const NWRULES = [
+    ['now', 'This year (today)'],
+    ['last', 'The year the last asset is bought'],
+    ['after', 'Years after the last asset is bought'],
+  ];
+  let NWR = { rule: 'now', n: 5 },
+    NWPICK = null; /* NWPICK: a year picked on the card this visit (null = the default rule) */
+  try {
+    const q = JSON.parse(localStorage.getItem(NWK) || 'null');
+    if (q && NWRULES.some((x) => x[0] === q.rule)) NWR = { rule: q.rule, n: Math.max(0, Math.min(99, Math.round(+q.n))) || (q.n === 0 ? 0 : 5) };
+  } catch (e) {}
+  const nwSaveRule = () => {
+    try {
+      localStorage.setItem(NWK, JSON.stringify(NWR));
+    } catch (e) {}
+  };
+  const nwBase = () => ({ year: TODAY0.getFullYear(), month: TODAY0.getMonth() });
+  /* the year shown (year, its month, whether the person chose it or a non-default rule does) */
+  const nwState = (s, pl) => {
+    const base = nwBase(),
+      list = E.nwYearList(pl, base),
+      dflt = E.nwDefaultYear(s, pl, base, NWR.rule, NWR.n),
+      year = NWPICK != null && list.indexOf(NWPICK) >= 0 ? NWPICK : dflt;
+    return { base, list, dflt, year, m: E.nwYearMonth(pl, base, year), explicit: NWPICK != null || NWR.rule !== 'now' };
+  };
+  const nwPickerHtml = (st, open) =>
+    `<div class="nwyr" data-testid="nwyear-row"><label class="nwy">Year <select class="loansel" data-nwyear aria-label="Net worth year" data-testid="nwyear-sel">${st.list.map((y) => `<option value="${y}"${y === st.year ? ' selected' : ''}>${y === st.base.year ? y + ' (today)' : y}</option>`).join('')}</select></label><button type="button" class="chip link chkbtn" data-coll="nwdef" aria-expanded="${open}" data-testid="nwdef-toggle">Opens on ${open ? '▾' : '▸'}</button></div><div class="fold" data-testid="nwdef-body"${open ? '' : ' hidden'}><div class="f stack"><span class="lb">Open on</span><select class="loansel" data-nwrule aria-label="Year the card opens on" data-testid="nwrule-sel">${NWRULES.map((x) => `<option value="${x[0]}"${NWR.rule === x[0] ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></div>${NWR.rule === 'after' ? `<div class="f stack"><span class="lb">Years after the last purchase</span><input class="loansel" type="number" inputmode="numeric" min="0" max="99" step="1" value="${NWR.n}" data-nwn aria-label="Years after the last purchase" data-testid="nwn-input"></div>` : ''}<p class="note">Saved on this device. It follows the plan when assets or dates change.</p></div>`;
   /* ---------- main page ---------- */
   function main() {
     const pl = PLAN(S);
@@ -13750,7 +13841,11 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       );
     const c3 = (label, a, b, c, f, cls) =>
       `<tr><td>${label}</td><td data-k="c-${label}-a">${f(a)}</td><td data-k="c-${label}-b">${f(b)}</td><td class="${cls || ''}" data-k="c-${label}-c"><b>${f(c)}</b></td></tr>`;
-    const restSn = pl.snap.filter((x) => !ownSn.includes(x)),
+    const nws = nwState(S, pl) /* NW1: the year the card shows; the breakdown follows it once a year is chosen or a non-default rule is set, else it stays at the plan end */,
+      bm = nws.explicit ? nws.m : Math.min(pl.T, pl.planM),
+      bf = E.nwAtMonth(S, pl, bm),
+      bYr = dtm(bm),
+      restSn = bf.assets,
       td = E.todayTotals(
         S,
         pl,
@@ -13763,7 +13858,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             value: 0,
             equity: 0,
           });
-        o.cf = E.todayTotals(
+        o.cf = nws.explicit && bm > 0 ? rs2.reduce((a, x) => a + x.cf, 0) : E.todayTotals(
           S,
           pl,
           rs2.map((x) => x.id),
@@ -13772,16 +13867,23 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       }; /* value and equity are at the plan end (2026* dollars); cash flow is today's (2026*) */
     const bRow = (label, o, cls, attrs) =>
       `<tr class="${cls || ''}"${attrs || ''}><td>${label}</td><td>${$c(o.value)}</td><td>${$c(o.equity)}</td><td><span class="${cfc(o.cf)}">${$cs(o.cf)}</span></td></tr>`;
-    const breakdown = `<table class="cmp" data-testid="breakdown"><thead><tr><th></th><th>Value</th><th><span class="nw">Equity${infoBtn('equity')}</span></th><th><span class="nw">Cash flow/mo</span></th></tr></thead><tbody>
+    const bCfAt = nws.explicit && bm > 0 ? 'per month in ' + bYr : 'per month today';
+    const breakdown = `<table class="cmp" data-testid="breakdown"><thead><tr><th></th><th>Value</th><th><span class="nw">Equity${infoBtn('equity')}</span></th><th><span class="nw">Cash flow/mo</span></th></tr><tr class="byr" data-testid="bd-years"><td></td><td colspan="2" data-testid="bd-yr-val">at ${bm > 0 ? bYr : 'today'}</td><td data-testid="bd-yr-cf">${bCfAt}</td></tr></thead><tbody>
       ${E.kindGroups(
         S,
         restSn.filter((x) => x.type !== 'cash').map((x) => x.id),
       )
         .map((g) => bRow(g.label + ' (' + g.n + ')', bt(g.ids), '', ` data-testid="bd-kind-${g.key}" data-n="${g.n}"`))
         .join('')}
-      ${Math.abs(sn.sav || 0) > 0.5 ? bRow('Your savings', { value: sn.sav, equity: sn.sav, cf: 0 }) : ''}
-      ${sn.cash > 0.5 ? bRow('Trust cash', { value: sn.cash, equity: sn.cash, cf: 0 }) : ''}
-      ${bRow('Portfolio', { value: restSn.reduce((a, x) => a + x.value, 0), equity: sn.nw, cf: td.cf }, 'tot')}</tbody></table>`;
+      ${Math.abs(bf.sav || 0) > 0.5 ? bRow('Your savings', { value: bf.sav, equity: bf.sav, cf: 0 }, '', ' data-testid="bd-savings"') : ''}
+      ${bf.cash > 0.5 ? bRow('Trust cash', { value: bf.cash, equity: bf.cash, cf: 0 }) : ''}
+      ${bRow('Portfolio', { value: restSn.reduce((a, x) => a + x.value, 0), equity: bf.nw, cf: nws.explicit && bm > 0 ? restSn.reduce((a, x) => a + x.cf, 0) : td.cf }, 'tot')}</tbody></table>`;
+    const savNote = Math.abs(bf.sav || 0) > 0.5
+      ? (() => {
+          const rem = bf.sav - bf.startSav - bf.jobSaved;
+          return `<p class="note" data-testid="sav-breakdown" data-total="${Math.round(bf.sav)}">Your savings at ${bYr} (${UNIT()}): ${$f(bf.startSav)} saved now + ${$f(bf.jobSaved)} job money saved through ${dateAt(bm).getFullYear()}${Math.abs(rem) > 0.5 ? (rem < 0 ? ' − ' : ' + ') + $f(Math.abs(rem)) + (rem < 0 ? ' spent on purchases and other costs' : ' from rent and other changes') : ''} = <b>${$f(bf.sav)}</b>.</p>`;
+        })()
+      : '';
     /* Checks: one plain row per number; a row is highlighted only when its number passes a safe amount (see SAFE). One root cause is one row: debt-to-income covers the lenders too. */
     const kp = fin ? fin.kpis : null,
       hasCap = !!(S.p && S.p.capital.some((c) => c.amount > 0));
@@ -13890,6 +13992,9 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           pl,
           ownedAll.map((h) => h.id),
         ).nw + vn.nw; /* net worth NOW: bought assets + savings (one engine function, same as the Real page) + vehicles */
+    const nwF = nws.m > 0 ? E.nwAtMonth(S, pl, nws.m) : null /* NW1: figures at the chosen year (null = today, the unchanged default) */,
+      nwOpen = !(UI.coll.nwdef === undefined ? true : UI.coll.nwdef);
+    CDEF.nwdef = true;
     const plSn = pl.snap.filter((x) => x.type !== 'cash'),
       isOwnSn = (x) => S.houses.some((h) => h.id === x.id && h.status === 'owned'),
       bCf = plSn.filter(isOwnSn).reduce((a, x) => a + x.cf, 0),
@@ -13900,9 +14005,10 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     <div class="pg"><aside class="side">
     <section class="card hero" data-testid="summary"><p class="plantarget" data-testid="plan-target"><b data-testid="unit-label">${isToday() ? '2026*' : 'Future dollars, year ' + FY(S)}</b>${infoBtn('units')}${isToday() ? '' : '<span class="note" data-testid="unit-foot"> every figure in the dollars of that year</span>'}</p>
       <div class="kg herokg">
-      ${kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
-      ${kpi('kpi-cashflow', 'Cash flow / mo', $s(td.cf - vn.cost), td.cf - vn.cost < -0.5 ? 'Negative income' : 'Positive total income', cfc(td.cf - vn.cost), 1, '')}</div>
-      <p class="note" data-testid="nw-note">${n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' + (vn.n ? ' and your vehicles' : '') : 'Net worth today is your savings' + (vn.n ? ' and your vehicles' : '') + ' only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>${vehNote()}
+      ${nwF ? kpi('kpi-networth', 'Net worth', $f(nwF.nw), 'end of ' + nws.year, '', 0, '', $f(sn.nw)) : kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
+      ${nwF ? kpi('kpi-cashflow', 'Cash flow / mo', $s(nwF.cf), 'per month in ' + nws.year, cfc(nwF.cf), 1, '') : kpi('kpi-cashflow', 'Cash flow / mo', $s(td.cf - vn.cost), td.cf - vn.cost < -0.5 ? 'Negative income' : 'Positive total income', cfc(td.cf - vn.cost), 1, '')}</div>
+      ${nwPickerHtml(nws, nwOpen)}
+      <p class="note" data-testid="nw-note">${nwF ? 'Net worth at the end of ' + nws.year + ' (' + UNIT() + '), with the cash flow per month in that year' + (vn.n ? ', vehicles included' : '') : n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' + (vn.n ? ' and your vehicles' : '') : 'Net worth today is your savings' + (vn.n ? ' and your vehicles' : '') + ' only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>${vehNote()}
       ${fin ? `<div class="vrow big ${affS}" data-go="finances" data-testid="afford-line" role="link"><span class="vq"><b>Can I afford this?</b><span class="note">${esc(affS !== fin.status ? 'Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : fin.headline.replace(/^(Yes|Tight|Not yet)\.\s*/, ''))}</span></span><span class="vgo"><span class="vchip ${affS}" data-testid="afford-chip" data-lvl="${affS === 'yes' ? 'ok' : affS === 'tight' ? 'warn' : 'bad'}">${VL[affS]}</span> ›</span></div>` : ''}
       ${(() => {
         CDEF.afford = true;
@@ -13938,7 +14044,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     <div class="listh"><h2>The buy order</h2></div>
     ${plannedSecs}
     <section class="card" data-testid="plan-card"><b>Portfolio breakdown</b> <span class="note">${nPl} asset${nPl === 1 ? '' : 's'} · ${noStart ? 'no purchase can be funded' : 'last purchase ' + mond(pl.lastBuy)}${infoBtn('planpace')}</span>
-      ${bar}<p class="note" data-testid="bd-unit">${isToday() ? '2026*' : 'Future dollars, year ' + FY(S)}: value and equity at the end of the plan (${dtm(pl.planM)}); cash flow today. Planned prices are today's prices; nothing is inflated.</p>${breakdown}
+      ${bar}<p class="note" data-testid="bd-unit">${isToday() ? '2026*' : 'Future dollars, year ' + FY(S)}: value and equity at ${bm > 0 ? bYr + (bm >= pl.planM ? ' (the plan end)' : '') : 'today'}; cash flow per month ${nws.explicit && bm > 0 ? 'in ' + bYr : 'today'}. Planned prices are today's prices; nothing is inflated.</p>${breakdown}${savNote}
       ${homeWarn}${sn.cash > 0.5 ? `<p class="note" data-testid="cash-note">Trust cash = cash the trust holds: what is kept after selling costs and the loan payoff, and pooled cash flow not yet spent${infoBtn('cashfromselling')}. It counts in net worth.</p>` : ''}${drivers}
       <div class="seg" role="group" aria-label="Timeline and net worth"><button data-tab="show" class="${UI.open ? 'on' : ''}" aria-pressed="${UI.open}" data-testid="chart-show">Timeline and net worth</button><button data-tab="hide" class="${!UI.open ? 'on' : ''}" aria-pressed="${!UI.open}" data-testid="chart-hide">Hide</button></div>
       ${UI.open ? `<div class="sec" data-testid="pl-timeline-h">Timeline</div>${timeline(pl)}<div class="sec" data-testid="pl-nw-h">Net worth</div>${nwChart(pl)}` : ''}</section>
@@ -18506,6 +18612,25 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         vehSave();
         render();
       }
+      return;
+    }
+    if (e.target.dataset.nwyear !== undefined) {
+      NWPICK = Math.round(+e.target.value) || null;
+      render();
+      return;
+    }
+    if (e.target.dataset.nwrule !== undefined) {
+      NWR.rule = NWRULES.some((x) => x[0] === e.target.value) ? e.target.value : 'now';
+      NWPICK = null; /* a new rule applies at once */
+      nwSaveRule();
+      render();
+      return;
+    }
+    if (e.target.dataset.nwn !== undefined) {
+      NWR.n = Math.max(0, Math.min(99, Math.round(+e.target.value) || 0));
+      NWPICK = null;
+      nwSaveRule();
+      render();
       return;
     }
     if (e.target.dataset.fyear !== undefined) {

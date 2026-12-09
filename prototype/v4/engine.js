@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'800f57aa'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'5b812fcd'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -9144,6 +9144,59 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       CODE,
     };
   })();
+  /* ---------- NW1: NET WORTH AT A CHOSEN YEAR ----------
+     Pure (no DOM, no storage). Every figure comes from the plan's own monthly series (pl.at(m), pl.assetsAt(m), pl.jobs.surplus); nothing is recomputed here.
+     pl is the plan in the money view being shown (today's dollars or future dollars), so a figure here is in the same dollars as the rest of the page.
+     base = { year, month } of month 0 (today); a calendar year Y means the LAST month of Y (December), the first year (today's) means month 0, and no year goes past the plan end. */
+  const nwYearOf = (base, m) => base.year + Math.floor((base.month + Math.max(0, Math.round(m))) / 12);
+  const nwYearList = (pl, base) => {
+    const out = [];
+    for (let y = base.year; y <= nwYearOf(base, pl.planM); y++) out.push(y);
+    return out;
+  };
+  const nwYearMonth = (pl, base, year) => {
+    const y = Math.round(+year);
+    if (!(y > base.year)) return 0;
+    return Math.min(pl.planM, (y - base.year) * 12 + (11 - base.month));
+  };
+  /* the month the last planned asset is bought (null when nothing planned can be funded) */
+  const nwLastBuyMonth = (S, pl) => {
+    const ms = (S.houses || [])
+      .filter((h) => h.status !== 'owned')
+      .map((h) => pl.purchase[h.id])
+      .filter(isFinite);
+    return ms.length ? Math.max(...ms) : null;
+  };
+  /* the year the card opens on: rule 'now' (this year) | 'last' (the year the last asset is bought) | 'after' (n years after that); with no purchase the base is this year; kept inside the plan */
+  const nwDefaultYear = (S, pl, base, rule, n) => {
+    const lm = nwLastBuyMonth(S, pl),
+      by = lm == null ? base.year : nwYearOf(base, lm),
+      want = rule === 'last' ? by : rule === 'after' ? by + Math.max(0, Math.round(+n) || 0) : base.year,
+      list = nwYearList(pl, base);
+    return Math.max(list[0], Math.min(list[list.length - 1], want));
+  };
+  /* the Planned-page figures at the end of month m: bought assets are left out (they belong to the Real page), exactly as the plan-end figures are */
+  const nwAtMonth = (S, pl, m) => {
+    m = Math.max(0, Math.min(pl.T, Math.round(m)));
+    const t = pl.at(m),
+      list = pl.assetsAt(m),
+      isOwn = (x) => (S.houses || []).some((q) => q.id === x.id && q.status === 'owned'),
+      own = list.filter((x) => x.type !== 'cash' && isOwn(x)),
+      sum = (k) => own.reduce((a, x) => a + (x[k] || 0), 0),
+      sur = (pl.jobs && pl.jobs.surplus) || [];
+    let job = 0;
+    for (let i = 1; i <= m; i++) job += sur[i] || 0;
+    return {
+      month: m,
+      nw: t.nw - sum('equity'),
+      cf: t.cf - sum('cf') - (t.vcost || 0),
+      sav: t.sav,
+      cash: t.cash,
+      startSav: S.p ? +S.p.cash || 0 : 0,
+      jobSaved: job,
+      assets: list.filter((x) => x.type !== 'cash' && !isOwn(x)),
+    };
+  };
   const CF_TARGET = 1300000; /* the user's cash-flow target: $1.3M a month AFTER TAX, in today's dollars (2026*), at the plan end */
   /* Your job money in the trust: the amounts you set per home (h.jobPay) against the job pay left after living costs. null = the plan's own split (the default). Never cuts anything silently: 'over' says the amounts add up to more than there is. */
   const jobDefault = (S, id, pl) => {
@@ -9188,6 +9241,12 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     capVerdict,
     capKind,
     jobMoney,
+    nwYearOf,
+    nwYearList,
+    nwYearMonth,
+    nwLastBuyMonth,
+    nwDefaultYear,
+    nwAtMonth,
     jobDefault,
     CF_TARGET,
     Diag,
