@@ -101,3 +101,23 @@ describe('BUY2 the user\'s exact case: cash to close $15,000, savings $10,000, s
     });
   }
 });
+describe('BUY2 the in-app bug report (stamp 38c6f3d1): one planned house $200,000, rent $2,800, $10,000 savings, ~$1,330/mo job surplus, cushion 0, plan end net worth ~$454,836, plan-end cash flow 0, buy check "never"', () => {
+  const rep = (legacy, yrs) => { const S = mk({ rent: 2800, tax: 420, ins: 155, closingPct: 4 }, { emergencyMonths: 0 }); S.g.planYears = yrs || 28; if (legacy !== undefined) S.houses[0].jobSavedOverride = legacy; return E.normalize(JSON.parse(JSON.stringify(S))); };
+  it('the buy check and the plan-end series agree: it IS bought at month 4, and plan-end net worth is far above the $454,836 savings-only line', () => {
+    for (const legacy of [undefined, 0]) {
+      const S = rep(legacy), pl = E.plan(S);
+      expect(pl.trust.w.ok).toBe(true); expect(pl.purchase.w).toBe(4);
+      expect(pl.horizon.nw).toBeGreaterThan(454836); // the report's frozen state grew only by savings
+      expect(pl.horizon.cf).toBeGreaterThan(1000);   // the asset's rent cash flow at plan end (the old report showed 0 because nothing was bought)
+    }
+  });
+  it('a plan that buys nothing (asset out of reach) still shows the job in every total cash flow: plan-end = job surplus, savings grow like the report (~$450k)', () => {
+    const S = mk({ rent: 2800, price: 5e7 }, { emergencyMonths: 0 }); S.g.planYears = 28; const pl = E.plan(S);
+    expect(pl.unfunded).toEqual(['w']);
+    expect(pl.horizon.cf).toBe(0);                                       // rent-only plan-end cash flow = the report's 0
+    const total = pl.horizon.cf + E.jobCfAt(pl, Math.min(pl.T, pl.planM)); // what Home / breakdown / saved summary now show
+    expect(Math.abs(total - 1331)).toBeLessThan(3);
+    expect(Math.abs(pl.horizon.nw - (10000 + 1331.13 * 12 * 28))).toBeLessThan(5000); // ~ $454k: the savings series
+    const src = fs.readFileSync('prototype/v4/src/app/50-planned.js', 'utf8'); expect(src).toMatch(/E\.jobCfAt\(isToday\(\) \? plAlt : pl/);
+  });
+});
