@@ -18,7 +18,7 @@ const state = (legacy) => {
   const S = E.seedPlan(); S.houses = [];
   S.g = Object.assign(S.g, { otherDebt: 0 });
   S.p = Object.assign(E.samplePersonal(), { cash: 10000, cashApy: 0, inflation: 0, housing: 0, portfolioTaxPct: 0, living: 3600, emergencyMonths: 0, jobs: [job] });
-  const h = E.newHouse({ addr: 'Acworth Home', price: 200000, rent: 2027, tax: 200, ins: 100, dp: 3.5, rate: 6.9, loanId: 'fha', closingPct: 3.93, status: 'planned' });
+  const h = E.newHouse({ addr: 'Acworth Home', price: 200000, rent: 2027, tax: 420, ins: 155, dp: 3.5, rate: 6.9, loanId: 'fha', closingPct: 4, status: 'planned' });
   if (legacy !== undefined) h.jobSavedOverride = legacy;
   S.houses.push(h); S.v = DATA_V; return S;
 };
@@ -50,7 +50,7 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
     ok(cfP > 1000, tag + 'Planned KPI Cash flow / mo includes the job surplus (' + cfP + ')');
     /* the same savings at month m on every screen: plan series (engine) = what the pages quote */
     const pl = E.plan(E.normalize(JSON.parse(JSON.stringify(S)))), tr = pl.trust[id];
-    ok(tr.ok && tr.month <= 4 && tr.have >= tr.need, tag + 'engine: buy month ' + tr.month + ', savings ' + Math.round(tr.have) + ' >= ' + Math.round(tr.need));
+    ok(tr.ok && tr.month === 4 && tr.have >= tr.need, tag + 'engine: buy month ' + tr.month + ', savings ' + Math.round(tr.have) + ' >= ' + Math.round(tr.need));
     /* asset screen: no Job money saved up, no Apply */
     await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random() + '#house-' + id); await page.waitForSelector('[data-testid=plan-card-asset]');
     const sec = page.locator('[data-testid=plan-card-asset]');

@@ -80,3 +80,24 @@ describe('BUY2 removed UI', () => {
     for (const f of ['50-plan.js', '70-shortfall.js', '20-asset.js']) expect(fs.readFileSync('prototype/v4/src/engine/' + f, 'utf8'), f).not.toMatch(/jobSavedOverride/);
   });
 });
+describe('BUY2 the user\'s exact case: cash to close $15,000, savings $10,000, surplus ~$1,330/mo, loan payment $1,792, cushion months 0', () => {
+  const exact = (legacy) => { const S = mk({ tax: 420, ins: 155, closingPct: 4 }, { emergencyMonths: 0 }); if (legacy !== undefined) S.houses[0].jobSavedOverride = legacy; return E.normalize(JSON.parse(JSON.stringify(S))); };
+  it('the numbers are the user\'s', () => {
+    const S = exact(), pl = E.plan(S), v = pl.V.w;
+    expect(S.p.emergencyMonths).toBe(0);
+    expect(pl.trust.w.need).toBe(15000);
+    expect(Math.abs(v.payment - 1792)).toBeLessThan(6);
+    expect(Math.abs(E.jobMoney(S, pl).surplus0 - 1330)).toBeLessThan(3);
+  });
+  for (const legacy of [undefined, 0]) {
+    it('buy date ~4 months out on every engine screen (legacy override ' + legacy + ')', () => {
+      const S = exact(legacy), pl = E.plan(S), tr = pl.trust.w, fe = E.feasible(S, pl).assets.w, sf = E.shortfall(S, pl, null, 'w', {});
+      expect(tr.ok).toBe(true); expect(tr.month).toBe(4); expect(pl.purchase.w).toBe(4); expect(pl.unfunded).toEqual([]);
+      expect(fe.month).toBe(4);                                   // Can I buy this? / Health
+      expect(fe.criteria.find((c) => c.id === 'funding').status).toBe('ok');
+      expect(Math.round(sf.lines.savings.value)).toBeGreaterThanOrEqual(15000 - 1); // the shortfall panel's savings line
+      expect(tr.best.avail).toBeGreaterThanOrEqual(15000);       // what the red box / timeline reason reads
+      expect(E.plan(S).trust.w.best.month).toBe(4);
+    });
+  }
+});
