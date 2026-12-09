@@ -108,7 +108,7 @@ function trustSim(spec) {
     for (let t = 0; t <= TS; t++) {
       const room = () => held.reduce((s2, x) => { const o = at(x, t - P0[x.a.id]); return s2 + Math.max(0, x.cap / 100 * (1 - g.haircut / 100) * o.val - o.bal - (x.a.liens || 0)) - draw[x.a.id]; }, 0);
       while (qi < queue.length) {
-        const x = queue[qi], pool = held.length > 0; if (t < x.buy) break;
+        const x = queue[qi], pool = held.length > 0; const gate = x.buy <= 0 && qi > 0 && isFinite(P0[queue[qi - 1].a.id]) ? P0[queue[qi - 1].a.id] + Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : 0))) : 0; /* months between purchases (g.gap): an undated asset waits for the one above it plus the gap */ if (t < x.buy || t < gate) break;
         if (pool) { const head = room(); if (Math.max(0, head) + C < x.need - 1e-6) break; const useC = Math.min(C, x.need); C -= useC; draw[x.a.id] = x.need - useC; fund[x.a.id] = { n: held.length, room: Math.max(0, head), cash: useC, draw: x.need - useC }; } else fund[x.a.id] = { n: 0, room: 0, cash: 0, draw: 0 };
         P0[x.a.id] = t; held.push(x); qi++;
       }
