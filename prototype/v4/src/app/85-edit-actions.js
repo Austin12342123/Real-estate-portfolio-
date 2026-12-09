@@ -117,14 +117,14 @@
       hb.managerPct = null;
       hb.mgmtSrc = null;
       return true;
-    } /* MF1: blank = back to the flat Finances manager pay */ /* blank = back to the Assumptions rate */
+    } /* MF1: blank = back to the flat Finances manager pay */ /* blank = back to the Settings rate */
     if (t === 'h' && k === 'closingPct' && String(s).trim() === '') {
       const hc = H(x),
         lc = hc && E.loanById(hc.loanId);
       if (!hc) return false;
       hc.closingPct = lc ? lc.closing : null;
       return true;
-    } /* blank = back to the loan's own closing % (or the Assumptions % with no loan) */
+    } /* blank = back to the loan's own closing % (or the Settings % with no loan) */
     if (t === 'h' && (k === 'refiRate' || k === 'refiTermY') && String(s).trim() === '') {
       H(x)[k === 'refiRate' ? 'refiRate' : 'refiTerm'] = null;
       return true;
@@ -402,7 +402,7 @@
     if (!saveSaved()) {
       SAVED.shift();
       savedMsg =
-        'Could not save: this device has no storage space left (or storage is switched off). Use Show backup in Assumptions to keep a copy.';
+        'Could not save: this device has no storage space left (or storage is switched off). Use Show backup in Settings to keep a copy.';
       return false;
     }
     savedMsg = 'Saved “' + nm + '”.';

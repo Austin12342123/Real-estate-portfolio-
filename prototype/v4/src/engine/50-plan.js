@@ -4,7 +4,7 @@
        pool room   = sum over pool assets of max(0, cap% x (1 - appraisal cut) x value - loan balance - liens), minus what the trust has drawn on its line so far
        cash        = cash the trust is holding: the pool's cash flow reinvested (after the line is paid off) and sale proceeds
        bought when   max(0, room) + cash >= need   (and not before the asset's own "not before" month, buyIn)
-     The purchase uses held cash first and draws the rest on the line (the draw is charged to the new asset, at the Assumptions line rate). Each month the pool's total cash flow (income minus costs,
+     The purchase uses held cash first and draws the rest on the line (the draw is charged to the new asset, at the Settings line rate). Each month the pool's total cash flow (income minus costs,
      loan payments, insurance and line interest; only a positive total) is swept first into paying the line down, which raises the room, then into cash. Extra payments (owner money) only speed up loan principal.
      The first asset of the whole list, with nothing before it, is bought on its own month with outside cash. An asset the trust can never fund (within 50 years) is skipped and shows as not funded. */
   function plan(S) {

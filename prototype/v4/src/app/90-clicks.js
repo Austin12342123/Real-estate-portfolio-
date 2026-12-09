@@ -428,7 +428,7 @@
           hm.managerPct = null;
           hm.mgmtSrc = null;
           hm.mgmtDismissed = false;
-          use(hm); /* auto = the area average when one exists (else the Assumptions rate / flat pay) */
+          use(hm); /* auto = the area average when one exists (else the Settings rate / flat pay) */
         }
       }
       save();
