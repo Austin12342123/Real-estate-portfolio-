@@ -108,8 +108,14 @@ function trustSim(spec) {
     for (let t = 0; t <= TS; t++) {
       const room = () => held.reduce((s2, x) => { const o = at(x, t - P0[x.a.id]); return s2 + Math.max(0, x.cap / 100 * (1 - g.haircut / 100) * o.val - o.bal - (x.a.liens || 0)) - draw[x.a.id]; }, 0);
       while (qi < queue.length) {
-        const x = queue[qi], pool = held.length > 0; const gate = x.buy <= 0 && qi > 0 && isFinite(P0[queue[qi - 1].a.id]) ? P0[queue[qi - 1].a.id] + Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : 0))) : 0; /* months between purchases (g.gap): an undated asset waits for the one above it plus the gap */ if (t < x.buy || t < gate) break;
-        if (pool) { const head = room(); if (Math.max(0, head) + C < x.need - 1e-6) break; const useC = Math.min(C, x.need); C -= useC; draw[x.a.id] = x.need - useC; fund[x.a.id] = { n: held.length, room: Math.max(0, head), cash: useC, draw: x.need - useC }; } else fund[x.a.id] = { n: 0, room: 0, cash: 0, draw: 0 };
+        const x = queue[qi], pool = held.length > 0, gp = Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : 0)));
+        const gate = x.buy <= 0 && qi > 0 && isFinite(P0[queue[qi - 1].a.id]) ? P0[queue[qi - 1].a.id] + gp : 0;
+        /* months between purchases (g.gap): an undated asset waits for the one above it plus the gap, UNLESS the cushion is there: once it is affordable, if the trust's cash left after buying covers gp months of the whole portfolio's carrying outflow (loan payments + line interest + tax, insurance, HOA, repairs, management, all before rent), the gap is waived and several assets can buy in the same month */
+        if (t < x.buy) break;
+        const opex = (y, age) => (y.a.type === 'business' ? 0 : Math.max(0, (y.a.rent + (y.a.nnn || 0) / 100 * ((y.a.tax || 0) + (y.a.ins || 0) + (y.a.hoa || 0))) * (1 - g.vac / 100) - y.noi0) * Math.pow(1 + y.gr / 100, age / 12));
+        if (pool) { const head = room(); if (Math.max(0, head) + C < x.need - 1e-6) break; const useC = Math.min(C, x.need);
+          if (t < gate) { let out = (x.need - useC) * g.hrate / 1200 + x.sim.pay[0] + opex(x, 0); held.forEach((y) => { const age = t - P0[y.a.id]; out += y.sim.pay[age] + draw[y.a.id] * g.hrate / 1200 + opex(y, age); }); if (C - useC < gp * out - 1e-6) break; }
+          C -= useC; draw[x.a.id] = x.need - useC; fund[x.a.id] = { n: held.length, room: Math.max(0, head), cash: useC, draw: x.need - useC }; } else { if (t < gate) break; fund[x.a.id] = { n: 0, room: 0, cash: 0, draw: 0 }; }
         P0[x.a.id] = t; held.push(x); qi++;
       }
       let cf = 0; held.forEach((x) => { const o = at(x, t - P0[x.a.id]); cf += o.noi - o.pay - draw[x.a.id] * g.hrate / 1200; });

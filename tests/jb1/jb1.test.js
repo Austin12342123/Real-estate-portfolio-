@@ -78,8 +78,8 @@ describe('JB1-B jobs with start and end months', () => {
     expect(f.status).toBe('yes');
     expect(buys[0]).toBe(6);
     expect(buys.length).toBe(36);
-    expect(buys[buys.length - 1]).toBe(279);
-    close(pl.horizon.nw, 292444587.9303948, 0.01);
+    expect(buys[buys.length - 1]).toBe(277);
+    close(pl.horizon.nw, 300389142.36868435, 0.01);
     expect(pl.worst.dti).toBeLessThan(43);
   });
 });

@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"3801b6d7"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"84071872"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -922,7 +922,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'3801b6d7'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'84071872'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -2576,6 +2576,8 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
       reinv,
       bought,
       blocked,
+      gateHeld,
+      gateWaived,
       BAL,
       PAY,
       RAT,
@@ -2787,6 +2789,8 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
       readyAt = {};
       bought = [];
       blocked = null;
+      gateHeld = {};
+      gateWaived = {};
       best = {};
       BAL = {};
       PAY = {};
@@ -2910,10 +2914,25 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
           if (pool && (!best[N.id] || avail > best[N.id].avail)) best[N.id] = { avail, month: t };
           if (!pool && pp && (!best[N.id] || own > best[N.id].avail)) best[N.id] = { avail: own, month: t };
           if (pool && readyAt[N.id] === undefined && avail >= needAmt - 1e-6) readyAt[N.id] = t;
-          /* months between purchases: an asset whose date the user did not set (buyIn 0) is not bought before the asset above it plus g.gap; a dated asset stays where it is */
+          /* months between purchases (GAP2): an asset whose date the user did not set (buyIn 0) is not bought before the asset above it plus g.gap, UNLESS the plan already has the cushion: after buying, your cash (savings + the trust's cash) still covers g.gap months of the whole portfolio's carrying outflow (loan payments, line interest, property tax, insurance, HOA, upkeep and management, all before any rent). Several assets can then buy in the same month. A dated asset stays where it is. */
           const gp = Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : GDEF.gap))),
             gateM = bi <= 0 && qi > 0 && isFinite(P0[queue[qi - 1].id]) ? P0[queue[qi - 1].id] + gp : 0;
-          if (t < bi || t < gateM || (pool && readyAt[N.id] === undefined)) break;
+          let gateOn = t < gateM;
+          if (gateOn && t >= bi && pool && readyAt[N.id] !== undefined && avail >= needAmt - 1e-6) {
+            const useC0 = Math.min(C, needAmt),
+              vN = V[N.id];
+            let outflow = ((needAmt - useC0) * hel) / 1200 + vN.P + vN.mip + Math.max(0, vN.egi - vN.noi);
+            snap.forEach((x2) => {
+              outflow += x2.sched + x2.hi + Math.max(0, x2.a.v.egi - x2.a.v.noi) * x2.a.gfi;
+            });
+            const reserve = (pp ? Math.max(0, L) : 0) + C - useC0,
+              cu = { month: t, reserve, outflow, months: outflow > 0.005 ? reserve / outflow : Infinity, gap: gp };
+            if (reserve >= gp * outflow - 1e-6) {
+              gateOn = false;
+              gateWaived[N.id] = cu;
+            } else if (!gateHeld[N.id]) gateHeld[N.id] = cu;
+          }
+          if (t < bi || gateOn || (pool && readyAt[N.id] === undefined)) break;
           if (pool && avail < needAmt - 1e-6) break;
           if (!pool && pp && own < needAmt - 1e-6) break;
           P0[N.id] = t;
@@ -3179,7 +3198,8 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
     const finiteBuys = hs.map((h) => P0[h.id]).filter(isFinite);
     const lastEvent = Math.max(0, ...finiteBuys, ...sellKeys, ...mergeKeys);
     const lastBuy = finiteBuys.length ? Math.max.apply(null, finiteBuys) : 0;
-    const T = Math.min(TS, g.horizon, Math.max(120, lastEvent + 60, planM));
+    const planEnd = Math.max(planM, lastBuy); /* GAP2: if the last purchase lands after the plan's end, the plan is extended to include it */
+    const T = Math.min(TS, g.horizon, Math.max(120, lastEvent + 60, planEnd));
     const keys = [
       'nw',
       'monthly',
@@ -3401,7 +3421,9 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
         month: m,
         ready: rd,
         held: isFinite(m) && isFinite(rd) && m > rd && bi > 0,
-        gated: isFinite(m) && isFinite(rd) && m > rd && bi <= 0 && gp0 > 0 && tPrev !== null,
+        gated: isFinite(m) && isFinite(rd) && m > rd && bi <= 0 && gp0 > 0 && tPrev !== null && !!gateHeld[h.id],
+        gapWaived: isFinite(m) && !!gateWaived[h.id] && gateWaived[h.id].month === m ? gateWaived[h.id] : null,
+        gapHeld: gateHeld[h.id] || null,
         gap: gp0,
         gateFrom: tPrev,
         buyIn: bi,
@@ -3493,15 +3515,16 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
       T,
       lastBuy,
       lastEvent,
-      planM: Math.min(T, planM),
+      planM: Math.min(T, planEnd),
+      planMSet: Math.min(T, planM) /* the plan years the user set; planM above is that or, when the last purchase lands later, the extended end that includes it */,
       today: at(0),
       final: at(Math.min(T, lastEvent)),
-      horizon: at(Math.min(T, planM)),
+      horizon: at(Math.min(T, planEnd)),
       saleTaxPersonal: SALET.slice(0, T + 1) /* sale tax the proceeds could not cover (comes out of savings) */,
       at,
       assetsAt,
       poolAt,
-      snap: assetsAt(Math.min(T, planM)),
+      snap: assetsAt(Math.min(T, planEnd)),
       rows,
       jobs,
       loanEnd,
@@ -3982,14 +4005,14 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
       });
       fixes.push('Build cash or portfolio income so you could last at least 3 months if your job income stopped.');
     }
-    if (pl.lastBuy > pl.planM) {
+    if (pl.lastBuy > pl.planMSet) {
       if (status === 'yes') status = 'tight';
       reasons.push({
         sev: 'warn',
         short:
           'The plan runs past its ' +
-          Math.round(pl.planM / 12) +
-          (Math.round(pl.planM / 12) === 1 ? ' year' : ' years') +
+          Math.round(pl.planMSet / 12) +
+          (Math.round(pl.planMSet / 12) === 1 ? ' year' : ' years') +
           ': the last purchase is ' +
           inM(pl.lastBuy) +
           '.',
@@ -3997,10 +4020,10 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
           'The last purchase comes ' +
           inM(pl.lastBuy) +
           ', after the ' +
-          Math.round(pl.planM / 12) +
+          Math.round(pl.planMSet / 12) +
           '-year plan ends, ' +
-          mAt(pl.planM) +
-          ', so the plan-end numbers leave out part of it. Your job money left over after living costs is ' +
+          mAt(pl.planMSet) +
+          ', so the timeline is extended to ' + mAt(pl.planM) + ' to include it. Your job money left over after living costs is ' +
           money(R.jobSurplus[0]) +
           '/mo; the default plan assumes about $2,000.',
       });
@@ -5098,7 +5121,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
       },
       nPl = planned.length,
       nUn = pl.unfunded.length,
-      late = pl.lastBuy > pl.planM;
+      late = pl.lastBuy > pl.planMSet;
     if (nPl)
       add(
         nUn
@@ -5128,10 +5151,10 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
           : mkC(
               'p-funding',
               'Every planned asset can be funded',
-              late ? 'fail' : pl.lastBuy > FEAS.pace * pl.planM ? 'caution' : 'ok',
+              late ? 'fail' : pl.lastBuy > FEAS.pace * pl.planMSet ? 'caution' : 'ok',
               nPl ? 'last ' + inM(pl.lastBuy) : 'none planned',
-              'by ' + mAt(pl.planM),
-              'the last purchase is ' + inM(pl.lastBuy) + '; the plan runs ' + pl.planM + ' months',
+              'by ' + mAt(pl.planMSet),
+              'the last purchase is ' + inM(pl.lastBuy) + '; the plan runs ' + pl.planMSet + ' months',
               {
                 hard: late,
                 kind: 'nofund',
@@ -10307,7 +10330,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'3801b6d7'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'84071872'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -10502,7 +10525,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'3801b6d7'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'84071872'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -13122,7 +13145,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       return S.p
         ? `needs ${$f(need)} · ${tr.rsv > 0.5 ? 'your savings above the cushion you set' : 'your savings'} + job money reach ${$f(tr.have)} by ${mondH(tr.month)}`
         : `needs ${$f(need)} · paid from your own cash`;
-    return `needs ${$f(need)} · pool of ${tr.n} has ${$f(tr.have)} (room ${$f(tr.room)} + cash ${$f(tr.heldCash)}) · by ${mondH(tr.ready)}${tr.held ? ', held to ' + mondH(tr.buyIn) : ''}${tr.gated ? ', ' + tr.gap + '-mo gap' : ''}`;
+    return `needs ${$f(need)} · pool of ${tr.n} has ${$f(tr.have)} (room ${$f(tr.room)} + cash ${$f(tr.heldCash)}) · by ${mondH(tr.ready)}${tr.held ? ', held to ' + mondH(tr.buyIn) : ''}${tr.gated ? ', ' + tr.gap + '-mo gap' : ''}${tr.gapWaived ? ', gap waived (cash covers ' + tr.gapWaived.months.toFixed(1) + ' mo of costs)' : ''}`;
   }
   /* the job money saved up in "Can the plan buy it?": Auto (empty) = the plan's own number; a typed amount replaces it for this asset's first purchase. Shown only where that sentence has the job-money part. */
   function jobSavedRow(pl, h) {
@@ -13152,7 +13175,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       return S.p
         ? `needs ${$f(need)} cash · ${tr.rsv > 0.5 ? 'savings above the cushion you set' : 'your savings'} ${$f(tr.savings)} + job money saved up ${$f(Math.max(0, tr.have - tr.savings))} = ${$f(tr.have)} · ready ${inm(tr.month)}${tr.rsv > 0.5 ? ` (the ${$f(tr.rsv)} cushion at that month grows with inflation)` : ''}`
         : `needs ${$f(need)} cash · nothing above it to borrow against, so it is paid from your own cash`;
-    return `needs ${$f(need)} cash · pool of ${tr.n}: borrowing room ${$f(tr.room)} + cash ${$f(tr.heldCash)} = ${$f(tr.have)} · +${$f(tr.cf)}/mo reinvested · funded by the trust ${at(tr.ready)}${tr.held ? ', held until your date (' + mond(tr.buyIn) + ')' : ''}${tr.gated ? ' · waits for the ' + tr.gap + '-month gap after the asset above (Settings)' : ''}`;
+    return `needs ${$f(need)} cash · pool of ${tr.n}: borrowing room ${$f(tr.room)} + cash ${$f(tr.heldCash)} = ${$f(tr.have)} · +${$f(tr.cf)}/mo reinvested · funded by the trust ${at(tr.ready)}${tr.held ? ', held until your date (' + mond(tr.buyIn) + ')' : ''}${tr.gated ? ' · waits for the ' + tr.gap + '-month gap after the asset above (Settings; cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs)' : ''}${tr.gapWaived ? ' · the ' + tr.gap + '-month gap is waived: after buying, cash still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs (Settings)' : ''}`;
   }
 
   /* MF1 manager fee: inline cards (never a modal). A card shows while an asset has no chosen manager percent and was not dismissed. Nothing changes until the user taps Use. */
@@ -13316,7 +13339,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       tf = pl.final,
       th = pl.horizon,
       g = S.g,
-      yrs = g.planYears,
+      yrs = Math.max(g.planYears, Math.ceil(pl.planM / 12)),
       owned = S.houses.filter((h) => h.status === 'owned');
     /* The Planned page totals cover the planned assets only: take the bought (Real) assets out of the plan totals, so each page's finances are its own */
     const ownSn = pl.snap.filter(
@@ -14338,7 +14361,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       h.status === 'planned' && exSold
         ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="sold-timing">${isFinite(p0) ? 'Bought ' + at(p0) + ', then sold ' + at(pl.sellAt[h.id]) + '.' : 'Sold ' + at(pl.sellAt[h.id]) + '.'}</p>`
         : h.status === 'planned'
-          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${isFinite(p0) ? (tr && tr.pooled ? 'The trust can pay for this ' + at(tr.ready) : 'Nothing comes before it, so it is paid from ' + (tr && tr.rsv > 0.5 ? 'your savings above your cushion' : 'your savings') + ' plus your job money, ready ' + at(p0)) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + (tr && tr.gated ? ', then waits for the ' + tr.gap + '-month gap after the asset above it (Settings)' : '') + '. Leave 0 to buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>`
+          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${isFinite(p0) ? (tr && tr.pooled ? 'The trust can pay for this ' + at(tr.ready) : 'Nothing comes before it, so it is paid from ' + (tr && tr.rsv > 0.5 ? 'your savings above your cushion' : 'your savings') + ' plus your job money, ready ' + at(p0)) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + (tr && tr.gated ? ', then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs' : '') + (tr && tr.gapWaived ? ', and the ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs' : '') + '. Leave 0 to buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>`
           : field('Months already paid', P + 'paid', h.paid);
     const age0 = h.status === 'owned' ? Math.max(0, h.paid || 0) : 0,
       depM = (E.depCum(S, h, age0 + 13) - E.depCum(S, h, age0 + 1)) / 12,
@@ -15458,7 +15481,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     <div class="sec">Borrowing</div><section class="card">${F('Max loan vs value', 'cap', { suf: '%' })}${F('Max loan vs value (business)', 'capBiz', { suf: '%' })}${F('Appraisal cut', 'haircut', { suf: '%' })}${F('Closing costs', 'closing', { suf: '%' })}<p class="note" data-testid="closing-g-note">Used by homes with no loan picked (${S.houses.filter((x) => x.closingPct == null).length} use it). A home with a loan uses that loan's own closing %.</p>${F('Line of credit rate', 'hrate', { suf: '%' })}${F('Refinance rate', 'refiRate', { suf: '%' })}${field('Refinance term (years)', 'g.refiTermY', r(g.refiTerm / 12, 1), { info: 'refi' })}<p class="note">Appraisal cut: what lenders subtract from a home's value. Rent counted: the share of rent lenders accept as income.</p></section>
     ${colSec('set-pay', 'Paying loans down', g.autoPay === false ? 'off' : 'on', `<section class="card" data-testid="autopay-card"><div class="subh"><h3>Paying loans down</h3>${infoBtn('autopay')}</div><div class="f" style="border-top:0;min-height:36px"><span class="lb">Send profit and job money to loans</span></div><div class="seg" style="margin-top:0" role="tablist" aria-label="Send profit and job money to loans"><button data-autopay="on" class="${g.autoPay !== false ? 'on' : ''}" data-testid="autopay-on">On</button><button data-autopay="off" class="${g.autoPay === false ? 'on' : ''}" data-testid="autopay-off">Off</button></div>${jobAllocUI(g)}</section>`, true)}
     ${colSec('set-qual', 'Who helps you qualify', 'DTI limit ' + g.dti + '%', `<section class="card"><div class="subh"><h3>Who helps you qualify</h3>${infoBtn('qualifying')}</div>${F('Co-signer 1 / yr', 'p1', { pre: '$' })}${F('Co-signer 2 / yr', 'p2', { pre: '$' })}${F('Debt-to-income limit', 'dti', { suf: '%' })}${F('Rent counted', 'rentCount', { suf: '%' })}${F('Other monthly debts', 'otherDebt', { pre: '$' })}</section>`, true)}
-    ${colSec('set-ops', 'Operating costs', 'vacancy ' + g.vac + '%', `<section class="card">${F('Vacancy', 'vac', { suf: '%' })}${F('Management (of rent)', 'mgmt', { suf: '%' })}${F('Repairs / yr', 'maint', { suf: '%' })}${F('Growth / yr', 'appr', { suf: '%' })}${F('Projection length (years)', 'planYears', {})}${F('Months between purchases', 'gap', {})}<div class="f stack"><span class="lb">DSCR basis${infoBtn('dscr')}</span><select class="loansel" data-dscrbasis aria-label="DSCR basis" data-testid="dscr-basis-sel"><option value="lender"${E.dscrBasisOf(S) === 'lender' ? ' selected' : ''}>Lender: rent / full payment (homes)</option><option value="noi"${E.dscrBasisOf(S) === 'noi' ? ' selected' : ''}>Income after costs / loan payment</option></select></div></section>`, true)}
+    ${colSec('set-ops', 'Operating costs', 'vacancy ' + g.vac + '%', `<section class="card">${F('Vacancy', 'vac', { suf: '%' })}${F('Management (of rent)', 'mgmt', { suf: '%' })}${F('Repairs / yr', 'maint', { suf: '%' })}${F('Growth / yr', 'appr', { suf: '%' })}${F('Projection length (years)', 'planYears', {})}${F('Months between purchases', 'gap', {})}<p class="note" data-testid="gap-help" style="margin:2px 0 6px">Applies only to homes you did not date. Two homes can still buy in the same month when, after buying, your cash (savings plus the trust's cash) covers this many months of everything the whole portfolio costs to carry: loan payments, tax, insurance, HOA, upkeep and management, before any rent. Otherwise the next home waits this many months after the one above it. Homes you gave a date never move.</p><div class="f stack"><span class="lb">DSCR basis${infoBtn('dscr')}</span><select class="loansel" data-dscrbasis aria-label="DSCR basis" data-testid="dscr-basis-sel"><option value="lender"${E.dscrBasisOf(S) === 'lender' ? ' selected' : ''}>Lender: rent / full payment (homes)</option><option value="noi"${E.dscrBasisOf(S) === 'noi' ? ' selected' : ''}>Income after costs / loan payment</option></select></div></section>`, true)}
     <div class="sec">Money view${infoBtn('units')}</div><section class="card" data-testid="unit-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Money view">${[
       ['today', "Today's money only"],
       ['future', 'Future money only'],

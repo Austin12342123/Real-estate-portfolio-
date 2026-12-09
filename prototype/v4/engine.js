@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'3801b6d7'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'84071872'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -1652,6 +1652,8 @@
       reinv,
       bought,
       blocked,
+      gateHeld,
+      gateWaived,
       BAL,
       PAY,
       RAT,
@@ -1863,6 +1865,8 @@
       readyAt = {};
       bought = [];
       blocked = null;
+      gateHeld = {};
+      gateWaived = {};
       best = {};
       BAL = {};
       PAY = {};
@@ -1986,10 +1990,25 @@
           if (pool && (!best[N.id] || avail > best[N.id].avail)) best[N.id] = { avail, month: t };
           if (!pool && pp && (!best[N.id] || own > best[N.id].avail)) best[N.id] = { avail: own, month: t };
           if (pool && readyAt[N.id] === undefined && avail >= needAmt - 1e-6) readyAt[N.id] = t;
-          /* months between purchases: an asset whose date the user did not set (buyIn 0) is not bought before the asset above it plus g.gap; a dated asset stays where it is */
+          /* months between purchases (GAP2): an asset whose date the user did not set (buyIn 0) is not bought before the asset above it plus g.gap, UNLESS the plan already has the cushion: after buying, your cash (savings + the trust's cash) still covers g.gap months of the whole portfolio's carrying outflow (loan payments, line interest, property tax, insurance, HOA, upkeep and management, all before any rent). Several assets can then buy in the same month. A dated asset stays where it is. */
           const gp = Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : GDEF.gap))),
             gateM = bi <= 0 && qi > 0 && isFinite(P0[queue[qi - 1].id]) ? P0[queue[qi - 1].id] + gp : 0;
-          if (t < bi || t < gateM || (pool && readyAt[N.id] === undefined)) break;
+          let gateOn = t < gateM;
+          if (gateOn && t >= bi && pool && readyAt[N.id] !== undefined && avail >= needAmt - 1e-6) {
+            const useC0 = Math.min(C, needAmt),
+              vN = V[N.id];
+            let outflow = ((needAmt - useC0) * hel) / 1200 + vN.P + vN.mip + Math.max(0, vN.egi - vN.noi);
+            snap.forEach((x2) => {
+              outflow += x2.sched + x2.hi + Math.max(0, x2.a.v.egi - x2.a.v.noi) * x2.a.gfi;
+            });
+            const reserve = (pp ? Math.max(0, L) : 0) + C - useC0,
+              cu = { month: t, reserve, outflow, months: outflow > 0.005 ? reserve / outflow : Infinity, gap: gp };
+            if (reserve >= gp * outflow - 1e-6) {
+              gateOn = false;
+              gateWaived[N.id] = cu;
+            } else if (!gateHeld[N.id]) gateHeld[N.id] = cu;
+          }
+          if (t < bi || gateOn || (pool && readyAt[N.id] === undefined)) break;
           if (pool && avail < needAmt - 1e-6) break;
           if (!pool && pp && own < needAmt - 1e-6) break;
           P0[N.id] = t;
@@ -2255,7 +2274,8 @@
     const finiteBuys = hs.map((h) => P0[h.id]).filter(isFinite);
     const lastEvent = Math.max(0, ...finiteBuys, ...sellKeys, ...mergeKeys);
     const lastBuy = finiteBuys.length ? Math.max.apply(null, finiteBuys) : 0;
-    const T = Math.min(TS, g.horizon, Math.max(120, lastEvent + 60, planM));
+    const planEnd = Math.max(planM, lastBuy); /* GAP2: if the last purchase lands after the plan's end, the plan is extended to include it */
+    const T = Math.min(TS, g.horizon, Math.max(120, lastEvent + 60, planEnd));
     const keys = [
       'nw',
       'monthly',
@@ -2477,7 +2497,9 @@
         month: m,
         ready: rd,
         held: isFinite(m) && isFinite(rd) && m > rd && bi > 0,
-        gated: isFinite(m) && isFinite(rd) && m > rd && bi <= 0 && gp0 > 0 && tPrev !== null,
+        gated: isFinite(m) && isFinite(rd) && m > rd && bi <= 0 && gp0 > 0 && tPrev !== null && !!gateHeld[h.id],
+        gapWaived: isFinite(m) && !!gateWaived[h.id] && gateWaived[h.id].month === m ? gateWaived[h.id] : null,
+        gapHeld: gateHeld[h.id] || null,
         gap: gp0,
         gateFrom: tPrev,
         buyIn: bi,
@@ -2569,15 +2591,16 @@
       T,
       lastBuy,
       lastEvent,
-      planM: Math.min(T, planM),
+      planM: Math.min(T, planEnd),
+      planMSet: Math.min(T, planM) /* the plan years the user set; planM above is that or, when the last purchase lands later, the extended end that includes it */,
       today: at(0),
       final: at(Math.min(T, lastEvent)),
-      horizon: at(Math.min(T, planM)),
+      horizon: at(Math.min(T, planEnd)),
       saleTaxPersonal: SALET.slice(0, T + 1) /* sale tax the proceeds could not cover (comes out of savings) */,
       at,
       assetsAt,
       poolAt,
-      snap: assetsAt(Math.min(T, planM)),
+      snap: assetsAt(Math.min(T, planEnd)),
       rows,
       jobs,
       loanEnd,
@@ -3058,14 +3081,14 @@
       });
       fixes.push('Build cash or portfolio income so you could last at least 3 months if your job income stopped.');
     }
-    if (pl.lastBuy > pl.planM) {
+    if (pl.lastBuy > pl.planMSet) {
       if (status === 'yes') status = 'tight';
       reasons.push({
         sev: 'warn',
         short:
           'The plan runs past its ' +
-          Math.round(pl.planM / 12) +
-          (Math.round(pl.planM / 12) === 1 ? ' year' : ' years') +
+          Math.round(pl.planMSet / 12) +
+          (Math.round(pl.planMSet / 12) === 1 ? ' year' : ' years') +
           ': the last purchase is ' +
           inM(pl.lastBuy) +
           '.',
@@ -3073,10 +3096,10 @@
           'The last purchase comes ' +
           inM(pl.lastBuy) +
           ', after the ' +
-          Math.round(pl.planM / 12) +
+          Math.round(pl.planMSet / 12) +
           '-year plan ends, ' +
-          mAt(pl.planM) +
-          ', so the plan-end numbers leave out part of it. Your job money left over after living costs is ' +
+          mAt(pl.planMSet) +
+          ', so the timeline is extended to ' + mAt(pl.planM) + ' to include it. Your job money left over after living costs is ' +
           money(R.jobSurplus[0]) +
           '/mo; the default plan assumes about $2,000.',
       });
@@ -4174,7 +4197,7 @@
       },
       nPl = planned.length,
       nUn = pl.unfunded.length,
-      late = pl.lastBuy > pl.planM;
+      late = pl.lastBuy > pl.planMSet;
     if (nPl)
       add(
         nUn
@@ -4204,10 +4227,10 @@
           : mkC(
               'p-funding',
               'Every planned asset can be funded',
-              late ? 'fail' : pl.lastBuy > FEAS.pace * pl.planM ? 'caution' : 'ok',
+              late ? 'fail' : pl.lastBuy > FEAS.pace * pl.planMSet ? 'caution' : 'ok',
               nPl ? 'last ' + inM(pl.lastBuy) : 'none planned',
-              'by ' + mAt(pl.planM),
-              'the last purchase is ' + inM(pl.lastBuy) + '; the plan runs ' + pl.planM + ' months',
+              'by ' + mAt(pl.planMSet),
+              'the last purchase is ' + inM(pl.lastBuy) + '; the plan runs ' + pl.planMSet + ' months',
               {
                 hard: late,
                 kind: 'nofund',
