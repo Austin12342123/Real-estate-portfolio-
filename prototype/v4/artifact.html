@@ -30,11 +30,11 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"800f57aa"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"c6cbf634"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 var(--sans);font-variant-numeric:tabular-nums}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 var(--sans);font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #app{max-width:430px;margin:0 auto;min-height:100vh;padding-block:8px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-x:hidden;overflow-x:clip}
 h1{font-size:28px;margin:6px 0 10px;display:flex;justify-content:space-between;align-items:center}
 button{font:inherit;cursor:pointer}
@@ -828,10 +828,12 @@ button,.row,.seg button,.chip,.info{touch-action:manipulation}
 .tlp .sw2.l3{background:var(--acc)}
 .tlp .board{border:1px solid var(--line);border-radius:var(--rm);background:var(--card);position:relative}
 .tlp .cgrid{display:grid}
-.tlp .canvas{position:relative;background:repeating-linear-gradient(to bottom,transparent 0 43px,var(--line) 43px 44px)}
+.tlp .canvas{position:relative}
+.tlp .rdiv{position:absolute;left:0;right:0;height:1px;background:var(--line)}
 .tlp .rhit{position:absolute;left:0;right:0;height:44px;cursor:pointer}
 .tlp .rsel{position:absolute;left:0;right:0;height:44px;background:color-mix(in srgb,var(--acc) 12%,var(--card))}
 .tlp .ycol{z-index:4;display:flex;flex-direction:column;background:var(--field)}
+.tlp .yw{position:relative}.tlp .yw .by{height:100%;width:100%;box-sizing:border-box}.tlp .fold{position:absolute;right:0;top:0;z-index:2;min-height:0;width:24px;height:22px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;font-size:var(--fs)}.tlp .yw.fd .by{flex-direction:row;align-items:center;gap:var(--gxs)}.tlp .yw.fd .dl,.tlp .yw.fd .ycf{display:none}.tlp .box[data-fold] .tbt{display:none}
 .tlp .by{height:44px;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;padding:0 var(--gm);border:0;border-left:2px solid var(--ink);border-bottom:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;font-size:var(--fxs)}
 .tlp .by b{font-size:var(--fs)}
 .tlp .by .ycf,.tlp .by .dl{font-size:var(--fxs);white-space:nowrap}
@@ -916,12 +918,13 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
 /* TH2: every section has a clear outline (--out, >=3.2:1 on bg and surfaces in all themes) and 14px between sections */
 .card:not(.plain),.sec.cs,.tlp .board{border:1px solid var(--out)}
 .card:not(.plain){margin-bottom:var(--gl)}
+input,select,textarea,pre,code,[contenteditable]{-webkit-user-select:text;user-select:text} /* NS1: no text selecting anywhere in the app (body), except boxes you type in and the copy-paste sample */
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'800f57aa'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'c6cbf634'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -10294,7 +10297,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'800f57aa'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'c6cbf634'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -10489,7 +10492,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'800f57aa'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c6cbf634'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -15786,6 +15789,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     { k: 'dp', label: 'Down payment %', min: 0, max: 100, step: 1 },
     { k: 'extra', label: 'Extra loan payment a month', min: 0, max: 5000, step: 25 },
   ];
+  const TL_FOLDH = 26;
   const tlPhone = () => window.innerWidth < 700;
   const tlClone = (over) => {
     const C = E.cloneS(S);
@@ -15862,7 +15866,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   function tlLabels(M, pos, U, sel, geo) {
     const rects = [],
       out = [];
-    U.forEach((u, i) => rects.push({ x: pos[i].x, y: geo.top(u.year), w: geo.boxW, h: geo.rowH }));
+    U.forEach((u, i) => rects.push({ x: pos[i].x, y: geo.top(u.year), w: geo.boxW, h: geo.rhY(u.year) }));
     const place = (cls, x, y, txt, tipHtml) => {
       const w = txt.replace(/<[^>]*>/g, '').length * 7 + 18;
       for (const x0 of [x, x - w - 20, x + 40]) {
@@ -15881,7 +15885,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       c = RepTimeline.clock(TODAY0);
     p.L.forEach((l) => {
       const lx = p.x + geo.off[l.k],
-        yc = (yy) => geo.top(yy) + geo.rowH / 2 - 11;
+        yc = (yy) => geo.top(yy) + geo.rhY(yy) / 2 - 11;
       if (l.cf) {
         for (let yy = l.from; yy <= l.to; yy++)
           if ((yy - l.from) % 5 === 0 || yy === l.to) {
@@ -15889,10 +15893,10 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
             place('c3', lx + 8, yc(yy), '<span class="' + cfc(cm) + '">' + (cm < 0 ? '▼ −' : '▲ +') + $k(Math.abs(cm)) + '/mo</span>', tlTip('Cash flow, ' + yy, esc(r.name) + (cm < 0 ? ' loses ' : ' brings in ') + $f(Math.abs(cm)) + ' a month in ' + yy + ', after every cost and the loan payment.'));
           }
       } else if (l.k === 0 && !l.off) {
-        place('c1', lx + 10, geo.top(l.to) + geo.rowH / 2 - 11, '✔ Paid off ' + l.to, tlTip('Paid off, ' + l.to, esc(r.name) + '’s loan reaches $0 in ' + l.to + '. The loan payment stops and cash flow rises.'));
+        place('c1', lx + 10, geo.top(l.to) + geo.rhY(l.to) / 2 - 11, '✔ Paid off ' + l.to, tlTip('Paid off, ' + l.to, esc(r.name) + '’s loan reaches $0 in ' + l.to + '. The loan payment stops and cash flow rises.'));
       } else if (l.k === 1) {
         const nx = r.nextId ? M.assets[r.nextId] : null;
-        if (nx) place('c2', lx + 10, geo.top(l.to) + geo.rowH / 2 - 11, '➜ Can buy ' + nx.name.slice(0, 18), tlTip('Can buy ' + nx.name, 'By ' + l.to + ', the trust (borrowing room plus cash from every asset before it) can pay for the next buy.'));
+        if (nx) place('c2', lx + 10, geo.top(l.to) + geo.rhY(l.to) / 2 - 11, '➜ Can buy ' + nx.name.slice(0, 18), tlTip('Can buy ' + nx.name, 'By ' + l.to + ', the trust (borrowing room plus cash from every asset before it) can pay for the next buy.'));
         else
           for (let yy = l.from + 1; yy <= l.to; yy += 5) {
             const room = PLAN(S).poolAt(Math.min(PLAN(S).T, c.endOf(yy))).room;
@@ -15948,7 +15952,13 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       boxW0 = ph ? 96 : 120,
       step = ph ? 62 : 88,
       rows = M.show - M.Y0 + 1,
-      top = (y) => (y - M.Y0) * rowH;
+      FOLD = UI.tlFold || {},
+      folded = (y) => !!FOLD[y], /* TLY1: a collapsed year is a thin row (year and its cash flow only); saved per device in UI.tlFold */
+      rhY = (y) => (folded(y) ? TL_FOLDH : rowH),
+      tops = [0];
+    for (let y = M.Y0; y <= M.show; y++) tops.push(tops[tops.length - 1] + rhY(y));
+    const top = (y) => tops[Math.max(0, Math.min(M.show - M.Y0 + 1, y - M.Y0))];
+    TLS.lay = { Y0: M.Y0, show: M.show, tops };
     let fullW = 8,
       pu = null;
     U.forEach((u) => {
@@ -16009,9 +16019,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (compact) h += '<p class="note c-note" data-testid="tl-compact-note">To fit the screen, only the box you pick shows its loan and cash flow lines.</p>';
     h += `<section class="card" data-testid="tl-networth"><b>Net worth</b>${nwChart(tlWhatIf() ? E.planIn(tlClone(TLS.wi), UI.unit, FY(S) * 12) : PLAN(S))}</section>`; /* TT1: the net worth chart sits on the Timeline page too, from the same plan as the boxes (what-ifs included) */
     h += `<div class="tlseg" role="group" aria-label="Show"><button type="button" class="chip${TLS.pane ? '' : ' on'}" data-tl-pane="0" aria-pressed="${!TLS.pane}" data-testid="tl-seg-lines">Lines</button><button type="button" class="chip${TLS.pane ? ' on' : ''}" data-tl-pane="1" aria-pressed="${!!TLS.pane}" data-testid="tl-seg-details">Details</button></div>${M.none ? unSec : ''}<div class="tlsplit"><div class="tlbd">`;
-    h += `<div class="board" id="tl-board" data-testid="tl-board"><div class="cgrid" style="grid-template-columns:minmax(0,1fr) ${yw}px"><div class="canvas" style="height:${rows * rowH}px">`;
-    if (TLS.year !== null && TLS.year >= M.Y0 && TLS.year <= M.show) h += `<div class="rsel" style="top:${top(TLS.year)}px"></div>`;
-    for (let y = M.Y0; y <= M.show; y++) h += `<div class="rhit" data-tl-year="${y}" style="top:${top(y)}px" aria-hidden="true"></div>`;
+    h += `<div class="board" id="tl-board" data-testid="tl-board"><div class="cgrid" style="grid-template-columns:minmax(0,1fr) ${yw}px"><div class="canvas" style="height:${tops[tops.length - 1]}px">`;
+    if (TLS.year !== null && TLS.year >= M.Y0 && TLS.year <= M.show) h += `<div class="rsel" style="top:${top(TLS.year)}px;height:${rhY(TLS.year)}px"></div>`;
+    for (let y = M.Y0; y <= M.show; y++) h += `<div class="rhit" data-tl-year="${y}" style="top:${top(y)}px;height:${rhY(y)}px" aria-hidden="true"></div><i class="rdiv" style="top:${top(y + 1) - 1}px"></i>`;
     U.forEach((u, i) => {
       const p = pos[i],
         isSel = u.ids.indexOf(sel) >= 0,
@@ -16022,8 +16032,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       h += `<div class="ug" data-ids="${u.ids.map(esc).join(' ')}">`;
       p.L.forEach((l) => {
         const lx = p.x + off[l.k],
-          y1 = top(l.from) + rowH - 4,
-          y2 = Math.max(top(l.to) + rowH / 2, y1 + rowH * 0.6);
+          y1 = top(l.from + 1) - 4,
+          y2 = Math.max(top(l.to) + rhY(l.to) / 2, y1 + rowH * 0.6);
         if (l.cf) {
           const cr = M.assets[l.cf].cfM;
           let s = l.from,
@@ -16032,7 +16042,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
             const n2 = yy <= l.to ? (cr[yy] || 0) < 0 : !neg;
             if (n2 !== neg) {
               const a1 = s === l.from ? y1 : top(s),
-                a2 = yy - 1 === l.to ? top(l.to) + rowH : top(yy);
+                a2 = yy - 1 === l.to ? top(l.to + 1) : top(yy);
               h += `<i class="ln l3${dimc}${neg ? ' neg' : ''}" style="left:${lx}px;top:${a1}px;height:${a2 - a1}px"></i>`;
               s = yy;
               neg = n2;
@@ -16040,19 +16050,20 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
           }
           return;
         }
-        h += `<i class="ln ${l.cls}${dimc}${l.off ? ' off' : ' en'}" style="left:${lx}px;top:${y1}px;height:${y2 - y1 + (l.off ? rowH / 2 : 0)}px"></i>`;
+        h += `<i class="ln ${l.cls}${dimc}${l.off ? ' off' : ' en'}" style="left:${lx}px;top:${y1}px;height:${y2 - y1 + (l.off ? rhY(l.to) / 2 : 0)}px"></i>`;
       });
       const name = many ? u.ids.length + ' assets' : tlName(r0),
         tag = many ? (isSel ? tlName(M.assets[sel]) : '') : r0.owned ? '✔ Owned' : (r0.blocked ? '⚠ ' : '◷ ') + tlWhen(r0), /* A5: ⚠ = the Plan marks it Not possible */
         drg = !many && !r0.owned ? ' data-tl-drag="1"' : '';
-      h += `</div><button class="box${isSel ? ' on' : ''}" data-tl-sel="${esc(bid)}"${drg} data-testid="tl-box"${!many && r0.blocked ? ' data-blocked="1"' : ''} aria-pressed="${isSel}" style="left:${p.x}px;top:${top(u.year) + (ph ? 0 : 3)}px;width:${boxW}px;height:${ph ? rowH : rowH - 6}px" title="${esc(r0.name)}${drg ? '. Hold and drag up or down to change the buy year, or press Alt with the up or down arrow.' : ''}">${drg ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="tbn">${name}</span><span class="tbt">${tag}</span></button>`;
+      h += `</div><button class="box${isSel ? ' on' : ''}" data-tl-sel="${esc(bid)}"${drg} data-testid="tl-box"${folded(u.year) ? ' data-fold="1"' : ''}${!many && r0.blocked ? ' data-blocked="1"' : ''} aria-pressed="${isSel}" style="left:${p.x}px;top:${top(u.year) + (ph || folded(u.year) ? 0 : 3)}px;width:${boxW}px;height:${folded(u.year) ? TL_FOLDH - 2 : ph ? rowH : rowH - 6}px" title="${esc(r0.name)}${drg ? '. Hold and drag up or down to change the buy year, or press Alt with the up or down arrow.' : ''}">${drg ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="tbn">${name}</span><span class="tbt">${tag}</span></button>`;
     });
-    h += tlLabels(M, pos, U, sel, { top, rowH, boxW, off, lim });
+    h += tlLabels(M, pos, U, sel, { top, rowH, rhY, boxW, off, lim });
     h += `</div><div class="ycol${ph ? ' sm' : ''}">`;
     M.years.forEach((Y, i) => {
       const dcf = Y.cfM - (B.years[i] ? B.years[i].cfM : Y.cfM),
         chg = wi && Math.abs(dcf) >= 1;
-      h += `<button class="by${Y.year === TLS.year ? ' sel' : ''}${chg ? ' chg' : ''}" data-tl-year="${Y.year}" data-testid="tl-year" aria-label="${Y.year} details: cash flow ${$s(Y.cfM)} a month, net worth ${$f(Y.nw)}${chg ? ', changed by your what-if ' + Math.round(dcf) + ' a month' : ''}"><b class="num">${chg ? '✎ ' : ''}${Y.year}</b><span class="ycf ${cfc(Y.cfM)}">${Math.abs(Y.cfM) >= 1e5 ? (Y.cfM < 0 ? '−' : '+') + $k(Math.abs(Y.cfM)) : $s(Y.cfM)}/mo</span><span class="dl">NW ${$k(Y.nw)}</span></button>`;
+      const fd = folded(Y.year);
+      h += `<div class="yw${fd ? ' fd' : ''}" style="height:${rhY(Y.year)}px"><button type="button" class="fold" data-tl-fold="${Y.year}" data-testid="tl-fold" aria-expanded="${!fd}" aria-label="${fd ? 'Expand' : 'Collapse'} ${Y.year}">${fd ? '▸' : '▾'}</button><button class="by${Y.year === TLS.year ? ' sel' : ''}${chg ? ' chg' : ''}" data-tl-year="${Y.year}" data-testid="tl-year" aria-label="${Y.year} details: cash flow ${$s(Y.cfM)} a month, net worth ${$f(Y.nw)}${chg ? ', changed by your what-if ' + Math.round(dcf) + ' a month' : ''}"><b class="num">${chg ? '✎ ' : ''}${Y.year}</b><span class="ycf ${cfc(Y.cfM)}">${Math.abs(Y.cfM) >= 1e5 ? (Y.cfM < 0 ? '−' : '+') + $k(Math.abs(Y.cfM)) : $s(Y.cfM)}/mo</span><span class="dl">NW ${$k(Y.nw)}</span></button></div>`;
     });
     h += '</div></div></div></div>' + tlPane(M, sel) + '</div>' + (M.none ? '' : unSec) + '</div>';
     return h;
@@ -16186,6 +16197,16 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     return h + '</aside>' + tlYearPane(M);
   }
   function timelineClick(t) {
+    const fb = t.closest('[data-tl-fold]');
+    if (fb) {
+      const y = fb.dataset.tlFold;
+      UI.tlFold = Object.assign({}, UI.tlFold || {});
+      if (UI.tlFold[y]) delete UI.tlFold[y];
+      else UI.tlFold[y] = true;
+      save();
+      render();
+      return true;
+    }
     if (t.closest('[data-tl-coach-ok],[data-tl-coach-show],[data-tl-coach-off]')) {
       const off = t.closest('[data-tl-coach-off]');
       TLS.coach = !!t.closest('[data-tl-coach-show]');
@@ -16315,7 +16336,12 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   let tlDrag = null;
   const tlYearAt = (b0, dy) => {
     const M = tlBase();
-    return Math.max(M.Y0 + 1, Math.min(M.show, M.Y0 + Math.round((b0 + dy) / 44)));
+    const L = TLS.lay,
+      pt = b0 + dy + 22; /* the dragged box's middle, matched to the year whose row holds it (collapsed years are thinner) */
+    let y = M.Y0;
+    if (L && L.tops) for (let i = 0; i < L.tops.length - 1; i++) if (pt >= L.tops[i]) y = L.Y0 + i;
+    if (!L || !L.tops) y = M.Y0 + Math.round((b0 + dy) / 44);
+    return Math.max(M.Y0 + 1, Math.min(M.show, y));
   };
   document.addEventListener('pointerdown', (e) => {
     const b = e.target.closest && e.target.closest('[data-tl-drag]');
