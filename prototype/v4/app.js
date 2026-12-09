@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'025a4cab'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'da0f885a'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -3283,7 +3283,7 @@
       )
         .map((g) => bRow(g.label + ' (' + g.n + ')', bt(g.ids), '', ` data-testid="bd-kind-${g.key}" data-n="${g.n}"`))
         .join('')}
-      ${Math.abs(sn.sav || 0) > 0.5 || Math.abs(E.jobCfAt(pl, 0)) > 0.5 ? bRow('Your savings <small>(+ your job pay left after living costs each month)</small>', { value: sn.sav, equity: sn.sav, cf: E.jobCfAt(pl, 0) }, '', ' data-testid="bd-savings"') : ''}
+      ${Math.abs(sn.sav || 0) > 0.5 || Math.abs(E.jobCfAt(pl, 0)) > 0.5 ? bRow('Your savings', { value: sn.sav, equity: sn.sav, cf: E.jobCfAt(pl, 0) }, '', ' data-testid="bd-savings"') : ''}
       ${sn.cash > 0.5 ? bRow('Trust cash', { value: sn.cash, equity: sn.cash, cf: 0 }) : ''}
       ${bRow(td.cf === 0 && !S.houses.some((x) => x.status === 'owned') ? 'Portfolio <small>(no asset bought yet, so $0 rent)</small>' : 'Portfolio', { value: restSn.reduce((a, x) => a + x.value, 0), equity: sn.nw, cf: td.cf + E.jobCfAt(pl, 0) }, 'tot')}</tbody></table>`;
     /* Checks: one plain row per number; a row is highlighted only when its number passes a safe amount (see SAFE). One root cause is one row: debt-to-income covers the lenders too. */
