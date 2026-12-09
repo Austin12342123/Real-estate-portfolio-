@@ -43,3 +43,30 @@ Status: LIVE = on main/published; DONE-UNMERGED = built+pushed on its branch, wa
 | - | Vehicle depreciation | VH3 | LIVE v87 |
 | - | Multi-job date ranges | - | already exists in app (Finances job Starts/Ends); no card |
 | - | Dec 4 items: ~$30K/mo drain bug root cause + shortfall auto-place rule; AF1 4th run; buy-date calendar; furthest-purchase year label; red cash flow jumps; trust-funds label; percent changes; months without paycheck; duplicate 40% warning; Your month step graph; drag re-flow + auto-place; timeline 10 yrs past longest line + blue-line hover cash flow; months to next buy; scroll jump on drop; next down payment detail; back button keeps state; full-card dropdown tap area; cash flow in net worth tooltip; wider hands-off examples + manager fee; typed % allowed | - | NOT-IN-MY-RECORDS: needs the sending session's queue.md (some may be live in v80-v87); orchestrator cannot confirm each |
+
+## Dec 4 list audit 2026-12-09 (static code/git check on main d8e0d1b; NOT browser-verified; item meanings are the orchestrator's best reading of terse labels)
+Counts of 21: LIVE 3 | PARTIAL 10 | NOT DONE 2 | UNCLEAR / needs user 5 | NOT-IN-REPO 1.
+| # | Item | Status | Card |
+|---|---|---|---|
+| 1 | ~$30K/mo drain bug root cause | UNCLEAR: no repro portfolio, no recorded fix | D4-1 needs the user's portfolio/screenshot; BUY2 is reproducing "Not possible" meanwhile |
+| 2 | Shortfall auto-place rule (first month cash flow not negative, savings not falling, trust can afford, cushion covers 8-9 months) | PARTIAL: AG1 gap rule (cushion setting default 4, waived if cushion covers it) only; no cash-flow/savings-trend test; cushion not 8-9 | D4-2 (changes numbers: goes first after BUY2). Question: is the 8-9 months the same as the gap cushion (default 4)? |
+| 3 | AF1 4th run | NOT-IN-REPO (AF1 = add-asset deck, merged) | none unless the user says what it means |
+| 4 | Buy-date calendar | PARTIAL: year/month + early/mid/late picker, no calendar | D4-4 |
+| 5 | Furthest-purchase year label | UNCLEAR (no label found) | D4-5 |
+| 6 | Red cash flow jumps | PARTIAL: red = negative only, no jump marker | D4-6 |
+| 7 | Trust-funds label | LIVE ("Funded by the trust", "Next the trust funds") | - |
+| 8 | Percent changes | UNCLEAR (no yoy % display found) | D4-8 |
+| 9 | Months without paycheck | LIVE (Finances: months you could last if job income stops) | - |
+| 10 | Duplicate 40% warning | UNCLEAR (no 40% warning in code) | D4-10 needs screenshot |
+| 11 | "Your month" step graph | PARTIAL: card with picture, not inspected | D4-11 |
+| 12 | Drag re-flow + auto-place | PARTIAL: drop pins asset, others re-flow, no animation | D4-12 |
+| 13 | Timeline 10 yrs past longest line; blue-line hover cash flow | NOT DONE | D4-13 |
+| 14 | Months to next buy | PARTIAL: "Next buy: X in Y", unit unchecked | D4-14 |
+| 15 | Scroll jump on drop | PARTIAL: no test that scroll is kept after a Timeline drop | D4-15 |
+| 16 | Next down payment detail | PARTIAL: exists (need, pool, room, cash, month), match unclear | D4-16 |
+| 17 | Back button keeps state | PARTIAL: no test that sections/scroll survive Back | D4-17 |
+| 18 | Full-card dropdown tap area | UNCLEAR (hit area unverified) | D4-18 |
+| 19 | Cash flow in net worth tooltip | NOT DONE | D4-13 (with the hover) |
+| 20 | Wider hands-off examples + manager fee | PARTIAL: manager fee MF1 live; hands-off example set not found | D4-20 |
+| 21 | Typed % allowed in fields | LIVE for percent boxes; a % typed in a $ box is rejected (may be wanted) | D4-21 question |
+Queue order: BUY2 (changes numbers), SP1, D4-2, then D4-13/19, D4-15/17/12 (test-first), the rest, then two accounts, Best available.
