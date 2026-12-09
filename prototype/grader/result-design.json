@@ -23,7 +23,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "emulate prefers-color-scheme on every new screen and measure text vs its real background",
-        "seconds": 17.5
+        "seconds": 15.1
       },
       {
         "id": "K3",
@@ -34,7 +34,7 @@
         "ratio": 1,
         "detail": "7/7 sub-checks pass",
         "repro": "compare class names on the new screens with the classes of the existing screens",
-        "seconds": 29.5
+        "seconds": 27.1
       },
       {
         "id": "K4",
@@ -45,7 +45,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "measure buttons, inputs and selects and the page width on each new screen at three widths",
-        "seconds": 23.8
+        "seconds": 21.9
       },
       {
         "id": "K5",
@@ -56,7 +56,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "collect Range client rects of every text node and test them pairwise",
-        "seconds": 15.1
+        "seconds": 12.6
       },
       {
         "id": "K6",
@@ -67,7 +67,7 @@
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "collect computed font-size / margin / padding / radius on the existing screens, then on the new screens, and compare the sets",
-        "seconds": 7.6
+        "seconds": 6.4
       },
       {
         "id": "K7",
@@ -89,7 +89,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "measure every .note and the guide on the new screens",
-        "seconds": 7.7
+        "seconds": 6.6
       },
       {
         "id": "K9",
@@ -100,7 +100,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "tap through the flow and count",
-        "seconds": 11.2
+        "seconds": 10.6
       },
       {
         "id": "K10",
@@ -111,7 +111,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every new screen",
-        "seconds": 39.7
+        "seconds": 36.3
       },
       {
         "id": "K11",
@@ -122,7 +122,7 @@
         "ratio": 1,
         "detail": "5/5 sub-checks pass",
         "repro": "scan the examples CSS block and the addPage template; list the classes used by the control",
-        "seconds": 0.4
+        "seconds": 0.5
       },
       {
         "id": "K12",
@@ -133,7 +133,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "emulate prefers-color-scheme and measure text vs its real background on each example screen",
-        "seconds": 11.2
+        "seconds": 10.9
       },
       {
         "id": "K13",
@@ -144,7 +144,7 @@
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "measure buttons, page width and text rectangles on each example screen at three widths",
-        "seconds": 15.8
+        "seconds": 14.6
       },
       {
         "id": "K14",
@@ -155,7 +155,7 @@
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "measure the closed line, the Add button position with and without the line, and compare style sets with the existing screens",
-        "seconds": 7.6
+        "seconds": 6.9
       },
       {
         "id": "K15",
@@ -166,7 +166,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every example screen",
-        "seconds": 27.3
+        "seconds": 26.3
       },
       {
         "id": "K16",
@@ -177,7 +177,7 @@
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "scan the editor CSS block and template; list the classes on the editor screens against the existing screens",
-        "seconds": 3.4
+        "seconds": 3.8
       },
       {
         "id": "K17",
@@ -199,7 +199,7 @@
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "measure controls, page width and text rectangles on each editor screen at three widths",
-        "seconds": 9.2
+        "seconds": 8.8
       },
       {
         "id": "K19",
@@ -210,7 +210,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "tap through the flow, press keys, measure notes",
-        "seconds": 2.4
+        "seconds": 2.3
       },
       {
         "id": "K20",
@@ -221,7 +221,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every editor screen",
-        "seconds": 15.9
+        "seconds": 15.7
       },
       {
         "id": "K21",
@@ -243,7 +243,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "emulate prefers-color-scheme on each new screen and measure text vs its real background",
-        "seconds": 16.1
+        "seconds": 17.3
       },
       {
         "id": "K23",
@@ -254,7 +254,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "compare class names with the baseline of existing screens",
-        "seconds": 13.9
+        "seconds": 13.3
       },
       {
         "id": "K24",
@@ -265,7 +265,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "measure buttons, boxes and the page width on each new screen at three widths",
-        "seconds": 24.1
+        "seconds": 24
       },
       {
         "id": "K25",
@@ -276,7 +276,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "collect Range client rects of every text node and test them pairwise",
-        "seconds": 16.2
+        "seconds": 15.2
       },
       {
         "id": "K26",
@@ -287,7 +287,7 @@
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "collect computed font-size / margin / padding / radius on the existing screens, then on the new ones",
-        "seconds": 8.2
+        "seconds": 7.7
       },
       {
         "id": "K27",
@@ -298,7 +298,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "count taps; measure notes; open the (i) sheet",
-        "seconds": 13.1
+        "seconds": 13.3
       },
       {
         "id": "K28",
@@ -309,7 +309,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every new screen",
-        "seconds": 39.4
+        "seconds": 37.5
       },
       {
         "id": "K29",
@@ -320,7 +320,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "sweep every page at 4 widths in light and dark; computed font-family of every text element must start with Manrope; document.fonts.check",
-        "seconds": 212.4
+        "seconds": 204.7
       },
       {
         "id": "K30",
@@ -386,7 +386,7 @@
         "ratio": 1,
         "detail": "8/8 sub-checks pass",
         "repro": "desktop context 1280x900 (mouse, hover): open an asset, hover (i), drag row 2 above row 1, press o / ? / Esc, Tab through Planned",
-        "seconds": 4.6
+        "seconds": 5.7
       },
       {
         "id": "K36",
@@ -408,7 +408,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every page",
-        "seconds": 148.8
+        "seconds": 154.6
       },
       {
         "id": "K38",
@@ -419,7 +419,7 @@
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "touch-emulated pages at 10 viewports; measure #app width, .mdw, list/detail rects, grid columns; resize portrait -> landscape -> portrait on an asset page",
-        "seconds": 530.8
+        "seconds": 491.6
       },
       {
         "id": "K39",
@@ -474,7 +474,7 @@
         "ratio": 1,
         "detail": "16/16 sub-checks pass",
         "repro": "tablet sweep tab rects + touch taps + CSS scan",
-        "seconds": 8
+        "seconds": 7.1
       },
       {
         "id": "K44",
@@ -485,7 +485,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "CDP touch events on the Buy order page; press O / N / ? on a touch page",
-        "seconds": 7.3
+        "seconds": 6.2
       },
       {
         "id": "K45",
@@ -496,7 +496,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every page at both orientations",
-        "seconds": 123.9
+        "seconds": 120.8
       },
       {
         "id": "K46",
@@ -507,7 +507,7 @@
         "ratio": 1,
         "detail": "15/15 sub-checks pass",
         "repro": "tablet sweep: min left / max right of every non-fixed element; fixed tabs and sheet rects; CSS scan",
-        "seconds": 2.6
+        "seconds": 2.3
       },
       {
         "id": "K47",
@@ -518,7 +518,7 @@
         "ratio": 1,
         "detail": "5/5 sub-checks pass",
         "repro": "DOM order of the Planned page at 390, 820, 1180 (touch) and 1600 (mouse); sweep of desktop widths in light and dark",
-        "seconds": 79.5
+        "seconds": 75.1
       },
       {
         "id": "K48",
@@ -529,7 +529,7 @@
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "asset pages of every kind and several cap rates; read the chip, compare with E.capVerdict, run the sweep",
-        "seconds": 69.9
+        "seconds": 62.8
       },
       {
         "id": "K50",
@@ -540,7 +540,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "sweep every page; list elements with overflow-y auto/scroll/overlay whose scrollHeight exceeds clientHeight, and read .mdd computed style",
-        "seconds": 245.6
+        "seconds": 226.7
       },
       {
         "id": "K51",
@@ -551,7 +551,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "keyboard-focus each field kind on desktop 1280, read computed outline / box-shadow / radius of the input and its wrapper",
-        "seconds": 57.4
+        "seconds": 48.4
       },
       {
         "id": "K52",
@@ -562,7 +562,7 @@
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "every (i) of every page at 6 viewports: click, measure #infopop; hover sweep; close ways",
-        "seconds": 263.1
+        "seconds": 235.8
       },
       {
         "id": "K53",
@@ -573,7 +573,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "read the tokens, decode full-page screenshots in the page and count red-hue pixels",
-        "seconds": 73.1
+        "seconds": 66.7
       },
       {
         "id": "K54",
@@ -584,7 +584,7 @@
         "ratio": 1,
         "detail": "16/16 sub-checks pass",
         "repro": "phone 390 and desktop 1280: read hero, open Details, read asset page",
-        "seconds": 9.9
+        "seconds": 9.7
       },
       {
         "id": "K55",
@@ -595,7 +595,7 @@
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "type into the two fields on the maple asset page and read the state",
-        "seconds": 11.4
+        "seconds": 11
       },
       {
         "id": "K56",
@@ -606,7 +606,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "owned and planned assets with and without an own extra and a job amount",
-        "seconds": 22.5
+        "seconds": 22.4
       },
       {
         "id": "K57",
@@ -617,7 +617,7 @@
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "owned asset page, salary and hourly incomes",
-        "seconds": 18.1
+        "seconds": 17.4
       },
       {
         "id": "K58",
@@ -628,7 +628,7 @@
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "cedar asset page, type the line of credit rate, read Assumptions",
-        "seconds": 15.2
+        "seconds": 15.9
       }
     ]
   }

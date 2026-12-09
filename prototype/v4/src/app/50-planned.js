@@ -6,7 +6,7 @@
       tf = pl.final,
       th = pl.horizon,
       g = S.g,
-      yrs = g.planYears,
+      yrs = Math.max(g.planYears, Math.ceil(pl.planM / 12)),
       owned = S.houses.filter((h) => h.status === 'owned');
     /* The Planned page totals cover the planned assets only: take the bought (Real) assets out of the plan totals, so each page's finances are its own */
     const ownSn = pl.snap.filter(

@@ -18,6 +18,7 @@
     horizon: 480,
     planYears: 20,
     autoPay: true,
+    gap: 4,
   };
   const TYPES = {
     house: { label: 'Single-family home', short: 'Home' },
