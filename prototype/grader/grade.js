@@ -1106,6 +1106,10 @@ async function reqChecks(page) {
     const r = spawnSync(process.execPath, [path.resolve(__dirname, '../../tests/storage/closed-connection.e2e.js'), V4], { timeout: 120000, encoding: 'utf8', env: Object.assign({}, process.env) });
     const out = (r.stdout || '') + (r.stderr || ''), bad = out.split('\n').filter((l) => /^(FAIL|PAGEERROR)/.test(l));
     return { ratio: r.status === 0 && /ALL PASS/.test(out) ? 1 : 0, detail: r.status === 0 ? 'ok ' + (out.match(/^PASS/gm) || []).length + ' sub-checks' : 'status ' + r.status + ' ' + bad.slice(0, 4).join(' | ') + (bad.length ? '' : out.slice(-200)) }; });
+  await check('A76', 'A', "SL1: Timeline > Details What-if sliders keep tracking a touch drag that pauses (the same range element stays in the page, the box and the card figures follow live), a higher Extra loan payment moves Loan paid off earlier on the card, and the saved portfolio is unchanged by what-ifs", 2, 'node tests/timeline/e2e/whatif-live.e2e.js (own browser, touch)', () => {
+    const r = spawnSync(process.execPath, [path.resolve(__dirname, '../../tests/timeline/e2e/whatif-live.e2e.js'), V4], { timeout: 120000, encoding: 'utf8', env: Object.assign({}, process.env) });
+    const out = (r.stdout || '') + (r.stderr || ''), bad = out.split('\n').filter((l) => /^(FAIL|PAGEERROR)/.test(l));
+    return { ratio: r.status === 0 && /ALL PASS/.test(out) ? 1 : 0, detail: r.status === 0 ? 'ok ' + (out.match(/^PASS/gm) || []).length + ' sub-checks' : 'status ' + r.status + ' ' + bad.slice(0, 4).join(' | ') + (bad.length ? '' : out.slice(-200)) }; });
   await check('A28', 'A', 'Saving survives a full or blocked storage: a clear message, no crash, the list is unchanged', 1, 'Make localStorage.setItem throw for the saved list; Save', async () => {
     await reset(page); const P = new Parts(); const e0 = collect.errors.length; await saveAs('Keeper');
     await page.evaluate(() => { const o = Storage.prototype.setItem; window.__setItem = o; Storage.prototype.setItem = function (k, v) { if (k === 'rep-v4-saved') throw new Error('QuotaExceededError'); return o.apply(this, arguments); }; });
