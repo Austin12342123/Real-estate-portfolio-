@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"3fcb334c"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"2cc641e0"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -887,5 +887,12 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
 .nwyr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0}
 .nwy{display:flex;align-items:center;gap:8px}
 .cmp .byr td{font-size:.78rem;color:var(--muted,inherit);text-align:right;padding-top:0}
+/* RN1: page tabs live inside the header (second row, left-aligned); Finances is a $ button on narrow phones; calculator panel */
+.mast{flex-wrap:wrap;row-gap:var(--gs)}.mast>.pagetabs{flex:1 1 100%;order:3;margin:0 max(0px,calc(100% - 420px)) 0 0}.mast .fd{display:none}
+@media(max-width:439px){.mast .fd{display:inline;font-size:var(--fm)}.mast .tl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.mast .txtbtn{min-width:44px;padding:0}}
+.calcpanel{position:fixed;z-index:60;box-sizing:border-box;left:var(--gpage);right:var(--gpage);bottom:var(--gpage);max-width:340px;margin-left:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--rm);padding:var(--gm);box-shadow:var(--shd)}
+.calc-top{display:flex;align-items:center;justify-content:space-between;gap:var(--gs);margin-bottom:var(--gs)}.calc-mode{display:flex;gap:var(--gxs);background:var(--field);border-radius:var(--rp);padding:var(--gxs)}.calc-mode button{min-height:44px;padding:0 var(--gm);border:0;border-radius:var(--rp);background:none;color:var(--ink);font-size:var(--fs);font-weight:600}.calc-mode button.on{background:var(--card);box-shadow:var(--shd)}
+.calc-in{width:100%;box-sizing:border-box;min-height:44px;border:0;border-radius:var(--rs);background:var(--field);color:var(--ink);padding:0 var(--gm);font-size:var(--fl);text-align:right}.calc-out{min-height:24px;margin:var(--gxs) 0 var(--gs);font-size:var(--fm);color:var(--mut);text-align:right}
+.calc-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--gxs)}.calc-k{min-height:44px;border:0;border-radius:var(--rs);background:var(--field);color:var(--ink);font-size:var(--fl);font-weight:600}.calc-k.op,.calc-k.fn{color:var(--acc)}.calc-k.eq{background:var(--acc);color:var(--card)}
 .note b.bad{color:var(--bad)}.note b.ok{color:var(--ok)}.note b.warn{color:var(--warn)}
 /* end design system v10 */
