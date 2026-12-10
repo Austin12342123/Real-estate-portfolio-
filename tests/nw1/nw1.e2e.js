@@ -23,10 +23,19 @@ const num = (t) => { t = String(t || '').replace(/−/g, '-'); const m = /(-?)\$
   t(+(await page.$eval('[data-testid=nwyear-sel]', (e) => e.dataset.year)) === E.nwDefaultYear(S, pl, b0, 'last', 5), 'a new install opens on the last purchase year');
   t(await page.evaluate(() => { const sd = document.querySelector('.side'), so = document.querySelector('[data-testid=cat-sold]'); return !!sd && (!so || sd.contains(so)) && !/' : ''/.test(sd.textContent); }), 'the year picker leaves the left column intact (Sold card inside .side, no stray markup text)');
   const nw0 = num(await txt('kpi-networth'));
-  const pick = async (y) => { for (let k = 0; k < 80; k++) { const cur = +(await page.$eval('[data-testid=nwyear-sel]', (e) => e.dataset.year)); if (cur === y) break; await page.click('[data-testid=' + (cur < y ? 'nwyear-next' : 'nwyear-prev') + ']'); await page.waitForTimeout(40); } await page.waitForTimeout(120); };
+  const pick = async (y) => { await page.selectOption('[data-testid=nwyear-sel]', String(y)); await page.waitForTimeout(150); };
+  const lbl = async () => ((await txt('unit-label')).replace(/\s+/g, ' ').match(/(\d{4})\*/) || [])[1];
+  const pop = async () => { await page.click('[data-testid=plan-target] [data-info]'); await page.waitForTimeout(100); const x = (await page.textContent('[data-testid=info-pop]')) || ''; await page.keyboard.press('Escape'); await page.mouse.click(5, 5); await page.waitForTimeout(80); return x; };
+  const dflt = E.nwDefaultYear(S, pl, b0, 'last', 5);
+  t((await lbl()) === String(dflt), 'NW2: the 2026* label shows the default last-purchase year ' + dflt + ' (got ' + (await lbl()) + ')');
+  t((await pop()).includes('end of ' + dflt), 'NW2: the label (i) text names the default year ' + dflt);
+  t(await page.evaluate(() => !document.querySelector('[data-testid=nwyear-row],[data-testid=nwdef-toggle],[data-nwstep]')), 'NW2: no year row, no Opens-on pill, no circled step buttons on the card');
+  t(await page.evaluate(() => { const r = document.querySelector('[data-testid=nwyear-sel]').getBoundingClientRect(); return r.height >= 44; }), 'NW2: the year control hit area is >= 44px tall');
   for (const y of [list[3], list[list.length - 1]]) {
     await pick(y); const m = E.nwYearMonth(pl, b0, y), f = E.nwAtMonth(S, pl, m), shown = num(await txt('kpi-networth')), cf = num(await txt('kpi-cashflow'));
     t(Math.abs(shown - Math.round(f.nw)) <= Math.max(1, Math.abs(f.nw) * 0.001) && Math.abs(cf - Math.round(f.cf)) <= Math.max(1, Math.abs(f.cf) * 0.001), y + ': net worth ' + shown + ' and cash flow ' + cf + ' match the plan (' + Math.round(f.nw) + ', ' + Math.round(f.cf) + ')');
+    t((await lbl()) === String(y), y + ': the 2026* label now shows ' + y + ' (got ' + (await lbl()) + ')');
+    t((await pop()).includes('end of ' + y) && /picked on the card/.test(await pop()), y + ': the label (i) text names ' + y + ' and that it was picked');
     t(new RegExp('end of ' + y).test(await txt('nw-note')) && new RegExp(String(y)).test(await txt('bd-unit')) || m >= pl.planM, y + ': labels name the year');
     const yrs = await txt('bd-years'), sb = await page.locator('[data-testid=sav-breakdown]').count() ? await txt('sav-breakdown') : '';
     t(yrs.includes(String(y)) || m >= pl.planM && yrs.includes(String(list[list.length - 1])), 'breakdown column labels carry the year: "' + yrs.trim() + '"');
@@ -35,12 +44,13 @@ const num = (t) => { t = String(t || '').replace(/−/g, '-'); const m = /(-?)\$
   t(nw0 !== num(await txt('kpi-networth')), 'the year changed the number');
   /* default rules */
   for (const [rule, n] of [['last', 5], ['after', 5], ['after', 2]]) {
-    await page.click('[data-testid=nwdef-toggle]'); await page.waitForTimeout(80);
+    await page.click('.mast [data-go=settings]'); await page.waitForSelector('[data-testid=nwrule-sel]');
     await page.selectOption('[data-testid=nwrule-sel]', rule); await page.waitForTimeout(150);
     if (rule === 'after') { await page.fill('[data-testid=nwn-input]', String(n)); await page.press('[data-testid=nwn-input]', 'Enter'); await page.evaluate(() => document.activeElement && document.activeElement.blur()); await page.waitForTimeout(150); }
+    await page.click('.top [data-go=""]'); await page.waitForSelector('[data-testid=nwyear-sel]');
     const want = E.nwDefaultYear(S, pl, b0, rule, n), got = +(await page.$eval('[data-testid=nwyear-sel]', (e) => e.dataset.year));
     t(got === want, rule + ' N=' + n + ': card opens on ' + got + ' (engine ' + want + ')');
-    await page.reload(); await page.waitForSelector('[data-testid=nwyear-sel]'); const g2 = +(await page.$eval('[data-testid=nwyear-sel]', (e) => e.dataset.year)); t(g2 === want, 'kept after a reload: ' + g2);
+    await page.reload(); await page.waitForSelector('[data-testid=nwyear-sel]'); t((await lbl()) === String(want), 'NW2: label shows ' + want + ' after the rule'); const g2 = +(await page.$eval('[data-testid=nwyear-sel]', (e) => e.dataset.year)); t(g2 === want, 'kept after a reload: ' + g2);
   }
   await browser.close(); srv.close(); console.log(fails ? 'NW1 e2e FAIL ' + fails : 'NW1 e2e PASS'); process.exit(fails ? 1 : 0);
 })();

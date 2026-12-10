@@ -816,13 +816,6 @@
         return;
       }
     }
-    const nst = t.closest('[data-nwstep]');
-    if (nst) {
-      const nws0 = nwState(S, PLAN(S)), L = nws0.list, i = L.indexOf(nws0.year) + (+nst.dataset.nwstep || 0);
-      NWPICK = L[Math.max(0, Math.min(L.length - 1, i))]; /* NW1: step the card's year by one (no text box on the Portfolio page, C02) */
-      render();
-      return;
-    }
     const cs = t.closest('[data-coll]');
     if (cs) {
       const id = cs.dataset.coll,

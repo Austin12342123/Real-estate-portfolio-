@@ -30,7 +30,7 @@
       return;
     }
     let pop = document.getElementById('infopop');
-    if (!pop || pop.dataset.key !== infoKey) {
+    if (!pop || pop.dataset.key !== infoKey || pop.dataset.b !== d.b) {
       if (pop) pop.remove();
       pop = document.createElement('div');
       pop.id = 'infopop';
@@ -39,6 +39,7 @@
       pop.setAttribute('data-testid', 'info-pop');
       pop.setAttribute('aria-labelledby', 'infot');
       pop.dataset.key = infoKey;
+      pop.dataset.b = d.b;
       pop.innerHTML = `<h3 id="infot">${esc(d.t)}</h3><p>${esc(d.b)}</p>${d.e ? `<p class="eg"><b>Example:</b> ${esc(d.e)}</p>` : ''}`;
       document.body.appendChild(pop);
     }

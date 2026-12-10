@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"b92b65ea"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"b9a9d84c"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -887,8 +887,6 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
 .card:not(.plain),.sec.cs,.tlp .board{border:1px solid var(--out)}
 .card:not(.plain){margin-bottom:var(--gl)}
 input,select,textarea,pre,code,[contenteditable]{-webkit-user-select:text;user-select:text} /* NS1: no text selecting anywhere in the app (body), except boxes you type in and the copy-paste sample */
-.nwyr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;margin:6px 0}
-.nwy{display:flex;align-items:center;gap:8px}.nwy b{min-width:3.2em;text-align:center}.nwy .chkbtn{min-width:44px;min-height:44px}
 .cmp caption.byr{caption-side:top;text-align:left;font-size:.78rem;color:var(--mut);padding:0 0 6px}
 /* RN1: page tabs live inside the header (second row, left-aligned); Finances is a $ button on narrow phones; calculator panel */
 .mast{flex-wrap:wrap;row-gap:var(--gs)}.mast>.pagetabs{flex:1 1 100%;order:3;margin:0 max(0px,calc(100% - 420px)) 0 0}.mast .fd{display:none}
@@ -901,4 +899,7 @@ input,select,textarea,pre,code,[contenteditable]{-webkit-user-select:text;user-s
 .sfp .sfl b{flex:0 1 auto;min-width:0;max-width:58%;overflow-wrap:anywhere}.sfp .sfl b small{display:block;font-weight:400;overflow-wrap:anywhere} /* BUY2: the Cash after closing line carries a months-of-cushion suffix; it wraps under the amount instead of pushing past the edge */
 .snapbox{margin-top:6px;border-top:1px solid var(--line);padding-top:4px} /* SP1: saved snapshot box (was an inline hard-coded colour; K33) */
 .calc-out,.snapbox,.snapbox *{-webkit-user-select:text;user-select:text} /* TLY1/NS1: results a person copies (calculator answer, loan payment, saved snapshot figures) stay selectable */
+.nwyl{position:relative;display:inline-block;cursor:pointer;margin-right:var(--gxs)} /* NW2: the year label is the control; the select is invisible and its hit area is 44px tall */
+.nwcv{margin-left:2px;color:var(--mut);font-size:var(--fs)}
+.nwysel{position:absolute;left:calc(-1*var(--gxs));top:50%;height:44px;transform:translateY(-50%);width:calc(100% + 2*var(--gxs));opacity:0;cursor:pointer;font-size:var(--fm)}
 /* end design system v10 */
