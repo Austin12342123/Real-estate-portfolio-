@@ -27,7 +27,7 @@
   const AS_K = ['equity', 'value', 'debt', 'payment', 'cf', 'income', 'extra'],
     PO_K = ['room', 'drawn', 'head', 'cf', 'tax', 'gm', 'sweep', 'cash'],
     EX_K = ['proceeds', 'price', 'net', 'dep', 'cost', 'tax', 'cashIn', 'profit'],
-    JB_K = ['short', 'surplus', 'used', 'line', 'cash', 'loans', 'liquid'];
+    JB_K = ['short', 'surplus', 'net', 'used', 'line', 'cash', 'loans', 'liquid'];
   const scaleKeys = (o, ks, f) => {
     const c = Object.assign({}, o);
     ks.forEach((k) => {
@@ -444,14 +444,14 @@
       });
       fixes.push('Build cash or portfolio income so you could last at least 3 months if your job income stopped.');
     }
-    if (pl.lastBuy > pl.planM) {
+    if (pl.lastBuy > pl.planMSet) {
       if (status === 'yes') status = 'tight';
       reasons.push({
         sev: 'warn',
         short:
           'The plan runs past its ' +
-          Math.round(pl.planM / 12) +
-          (Math.round(pl.planM / 12) === 1 ? ' year' : ' years') +
+          Math.round(pl.planMSet / 12) +
+          (Math.round(pl.planMSet / 12) === 1 ? ' year' : ' years') +
           ': the last purchase is ' +
           inM(pl.lastBuy) +
           '.',
@@ -459,10 +459,10 @@
           'The last purchase comes ' +
           inM(pl.lastBuy) +
           ', after the ' +
-          Math.round(pl.planM / 12) +
+          Math.round(pl.planMSet / 12) +
           '-year plan ends, ' +
-          mAt(pl.planM) +
-          ', so the plan-end numbers leave out part of it. Your job money left over after living costs is ' +
+          mAt(pl.planMSet) +
+          ', so the timeline is extended to ' + mAt(pl.planM) + ' to include it. Your job money left over after living costs is ' +
           money(R.jobSurplus[0]) +
           '/mo; the default plan assumes about $2,000.',
       });
@@ -657,7 +657,7 @@
     const dti = pl.series.dti[Math.min(pl.T, m)],
       lim = S.g.dti;
     if (dti >= 999)
-      return { cls: 'bad', dti, txt: '✗ Short', why: 'No qualifying income is set (see Assumptions).' };
+      return { cls: 'bad', dti, txt: '✗ Short', why: 'No qualifying income is set (see Settings).' };
     const cls = dti <= lim * 0.8 ? 'ok' : dti <= lim ? 'warn' : 'bad';
     return {
       cls,

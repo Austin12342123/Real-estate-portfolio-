@@ -27,6 +27,7 @@ async function boot(page, o) {
   await page.goto(o.base + FILE + '?' + t + '=' + n++);
   await wipeIdb(page);
   await page.evaluate(o.write[0], o.write[1]);
+  if (!o.noPin) await page.evaluate(() => { try { if (!localStorage.getItem('rep-nw-year')) localStorage.setItem('rep-nw-year', '{"rule":"now","n":5}'); } catch (e) {} }); /* NW1: the writers clear storage; re-pin the Home card to 'This year' like grade.js INIT (the new default is tested in tests/nw1) */
   await page.goto(o.base + '/index.html?' + t + '=' + n++ + (o.hash || ''));
   await page.waitForSelector(o.ready || '#app > *');
   await guard(page, o.S, o.DATA_V);

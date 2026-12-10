@@ -6,7 +6,7 @@
       tf = pl.final,
       th = pl.horizon,
       g = S.g,
-      yrs = g.planYears,
+      yrs = Math.max(g.planYears, Math.ceil(pl.planM / 12)),
       owned = S.houses.filter((h) => h.status === 'owned');
     /* The Planned page totals cover the planned assets only: take the bought (Real) assets out of the plan totals, so each page's finances are its own */
     const ownSn = pl.snap.filter(
@@ -361,9 +361,8 @@
       0,
       ...ownedAll.filter((h) => pl.V[h.id].B0 > 0.5).map((h) => pl.loanEnd[h.id]),
     );
-    const head = `<div class="mast"><span class="kick"><span class="kl">The </span>Portfolio<span class="kl"> Review</span></span><span class="hb">${page === 'planned' && S.houses.filter((x) => x.status !== 'owned').length > 1 ? '<button type="button" class="btn reorderbtn" data-go="order" data-testid="reorder-main-btn" aria-label="Reorder the buy order"><span class="ri" aria-hidden="true">⇅</span><span class="rl">Reorder</span></button>' : ''}<button class="txtbtn" data-go="finances" data-testid="finances-link">Finances</button><button class="ic" data-go="settings" aria-label="Settings" data-testid="settings-link">⚙</button></span></div><h1 class="disp sr">Portfolio</h1>
-        ${storageOK ? '' : '<div class="warnbox">⚠ Storage is unavailable, so changes will not be saved. Export a backup from Assumptions.</div>'}
-    <div class="seg pagetabs pill" role="tablist" aria-label="Portfolio pages" data-testid="page-tabs">${[
+    const head = `<div class="mast"><span class="kick"><span class="kl">The </span>Portfolio<span class="kl"> Review</span></span><span class="hb">${page === 'planned' && S.houses.filter((x) => x.status !== 'owned').length > 1 ? '<button type="button" class="btn reorderbtn" data-go="order" data-testid="reorder-main-btn" aria-label="Reorder the buy order"><span class="ri" aria-hidden="true">⇅</span><span class="rl">Reorder</span></button>' : ''}<button class="txtbtn" data-go="finances" data-testid="finances-link"><span class="fd" aria-hidden="true">$</span><span class="tl">Finances</span></button><button type="button" class="ic" data-calc-open aria-expanded="false" aria-label="Calculator" data-testid="calc-btn"><span aria-hidden="true">=</span></button><button class="ic" data-go="settings" aria-label="Settings" data-testid="settings-link">⚙</button></span>
+<h1 class="disp sr">Portfolio</h1><div class="seg pagetabs pill" role="tablist" aria-label="Portfolio pages" data-testid="page-tabs">${[
       ['planned', 'Planned'],
       ['real', 'Real'],
       ['saved', 'Saved'],
@@ -374,7 +373,9 @@
       )
       .join(
         '',
-      )}</div>${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid="example-note"><b>Built-in example plan, not your data.</b> Every device starts with this same plan. Change anything and it becomes your own plan, kept only on this device.</p>' : ''}${userNotesBtn()}${userNotesSheet()}${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
+      )}</div></div>
+        ${storageOK ? '' : '<div class="warnbox">⚠ Storage is unavailable, so changes will not be saved. Export a backup from Settings.</div>'}
+${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid="example-note"><b>Built-in example plan, not your data.</b> Every device starts with this same plan. Change anything and it becomes your own plan, kept only on this device.</p>' : ''}${userNotesBtn()}${userNotesSheet()}${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
     /* the quiet group at the bottom of Planned: the actions that are not the plan itself */
     const manage =
       page === 'planned'
@@ -421,7 +422,8 @@
         y28ds = y28inc - y28.cf,
         y28dscr =
           y28ds > 0.5 && E.dscrBasisOf(S) === 'noi' ? y28inc / y28ds : null; /* year-28 amounts in future dollars (the small lines) */
-      const signR = tdR.cf < -0.5 ? 'Negative income' : 'Positive total income',
+      const cfRealTot = totCf(tdR.cf, pl, 0); /* BUY2: rent from the bought assets + your job pay left after living costs: one series */
+      const signR = cfRealTot < -0.5 ? 'Negative income' : 'Positive total income',
         fut = ' (future dollars)';
       const badOwn = ownedAll.filter((h) => (h.type || 'house') === 'house' && pl.V[h.id].cf < 0);
       const payTxt = !ownedAll.some((h) => pl.V[h.id].B0 > 0.5)
@@ -434,11 +436,12 @@
         `<section class="card" data-testid="summary"><div class="kg">
         ${kpi('kpi-networth', 'Net worth', $f(isToday() ? tdR.nw : rs.nw), `${ownedAll.length} bought asset${ownedAll.length === 1 ? '' : 's'}`, '', 0, `${$f(rsA.nw)} at year ${endYr}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(rs.nw))}
         ${kpi('kpi-monthly', 'Total monthly payments', $f(tdR.payment), signR, '', 0, `${$f(y28.pay)}/mo at year ${endYr}${fut}`)}
-        ${kpi('kpi-cashflow', 'Cash flow / mo', $s(tdR.cf), signR, cfc(tdR.cf), 1, `${$s(y28.cf)}/mo at year ${endYr}${fut}`)}
+        ${kpi('kpi-cashflow', 'Cash flow / mo', $s(cfRealTot), cfRealTot < -0.5 ? 'Negative income' : 'Positive total income', cfc(cfRealTot), 1, `${$s(y28.cf + E.jobCfAt(isToday() ? plAlt : pl, Math.min(pl.T, pl.planM)))}/mo at year ${endYr}${fut}`)}
         ${kpi('kpi-dscr', 'DSCR', tdR.dscr !== null ? r(tdR.dscr, 2) : '—', tdR.dscr !== null ? signR : 'no loan left', tdR.dscr !== null && tdR.dscr < 1 ? 'bad' : '', 1, y28dscr !== null ? `${r(y28dscr, 2)} at year ${endYr}${fut}` : '')}</div>
+       <p class="note" data-testid="cf-basis">Cash flow / mo = rent from the bought assets after their costs and loan payments + your job pay left after living costs${E.jobCfAt(pl, 0) !== 0 ? ' (job ' + $s(E.jobCfAt(pl, 0)) + '/mo)' : ''}.</p>
        <p class="note" data-testid="dscr-basis">${esc(dscrBasisLine())}${infoBtn('dscr')}</p>
         <p class="plan-line" data-testid="real-loans">Loans due today <b data-testid="real-due">${$f(dueTot)}</b> · credit line <b data-testid="real-line">${$f(lineTot)}</b>${infoBtn('creditline')} · ${payTxt}.</p><p class="note unitnote" data-testid="unit-note">${isToday() ? "2026*: net worth is in today's dollars (no inflation); payments, cash flow and DSCR are today's." + (isSub() ? ' The small lines are the year-' + endYr + ' amounts.' : '') : "Net worth is in the dollars of year " + FY(S) + "; payments, cash flow and DSCR are today's."}</p></section>
-      <section class="card" id="ledger" style="margin-top:10px" data-testid="ledger"><div class="row totrow" data-testid="ledger-total"><div class="r1"><span class="nm"><span class="addr">Bought total</span><div class="pay">${$f(tdR.payment)}/mo payments<br><span data-testid="total-extra" data-k="tot">${$f(xOwn)}/mo extra now</span></div></span><span class="cfl ${tdR.cf < 0 ? 'bad' : 'ok'}"><b data-testid="total-cf">${$s(tdR.cf)}/mo</b><small>${tdR.cf < -0.5 ? 'Negative income' : 'Positive income'}</small></span></div></div></section>
+      <section class="card" id="ledger" style="margin-top:10px" data-testid="ledger"><div class="row totrow" data-testid="ledger-total"><div class="r1"><span class="nm"><span class="addr">Bought total</span><div class="pay">${$f(tdR.payment)}/mo payments<br><span data-testid="total-extra" data-k="tot">${$f(xOwn)}/mo extra now</span></div></span><span class="cfl ${cfRealTot < 0 ? 'bad' : 'ok'}"><b data-testid="total-cf">${$s(cfRealTot)}/mo</b><small>${cfRealTot < -0.5 ? 'Negative income' : 'Positive income'}</small></span></div></div></section>
       ${badOwn.length ? `<div class="warnbox" data-testid="home-warning">⚠ Homes must cash flow positive. Losing money each month at today's terms: ${badOwn.map((h) => esc(h.addr)).join(', ')}.</div>` : ''}
       <div class="sech" data-testid="sec-bought"><b>Bought</b><span class="sechs" data-testid="bought-sum">${ownedAll.length} asset${ownedAll.length === 1 ? '' : 's'} · loans due <b>${$f(dueTot)}</b> · credit line <b>${$f(lineTot)}</b></span></div>${ownedSecs}${ownedAll.length ? '<button class="addrow" data-add-owned data-testid="add-owned">+ Add something you already own</button>' : ''}${soldSecO}`
       );
@@ -453,7 +456,12 @@
       );
     const c3 = (label, a, b, c, f, cls) =>
       `<tr><td>${label}</td><td data-k="c-${label}-a">${f(a)}</td><td data-k="c-${label}-b">${f(b)}</td><td class="${cls || ''}" data-k="c-${label}-c"><b>${f(c)}</b></td></tr>`;
-    const restSn = pl.snap.filter((x) => !ownSn.includes(x)),
+    const nws = nwState(S, pl) /* NW1: the year the card shows; the breakdown follows it once a year is chosen or a non-default rule is set, else it stays at the plan end */,
+      bm = nws.explicit ? nws.m : Math.min(pl.T, pl.planM),
+      bf = nws.explicit ? E.nwAtMonth(S, pl, bm) : { assets: pl.snap.filter((x) => !ownSn.includes(x)), sav: sn.sav, cash: sn.cash, nw: sn.nw } /* the default view is exactly the old plan-end breakdown */,
+      bYr = dtm(bm),
+      bJm = nws.explicit && bm > 0 ? bm : 0 /* BUY2: the month the breakdown's job pay is taken at: the chosen year, else today (same as the KPI) */,
+      restSn = bf.assets,
       td = E.todayTotals(
         S,
         pl,
@@ -466,25 +474,33 @@
             value: 0,
             equity: 0,
           });
-        o.cf = E.todayTotals(
+        o.cf = nws.explicit && bm > 0 ? rs2.reduce((a, x) => a + x.cf, 0) : E.todayTotals(
           S,
           pl,
           rs2.map((x) => x.id),
         ).cf;
         return o;
       }; /* value and equity are at the plan end (2026* dollars); cash flow is today's (2026*) */
+    const bcs = (n) => (Math.abs(n) >= 1e6 && Math.abs(n) < 1e7 ? (n < 0 ? '−' : '+') + '$' + (Math.abs(n) / 1e6).toFixed(3) + 'M' : $cs(n)) /* BUY2: three decimals in the millions, so the Portfolio row agrees with the KPI within 0.1% */;
     const bRow = (label, o, cls, attrs) =>
-      `<tr class="${cls || ''}"${attrs || ''}><td>${label}</td><td>${$c(o.value)}</td><td>${$c(o.equity)}</td><td><span class="${cfc(o.cf)}">${$cs(o.cf)}</span></td></tr>`;
-    const breakdown = `<table class="cmp" data-testid="breakdown"><thead><tr><th></th><th>Value</th><th><span class="nw">Equity${infoBtn('equity')}</span></th><th><span class="nw">Cash flow/mo</span></th></tr></thead><tbody>
+      `<tr class="${cls || ''}"${attrs || ''}><td>${label}</td><td>${$c(o.value)}</td><td>${$c(o.equity)}</td><td><span class="${cfc(o.cf)}">${bcs(o.cf)}</span></td></tr>`;
+    const bCfAt = nws.explicit && bm > 0 ? 'per month in ' + bYr : 'per month today';
+    const breakdown = `<table class="cmp" data-testid="breakdown"><caption class="byr" data-testid="bd-years">Value and equity at ${bm > 0 ? bYr : 'today'}; cash flow ${bCfAt}</caption><thead><tr><th></th><th>Value</th><th><span class="nw">Equity${infoBtn('equity')}</span></th><th><span class="nw">Cash flow/mo</span></th></tr></thead><tbody>
       ${E.kindGroups(
         S,
         restSn.filter((x) => x.type !== 'cash').map((x) => x.id),
       )
         .map((g) => bRow(g.label + ' (' + g.n + ')', bt(g.ids), '', ` data-testid="bd-kind-${g.key}" data-n="${g.n}"`))
         .join('')}
-      ${Math.abs(sn.sav || 0) > 0.5 ? bRow('Your savings', { value: sn.sav, equity: sn.sav, cf: 0 }) : ''}
-      ${sn.cash > 0.5 ? bRow('Trust cash', { value: sn.cash, equity: sn.cash, cf: 0 }) : ''}
-      ${bRow('Portfolio', { value: restSn.reduce((a, x) => a + x.value, 0), equity: sn.nw, cf: td.cf }, 'tot')}</tbody></table>`;
+      ${Math.abs(bf.sav || 0) > 0.5 || Math.abs(E.jobCfAt(pl, bJm)) > 0.5 ? bRow('Your savings', { value: bf.sav, equity: bf.sav, cf: E.jobCfAt(pl, bJm) }, '', ' data-testid="bd-savings"') : ''}
+      ${bf.cash > 0.5 ? bRow('Trust cash', { value: bf.cash, equity: bf.cash, cf: 0 }) : ''}
+      ${bRow('Portfolio', { value: restSn.reduce((a, x) => a + x.value, 0), equity: bf.nw, cf: (nws.explicit && bm > 0 ? restSn.reduce((a, x) => a + x.cf, 0) : td.cf) + E.jobCfAt(pl, bJm) }, 'tot')}</tbody></table>`;
+    const savNote = nws.explicit && Math.abs(bf.sav || 0) > 0.5
+      ? (() => {
+          const rem = bf.sav - bf.startSav - bf.jobSaved;
+          return `<p class="note" data-testid="sav-breakdown" data-total="${Math.round(bf.sav)}">Your savings at ${bYr} (${UNIT()}): ${$f(bf.startSav)} saved now + ${$f(bf.jobSaved)} job money saved through ${dateAt(bm).getFullYear()}${Math.abs(rem) > 0.5 ? (rem < 0 ? ' − ' : ' + ') + $f(Math.abs(rem)) + (rem < 0 ? ' spent on purchases and other costs' : ' from rent and other changes') : ''} = <b>${$f(bf.sav)}</b>.</p>`;
+        })()
+      : '';
     /* Checks: one plain row per number; a row is highlighted only when its number passes a safe amount (see SAFE). One root cause is one row: debt-to-income covers the lenders too. */
     const kp = fin ? fin.kpis : null,
       hasCap = !!(S.p && S.p.capital.some((c) => c.amount > 0));
@@ -593,6 +609,10 @@
           pl,
           ownedAll.map((h) => h.id),
         ).nw + vn.nw; /* net worth NOW: bought assets + savings (one engine function, same as the Real page) + vehicles */
+    const cfPlanTot = S.p ? totCf(td.cf, pl, 0) : td.cf - vn.cost; /* BUY2: vehicles are already inside the job part (E.jobCfAt takes the vehicle cost off) */
+    const nwF = nws.m > 0 ? E.nwAtMonth(S, pl, nws.m) : null /* NW1: figures at the chosen year (null = today, the unchanged default) */,
+      nwOpen = !(UI.coll.nwdef === undefined ? true : UI.coll.nwdef);
+    CDEF.nwdef = true;
     const plSn = pl.snap.filter((x) => x.type !== 'cash'),
       isOwnSn = (x) => S.houses.some((h) => h.id === x.id && h.status === 'owned'),
       bCf = plSn.filter(isOwnSn).reduce((a, x) => a + x.cf, 0),
@@ -603,9 +623,11 @@
     <div class="pg"><aside class="side">
     <section class="card hero" data-testid="summary"><p class="plantarget" data-testid="plan-target"><b data-testid="unit-label">${isToday() ? '2026*' : 'Future dollars, year ' + FY(S)}</b>${infoBtn('units')}${isToday() ? '' : '<span class="note" data-testid="unit-foot"> every figure in the dollars of that year</span>'}</p>
       <div class="kg herokg">
-      ${kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
-      ${kpi('kpi-cashflow', 'Cash flow / mo', $s(td.cf - vn.cost), td.cf - vn.cost < -0.5 ? 'Negative income' : 'Positive total income', cfc(td.cf - vn.cost), 1, '')}</div>
-      <p class="note" data-testid="nw-note">${n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' + (vn.n ? ' and your vehicles' : '') : 'Net worth today is your savings' + (vn.n ? ' and your vehicles' : '') + ' only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>${vehNote()}
+      ${nwF ? kpi('kpi-networth', 'Net worth', $f(nwF.nw), 'end of ' + nws.year, '', 0, '', $f(sn.nw)) : kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
+      ${nwF ? kpi('kpi-cashflow', 'Cash flow / mo', $s(nwF.cf), 'per month in ' + nws.year, cfc(nwF.cf), 1, '') : kpi('kpi-cashflow', 'Cash flow / mo', $s(cfPlanTot), cfPlanTot < -0.5 ? 'Negative income' : 'Positive total income', cfc(cfPlanTot), 1, '')}</div>
+      <p class="note" data-testid="cf-basis">Cash flow = rent after costs + job pay left${S.p ? ' (job ' + $s(E.jobCfAt(pl, nwF ? nws.m : 0)) + '/mo)' : ''}.</p>
+      ${nwPickerHtml(nws, nwOpen)}
+      <p class="note" data-testid="nw-note">${nwF ? 'Net worth at the end of ' + nws.year + ' (' + UNIT() + '), with the cash flow per month in that year' + (vn.n ? ', vehicles included' : '') : n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' + (vn.n ? ' and your vehicles' : '') : 'Net worth today is your savings' + (vn.n ? ' and your vehicles' : '') + ' only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>${vehNote()}
       ${fin ? `<div class="vrow big ${affS}" data-go="finances" data-testid="afford-line" role="link"><span class="vq"><b>Can I afford this?</b><span class="note">${esc(affS !== fin.status ? 'Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : fin.headline.replace(/^(Yes|Tight|Not yet)\.\s*/, ''))}</span></span><span class="vgo"><span class="vchip ${affS}" data-testid="afford-chip" data-lvl="${affS === 'yes' ? 'ok' : affS === 'tight' ? 'warn' : 'bad'}">${VL[affS]}</span> ›</span></div>` : ''}
       ${(() => {
         CDEF.afford = true;
@@ -624,8 +646,8 @@
           v = pe ? (isToday() ? pe.cfAfter : pe.cfAfter / E.dfac(S, pe.month)) : null;
         /* progress = the AFTER-TAX cash flow at plan end, always in today's dollars (2026*) */ return `<p class="plantarget" data-testid="cf-target"><b data-testid="cf-target-label">After-tax cash flow target $1.3M/mo (2026*)</b>${v === null || !isFinite(v) ? '' : `<span class="note" data-testid="cf-progress" data-pct="${Math.round((v / E.CF_TARGET) * 100)}"> Plan end, after tax: ${$f(v)}/mo, ${Math.round((v / E.CF_TARGET) * 100)}% of the target</span>`}</p>`;
       })()}<div class="kg">
-      ${kpi('kpi-monthly', 'Total monthly payments', $f(td.payment), td.cf < -0.5 ? 'Negative income' : 'Positive total income', '', 0, '')}
-      ${kpi('kpi-dscr', 'DSCR', td.dscr !== null ? r(td.dscr, 2) : '—', td.cf < -0.5 ? 'Negative income' : 'Positive total income', td.dscr !== null && td.dscr < 1 ? 'bad' : '', 1)}</div>
+      ${kpi('kpi-monthly', 'Total monthly payments', $f(td.payment), cfPlanTot < -0.5 ? 'Negative income' : 'Positive total income', '', 0, '')}
+      ${kpi('kpi-dscr', 'DSCR', td.dscr !== null ? r(td.dscr, 2) : '—', cfPlanTot < -0.5 ? 'Negative income' : 'Positive total income', td.dscr !== null && td.dscr < 1 ? 'bad' : '', 1)}</div>
       <p class="note" data-testid="dscr-basis">${esc(dscrBasisLine())}${infoBtn('dscr')}</p>
       ${(() => {
         const pp = S.p || {},
@@ -635,13 +657,13 @@
           snF = isToday() ? snAlt : sn;
         return `<div class="tgt" data-testid="target-years"><button type="button" class="linkbtn leftbtn tgtb" data-coll="tgt" aria-expanded="${open}" data-testid="target-toggle">By year ${yrs}: ${$f(snAlt.nw)} ${isToday() ? 'in future' : "in today's"} <span class="nw">dollars ${open ? '▾' : '▸'}</span></button>${open ? `<div class="tgtf">${field('Years to reach this net worth', 'g.planYears', g.planYears, { info: 'projection' })}${S.p ? field('Cost increase / year', 'p.inflation', r(pp.inflation, 2), { suf: '%', info: 'inflation' }) : ''}</div><p class="note" data-testid="real-nw">${$f(snF.nw)} in ${yrs} year${+yrs === 1 ? '' : 's'} buys what ${$f(snT.nw)} buys today, at ${r(inf, 1)}% cost increase a year. Planned prices are today's; nothing is inflated. Change the years to move the target date.</p>` : ''}</div>`;
       })()}
-    <section class="card plain" id="ledger" data-testid="ledger"><div class="row totrow" data-testid="ledger-total"><div class="r1"><span class="nm"><span class="addr">Portfolio total</span><div class="pay">${$f(td.payment)}/mo payments<br><span data-testid="total-extra" data-k="tot">${$f(totNow)}/mo extra now${totLater > 0.5 ? ' · +' + $f(totLater) + ' later' : ''}</span></div></span><span class="cfl ${td.cf < 0 ? 'bad' : 'ok'}"><b data-testid="total-cf">${$s(td.cf)}/mo</b><small>${td.cf < -0.5 ? 'Negative income' : 'Positive income'}</small></span></div></div></section>
+    <section class="card plain" id="ledger" data-testid="ledger"><div class="row totrow" data-testid="ledger-total"><div class="r1"><span class="nm"><span class="addr">Portfolio total</span><div class="pay">${$f(td.payment)}/mo payments<br><span data-testid="total-extra" data-k="tot">${$f(totNow)}/mo extra now${totLater > 0.5 ? ' · +' + $f(totLater) + ' later' : ''}</span></div></span><span class="cfl ${cfPlanTot < 0 ? 'bad' : 'ok'}"><b data-testid="total-cf">${$s(cfPlanTot)}/mo</b><small>${cfPlanTot < -0.5 ? 'Negative income' : 'Positive income'}</small></span></div></div></section>
     </div></section>${soldSecP}</aside>
     <div class="mainc">
     <div class="listh"><h2>The buy order</h2></div>
     ${plannedSecs}
     <section class="card" data-testid="plan-card"><b>Portfolio breakdown</b> <span class="note">${nPl} asset${nPl === 1 ? '' : 's'} · ${noStart ? 'no purchase can be funded' : 'last purchase ' + mond(pl.lastBuy)}${infoBtn('planpace')}</span>
-      ${bar}<p class="note" data-testid="bd-unit">${isToday() ? '2026*' : 'Future dollars, year ' + FY(S)}: value and equity at the end of the plan (${dtm(pl.planM)}); cash flow today. Planned prices are today's prices; nothing is inflated.</p>${breakdown}
+      ${bar}<p class="note" data-testid="bd-unit">${isToday() ? '2026*' : 'Future dollars, year ' + FY(S)}: value and equity at ${bm > 0 ? bYr + (bm >= pl.planM ? ' (the plan end)' : '') : 'today'}; cash flow per month ${nws.explicit && bm > 0 ? 'in ' + bYr : 'today'}. Planned prices are today's prices; nothing is inflated.</p>${breakdown}${savNote}
       ${homeWarn}${sn.cash > 0.5 ? `<p class="note" data-testid="cash-note">Trust cash = cash the trust holds: what is kept after selling costs and the loan payoff, and pooled cash flow not yet spent${infoBtn('cashfromselling')}. It counts in net worth.</p>` : ''}${drivers}
       <div class="seg" role="group" aria-label="Timeline and net worth"><button data-tab="show" class="${UI.open ? 'on' : ''}" aria-pressed="${UI.open}" data-testid="chart-show">Timeline and net worth</button><button data-tab="hide" class="${!UI.open ? 'on' : ''}" aria-pressed="${!UI.open}" data-testid="chart-hide">Hide</button></div>
       ${UI.open ? `<div class="sec" data-testid="pl-timeline-h">Timeline</div>${timeline(pl)}<div class="sec" data-testid="pl-nw-h">Net worth</div>${nwChart(pl)}` : ''}</section>

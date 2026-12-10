@@ -17,7 +17,7 @@ const web = http.createServer((q, r) => { const p = path.join(dir, q.url.split('
   const mk = async (on, w) => {
     const ctx = await b.newContext({ viewport: { width: w || 393, height: 900 }, serviceWorkers: 'block' }), page = await ctx.newPage();
     page.on('pageerror', (e) => { console.log('PAGEERROR ' + e.message); fails++; });
-    await ctx.addInitScript(() => { window.REP_TODAY = '2026-11-12'; });
+    await ctx.addInitScript(() => { window.REP_TODAY = '2026-11-12'; try { if (!localStorage.getItem('rep-nw-year')) localStorage.setItem('rep-nw-year', '{"rule":"now","n":5}'); } catch (e) {} }); /* NW1: pin the Home card to This year */
     if (on) await ctx.addInitScript((api) => { window.REP_ACCOUNTS = { enabled: true, url: api, anonKey: 'standin-key', passkey: false }; }, API);
     return { ctx, page };
   };

@@ -4,7 +4,7 @@
        pool room   = sum over pool assets of max(0, cap% x (1 - appraisal cut) x value - loan balance - liens), minus what the trust has drawn on its line so far
        cash        = cash the trust is holding: the pool's cash flow reinvested (after the line is paid off) and sale proceeds
        bought when   max(0, room) + cash >= need   (and not before the asset's own "not before" month, buyIn)
-     The purchase uses held cash first and draws the rest on the line (the draw is charged to the new asset, at the Assumptions line rate). Each month the pool's total cash flow (income minus costs,
+     The purchase uses held cash first and draws the rest on the line (the draw is charged to the new asset, at the Settings line rate). Each month the pool's total cash flow (income minus costs,
      loan payments, insurance and line interest; only a positive total) is swept first into paying the line down, which raises the room, then into cash. Extra payments (owner money) only speed up loan principal.
      The first asset of the whole list, with nothing before it, is bought on its own month with outside cash. An asset the trust can never fund (within 50 years) is skipped and shows as not funded. */
   function plan(S) {
@@ -34,6 +34,8 @@
       reinv,
       bought,
       blocked,
+      gateHeld,
+      gateWaived,
       BAL,
       PAY,
       RAT,
@@ -43,6 +45,7 @@
       CALLS,
       FUT = null,
       JS,
+      JN,
       JU,
       JLN,
       JC,
@@ -245,6 +248,8 @@
       readyAt = {};
       bought = [];
       blocked = null;
+      gateHeld = {};
+      gateWaived = {};
       best = {};
       BAL = {};
       PAY = {};
@@ -258,6 +263,7 @@
       outsideA = new Array(TS + 1).fill(0);
       reinv = new Array(TS + 1).fill(0);
       JS = new Array(TS + 1).fill(0);
+      JN = new Array(TS + 1).fill(0);
       JU = new Array(TS + 1).fill(0);
       JLN = new Array(TS + 1).fill(0);
       JC = new Array(TS + 1).fill(0);
@@ -347,28 +353,42 @@
           }
         /* 2) the next planned asset in the list is bought when the pool can pay for it. Nothing is ever bought before an asset above it in the list: the queue is walked in list order and stops at the first one that is not ready. */
         let snap = snapOf(t);
-        const rsv0 = pp
-          ? (pp.emergencyMonths || 0) * ((pp.living || 0) * Math.pow(1 + infl, t / 12) + (g.otherDebt || 0) + vcost(t))
-          : 0; /* the cash cushion stays in your savings */
+        const out0 = pp ? (pp.living || 0) * Math.pow(1 + infl, t / 12) + (g.otherDebt || 0) + vcost(t) : 0; /* BUY1: one month of your outflow: living costs, other debts, vehicles (the new asset yields no income in this test, your job continues) */
+        let rsv0 = pp ? (pp.emergencyMonths || 0) * out0 : 0; /* the cash cushion stays in your savings */
         while (qi < queue.length) {
           const N = queue[qi],
-            pool = bought.length > 0,
+            pool = bought.length > 0;
+          rsv0 = pp ? cushionMonthsOf(pp, N) * out0 : 0; /* BUY1: this asset's own cushion (months of outflow left after closing), else the Finances cushion */
+          const
             bi = Math.max(0, Math.round(N.buyIn || 0)),
             base = downAmt(N) + (N.price * clPct(S, N)) / 100;
           const cap0 = N.finCapex ? 0 : Math.max(0, N.capex || 0),
             needAmt = base + cap0,
             sm = sumSnap(snap, t),
             avail = Math.max(0, sm.head) + C;
-          const jso = N.jobSavedOverride,
-            own = pp
-              ? jso !== null && jso !== undefined && !pool
-                ? Math.max(0, (+pp.cash || 0) - rsv0) + jso
-                : Math.max(0, L - rsv0)
-              : Infinity; /* jso: the job money saved up is typed in (Auto = null) and replaces the accrued amount for a first purchase */ /* nothing is owned yet: the first purchase is paid from your savings above the cushion plus the job money saved since */
+          const own = pp ? Math.max(0, L - rsv0) : Infinity; /* BUY2: nothing is owned yet: the first purchase is paid from your savings above the cushion; L is the ONE savings series (today's cash plus the job money saved each month), the same one Finances and the Home breakdown show */
           if (pool && (!best[N.id] || avail > best[N.id].avail)) best[N.id] = { avail, month: t };
           if (!pool && pp && (!best[N.id] || own > best[N.id].avail)) best[N.id] = { avail: own, month: t };
           if (pool && readyAt[N.id] === undefined && avail >= needAmt - 1e-6) readyAt[N.id] = t;
-          if (t < bi || (pool && readyAt[N.id] === undefined)) break;
+          /* months between purchases (GAP2): an asset whose date the user did not set (buyIn 0) is not bought before the asset above it plus g.gap, UNLESS the plan already has the cushion: after buying, your cash (savings + the trust's cash) still covers g.gap months of the whole portfolio's carrying outflow (loan payments, line interest, property tax, insurance, HOA, upkeep and management, all before any rent). Several assets can then buy in the same month. A dated asset stays where it is. */
+          const gp = Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : GDEF.gap))),
+            gateM = bi <= 0 && qi > 0 && isFinite(P0[queue[qi - 1].id]) ? P0[queue[qi - 1].id] + gp : 0;
+          let gateOn = t < gateM;
+          if (gateOn && t >= bi && pool && readyAt[N.id] !== undefined && avail >= needAmt - 1e-6) {
+            const useC0 = Math.min(C, needAmt),
+              vN = V[N.id];
+            let outflow = ((needAmt - useC0) * hel) / 1200 + vN.P + vN.mip + Math.max(0, vN.egi - vN.noi);
+            snap.forEach((x2) => {
+              outflow += x2.sched + x2.hi + Math.max(0, x2.a.v.egi - x2.a.v.noi) * x2.a.gfi;
+            });
+            const reserve = (pp ? Math.max(0, L) : 0) + C - useC0,
+              cu = { month: t, reserve, outflow, months: outflow > 0.005 ? reserve / outflow : Infinity, gap: gp };
+            if (reserve >= gp * outflow - 1e-6) {
+              gateOn = false;
+              gateWaived[N.id] = cu;
+            } else if (!gateHeld[N.id]) gateHeld[N.id] = cu;
+          }
+          if (t < bi || gateOn || (pool && readyAt[N.id] === undefined)) break;
           if (pool && avail < needAmt - 1e-6) break;
           if (!pool && pp && own < needAmt - 1e-6) break;
           P0[N.id] = t;
@@ -395,14 +415,7 @@
           } else {
             const nd = base + cap0;
             out += nd;
-            if (pp && jso !== null && jso !== undefined) {
-              const dj = jso - Math.max(0, L - (+pp.cash || 0));
-              L += dj;
-              JCR[t] += dj;
-            }
-            /* the typed job money is REAL cash: it replaces the job money accrued so far (L - today's savings), counted once, at the purchase month */ fund[
-              N.id
-            ] = {
+fund[N.id] = {
               pool: false,
               n: 0,
               room: 0,
@@ -500,6 +513,7 @@
             autoPay && cand > 0
               ? Math.min(cand, Math.max(0, L + cashA[t] + flow - rsv - (FUT ? FUT[t] : 0))) / cand
               : 0;
+          JN[t] = inc - liv - dbt - Xu;
           /* FUT = costs still to come (one-time expenses, sale taxes, outside cash for purchases): that money stays in your cash */ JS[
             t
           ] = Math.max(0, G);
@@ -634,7 +648,8 @@
     const finiteBuys = hs.map((h) => P0[h.id]).filter(isFinite);
     const lastEvent = Math.max(0, ...finiteBuys, ...sellKeys, ...mergeKeys);
     const lastBuy = finiteBuys.length ? Math.max.apply(null, finiteBuys) : 0;
-    const T = Math.min(TS, g.horizon, Math.max(120, lastEvent + 60, planM));
+    const planEnd = Math.max(planM, lastBuy); /* GAP2: if the last purchase lands after the plan's end, the plan is extended to include it */
+    const T = Math.min(TS, g.horizon, Math.max(120, lastEvent + 60, planEnd));
     const keys = [
       'nw',
       'monthly',
@@ -842,18 +857,25 @@
       funds[h.id] = !!(fund[h.id] && fund[h.id].pool);
     });
     const trust = {};
-    let prevM = 0;
+    let prevM = 0,
+      tPrev = null; /* tPrev = purchase month of the planned asset above (null for the first) */
     hs.forEach((h) => {
       if (h.status === 'owned') return;
       const m = P0[h.id],
         f = fund[h.id] || null,
         bi = Math.max(0, Math.round(h.buyIn || 0)),
+        gp0 = Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : GDEF.gap))),
         rd = readyAt[h.id] === undefined ? Infinity : readyAt[h.id];
       /* month = the one clock everywhere: months from today. ready = the first month the pool could pay (room + cash >= need); month = ready, or the 'not before' month if that is later (held = true). */
       trust[h.id] = {
         month: m,
         ready: rd,
-        held: isFinite(m) && isFinite(rd) && m > rd,
+        held: isFinite(m) && isFinite(rd) && m > rd && bi > 0,
+        gated: isFinite(m) && isFinite(rd) && m > rd && bi <= 0 && gp0 > 0 && tPrev !== null && !!gateHeld[h.id],
+        gapWaived: isFinite(m) && !!gateWaived[h.id] && gateWaived[h.id].month === m ? gateWaived[h.id] : null,
+        gapHeld: gateHeld[h.id] || null,
+        gap: gp0,
+        gateFrom: tPrev,
         buyIn: bi,
         ok: isFinite(m),
         pooled: funds[h.id],
@@ -870,6 +892,7 @@
         gross: f ? f.gross : 0,
         best: best[h.id] || keepBest[h.id] || null,
       };
+      if (isFinite(m)) tPrev = m;
     });
     /* loans: balance at any month, and the month each loan is paid off (with the extra from your own profit and your job); 0 = no loan, Infinity = not within the plan horizon */
     const loanEnd = {},
@@ -898,6 +921,7 @@
     const jobs = {
       short: JSH.slice(0, T + 1),
       surplus: JS.slice(0, T + 1),
+      net: JN.slice(0, T + 1) /* BUY2: your job's monthly cash flow, signed: take-home pay minus living costs, other debts, vehicles and extra payments (the part of the total cash flow that is not rent) */,
       avail: JAV.slice(0, T + 1),
       used: JU.slice(0, T + 1),
       line: JLN.slice(0, T + 1),
@@ -942,15 +966,16 @@
       T,
       lastBuy,
       lastEvent,
-      planM: Math.min(T, planM),
+      planM: Math.min(T, planEnd),
+      planMSet: Math.min(T, planM) /* the plan years the user set; planM above is that or, when the last purchase lands later, the extended end that includes it */,
       today: at(0),
       final: at(Math.min(T, lastEvent)),
-      horizon: at(Math.min(T, planM)),
+      horizon: at(Math.min(T, planEnd)),
       saleTaxPersonal: SALET.slice(0, T + 1) /* sale tax the proceeds could not cover (comes out of savings) */,
       at,
       assetsAt,
       poolAt,
-      snap: assetsAt(Math.min(T, planM)),
+      snap: assetsAt(Math.min(T, planEnd)),
       rows,
       jobs,
       loanEnd,

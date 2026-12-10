@@ -35,6 +35,12 @@
       short0: sh[0] || 0,
     };
   };
+  /* BUY2: your job's cash flow at month t (take-home pay minus living costs, other debts, vehicles and extra payments; signed). Total cash flow shown anywhere = the portfolio's cash flow + this, from the plan's one series. Works on a future-dollar plan and on a realPlan (today's dollars). */
+  const jobCfAt = (pl, t) => {
+    const src = pl && Math.round(t || 0) <= 0 && pl.raw ? pl.raw : pl /* month 0 is today's money in every money view (the rent figures beside it are today's terms) */,
+      a = src && src.jobs && src.jobs.net;
+    return a && a.length ? a[Math.max(0, Math.min(a.length - 1, Math.round(t || 0)))] || 0 : 0;
+  };
   const E = {
     appraisalAuto,
     costBasisArv,
@@ -42,6 +48,13 @@
     capVerdict,
     capKind,
     jobMoney,
+    jobCfAt,
+    nwYearOf,
+    nwYearList,
+    nwYearMonth,
+    nwLastBuyMonth,
+    nwDefaultYear,
+    nwAtMonth,
     jobDefault,
     CF_TARGET,
     Diag,

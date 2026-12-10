@@ -27,5 +27,7 @@ module.exports = function (E) {
   }
   /* extra payments being paid now by the planned assets (bought assets' extra belongs to the Real page) */
   const plannedExtraNow = (S, pl) => Math.max(0, pl.extraNow - pl.assetsAt(0).filter((x) => x.type !== 'cash' && isOwn(S, x.id)).reduce((a, x) => a + (x.extra || 0), 0));
-  return { plannedExtraNow, plannedHz, realHz, split, isOwn, todayOf };
+  /* BUY2 REQUIREMENT CHANGE (user: the total cash flow includes the job surplus): the Home KPI / ledger total 'cf' = rent cash flow (cfRent, the old number) + the job's cash flow today (E.jobCfAt(pl, 0)); y28.cf stays rent only (y28.job = the job's cash flow at the plan end, added by the pages' alt line) */
+  const withJob = (fn) => (S, pl) => { pl = pl || E.planR(JSON.parse(JSON.stringify(S))); const o = fn(S, pl), j0 = S.p ? E.jobCfAt(pl, 0) : 0; o.cfRent = o.cf; o.cf = o.cf + j0; o.job0 = j0; if (o.y28) o.y28.job = S.p ? E.jobCfAt(pl, Math.min(pl.T, pl.planM)) : 0; return o; };
+  return { plannedExtraNow, plannedHz: withJob(plannedHz), realHz: withJob(realHz), split, isOwn, todayOf };
 };

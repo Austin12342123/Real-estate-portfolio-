@@ -35,6 +35,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.locator('[data-testid=tl-box]').first().click(); ok((await page.locator('[data-testid=tl-box]').count()) > 0, t + 'boxes still tappable');
     await page.locator('[data-testid=tl-fold]').nth(1).click(); await page.locator('[data-testid=tl-fold]').nth(2).click();
     const h3 = await hts(); ok(h3.every((x) => x === 44), t + 'expand restores 44px rows');
+    // fold survives the live what-if refresh (SL1): fold a year, move a what-if slider, the year stays folded and the state is saved
+    await page.locator('[data-testid=tl-fold]').nth(1).click();
+    await page.locator('[data-testid=tl-box]').first().click(); if (await page.locator('[data-testid=tl-seg-details]').isVisible()) await page.click('[data-testid=tl-seg-details]');
+    await page.locator('[data-testid=tl-whatif] summary').click();
+    const sl = page.locator('input[type=range][data-tl-wi=extra]'); await sl.scrollIntoViewIfNeeded();
+    await sl.evaluate((el) => { el.value = String(Math.min(+el.max, +el.value + 2 * (+el.step || 1))); el.dispatchEvent(new Event('input', { bubbles: true })); });
+    await page.waitForTimeout(400);
+    if (await page.locator('[data-testid=tl-seg-lines]').isVisible()) await page.click('[data-testid=tl-seg-lines]');
+    const hw = await hts(); ok(hw[1] === 26 && hw[0] === 44, t + 'folded year stays folded after a what-if slider move ' + hw.join(','));
+    ok(await page.evaluate(() => !!(JSON.parse(localStorage.getItem('rep-v4')).ui || {}).tlFold || JSON.stringify(localStorage).includes('tlFold')), t + 'fold state is saved on the device');
+    await page.locator('[data-testid=tl-fold]').nth(1).click();
     // NS1
     const us = await page.evaluate(() => { const g = (e) => getComputedStyle(e).userSelect; return { body: g(document.body), h1: g(document.querySelector('h2,h1')), btn: g(document.querySelector('button')) }; });
     ok(us.body === 'none' && us.h1 === 'none' && us.btn === 'none', t + 'text is not selectable on the Timeline page ' + JSON.stringify(us));

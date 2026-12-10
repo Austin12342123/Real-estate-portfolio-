@@ -60,7 +60,7 @@
       ${ACCT.ui.pk === undefined ? '' : `<p class="note" data-testid="pk-state">${ACCT.ui.pk ? 'A passkey can be used on this device.' : 'Passkeys are not available in this browser.'}</p>`}
       <button class="btn plain" data-ac="signout" data-testid="a-signout">Sign out</button>
       <button class="btn ghost" data-ac="wipe-ask" data-testid="a-wipe">Sign out and remove my data from this device</button>${confirmIt('wipe', 'This saves a backup file, then removes this account\'s portfolio from this device. It stays in any backup you saved.', 'wipe')}</section>
-      <div class="sec">Backups</div><section class="card" data-testid="acct-backups"><p class="note">Backup and restore are under Assumptions > Backup and restore. Your data is kept for this account only.</p>${claimable ? '<button class="btn plain" data-ac="claim-later" data-testid="a-claim">Make this device\'s old portfolio mine</button>' : ''}<button class="btn plain" data-go="settings">Open backup and restore</button></section>
+      <div class="sec">Backups</div><section class="card" data-testid="acct-backups"><p class="note">Backup and restore are under Settings > Backup and restore. Your data is kept for this account only.</p>${claimable ? '<button class="btn plain" data-ac="claim-later" data-testid="a-claim">Make this device\'s old portfolio mine</button>' : ''}<button class="btn plain" data-go="settings">Open backup and restore</button></section>
       ${isOwnerNow() ? '<div class="sec">Accounts</div><section class="card"><button class="btn plain" data-go="owner" data-testid="a-owner">Owner screen: accounts and notices</button></section>' : `<section class="card"><button class="btn ghost" data-ac="del-ask" data-testid="a-delete">Delete my account</button>${confirmIt('del', 'This saves a backup file of your portfolio, then deletes your sign-in and account online. Your data on this device stays here.', 'del')}</section>`}`;
   }
   /* a backup file of the open portfolio (the app's own backup text) before anything is wiped or deleted */
@@ -118,7 +118,7 @@
     if (a === 'signout') { await c.signOut(); location.hash = ''; return location.reload(); }
     if (a === 'wipe-ask') { u.confirm = 'wipe'; return render(); }
     if (a === 'wipe') {
-      if (!acctBackupFile()) { u.confirm = null; u.msg = 'Could not save a backup file, so nothing was removed. Try again, or copy a backup from Assumptions first.'; return render(); }
+      if (!acctBackupFile()) { u.confirm = null; u.msg = 'Could not save a backup file, so nothing was removed. Try again, or copy a backup from Settings first.'; return render(); }
       const uid = ACCT.acc.uid, finish = async () => { await c.signOut().catch(() => {}); location.hash = ''; location.reload(); };
       const swap = () => { const m = new Map(); Object.defineProperty(window, 'localStorage', { configurable: true, get: () => ({ getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), key: (i) => [...m.keys()][i] || null, get length() { return m.size; } }) }); }; /* anything the page writes while it closes goes nowhere, not back into the removed account */
       const r = await AC.wipeDevice({ ls: rawLS, uid, dbName: RepData.DB_NAME + '-' + uid, beforeRemove: swap, onLate: finish });

@@ -18,13 +18,14 @@
     horizon: 480,
     planYears: 20,
     autoPay: true,
+    gap: 4,
   };
   const TYPES = {
     house: { label: 'Single-family home', short: 'Home' },
     commercial: { label: 'Commercial property', short: 'Commercial' },
     business: { label: 'Business', short: 'Business' },
   };
-  /* Loan options. term is in months. io = interest-only: the balance left at the end of the term is refinanced into a level-payment loan at the Assumptions refinance rate and term (loanPath). */
+  /* Loan options. term is in months. io = interest-only: the balance left at the end of the term is refinanced into a level-payment loan at the Settings refinance rate and term (loanPath). */
   const LOANS = [
     {
       id: 'conv30',
@@ -131,7 +132,7 @@
       term: 36,
       io: true,
       closing: 3,
-      note: 'Payment covers interest only. At maturity the balance is refinanced at the Assumptions rate and term.',
+      note: 'Payment covers interest only. At maturity the balance is refinanced at the Settings rate and term.',
     },
     {
       id: 'sellerc',

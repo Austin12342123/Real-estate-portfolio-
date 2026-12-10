@@ -10,7 +10,7 @@
   const imFor = (p, pre) =>
     pre === '$' || /\.(growth|gain|raise)$/.test(p) || p === 'g.appr'
       ? 'text'
-      : /\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth|pos|units|end|start|startY|startM|endY|endM|month|operating|rentCount)$/.test(
+      : /\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth|pos|units|end|start|startY|startM|endY|endM|month|operating|rentCount|gap)$/.test(
             p,
           )
         ? 'numeric'
@@ -45,6 +45,9 @@
   };
   const kpi = (id, label, val, sub, cls, sm, alt, pe) =>
     `<div class="kpi ${sm ? 'sm' : ''}"><small>${kpiLbl(label, infoBtn(GL.LABEL[label]))}</small><b class="${cls || ''}" data-testid="${id}" data-k="${id}"${pe ? ' data-plan-end="' + pe + '"' : ''}>${val}</b>${sub ? `<span class="sub">${sub}</span>` : ''}${alt && isSub() ? `<span class="alt" data-testid="alt-${id}">${alt}</span>` : ''}</div>`;
+  /* BUY2: the user's TOTAL cash flow at month t = the portfolio's cash flow + the job's (take-home minus living costs, debts, vehicles, extra payments), both from the plan's one series. hzCf = at the end of the plan. */
+  const totCf = (cf, p, t) => cf + E.jobCfAt(p, t);
+  const hzCf = (p) => totCf(p.horizon.cf, p, Math.min(p.T, p.planM));
   const altLbl = () => (isToday() ? 'future dollars' : "today's dollars");
 
   const CDEF = {};

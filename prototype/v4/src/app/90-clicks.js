@@ -2,6 +2,14 @@
     const t = e.target;
     if (t.closest('input,select,textarea,label.filebtn')) return;
     if (notesClick(t)) return;
+    const snapEl = t.closest('[data-snap]');
+    if (snapEl && !t.closest('button')) {
+      const sid = snapEl.dataset.snap;
+      ask = ask === 'snap:' + sid ? null : 'snap:' + sid;
+      savedMsg = '';
+      render();
+      return;
+    }
     if (timelineClick(t)) return;
     if (t.dataset.copyprompt !== undefined) {
       const m = document.getElementById('cpm');
@@ -149,6 +157,7 @@
             id: newSid(),
             name: (x.name + ' (copy)').slice(0, 60),
             ts: Date.now(),
+            savedAt: new Date().toISOString(),
             state: JSON.parse(JSON.stringify(x.state)),
           });
           if (saveSaved()) savedMsg = 'Duplicated “' + x.name + '”.';
@@ -428,21 +437,11 @@
           hm.managerPct = null;
           hm.mgmtSrc = null;
           hm.mgmtDismissed = false;
-          use(hm); /* auto = the area average when one exists (else the Assumptions rate / flat pay) */
+          use(hm); /* auto = the area average when one exists (else the Settings rate / flat pay) */
         }
       }
       save();
       render();
-      return;
-    }
-    const jsa = t.closest('[data-jobsaved-auto]');
-    if (jsa) {
-      const hj = H(jsa.dataset.jobsavedAuto);
-      if (hj) {
-        hj.jobSavedOverride = null;
-        save();
-        render();
-      }
       return;
     }
     const jr = t.closest('[data-jobreset]');
@@ -450,22 +449,6 @@
       const hj = H(jr.dataset.jobreset);
       if (hj) {
         hj.jobPay = null;
-        save();
-        render();
-      }
-      return;
-    }
-    const apl = t.closest('[data-apply]');
-    if (apl) {
-      /* A6: one-click Apply for a 'What needs to change' suggestion (rent, price, down payment, or another loan) */
-      const ha = H(apl.dataset.apply),
-        key = apl.dataset.key,
-        val = apl.dataset.val;
-      if (ha) {
-        if (key === 'loan') E.applyLoan(ha, val);
-        else if (key === 'dp') ha.dp = Math.min(100, Math.max(0, +val));
-        else setField('h.' + ha.id + '.' + key, String(val));
-        logEv('apply-change', 'applied a suggested change: ' + key);
         save();
         render();
       }
@@ -833,6 +816,13 @@
         return;
       }
     }
+    const nst = t.closest('[data-nwstep]');
+    if (nst) {
+      const nws0 = nwState(S, PLAN(S)), L = nws0.list, i = L.indexOf(nws0.year) + (+nst.dataset.nwstep || 0);
+      NWPICK = L[Math.max(0, Math.min(L.length - 1, i))]; /* NW1: step the card's year by one (no text box on the Portfolio page, C02) */
+      render();
+      return;
+    }
     const cs = t.closest('[data-coll]');
     if (cs) {
       const id = cs.dataset.coll,
@@ -1050,4 +1040,12 @@
     }
     const go = t.closest('[data-go]');
     if (go) goto(go.dataset.go);
+  });
+
+  app.addEventListener('keydown', (e) => {
+    const el = e.target && e.target.closest && e.target.closest('[data-snap]');
+    if (el && el === e.target && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      el.click();
+    }
   });

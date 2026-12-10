@@ -29,7 +29,9 @@
   const tlModel = () => {
     const C = tlWhatIf() ? tlClone(TLS.wi) : S,
       pl = tlWhatIf() ? E.planIn(C, UI.unit, FY(S) * 12) : PLAN(S);
-    return RepTimeline.model(C, pl, TODAY0, tlBlocked(C, pl));
+    const M = RepTimeline.model(C, pl, TODAY0, tlBlocked(C, pl));
+    M.pl = pl; /* the plan behind these figures (what-ifs included): the pane's loan payment comes from it */
+    return M;
   };
   const tlBase = () => RepTimeline.model(S, PLAN(S), TODAY0, tlBlocked(S, PLAN(S)));
   const tlName = (r) => esc(r.name);
@@ -397,14 +399,14 @@
     if (H(r.id) && H(r.id).cashOut) return tlRefiApplied(r);
     const f = TLS.rf,
       nb = (k, label, v, hint) => `<div class="tlsl"><label for="tlrf-${k}">${label}</label><input id="tlrf-${k}" class="tlnum" inputmode="decimal" value="${v}" data-tl-rf="${k}" aria-label="${label}${hint ? ', ' + hint : ''}"></div>`;
-    return `<details class="tlwi" data-testid="tl-refi"><summary class="chip">Cash-out refinance (what if, does not change your portfolio)</summary>${nb('season', 'Refinance this many months after buying', f.season, 'months')}${nb('ltv', 'New loan as % of the home value', f.ltv, 'percent')}${nb('rate', 'New loan rate % (blank = Assumptions)', f.rate === null ? '' : f.rate, 'percent')}<button type="button" class="chip" data-tl-rf-re aria-pressed="${f.reinvest}" data-testid="tl-refi-reinvest">Cash goes to the next down payment: ${f.reinvest ? 'Yes' : 'No'}</button><div data-tl-rf-out data-testid="tl-refi-out">${tlRefiOut(r)}</div><h4>Rank by return (BRRRR)</h4><div data-tl-rf-rank data-testid="tl-refi-rank">${tlRankTable()}</div></details>`;
+    return `<details class="tlwi" data-testid="tl-refi"><summary class="chip">Cash-out refinance (what if, does not change your portfolio)</summary>${nb('season', 'Refinance this many months after buying', f.season, 'months')}${nb('ltv', 'New loan as % of the home value', f.ltv, 'percent')}${nb('rate', 'New loan rate % (blank = Settings)', f.rate === null ? '' : f.rate, 'percent')}<button type="button" class="chip" data-tl-rf-re aria-pressed="${f.reinvest}" data-testid="tl-refi-reinvest">Cash goes to the next down payment: ${f.reinvest ? 'Yes' : 'No'}</button><div data-tl-rf-out data-testid="tl-refi-out">${tlRefiOut(r)}</div><h4>Rank by return (BRRRR)</h4><div data-tl-rf-rank data-testid="tl-refi-rank">${tlRankTable()}</div></details>`;
   }
   function tlPane(M, sel) {
     const r = sel ? M.assets[sel] : null;
     if (!r) return '<aside class="tlpane card" data-testid="tl-pane"><p class="note">Nothing to show yet.</p></aside>';
     const hh = H(sel),
-      V = PLAN(S).V[sel],
-      tr = PLAN(S).trust[sel];
+      V = (M.pl || PLAN(S)).V[sel] || PLAN(S).V[sel],
+      tr = (M.pl || PLAN(S)).trust[sel];
     const row = (k, v, i, c) => `<div class="tlrow"><span>${k}${i ? ' ' + infoBtn(i) : ''}</span><b class="num${c ? ' ' + c : ''}">${v}</b></div>`;
     const cf = r.cfM[M.show] || 0;
     let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${r.blocked ? '<div class="warnbox" data-testid="tl-blocked">⚠ The Plan marks this asset Not possible (see Can I buy this? on its page). It is shown here, not dropped.</div>' : ''}${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.held ? ' (held to your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf), '', cfc(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
@@ -536,20 +538,46 @@
       const n = document.getElementById(t.dataset.tlLnk);
       if (n) n.value = v;
     }
-    clearTimeout(TLS.rt);
+    /* live, in place: the page is rebuilt on a short throttle (not a debounce, so it follows a continuous drag) but the What if box itself is never replaced, so the slider being dragged keeps its element, its touch and its focus */
+    if (TLS.rt) return;
     TLS.rt = setTimeout(() => {
-      const wi0 = document.querySelector('[data-testid=tl-whatif]'),
-        open = wi0 && wi0.open,
-        ae = document.activeElement && document.activeElement.id;
-      render();
-      const d = document.querySelector('[data-testid=tl-whatif]');
-      if (d && open) d.open = true;
-      if (ae) {
-        const el = document.getElementById(ae);
-        if (el) el.focus();
-      }
-    }, 250);
+      TLS.rt = 0;
+      tlLiveRefresh();
+    }, 40);
   });
+  function tlLiveRefresh() {
+    const root = document.querySelector('[data-testid=timeline-page]'),
+      keep = root && root.querySelector('[data-testid=tl-whatif]');
+    if (!root || !keep || routeOf() !== 'timeline') return render();
+    const tmp = document.createElement('div');
+    tmp.innerHTML = timelinePage();
+    const nroot = tmp.firstElementChild,
+      nkeep = nroot && nroot.querySelector('[data-testid=tl-whatif]');
+    if (!nkeep) return render();
+    /* walk down the path to the kept box: at each level keep the one child that holds it and swap everything before and after it for the new page's */
+    const path = (el, top) => {
+      const p = [];
+      for (let e = el; e && e !== top; e = e.parentNode) p.unshift(e);
+      return p;
+    };
+    const lp = path(keep, root),
+      np = path(nkeep, nroot);
+    if (lp.length !== np.length || lp.some((x, k) => x.nodeName !== np[k].nodeName)) return render();
+    let L = root,
+      N = nroot;
+    for (let k = 0; k < lp.length; k++) {
+      const lc = lp[k],
+        nc = np[k];
+      while (L.firstChild !== lc) L.removeChild(L.firstChild);
+      while (lc.nextSibling) L.removeChild(lc.nextSibling);
+      while (N.firstChild !== nc) L.insertBefore(N.firstChild, lc);
+      while (nc.nextSibling) L.appendChild(nc.nextSibling);
+      if (lc !== keep) Array.from(nc.attributes).forEach((at) => lc.getAttribute(at.name) !== at.value && lc.setAttribute(at.name, at.value));
+      L = lc;
+      N = nc;
+    }
+    Array.from(nroot.attributes).forEach((at) => root.getAttribute(at.name) !== at.value && root.setAttribute(at.name, at.value));
+  }
   /* hold a box and drag up or down to another year; ok / no tooltip while dragging; Alt + arrow moves one year */
   let tlDrag = null;
   const tlYearAt = (b0, dy) => {

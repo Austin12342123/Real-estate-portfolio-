@@ -18,11 +18,10 @@ describe('T1 one asset, month-0 money', () => {
 describe('T2 job money for the first purchase', () => {
   const best = (typed) => { const r = E.plan(t2(typed)).trust.w; return r.have || r.best.avail; };
   it('automatic 21050', () => close(best(null), 21050));
-  it('typed 15000 gives 28100', () => close(best(15000), 28100));
-  it('typed 5000 (Replace) gives 18100 and the plan is short by 1900', () => {
-    const pl = E.plan(t2(5000));
-    close(pl.trust.w.best.avail, 18100); expect(pl.unfunded).toEqual(['w']);
-    close(pl.trust.w.need - pl.trust.w.best.avail, 1900);
+  /* BUY2 REQUIREMENT CHANGE (user: "remove this section"): was 'typed 15000 gives 28100' and 'typed 5000 gives 18100, short by 1900'. A legacy typed value no longer replaces the plan's own job money. */
+  it('BUY2: a legacy typed 15000 or 5000 changes nothing: still 21050 (one savings series)', () => { close(best(15000), 21050); close(best(5000), 21050); });
+  it('BUY2: with a legacy 5000 the first asset is still funded (no frozen savings)', () => {
+    const pl = E.plan(t2(5000)); expect(pl.unfunded).toEqual([]);
   });
 });
 

@@ -195,7 +195,7 @@
       }
       ch.push(o);
     }
-    return {
+    const res = {
       id,
       verdict: A.verdict,
       cash: c,
@@ -223,6 +223,17 @@
               ? 'cash on hand above the ' + S.p.emergencyMonths + '-month cushion you set, plus job money saved by then'
               : 'cash on hand, plus job money saved by then',
         },
+        afterClose: (() => {
+          const rc = A.criteria.find((x) => x.id === 'reserve');
+          return rc && rc.num !== undefined
+            ? {
+                label: 'Cash after closing',
+                value: rc.num,
+                how: rc.how,
+                suf: rc.mo === null ? '' : ' = ' + rc.mo + ' mo of cushion' + (rc.cm > 0 ? ' (you want ' + rc.cm + ')' : ''),
+              }
+            : null;
+        })(),
         trustCash: {
           label: 'Cash the trust holds',
           value: c.trustCash,
@@ -326,5 +337,6 @@
         },
       },
     };
+    return res;
   }
 
