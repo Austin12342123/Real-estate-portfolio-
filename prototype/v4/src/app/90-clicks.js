@@ -437,21 +437,11 @@
           hm.managerPct = null;
           hm.mgmtSrc = null;
           hm.mgmtDismissed = false;
-          use(hm); /* auto = the area average when one exists (else the Assumptions rate / flat pay) */
+          use(hm); /* auto = the area average when one exists (else the Settings rate / flat pay) */
         }
       }
       save();
       render();
-      return;
-    }
-    const jsa = t.closest('[data-jobsaved-auto]');
-    if (jsa) {
-      const hj = H(jsa.dataset.jobsavedAuto);
-      if (hj) {
-        hj.jobSavedOverride = null;
-        save();
-        render();
-      }
       return;
     }
     const jr = t.closest('[data-jobreset]');
@@ -459,22 +449,6 @@
       const hj = H(jr.dataset.jobreset);
       if (hj) {
         hj.jobPay = null;
-        save();
-        render();
-      }
-      return;
-    }
-    const apl = t.closest('[data-apply]');
-    if (apl) {
-      /* A6: one-click Apply for a 'What needs to change' suggestion (rent, price, down payment, or another loan) */
-      const ha = H(apl.dataset.apply),
-        key = apl.dataset.key,
-        val = apl.dataset.val;
-      if (ha) {
-        if (key === 'loan') E.applyLoan(ha, val);
-        else if (key === 'dp') ha.dp = Math.min(100, Math.max(0, +val));
-        else setField('h.' + ha.id + '.' + key, String(val));
-        logEv('apply-change', 'applied a suggested change: ' + key);
         save();
         render();
       }
@@ -841,6 +815,13 @@
         injectNotes();
         return;
       }
+    }
+    const nst = t.closest('[data-nwstep]');
+    if (nst) {
+      const nws0 = nwState(S, PLAN(S)), L = nws0.list, i = L.indexOf(nws0.year) + (+nst.dataset.nwstep || 0);
+      NWPICK = L[Math.max(0, Math.min(L.length - 1, i))]; /* NW1: step the card's year by one (no text box on the Portfolio page, C02) */
+      render();
+      return;
     }
     const cs = t.closest('[data-coll]');
     if (cs) {

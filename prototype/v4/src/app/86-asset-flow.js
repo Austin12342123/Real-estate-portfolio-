@@ -104,7 +104,7 @@
     if (AF.ans.hoa === 'No HOA') h.hoa = 0; else set('hoa', N('hoaamt'));
     const mg = { 'I will': 0, 'A property manager': 8, 'A full-service manager': 10 }[AF.ans.manage];
     if (mg !== undefined) { h.mgmtPct = mg; h.mgmtSrc = 'typed'; }
-    else if (k !== 'business' && !AF.ans.manage && h.mgmtPct == null) { h.mgmtPct = 0; h.mgmtSrc = 'blank'; } /* MF1: left blank = 0% (never a guess); the asset page then asks for the real fee. "Use my default" is a choice and keeps the Assumptions rate */
+    else if (k !== 'business' && !AF.ans.manage && h.mgmtPct == null) { h.mgmtPct = 0; h.mgmtSrc = 'blank'; } /* MF1: left blank = 0% (never a guess); the asset page then asks for the real fee. "Use my default" is a choice and keeps the Settings rate */
     const mt = AF.ans.repairs ? (AF.ans.repairs.startsWith('Newer') ? 0.5 : AF.ans.repairs.startsWith('Older') ? 1.5 : 1) : undefined;
     if (mt !== undefined) h.maintPct = mt;
     if (AF.ans.growth) h.growth = parseFloat(AF.ans.growth) || h.growth;

@@ -78,7 +78,7 @@
     (h.type || 'house') !== 'business' && h.mgmtPct != null && h.mgmtPct !== '' && isFinite(+h.mgmtPct)
       ? +h.mgmtPct
       : S.g
-          .mgmt; /* the property manager's % of rent collected: this asset's own (any home, building or commercial property; null = the Assumptions rate, which is what every asset used before). A business has no property manager: its owner profit is already after the people who run it, and a manager you pay when you do not run it is set in Finances. */
+          .mgmt; /* the property manager's % of rent collected: this asset's own (any home, building or commercial property; null = the Settings rate, which is what every asset used before). A business has no property manager: its owner profit is already after the people who run it, and a manager you pay when you do not run it is set in Finances. */
   const mgmtAmt = (S, h) =>
     (h.type || 'house') === 'business'
       ? 0

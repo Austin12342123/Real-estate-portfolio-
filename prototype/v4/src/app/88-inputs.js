@@ -56,7 +56,7 @@
   const EMPTYOK = (p) =>
     /^j\.[^.]+\.(end|tax|endY|endM)$/.test(p) ||
     /^p\.(portfolioTaxPct|salesTaxPct)$/.test(p) ||
-    /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|jobSavedOverride)$/.test(p) ||
+    /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|cushion)$/.test(p) ||
     /^v\.[^.]+\.(dep|miles)$/.test(p) ||
     /^a\.add\.(price|rent|job|mgr|dp|closing|rehab)$/.test(p);
   /* whole-month boxes (dates counted in months from today, months already paid, ...): rounded to a whole number and capped at 600 months (or the plan length + 10 years when that is longer), with a 'Rounded / Capped' note */
@@ -438,6 +438,26 @@
         vehSave();
         render();
       }
+      return;
+    }
+    if (e.target.dataset.nwyear !== undefined) {
+      NWPICK = Math.round(+e.target.value) || null; /* a year outside the plan is not found in the list and falls back to the default */
+      { const L = E.nwYearList(PLAN(S), nwBase()); if (NWPICK != null) NWPICK = Math.max(L[0], Math.min(L[L.length - 1], NWPICK)); }
+      render();
+      return;
+    }
+    if (e.target.dataset.nwrule !== undefined) {
+      NWR.rule = NWRULES.some((x) => x[0] === e.target.value) ? e.target.value : 'now';
+      NWPICK = null; /* a new rule applies at once */
+      nwSaveRule();
+      render();
+      return;
+    }
+    if (e.target.dataset.nwn !== undefined) {
+      NWR.n = Math.max(0, Math.min(99, Math.round(+e.target.value) || 0));
+      NWPICK = null;
+      nwSaveRule();
+      render();
       return;
     }
     if (e.target.dataset.fyear !== undefined) {

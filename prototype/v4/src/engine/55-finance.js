@@ -27,7 +27,7 @@
   const AS_K = ['equity', 'value', 'debt', 'payment', 'cf', 'income', 'extra'],
     PO_K = ['room', 'drawn', 'head', 'cf', 'tax', 'gm', 'sweep', 'cash'],
     EX_K = ['proceeds', 'price', 'net', 'dep', 'cost', 'tax', 'cashIn', 'profit'],
-    JB_K = ['short', 'surplus', 'used', 'line', 'cash', 'loans', 'liquid'];
+    JB_K = ['short', 'surplus', 'net', 'used', 'line', 'cash', 'loans', 'liquid'];
   const scaleKeys = (o, ks, f) => {
     const c = Object.assign({}, o);
     ks.forEach((k) => {
@@ -657,7 +657,7 @@
     const dti = pl.series.dti[Math.min(pl.T, m)],
       lim = S.g.dti;
     if (dti >= 999)
-      return { cls: 'bad', dti, txt: '✗ Short', why: 'No qualifying income is set (see Assumptions).' };
+      return { cls: 'bad', dti, txt: '✗ Short', why: 'No qualifying income is set (see Settings).' };
     const cls = dti <= lim * 0.8 ? 'ok' : dti <= lim ? 'warn' : 'bad';
     return {
       cls,

@@ -30,7 +30,7 @@
       io: false,
       closing: 2,
       source: 'Seller financing guide 2026 (mortgage-info.com, 2026): fixed rates 6.5% to 9.0%, down payment 10% to 20%, balloon due in 3 to 10 years on a 20 to 30 year schedule; Bankrate owner-financing page: rates close to conventional. 7.5% = the app investor 30-year rate; 15% down = middle of 10% to 20%; 5-year balloon.',
-      note: 'Terms are negotiated, so edit them to your deal. The seller carries the loan on a 30-year schedule and the balance is due in 5 years, when it is refinanced at the Assumptions rate and term.',
+      note: 'Terms are negotiated, so edit them to your deal. The seller carries the loan on a 30-year schedule and the balance is due in 5 years, when it is refinanced at the Settings rate and term.',
     },
     {
       id: 'hardm',
@@ -54,7 +54,7 @@
       io: true,
       closing: 2,
       source: 'Bankrate national average HELOC rate 7.49% on 2026-11-04 (survey of the largest lenders); prime 7.00% (WSJ, unchanged since 2026-09-16); 10-year draw with interest-only payments (PenFed, Opendoor); total borrowing capped at 80% to 85% of the other property value.',
-      note: 'You borrow the down payment against a property you already own. The rate is variable (prime plus a margin), so it moves when prime moves. After the 10-year draw period the balance is refinanced at the Assumptions rate and term.',
+      note: 'You borrow the down payment against a property you already own. The rate is variable (prime plus a margin), so it moves when prime moves. After the 10-year draw period the balance is refinanced at the Settings rate and term.',
     },
     {
       id: 'iohome',
@@ -66,7 +66,7 @@
       io: true,
       closing: 4,
       source: 'DSCR investor lenders 2026 (The Mortgage Reports, Nov 2026 guide; May 2026 rate table): interest-only runs 0.25 to 0.5 point above amortizing, 10-year interest-only is the common option, range 7.00% to 9.25%. 8.0% = this app DSCR preset 7.75% + 0.25.',
-      note: 'You pay interest only for 10 years, then the balance is refinanced at the Assumptions rate and term. Lower payment, no principal paid down. Rates depend on credit, DSCR and loan size.',
+      note: 'You pay interest only for 10 years, then the balance is refinanced at the Settings rate and term. Lower payment, no principal paid down. Rates depend on credit, DSCR and loan size.',
     },
     {
       id: 'subto',
@@ -92,7 +92,7 @@
       io: true,
       closing: 2,
       source: 'No published survey. Private lender guides and 2026 market commentary quote 8% to 15% (9% to 12% for experienced investors), 1 to 4 points, 6 to 36 months; the low end of the experienced range is used.',
-      note: 'Template: a loan from a private individual. Interest only, due in 3 years, then refinanced at the Assumptions rate and term. Edit every number to the agreement you make.',
+      note: 'Template: a loan from a private individual. Interest only, due in 3 years, then refinanced at the Settings rate and term. Edit every number to the agreement you make.',
     },
     {
       id: 'conv40',

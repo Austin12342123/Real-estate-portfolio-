@@ -1,4 +1,4 @@
-  /* ---------- VH1: the Vehicles category. Off by default (Assumptions > Vehicles category). The switch and the vehicles live in ONE key, 'rep-v4-vehicles', never inside a portfolio, so no migration, backup restore or plan can replace them. The key starts with rep-v4, so when sign-in is on it is stored under the signed-in account's own prefix (data/accounts.js): another account sees its own list, and the same account sees the same list on every visit. ---------- */
+  /* ---------- VH1: the Vehicles category. Off by default (Settings > Vehicles category). The switch and the vehicles live in ONE key, 'rep-v4-vehicles', never inside a portfolio, so no migration, backup restore or plan can replace them. The key starts with rep-v4, so when sign-in is on it is stored under the signed-in account's own prefix (data/accounts.js): another account sees its own list, and the same account sees the same list on every visit. ---------- */
   const VKEY = 'rep-v4-vehicles';
   let VEH = { on: false, items: [] },
     vehOpen = '';
@@ -99,7 +99,7 @@
     return `<section class="card cat${open ? ' open' : ''}" data-testid="cat-vehicles"><div class="cathw"><div class="cath" data-coll="cat-vehicles" role="button" tabindex="0" aria-expanded="${open}" data-testid="cat-header-vehicles"><span class="catt"><b>Vehicles</b></span><span class="chev" aria-hidden="true">›</span></div><div class="cats" data-testid="cat-sub-vehicles">${sub}</div></div>
       ${open ? `<div class="catbody" data-catbody="vehicles">${rows || '<p class="none" data-testid="cat-empty-vehicles">None yet</p>'}<button class="addrow" data-vadd="1" data-testid="add-vehicle">+ Add a vehicle</button></div>` : ''}</section>`;
   };
-  /* the Assumptions row: the only place the category is switched on or off. Switching off hides it and keeps every vehicle. */
+  /* the Settings row: the only place the category is switched on or off. Switching off hides it and keeps every vehicle. */
   const vehSettings = () =>
     `<div class="sec">Vehicles category${infoBtn('vehicles')}</div><section class="card" data-testid="veh-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Vehicles category">${[
       ['off', 'Hidden'],

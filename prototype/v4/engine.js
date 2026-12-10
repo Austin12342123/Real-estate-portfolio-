@@ -1,7 +1,7 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'0b56394a'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'067bb095'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
-   extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
+   extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
    Percentages are plain numbers (85 = 85%). Money is dollars. Time is months. */
 (function (root) {
   const GDEF = {
@@ -31,7 +31,7 @@
     commercial: { label: 'Commercial property', short: 'Commercial' },
     business: { label: 'Business', short: 'Business' },
   };
-  /* Loan options. term is in months. io = interest-only: the balance left at the end of the term is refinanced into a level-payment loan at the Assumptions refinance rate and term (loanPath). */
+  /* Loan options. term is in months. io = interest-only: the balance left at the end of the term is refinanced into a level-payment loan at the Settings refinance rate and term (loanPath). */
   const LOANS = [
     {
       id: 'conv30',
@@ -138,7 +138,7 @@
       term: 36,
       io: true,
       closing: 3,
-      note: 'Payment covers interest only. At maturity the balance is refinanced at the Assumptions rate and term.',
+      note: 'Payment covers interest only. At maturity the balance is refinanced at the Settings rate and term.',
     },
     {
       id: 'sellerc',
@@ -616,7 +616,7 @@
       io: false,
       closing: 2,
       source: 'Seller financing guide 2026 (mortgage-info.com, 2026): fixed rates 6.5% to 9.0%, down payment 10% to 20%, balloon due in 3 to 10 years on a 20 to 30 year schedule; Bankrate owner-financing page: rates close to conventional. 7.5% = the app investor 30-year rate; 15% down = middle of 10% to 20%; 5-year balloon.',
-      note: 'Terms are negotiated, so edit them to your deal. The seller carries the loan on a 30-year schedule and the balance is due in 5 years, when it is refinanced at the Assumptions rate and term.',
+      note: 'Terms are negotiated, so edit them to your deal. The seller carries the loan on a 30-year schedule and the balance is due in 5 years, when it is refinanced at the Settings rate and term.',
     },
     {
       id: 'hardm',
@@ -640,7 +640,7 @@
       io: true,
       closing: 2,
       source: 'Bankrate national average HELOC rate 7.49% on 2026-11-04 (survey of the largest lenders); prime 7.00% (WSJ, unchanged since 2026-09-16); 10-year draw with interest-only payments (PenFed, Opendoor); total borrowing capped at 80% to 85% of the other property value.',
-      note: 'You borrow the down payment against a property you already own. The rate is variable (prime plus a margin), so it moves when prime moves. After the 10-year draw period the balance is refinanced at the Assumptions rate and term.',
+      note: 'You borrow the down payment against a property you already own. The rate is variable (prime plus a margin), so it moves when prime moves. After the 10-year draw period the balance is refinanced at the Settings rate and term.',
     },
     {
       id: 'iohome',
@@ -652,7 +652,7 @@
       io: true,
       closing: 4,
       source: 'DSCR investor lenders 2026 (The Mortgage Reports, Nov 2026 guide; May 2026 rate table): interest-only runs 0.25 to 0.5 point above amortizing, 10-year interest-only is the common option, range 7.00% to 9.25%. 8.0% = this app DSCR preset 7.75% + 0.25.',
-      note: 'You pay interest only for 10 years, then the balance is refinanced at the Assumptions rate and term. Lower payment, no principal paid down. Rates depend on credit, DSCR and loan size.',
+      note: 'You pay interest only for 10 years, then the balance is refinanced at the Settings rate and term. Lower payment, no principal paid down. Rates depend on credit, DSCR and loan size.',
     },
     {
       id: 'subto',
@@ -678,7 +678,7 @@
       io: true,
       closing: 2,
       source: 'No published survey. Private lender guides and 2026 market commentary quote 8% to 15% (9% to 12% for experienced investors), 1 to 4 points, 6 to 36 months; the low end of the experienced range is used.',
-      note: 'Template: a loan from a private individual. Interest only, due in 3 years, then refinanced at the Assumptions rate and term. Edit every number to the agreement you make.',
+      note: 'Template: a loan from a private individual. Interest only, due in 3 years, then refinanced at the Settings rate and term. Edit every number to the agreement you make.',
     },
     {
       id: 'conv40',
@@ -955,11 +955,11 @@
         maintPct: null,
         boughtOn: null,
         jobPay: null,
-        jobSavedOverride: null,
+        cushion: null,
         comp: null,
       },
       DEFAULTS[type],
-    ); /* kind 'multi' = a building or pack of houses with units >= 2 (still type 'house'); mfRes = replacement reserve per unit per year, mfOther = other owner-paid costs per month, mgmtPct / maintPct = this asset's own management / repairs % (null = the Assumptions rate) */
+    ); /* kind 'multi' = a building or pack of houses with units >= 2 (still type 'house'); mfRes = replacement reserve per unit per year, mfOther = other owner-paid costs per month, mgmtPct / maintPct = this asset's own management / repairs % (null = the Settings rate) */
     applyLoan(
       h,
       loanId || (o && o.kind === 'multi' ? mfFirst(+o.units || 2, !!o.pack) : loansFor(type)[0].id),
@@ -1089,7 +1089,7 @@
     (h.type || 'house') !== 'business' && h.mgmtPct != null && h.mgmtPct !== '' && isFinite(+h.mgmtPct)
       ? +h.mgmtPct
       : S.g
-          .mgmt; /* the property manager's % of rent collected: this asset's own (any home, building or commercial property; null = the Assumptions rate, which is what every asset used before). A business has no property manager: its owner profit is already after the people who run it, and a manager you pay when you do not run it is set in Finances. */
+          .mgmt; /* the property manager's % of rent collected: this asset's own (any home, building or commercial property; null = the Settings rate, which is what every asset used before). A business has no property manager: its owner profit is already after the people who run it, and a manager you pay when you do not run it is set in Finances. */
   const mgmtAmt = (S, h) =>
     (h.type || 'house') === 'business'
       ? 0
@@ -1347,7 +1347,7 @@
     living: 3600,
     inflation: 3,
     emergencyMonths: 0 /* HC1: no required cash cushion; this is the user's OWN optional reserve (months of costs to keep), 0 = none */,
-    rsvV: 1 /* HC1: marks a profile that has seen the cushion change (the old default of 6 months is moved to 0 once) */,
+    rsvV: 2 /* marks a profile that has seen the cushion changes: HC1 moved the old default of 6 months to 0; BUY1 moves a stored 0 to the 4-month cushion once (samples and test fixtures start at 2 and keep what they say) */,
     portfolioTaxPct: null,
     salesTaxPct: null,
     statePct: 0,
@@ -1417,6 +1417,8 @@
     return Math.round(((fed + fica) / gross) * 1000) / 10;
   }
   const num0 = (v, d) => (isFinite(+v) && v !== '' && v !== null ? +v : d);
+  /* BUY1: the cash cushion (months of outflow) a purchase must leave: this asset's own typed number (h.cushion), else the Finances cushion */
+  const cushionMonthsOf = (pp, h) => (h && h.cushion !== null && h.cushion !== undefined && isFinite(+h.cushion) ? Math.max(0, +h.cushion) : (pp && +pp.emergencyMonths) || 0);
   function normalizePersonal(p) {
     const d = samplePersonal(),
       legacyRsv = !!p && typeof p === 'object' && !p.rsvV; /* HC1: a stored profile from before the cushion change */
@@ -1424,6 +1426,10 @@
     if (legacyRsv) {
       if (+p.emergencyMonths === 6) p.emergencyMonths = 0; /* the old default is no longer required; any other value was typed by the user and is kept */
       p.rsvV = 1;
+    }
+    if (+p.rsvV === 1) {
+      if (+p.emergencyMonths === 0) p.emergencyMonths = 4; /* BUY1: the user wants a 4-month cash cushion after buying; a typed value (anything but 0) is kept, and it stays editable in Finances and per asset */
+      p.rsvV = 2;
     }
     [
       'cash',
@@ -1622,7 +1628,7 @@
        pool room   = sum over pool assets of max(0, cap% x (1 - appraisal cut) x value - loan balance - liens), minus what the trust has drawn on its line so far
        cash        = cash the trust is holding: the pool's cash flow reinvested (after the line is paid off) and sale proceeds
        bought when   max(0, room) + cash >= need   (and not before the asset's own "not before" month, buyIn)
-     The purchase uses held cash first and draws the rest on the line (the draw is charged to the new asset, at the Assumptions line rate). Each month the pool's total cash flow (income minus costs,
+     The purchase uses held cash first and draws the rest on the line (the draw is charged to the new asset, at the Settings line rate). Each month the pool's total cash flow (income minus costs,
      loan payments, insurance and line interest; only a positive total) is swept first into paying the line down, which raises the room, then into cash. Extra payments (owner money) only speed up loan principal.
      The first asset of the whole list, with nothing before it, is bought on its own month with outside cash. An asset the trust can never fund (within 50 years) is skipped and shows as not funded. */
   function plan(S) {
@@ -1663,6 +1669,7 @@
       CALLS,
       FUT = null,
       JS,
+      JN,
       JU,
       JLN,
       JC,
@@ -1880,6 +1887,7 @@
       outsideA = new Array(TS + 1).fill(0);
       reinv = new Array(TS + 1).fill(0);
       JS = new Array(TS + 1).fill(0);
+      JN = new Array(TS + 1).fill(0);
       JU = new Array(TS + 1).fill(0);
       JLN = new Array(TS + 1).fill(0);
       JC = new Array(TS + 1).fill(0);
@@ -1969,24 +1977,20 @@
           }
         /* 2) the next planned asset in the list is bought when the pool can pay for it. Nothing is ever bought before an asset above it in the list: the queue is walked in list order and stops at the first one that is not ready. */
         let snap = snapOf(t);
-        const rsv0 = pp
-          ? (pp.emergencyMonths || 0) * ((pp.living || 0) * Math.pow(1 + infl, t / 12) + (g.otherDebt || 0) + vcost(t))
-          : 0; /* the cash cushion stays in your savings */
+        const out0 = pp ? (pp.living || 0) * Math.pow(1 + infl, t / 12) + (g.otherDebt || 0) + vcost(t) : 0; /* BUY1: one month of your outflow: living costs, other debts, vehicles (the new asset yields no income in this test, your job continues) */
+        let rsv0 = pp ? (pp.emergencyMonths || 0) * out0 : 0; /* the cash cushion stays in your savings */
         while (qi < queue.length) {
           const N = queue[qi],
-            pool = bought.length > 0,
+            pool = bought.length > 0;
+          rsv0 = pp ? cushionMonthsOf(pp, N) * out0 : 0; /* BUY1: this asset's own cushion (months of outflow left after closing), else the Finances cushion */
+          const
             bi = Math.max(0, Math.round(N.buyIn || 0)),
             base = downAmt(N) + (N.price * clPct(S, N)) / 100;
           const cap0 = N.finCapex ? 0 : Math.max(0, N.capex || 0),
             needAmt = base + cap0,
             sm = sumSnap(snap, t),
             avail = Math.max(0, sm.head) + C;
-          const jso = N.jobSavedOverride,
-            own = pp
-              ? jso !== null && jso !== undefined && !pool
-                ? Math.max(0, (+pp.cash || 0) - rsv0) + jso
-                : Math.max(0, L - rsv0)
-              : Infinity; /* jso: the job money saved up is typed in (Auto = null) and replaces the accrued amount for a first purchase */ /* nothing is owned yet: the first purchase is paid from your savings above the cushion plus the job money saved since */
+          const own = pp ? Math.max(0, L - rsv0) : Infinity; /* BUY2: nothing is owned yet: the first purchase is paid from your savings above the cushion; L is the ONE savings series (today's cash plus the job money saved each month), the same one Finances and the Home breakdown show */
           if (pool && (!best[N.id] || avail > best[N.id].avail)) best[N.id] = { avail, month: t };
           if (!pool && pp && (!best[N.id] || own > best[N.id].avail)) best[N.id] = { avail: own, month: t };
           if (pool && readyAt[N.id] === undefined && avail >= needAmt - 1e-6) readyAt[N.id] = t;
@@ -2035,14 +2039,7 @@
           } else {
             const nd = base + cap0;
             out += nd;
-            if (pp && jso !== null && jso !== undefined) {
-              const dj = jso - Math.max(0, L - (+pp.cash || 0));
-              L += dj;
-              JCR[t] += dj;
-            }
-            /* the typed job money is REAL cash: it replaces the job money accrued so far (L - today's savings), counted once, at the purchase month */ fund[
-              N.id
-            ] = {
+fund[N.id] = {
               pool: false,
               n: 0,
               room: 0,
@@ -2140,6 +2137,7 @@
             autoPay && cand > 0
               ? Math.min(cand, Math.max(0, L + cashA[t] + flow - rsv - (FUT ? FUT[t] : 0))) / cand
               : 0;
+          JN[t] = inc - liv - dbt - Xu;
           /* FUT = costs still to come (one-time expenses, sale taxes, outside cash for purchases): that money stays in your cash */ JS[
             t
           ] = Math.max(0, G);
@@ -2547,6 +2545,7 @@
     const jobs = {
       short: JSH.slice(0, T + 1),
       surplus: JS.slice(0, T + 1),
+      net: JN.slice(0, T + 1) /* BUY2: your job's monthly cash flow, signed: take-home pay minus living costs, other debts, vehicles and extra payments (the part of the total cash flow that is not rent) */,
       avail: JAV.slice(0, T + 1),
       used: JU.slice(0, T + 1),
       line: JLN.slice(0, T + 1),
@@ -2664,7 +2663,7 @@
   const AS_K = ['equity', 'value', 'debt', 'payment', 'cf', 'income', 'extra'],
     PO_K = ['room', 'drawn', 'head', 'cf', 'tax', 'gm', 'sweep', 'cash'],
     EX_K = ['proceeds', 'price', 'net', 'dep', 'cost', 'tax', 'cashIn', 'profit'],
-    JB_K = ['short', 'surplus', 'used', 'line', 'cash', 'loans', 'liquid'];
+    JB_K = ['short', 'surplus', 'net', 'used', 'line', 'cash', 'loans', 'liquid'];
   const scaleKeys = (o, ks, f) => {
     const c = Object.assign({}, o);
     ks.forEach((k) => {
@@ -3294,7 +3293,7 @@
     const dti = pl.series.dti[Math.min(pl.T, m)],
       lim = S.g.dti;
     if (dti >= 999)
-      return { cls: 'bad', dti, txt: '✗ Short', why: 'No qualifying income is set (see Assumptions).' };
+      return { cls: 'bad', dti, txt: '✗ Short', why: 'No qualifying income is set (see Settings).' };
     const cls = dti <= lim * 0.8 ? 'ok' : dti <= lim ? 'warn' : 'bad';
     return {
       cls,
@@ -3311,7 +3310,7 @@
     };
   }
   /* B1: cash-out refinance what-if (the Timeline page). PURE: it reads the plan the engine built and never changes the portfolio or the plan.
-     cashOutRefi(S, id, o): month (months from today; default = purchase month + 6 'seasoning', or 6 for an owned asset), ltv % of the value at that month (75), rate % (Assumptions refinance rate), term months (Assumptions refinance term), costPct % of the new loan (2), reinvest (true = the cash goes into the next planned purchase's down payment).
+     cashOutRefi(S, id, o): month (months from today; default = purchase month + 6 'seasoning', or 6 for an owned asset), ltv % of the value at that month (75), rate % (Settings refinance rate), term months (Settings refinance term), costPct % of the new loan (2), reinvest (true = the cash goes into the next planned purchase's down payment).
      proceeds = new loan - payoff - costs. The monthly payment after is the level payment on the new loan. The cash flow change is the asset's own cash flow (income - loan payment - interest-only HELOC interest - mortgage insurance), before and after.
      next = the next planned purchase after the refinance month: its month in the plan (monthBefore) and its month after (monthAfter), from a REAL re-run of plan() on a copy with the refinance applied (the same record Apply writes); 'later' = it would slip. Without reinvesting, or for a loan with mortgage insurance, the next purchase is shown unchanged (estimated true).
      unlocked = the extra money for the next purchase: the plan funds purchases from borrowing room (cap% x (1 - appraisal cut) x value - debt, per asset) plus cash, and a refinance turns room into cash and costs money, so it only adds money above what the line already allowed. */
@@ -3834,23 +3833,38 @@
       const tot = fin.series.total[mi2],
         rsv = fin.series.reserve[mi2],
         runw = fin.series.runway[mi2];
+      /* BUY1: cash after closing, worked out the way the plan tests the purchase: savings at the buy month (cash on hand + job money saved by then) - cash to close = what is left; that left over in months of your outflow, tested against the cushion (this asset's own, else Finances) */
+      const cm = cushionMonthsOf(S.p, h),
+        sr = fin.series,
+        outf = (sr.living[mi2] || 0) + (sr.debts[mi2] || 0) + (sr.veh ? sr.veh[mi2] || 0 : 0),
+        rsvN = cm * outf,
+        have0 = pooled ? null : have + (ok ? tr.rsv || 0 : rsvN),
+        left = pooled || have0 === null ? tot : have0 - need,
+        leftM = outf > 0.5 ? left / outf : Infinity,
+        rs = left < 0 ? 'fail' : cm > 0 && left < rsvN - 0.5 ? 'caution' : 'ok';
       add(
         mkC(
           'reserve',
           'Cash after closing',
-          tot < 0 ? 'fail' : tot < rsv - 0.5 ? 'caution' : 'ok',
-          fm(tot / dfm),
-          rsv > 0.5 ? 'keep ' + fm(rsv / dfm) : 'not below $0',
-          rsv > 0.5
-            ? 'cash after closing ' + fm(tot / dfm) + ' vs the ' + ((S.p && S.p.emergencyMonths) || 0) + '-month reserve you chose, ' + fm(rsv / dfm)
-            : 'cash after closing ' + fm(tot / dfm) + '; there is no required cushion, it only has to stay above $0',
+          rs,
+          fm(left / dfm) + (isFinite(leftM) ? ' (' + (Math.round(leftM * 10) / 10) + ' mo of cushion)' : ''),
+          cm > 0 ? 'keep ' + cm + ' mo (' + fm(rsvN / dfm) + ')' : 'not below $0',
+          (pooled
+            ? 'cash after closing ' + fm(left / dfm) + ' (the trust pays the purchase; your cash after it)'
+            : 'savings ' + (ok ? 'at the buy month' : 'at the closest month') + ' ' + fm(have0 / dfm) + ' (cash on hand + job money saved by then) - cash to close ' + fm(need / dfm) + ' (down ' + fm(down / dfm) + ' + closing ' + fm(closing / dfm) + (rehab > 0 ? ' + rehab ' + fm(rehab / dfm) : '') + ') = ' + fm(left / dfm) + ' left') +
+            '. One month of your outflow is ' + fm(outf / dfm) + ' (living costs, other debts, vehicles), so that is ' + (isFinite(leftM) ? (Math.round(leftM * 10) / 10) + ' months' : 'no limit') + ' of cushion. ' +
+            (cm > 0 ? 'Your cushion is ' + cm + ' months = ' + fm(rsvN / dfm) + (rs === 'ok' ? ': covered.' : left < 0 ? ': you cannot even close.' : ': not covered.') : 'No cushion is set; it only has to stay above $0.') +
+            ' The job continues and the new asset is assumed to earn nothing for this test.',
           {
+            num: left / dfm,
+            mo: isFinite(leftM) ? Math.round(leftM * 10) / 10 : null,
+            cm,
             kind: 'nocashflow',
             text:
-              tot < 0
+              left < 0
                 ? 'Cash runs out around closing'
-                : 'Cash after closing is below the ' + ((S.p && S.p.emergencyMonths) || 0) + '-month reserve you chose',
-            short: 'Tight - cash below your own reserve',
+                : 'Cash after closing is ' + (Math.round(leftM * 10) / 10) + ' months of cushion, below the ' + cm + ' months you set',
+            short: left < 0 ? 'Not possible - cash runs out at closing' : 'Tight - cash below your ' + cm + '-month cushion',
           },
         ),
       );
@@ -4758,7 +4772,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     return out;
   }
   /* MF1 manager fee: every manager is paid a PERCENT of that asset's revenue (rent for a property, revenue for a business).
-     Nothing here changes a stored number: h.mgmtPct (property) and h.managerPct (business) stay null until the user types a percent or accepts an inline suggestion, so a plan without one keeps the Assumptions rate / the flat Finances manager pay exactly as before.
+     Nothing here changes a stored number: h.mgmtPct (property) and h.managerPct (business) stay null until the user types a percent or accepts an inline suggestion, so a plan without one keeps the Settings rate / the flat Finances manager pay exactly as before.
      The suggestion comes from data/manager-fees.json (state average, else national average, else the midpoint of a published range, else nothing). The data is a default; setManagerFeeData() swaps in a newer file (the GitHub Action output) without touching any portfolio. */
   let MF_DATA = MF_DATA_DEFAULT;
   const setManagerFeeData = (d) => {
@@ -4801,7 +4815,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       };
     return { pct: null, kind: 'none', label: 'no published average', source: '', state: st };
   };
-  /* the manager percent this asset uses and where it came from: 'typed'/'area' (chosen) or 'default' (Assumptions rate / flat pay, nothing chosen yet) */
+  /* the manager percent this asset uses and where it came from: 'typed'/'area' (chosen) or 'default' (Settings rate / flat pay, nothing chosen yet) */
   const managerFeeOf = (S, h) =>
     (h.type || 'house') === 'business'
       ? h.managerPct != null
@@ -5244,7 +5258,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       }
       ch.push(o);
     }
-    return {
+    const res = {
       id,
       verdict: A.verdict,
       cash: c,
@@ -5272,6 +5286,17 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
               ? 'cash on hand above the ' + S.p.emergencyMonths + '-month cushion you set, plus job money saved by then'
               : 'cash on hand, plus job money saved by then',
         },
+        afterClose: (() => {
+          const rc = A.criteria.find((x) => x.id === 'reserve');
+          return rc && rc.num !== undefined
+            ? {
+                label: 'Cash after closing',
+                value: rc.num,
+                how: rc.how,
+                suf: rc.mo === null ? '' : ' = ' + rc.mo + ' mo of cushion' + (rc.cm > 0 ? ' (you want ' + rc.cm + ')' : ''),
+              }
+            : null;
+        })(),
         trustCash: {
           label: 'Cash the trust holds',
           value: c.trustCash,
@@ -5375,6 +5400,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         },
       },
     };
+    return res;
   }
 
   function normalize(S) {
@@ -5467,16 +5493,18 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         isFinite(Date.parse(h.boughtOn))
           ? h.boughtOn
           : null; /* the day the user marked it bought (YYYY-MM-DD); old owned assets have none: the page says 'date not recorded' */
-      h.jobSavedOverride =
-        h.jobSavedOverride === null ||
-        h.jobSavedOverride === '' ||
-        h.jobSavedOverride === undefined ||
-        !isFinite(+h.jobSavedOverride)
-          ? null
-          : Math.max(
-              0,
-              +h.jobSavedOverride,
-            ); /* job money saved up counted for this asset's first purchase; null = Auto (the plan's own number) */
+      /* BUY2: the "Job money saved up" box is gone (it replaced the plan's own savings and froze them). A stored value is never lost: a nonzero one becomes ONE note on the asset (fixed id, so it is added once); 0 or empty carries no information and is dropped. */
+      if ('jobSavedOverride' in h) {
+        const jv = +h.jobSavedOverride;
+        if (isFinite(jv) && jv > 0) {
+          if (!Array.isArray(S.notes)) S.notes = [];
+          const nid = 'jsv-' + h.id;
+          if (!S.notes.some((q) => q && q.id === nid))
+            S.notes.push({ id: nid, text: 'Job money saved up (an old box on this asset page, now removed; the plan counts your savings and job pay itself): ' + Math.round(jv).toLocaleString('en-US') + ' dollars.', pinned: false, assetId: h.id, createdAt: Date.now(), updatedAt: Date.now() });
+        }
+        delete h.jobSavedOverride;
+      }
+      h.cushion = h.cushion === null || h.cushion === '' || h.cushion === undefined || !isFinite(+h.cushion) ? null : Math.min(36, Math.max(0, +h.cushion)); /* BUY1: months of outflow this asset's purchase must leave in cash; null = the Finances cushion */
       h.comp =
         h.comp === null || h.comp === '' || h.comp === undefined || !isFinite(+h.comp) || +h.comp <= 0
           ? null
@@ -8747,7 +8775,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           S,
           pl,
           sn.filter((x) => !own[x.id]).map((x) => x.id),
-        ).cf,
+        ).cf + (S.p ? ((((pl.raw || pl).jobs || {}).net || [])[0] || 0) : 0) /* BUY2: the total on screen includes your job pay left after living costs (month 0 = today's money) */,
       };
     }; /* top / rows: the plan-end total and the sum of its rows (engine consistency); today: the Planned total shown on screen is in today's terms (2026*) */
     function checks(c) {
@@ -9179,6 +9207,59 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       CODE,
     };
   })();
+  /* ---------- NW1: NET WORTH AT A CHOSEN YEAR ----------
+     Pure (no DOM, no storage). Every figure comes from the plan's own monthly series (pl.at(m), pl.assetsAt(m), pl.jobs.surplus); nothing is recomputed here.
+     pl is the plan in the money view being shown (today's dollars or future dollars), so a figure here is in the same dollars as the rest of the page.
+     base = { year, month } of month 0 (today); a calendar year Y means the LAST month of Y (December), the first year (today's) means month 0, and no year goes past the plan end. */
+  const nwYearOf = (base, m) => base.year + Math.floor((base.month + Math.max(0, Math.round(m))) / 12);
+  const nwYearList = (pl, base) => {
+    const out = [];
+    for (let y = base.year; y <= nwYearOf(base, pl.planM); y++) out.push(y);
+    return out;
+  };
+  const nwYearMonth = (pl, base, year) => {
+    const y = Math.round(+year);
+    if (!(y > base.year)) return 0;
+    return Math.min(pl.planM, (y - base.year) * 12 + (11 - base.month));
+  };
+  /* the month the last planned asset is bought (null when nothing planned can be funded) */
+  const nwLastBuyMonth = (S, pl) => {
+    const ms = (S.houses || [])
+      .filter((h) => h.status !== 'owned')
+      .map((h) => pl.purchase[h.id])
+      .filter(isFinite);
+    return ms.length ? Math.max(...ms) : null;
+  };
+  /* the year the card opens on: rule 'now' (this year) | 'last' (the year the last asset is bought) | 'after' (n years after that); with no purchase the base is this year; kept inside the plan */
+  const nwDefaultYear = (S, pl, base, rule, n) => {
+    const lm = nwLastBuyMonth(S, pl),
+      by = lm == null ? base.year : nwYearOf(base, lm),
+      want = rule === 'last' ? by : rule === 'after' ? by + Math.max(0, Math.round(+n) || 0) : base.year,
+      list = nwYearList(pl, base);
+    return Math.max(list[0], Math.min(list[list.length - 1], want));
+  };
+  /* the Planned-page figures at the end of month m: bought assets are left out (they belong to the Real page), exactly as the plan-end figures are */
+  const nwAtMonth = (S, pl, m) => {
+    m = Math.max(0, Math.min(pl.T, Math.round(m)));
+    const t = pl.at(m),
+      list = pl.assetsAt(m),
+      isOwn = (x) => (S.houses || []).some((q) => q.id === x.id && q.status === 'owned'),
+      own = list.filter((x) => x.type !== 'cash' && isOwn(x)),
+      sum = (k) => own.reduce((a, x) => a + (x[k] || 0), 0),
+      sur = (pl.jobs && pl.jobs.surplus) || [];
+    let job = 0;
+    for (let i = 1; i <= m; i++) job += sur[i] || 0;
+    return {
+      month: m,
+      nw: t.nw - sum('equity'),
+      cf: t.cf - sum('cf') + (S.p ? (((m <= 0 && pl.raw ? pl.raw : pl).jobs || {}).net || [])[m] || 0 : -(t.vcost || 0)) /* BUY2: + job pay left after living costs (vehicles are inside it) */,
+      sav: t.sav,
+      cash: t.cash,
+      startSav: S.p ? +S.p.cash || 0 : 0,
+      jobSaved: job,
+      assets: list.filter((x) => x.type !== 'cash' && !isOwn(x)),
+    };
+  };
   const CF_TARGET = 1300000; /* the user's cash-flow target: $1.3M a month AFTER TAX, in today's dollars (2026*), at the plan end */
   /* Your job money in the trust: the amounts you set per home (h.jobPay) against the job pay left after living costs. null = the plan's own split (the default). Never cuts anything silently: 'over' says the amounts add up to more than there is. */
   const jobDefault = (S, id, pl) => {
@@ -9216,6 +9297,12 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       short0: sh[0] || 0,
     };
   };
+  /* BUY2: your job's cash flow at month t (take-home pay minus living costs, other debts, vehicles and extra payments; signed). Total cash flow shown anywhere = the portfolio's cash flow + this, from the plan's one series. Works on a future-dollar plan and on a realPlan (today's dollars). */
+  const jobCfAt = (pl, t) => {
+    const src = pl && Math.round(t || 0) <= 0 && pl.raw ? pl.raw : pl /* month 0 is today's money in every money view (the rent figures beside it are today's terms) */,
+      a = src && src.jobs && src.jobs.net;
+    return a && a.length ? a[Math.max(0, Math.min(a.length - 1, Math.round(t || 0)))] || 0 : 0;
+  };
   const E = {
     appraisalAuto,
     costBasisArv,
@@ -9223,6 +9310,13 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     capVerdict,
     capKind,
     jobMoney,
+    jobCfAt,
+    nwYearOf,
+    nwYearList,
+    nwYearMonth,
+    nwLastBuyMonth,
+    nwDefaultYear,
+    nwAtMonth,
     jobDefault,
     CF_TARGET,
     Diag,

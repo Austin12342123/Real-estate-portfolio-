@@ -16,9 +16,9 @@ describe('HC1-1 the 6-month cash cushion is not a condition for buying', () => {
   it('a new profile has no required cushion (0 months) and says it is optional', () => {
     expect(E.samplePersonal().emergencyMonths).toBe(0);
   });
-  it('an old stored profile with the old default (6) is moved to 0 once; a typed value (9) is kept; after the move a typed 6 is kept', () => {
+  it('an old stored profile with the old default (6) is moved to 0 once, then (BUY1, user wants a 4-month cushion) to 4; a typed value (9) is kept; after the move a typed 6 is kept', () => {
     const old = E.samplePersonal(); delete old.rsvV; old.emergencyMonths = 6;
-    expect(E.normalizePersonal(old).emergencyMonths).toBe(0);
+    expect(E.normalizePersonal(old).emergencyMonths).toBe(4); /* BUY1: was toBe(0) */
     const typed = E.samplePersonal(); delete typed.rsvV; typed.emergencyMonths = 9;
     expect(E.normalizePersonal(typed).emergencyMonths).toBe(9);
     const again = E.normalizePersonal(Object.assign(E.normalizePersonal(old), { emergencyMonths: 6 }));
