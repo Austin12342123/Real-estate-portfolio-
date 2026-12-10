@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"672ab46c"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"b92b65ea"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -801,7 +801,7 @@ button,.row,.seg button,.chip,.info{touch-action:manipulation}
 .tlp .rhit{position:absolute;left:0;right:0;height:44px;cursor:pointer}
 .tlp .rsel{position:absolute;left:0;right:0;height:44px;background:color-mix(in srgb,var(--acc) 12%,var(--card))}
 .tlp .ycol{z-index:4;display:flex;flex-direction:column;background:var(--field)}
-.tlp .yw{position:relative}.tlp .yw .by{height:100%;width:100%;box-sizing:border-box}.tlp .fold{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:2;min-height:44px;width:44px;height:44px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;font-size:var(--fs)}.tlp .yw.fd .by{flex-direction:row;align-items:center;gap:var(--gxs)}.tlp .yw.fd .dl,.tlp .yw.fd .ycf{display:none}.tlp .box[data-fold] .tbt{display:none}
+.tlp .yw{display:flex}.tlp .yw .by{height:100%;flex:1 1 auto;min-width:0;box-sizing:border-box}.tlp .fold{flex:0 0 44px;min-height:0;width:44px;height:100%;padding:0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);cursor:pointer;font-size:var(--fs)}.tlp .yw.fd .by{flex-direction:row;align-items:center;gap:var(--gxs)}.tlp .yw.fd .dl,.tlp .yw.fd .ycf{display:none}.tlp .box[data-fold] .tbt{display:none}
 .tlp .by{height:44px;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;padding:0 var(--gm);border:0;border-left:2px solid var(--ink);border-bottom:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;font-size:var(--fxs)}
 .tlp .by b{font-size:var(--fs)}
 .tlp .by .ycf,.tlp .by .dl{font-size:var(--fxs);white-space:nowrap}
@@ -900,4 +900,5 @@ input,select,textarea,pre,code,[contenteditable]{-webkit-user-select:text;user-s
 .note b.bad{color:var(--bad)}.note b.ok{color:var(--ok)}.note b.warn{color:var(--warn)}
 .sfp .sfl b{flex:0 1 auto;min-width:0;max-width:58%;overflow-wrap:anywhere}.sfp .sfl b small{display:block;font-weight:400;overflow-wrap:anywhere} /* BUY2: the Cash after closing line carries a months-of-cushion suffix; it wraps under the amount instead of pushing past the edge */
 .snapbox{margin-top:6px;border-top:1px solid var(--line);padding-top:4px} /* SP1: saved snapshot box (was an inline hard-coded colour; K33) */
+.calc-out,.snapbox,.snapbox *{-webkit-user-select:text;user-select:text} /* TLY1/NS1: results a person copies (calculator answer, loan payment, saved snapshot figures) stay selectable */
 /* end design system v10 */

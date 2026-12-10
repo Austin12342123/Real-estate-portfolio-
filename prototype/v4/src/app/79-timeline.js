@@ -165,7 +165,7 @@
     const appEl = document.getElementById('app'),
       acs = appEl ? getComputedStyle(appEl) : null,
       appW = appEl ? appEl.clientWidth - parseFloat(acs.paddingLeft) - parseFloat(acs.paddingRight) : window.innerWidth - 40,
-      yw = ph ? 92 : 118,
+      yw = ph ? 136 : 162, /* year button 92 / 118 wide plus its own 44px fold column (TLY1: the fold button never covers the year button or a neighbouring row) */
       avail = Math.max(160, (window.innerWidth >= 900 ? appW - 340 - 14 : appW) - 2 - yw),
       U = tlUnits(M),
       rowH = 44,
@@ -283,7 +283,7 @@
       const dcf = Y.cfM - (B.years[i] ? B.years[i].cfM : Y.cfM),
         chg = wi && Math.abs(dcf) >= 1;
       const fd = folded(Y.year);
-      h += `<div class="yw${fd ? ' fd' : ''}" style="height:${rhY(Y.year)}px"><button type="button" class="fold" data-tl-fold="${Y.year}" data-testid="tl-fold" aria-expanded="${!fd}" aria-label="${fd ? 'Expand' : 'Collapse'} ${Y.year}">${fd ? '▸' : '▾'}</button><button class="by${Y.year === TLS.year ? ' sel' : ''}${chg ? ' chg' : ''}" data-tl-year="${Y.year}" data-testid="tl-year" aria-label="${Y.year} details: cash flow ${$s(Y.cfM)} a month, net worth ${$f(Y.nw)}${chg ? ', changed by your what-if ' + Math.round(dcf) + ' a month' : ''}"><b class="num">${chg ? '✎ ' : ''}${Y.year}</b><span class="ycf ${cfc(Y.cfM)}">${Math.abs(Y.cfM) >= 1e5 ? (Y.cfM < 0 ? '−' : '+') + $k(Math.abs(Y.cfM)) : $s(Y.cfM)}/mo</span><span class="dl">NW ${$k(Y.nw)}</span></button></div>`;
+      h += `<div class="yw${fd ? ' fd' : ''}" style="height:${rhY(Y.year)}px"><button class="by${Y.year === TLS.year ? ' sel' : ''}${chg ? ' chg' : ''}" data-tl-year="${Y.year}" data-testid="tl-year" aria-label="${Y.year} details: cash flow ${$s(Y.cfM)} a month, net worth ${$f(Y.nw)}${chg ? ', changed by your what-if ' + Math.round(dcf) + ' a month' : ''}"><b class="num">${chg ? '✎ ' : ''}${Y.year}</b><span class="ycf ${cfc(Y.cfM)}">${Math.abs(Y.cfM) >= 1e5 ? (Y.cfM < 0 ? '−' : '+') + $k(Math.abs(Y.cfM)) : $s(Y.cfM)}/mo</span><span class="dl">NW ${$k(Y.nw)}</span></button><button type="button" class="fold" data-tl-fold="${Y.year}" data-testid="tl-fold" aria-expanded="${!fd}" aria-label="${fd ? 'Expand' : 'Collapse'} ${Y.year}">${fd ? '▸' : '▾'}</button></div>`;
     });
     h += '</div></div></div></div>' + tlPane(M, sel) + '</div>' + (M.none ? '' : unSec) + '</div>';
     return h;
@@ -425,6 +425,8 @@
       else UI.tlFold[y] = true;
       save();
       render();
+      const nb = document.querySelector('[data-tl-fold="' + y + '"]'); /* keyboard focus stays on the same year's fold button after the page is rebuilt */
+      if (nb) nb.focus({ preventScroll: true });
       return true;
     }
     if (t.closest('[data-tl-coach-ok],[data-tl-coach-show],[data-tl-coach-off]')) {

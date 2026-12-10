@@ -46,6 +46,20 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const hw = await hts(); ok(hw[1] === 26 && hw[0] === 44, t + 'folded year stays folded after a what-if slider move ' + hw.join(','));
     ok(await page.evaluate(() => !!(JSON.parse(localStorage.getItem('rep-v4')).ui || {}).tlFold || JSON.stringify(localStorage).includes('tlFold')), t + 'fold state is saved on the device');
     await page.locator('[data-testid=tl-fold]').nth(1).click();
+    // TLY1 review fixes: fold button is its own column (no overlap with the year button or any other tappable), keeps keyboard focus, text is not clipped
+    const geo = await page.evaluate(() => { const bs = [...document.querySelectorAll('.tlp .yw')].map((y) => { const f = y.querySelector('.fold').getBoundingClientRect(), by = y.querySelector('.by'), b = by.getBoundingClientRect(); return { fw: f.width, fh: f.height, overlap: f.left < b.right - 0.5 && f.right > b.left + 0.5, clip: by.scrollWidth > by.clientWidth + 1, h: y.getBoundingClientRect().height }; }); const fs = [...document.querySelectorAll('.tlp .fold')].map((e) => e.getBoundingClientRect()); const rowOverlap = fs.some((a, i) => i && a.top < fs[i - 1].bottom - 0.5); return { bs, rowOverlap }; });
+    ok(geo.bs.every((g) => g.fw >= 43.5 && !g.overlap && !g.clip), t + 'fold buttons are 44 wide, never overlap their year button, and no year text is clipped ' + JSON.stringify(geo.bs.find((g) => g.fw < 43.5 || g.overlap || g.clip) || 'ok'));
+    ok(!geo.rowOverlap && geo.bs.filter((g) => g.h >= 43.5).every((g) => g.fh >= 43.5), t + 'fold buttons do not overlap neighbouring rows; expanded ones are 44px tall');
+    await page.locator('[data-testid=tl-fold]').nth(3).focus(); await page.keyboard.press('Enter');
+    const fy = await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-tl-fold')), wy = await page.locator('[data-testid=tl-fold]').nth(3).getAttribute('data-tl-fold');
+    ok(fy && fy === wy, t + 'keyboard focus stays on the same year\'s fold button after folding (' + fy + ')');
+    await page.keyboard.press('Enter');
+    ok((await page.evaluate(() => document.activeElement.getAttribute('data-tl-fold'))) === wy && (await hts()).every((x) => x === 44 || x === 26), t + 'and after expanding again');
+    // NS1: the calculator answer stays selectable (copyable)
+    await page.goto(base + '/index.html?tl_coach=0'); await page.waitForSelector('[data-testid=calc-btn]');
+    await page.click('[data-testid=calc-btn]'); await page.fill('[data-calc-expr]', '650*3');
+    ok((await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid=calc-out]')).userSelect)) !== 'none', t + 'the calculator answer (.calc-out) is selectable');
+    await page.keyboard.press('Escape');
     // NS1
     const us = await page.evaluate(() => { const g = (e) => getComputedStyle(e).userSelect; return { body: g(document.body), h1: g(document.querySelector('h2,h1')), btn: g(document.querySelector('button')) }; });
     ok(us.body === 'none' && us.h1 === 'none' && us.btn === 'none', t + 'text is not selectable on the Timeline page ' + JSON.stringify(us));
