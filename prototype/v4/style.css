@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"57b2cb9a"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"467ec6ea"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -404,8 +404,8 @@ table.cmp[data-testid=breakdown] th .nw{display:inline-flex;align-items:center;j
 table.cmp[data-testid=breakdown] th .info{margin:-13px -12px -13px -10px}
 table.cmp[data-testid=breakdown] th{vertical-align:middle}
 @media (max-width:359px){
-  table.cmp[data-testid=breakdown] th:first-child,table.cmp[data-testid=breakdown] td:first-child{width:21%!important}
-  table.cmp[data-testid=breakdown] th:nth-child(2),table.cmp[data-testid=breakdown] td:nth-child(2){width:22%!important}
+  table.cmp[data-testid=breakdown] th:first-child,table.cmp[data-testid=breakdown] td:first-child{width:20%!important}
+  table.cmp[data-testid=breakdown] th:nth-child(2),table.cmp[data-testid=breakdown] td:nth-child(2){width:23%!important}
   table.cmp[data-testid=breakdown] th:nth-child(3),table.cmp[data-testid=breakdown] td:nth-child(3){width:24.5%!important}
   table.cmp[data-testid=breakdown] th:nth-child(4),table.cmp[data-testid=breakdown] td:nth-child(4){width:32.5%!important}
   table.cmp[data-testid=breakdown] th:not(:first-child){font-size:12px;padding-left:2px}
@@ -884,9 +884,9 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
 /* TH2: every section has a clear outline (--out, >=3.2:1 on bg and surfaces in all themes) and 14px between sections */
 .card:not(.plain),.sec.cs,.tlp .board{border:1px solid var(--out)}
 .card:not(.plain){margin-bottom:var(--gl)}
-.nwyr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0}
+.nwyr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;margin:6px 0}
 .nwy{display:flex;align-items:center;gap:8px}.nwy b{min-width:3.2em;text-align:center}.nwy .chkbtn{min-width:44px;min-height:44px}
-.cmp .byr td{font-size:.78rem;color:var(--mut);text-align:right;padding-top:0}
+.cmp caption.byr{caption-side:top;text-align:left;font-size:.78rem;color:var(--mut);padding:0 0 6px}
 /* RN1: page tabs live inside the header (second row, left-aligned); Finances is a $ button on narrow phones; calculator panel */
 .mast{flex-wrap:wrap;row-gap:var(--gs)}.mast>.pagetabs{flex:1 1 100%;order:3;margin:0 max(0px,calc(100% - 420px)) 0 0}.mast .fd{display:none}
 @media(max-width:439px){.mast .fd{display:inline;font-size:var(--fm)}.mast .tl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.mast .txtbtn{min-width:44px;padding:0}}

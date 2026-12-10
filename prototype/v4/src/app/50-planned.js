@@ -481,7 +481,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const bRow = (label, o, cls, attrs) =>
       `<tr class="${cls || ''}"${attrs || ''}><td>${label}</td><td>${$c(o.value)}</td><td>${$c(o.equity)}</td><td><span class="${cfc(o.cf)}">${$cs(o.cf)}</span></td></tr>`;
     const bCfAt = nws.explicit && bm > 0 ? 'per month in ' + bYr : 'per month today';
-    const breakdown = `<table class="cmp" data-testid="breakdown"><thead><tr><th></th><th>Value</th><th><span class="nw">Equity${infoBtn('equity')}</span></th><th><span class="nw">Cash flow/mo</span></th></tr><tr class="byr" data-testid="bd-years"><td></td><td colspan="2" data-testid="bd-yr-val">at ${bm > 0 ? bYr : 'today'}</td><td data-testid="bd-yr-cf">${bCfAt}</td></tr></thead><tbody>
+    const breakdown = `<table class="cmp" data-testid="breakdown"><caption class="byr" data-testid="bd-years">Value and equity at ${bm > 0 ? bYr : 'today'}; cash flow ${bCfAt}</caption><thead><tr><th></th><th>Value</th><th><span class="nw">Equity${infoBtn('equity')}</span></th><th><span class="nw">Cash flow/mo</span></th></tr></thead><tbody>
       ${E.kindGroups(
         S,
         restSn.filter((x) => x.type !== 'cash').map((x) => x.id),
