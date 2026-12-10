@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"84071872"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"f83984ff"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -922,7 +922,7 @@ select[data-sel]:focus-visible,.loansel:focus-visible,textarea:focus-visible{box
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'84071872'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'f83984ff'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Assumptions), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -10330,7 +10330,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'84071872'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'f83984ff'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -10525,7 +10525,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'84071872'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'f83984ff'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -12160,7 +12160,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             .map((x) => ({
               id: String(x.id),
               name: String(x.name || 'Saved portfolio').slice(0, 60),
-              ts: +x.ts || Date.now(),
+              ts: +x.ts || 0 /* never invent a save date: 0 = unknown, shown as 'Date unknown' */,
+              ...(typeof x.savedAt === 'string' && !isNaN(new Date(x.savedAt)) ? { savedAt: x.savedAt } : {}),
               state: x.state,
             }))
         : [];
@@ -14159,6 +14160,26 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     }
     return m;
   };
+  const savedDate = (rec) => {
+    const d = rec.savedAt ? new Date(rec.savedAt) : rec.ts > 0 ? new Date(rec.ts) : null;
+    return d && !isNaN(d) ? d : null;
+  };
+  /* read-only look inside a saved portfolio: nothing here touches the working portfolio */
+  const snapshotView = (rec) => {
+    const st = rec.state || {},
+      g = st.g || {},
+      hs = (st.houses || []).map((h, i) => {
+        const T = E.TYPES && E.TYPES[h.type],
+          kind = h.kind === 'multi' ? 'Multi-family (' + (+h.units || 2) + ' units)' : T ? T.label : String(h.type || 'Asset'),
+          when = h.status === 'owned' ? (h.boughtOn ? 'Bought ' + esc(h.boughtOn) : 'Owned') : 'Planned (buy #' + (i + 1) + ')',
+          loan = +h.dp >= 100 ? 'Cash purchase' : 'Loan: ' + (100 - (+h.dp || 0)) + '% financed, ' + (+h.rate || 0) + '%, ' + Math.round((+h.term || 0) / 12) + ' yr';
+        return `<li data-testid="snap-asset"><b>${i + 1}. ${esc(h.addr || 'Untitled asset')}</b><small class="smeta" style="display:block">${esc(kind)} · price ${$f(+h.price || 0)} · ${when}<br>${loan} · ${h.type === 'business' ? 'owner profit' : 'rent'} ${$f(+h.rent || 0)}/mo</small></li>`;
+      });
+    const rows = [['Vacancy', g.vac, '%'], ['Management', g.mgmt, '%'], ['Repairs', g.maint, '%'], ['Appreciation', g.appr, '%/yr'], ['Plan length', g.planYears, ' yr'], ['Months between purchases', g.gap, ''], ['Other debt payments', g.otherDebt, '/mo']]
+      .filter((r) => r[1] !== undefined && r[1] !== null && r[1] !== '')
+      .map((r) => esc(r[0]) + ' ' + esc(String(r[1])) + r[2]);
+    return `<div style="margin-top:6px;border-top:1px solid #8884;padding-top:4px" data-testid="saved-snapshot"><p class="note" style="margin:6px 0">Read-only. Looking here changes nothing in your portfolio.</p><ol style="margin:0;padding:0;list-style:none">${hs.join('') || '<li>No assets</li>'}</ol><p class="note" data-testid="snap-settings">Finance settings saved with it: ${rows.join(' · ') || 'none'}</p></div>`;
+  };
   function savedPage(pl) {
     const th = pl.horizon,
       yrs = Math.round(pl.planM / 12),
@@ -14173,16 +14194,20 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     const cards = SAVED.map((rec) => {
       const m = statsOf(rec),
         id = rec.id,
-        d = new Date(rec.ts);
+        d = savedDate(rec);
+      const snapOpen = ask === 'snap:' + id;
+      const info = `<div style="cursor:pointer;min-height:44px" data-snap="${id}" role="button" tabindex="0" aria-expanded="${snapOpen}" data-testid="saved-info">
+        <div class="smeta" data-testid="saved-date">${d ? 'Saved ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date unknown'}</div>
+        ${m ? `<div class="sstat"><span data-testid="saved-assets"><b>${m.n}</b> asset${m.n === 1 ? '' : 's'}</span><span data-testid="saved-nw">Net worth <b>${$f(m.nw)}</b></span><span data-testid="saved-cf">Cash flow <b class="${cfc(m.cf)}">${$s(m.cf)}/mo</b></span></div><div class="smeta" data-testid="saved-alt">${$f(m.nwA)} and ${$s(m.cfA)}/mo ${altLbl()}</div><div class="smeta" data-testid="saved-scope">whole portfolio (planned and bought) · numbers at year ${m.yrs}, in ${UNIT()}</div>` : '<p class="note">This saved portfolio could not be read.</p>'}
+        <div class="smeta">${snapOpen ? 'Tap to hide what is in it' : 'Tap to see what is in it'}</div></div>${snapOpen ? snapshotView(rec) : ''}`;
       return `<section class="card scard" data-testid="saved-card" data-sid="${id}">
         ${ask === 'ren:' + id ? `<label class="f"><span class="lb">Name</span><span class="iw"><input type="text" data-renamed-name autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" data-testid="rename-input" maxlength="60" aria-label="New name" value="${esc(renameName)}"></span></label><button class="btn" data-ren-yes="${id}" data-testid="rename-confirm">Save name</button><button class="btn plain" data-ask-cancel>Cancel</button>` : `<b class="sname" data-testid="saved-name">${esc(rec.name)}</b>`}
-        <div class="smeta" data-testid="saved-date">Saved ${isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
-        ${m ? `<div class="sstat"><span data-testid="saved-assets"><b>${m.n}</b> asset${m.n === 1 ? '' : 's'}</span><span data-testid="saved-nw">Net worth <b>${$f(m.nw)}</b></span><span data-testid="saved-cf">Cash flow <b class="${cfc(m.cf)}">${$s(m.cf)}/mo</b></span></div><div class="smeta" data-testid="saved-alt">${$f(m.nwA)} and ${$s(m.cfA)}/mo ${altLbl()}</div><div class="smeta" data-testid="saved-scope">whole portfolio (planned and bought) · numbers at year ${m.yrs}, in ${UNIT()}</div>` : '<p class="note">This saved portfolio could not be read.</p>'}
-        ${ask === 'load:' + id ? confirmBox('Replace your working portfolio with “' + esc(rec.name) + '”? Tap Undo afterwards to get your current one back.', 'data-load-yes="' + id + '" data-testid="load-confirm"', 'Yes, open it') : ask === 'sdel:' + id ? confirmBox('Delete “' + esc(rec.name) + '”? This cannot be undone.', 'data-sdel-yes="' + id + '" data-testid="delete-confirm"', 'Yes, delete') : `<div class="sact"><button class="btn" data-load="${id}" data-testid="saved-open">Open</button><button class="pbtn" data-rename="${id}" data-testid="saved-rename">Rename</button><button class="pbtn" data-sdup="${id}" data-testid="saved-duplicate">Duplicate</button><button class="pbtn" data-sdel="${id}" data-testid="saved-delete">Delete</button></div>`}</section>`;
+        ${ask === 'ren:' + id ? '' : info}
+        ${ask === 'load:' + id ? confirmBox('Replace your current portfolio with “' + esc(rec.name) + '”? Your current portfolio is saved here first, so nothing is lost, and Undo brings it back.', 'data-load-yes="' + id + '" data-testid="load-confirm"', 'Yes, replace it') : ask === 'sdel:' + id ? confirmBox('Delete “' + esc(rec.name) + '”? This cannot be undone.', 'data-sdel-yes="' + id + '" data-testid="delete-confirm"', 'Yes, delete') : `<div class="sact"><button class="btn" data-load="${id}" data-testid="saved-open">Replace current portfolio</button><button class="pbtn" data-rename="${id}" data-testid="saved-rename">Rename</button><button class="pbtn" data-sdup="${id}" data-testid="saved-duplicate">Duplicate</button><button class="pbtn" data-sdel="${id}" data-testid="saved-delete">Delete</button></div>`}</section>`;
     }).join('');
     return `<div class="sec">Saved portfolios${infoBtn('saved')}</div><section class="card" data-testid="save-card"><p class="note" style="margin:4px 0 8px" data-testid="save-now">${isExample() ? 'Built-in example plan, not your data. ' : ''}Working portfolio now (whole portfolio, planned and bought): ${S.houses.length} asset${S.houses.length === 1 ? '' : 's'} · net worth ${$f(th.nw)} · cash flow ${$s(th.cf)}/mo in year ${yrs} (${UNIT()}). The Planned and Real pages each show their own part of this.</p>${savedMsg ? `<div class="warnbox okbox" data-testid="saved-msg">${esc(savedMsg)}</div>` : ''}${form}</section>
       ${SAVED.length ? cards : '<p class="note" style="margin:8px 4px" data-testid="saved-empty">Nothing saved yet.</p>'}
-      ${SAVED.length ? '<p class="note" style="margin:0 4px">Stays on this device and in your backup. Opening one replaces your portfolio; Undo brings it back.</p>' : ''}<section class="card" data-testid="clear-card"><b class="sn">Planned portfolio</b><p class="note" style="margin:4px 0 8px">${planCount()} planned asset${planCount() === 1 ? '' : 's'} in the working portfolio.</p>${ask === 'clearplan' ? clearBox() : `<button class="btn danger-o" data-clear-ask data-testid="saved-clear-plan">Remove every planned asset</button>`}</section>`; /* the saved list comes before the destructive clear-the-plan card */
+      ${SAVED.length ? '<p class="note" style="margin:0 4px">Stays on this device and in your backup. Replacing your portfolio saves the current one first; Undo brings it back.</p>' : ''}<section class="card" data-testid="clear-card"><b class="sn">Planned portfolio</b><p class="note" style="margin:4px 0 8px">${planCount()} planned asset${planCount() === 1 ? '' : 's'} in the working portfolio.</p>${ask === 'clearplan' ? clearBox() : `<button class="btn danger-o" data-clear-ask data-testid="saved-clear-plan">Remove every planned asset</button>`}</section>`; /* the saved list comes before the destructive clear-the-plan card */
   }
 
   /* ---------- house page ---------- */
@@ -17576,6 +17601,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
           id: newSid(),
           name: 'Portfolio ' + portNo() + ' (before the update)',
           ts: Date.now(),
+          savedAt: new Date().toISOString(),
           state: old,
         });
         if (saveSaved()) UI.migNote = SAVED[0].name;
@@ -17617,7 +17643,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       savedMsg = 'You can keep up to ' + MAXSAVED + ' saved portfolios. Delete one first.';
       return false;
     }
-    SAVED.unshift({ id: newSid(), name: nm, ts: Date.now(), state: JSON.parse(JSON.stringify(S)) });
+    SAVED.unshift({ id: newSid(), name: nm, ts: Date.now(), savedAt: new Date().toISOString(), state: JSON.parse(JSON.stringify(S)) });
     if (!saveSaved()) {
       SAVED.shift();
       savedMsg =
@@ -17635,10 +17661,31 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       render();
       return;
     }
+    /* the current portfolio is saved first (with today's date); if that cannot be stored, nothing is replaced */
+    if (S.houses.length) {
+      if (SAVED.length >= MAXSAVED) {
+        savedMsg = 'Nothing was replaced: you have ' + MAXSAVED + ' saved portfolios, so your current one could not be saved first. Delete one and try again.';
+        render();
+        return;
+      }
+      SAVED.unshift({
+        id: newSid(),
+        name: uniqueName('Portfolio ' + portNo() + ' (current, saved before replacing)').slice(0, 60),
+        ts: Date.now(),
+        savedAt: new Date().toISOString(),
+        state: JSON.parse(JSON.stringify(S)),
+      });
+      if (!saveSaved()) {
+        SAVED.shift();
+        savedMsg = 'Nothing was replaced: your current portfolio could not be saved first (this device has no storage space left).';
+        render();
+        return;
+      }
+    }
     safeCopy('before opening a saved portfolio');
     logEv('open-saved', 'opened a saved portfolio');
     setUndo({
-      text: 'Opened “' + x.name + '”. Your previous portfolio is kept: tap Undo to bring it back.',
+      text: 'Replaced with “' + x.name + '”. Your previous portfolio was saved in Saved, and Undo brings it back.',
       label: 'previous portfolio',
       snap: JSON.stringify(S),
     });
@@ -18632,6 +18679,14 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     const t = e.target;
     if (t.closest('input,select,textarea,label.filebtn')) return;
     if (notesClick(t)) return;
+    const snapEl = t.closest('[data-snap]');
+    if (snapEl && !t.closest('button')) {
+      const sid = snapEl.dataset.snap;
+      ask = ask === 'snap:' + sid ? null : 'snap:' + sid;
+      savedMsg = '';
+      render();
+      return;
+    }
     if (timelineClick(t)) return;
     if (t.dataset.copyprompt !== undefined) {
       const m = document.getElementById('cpm');
@@ -18779,6 +18834,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
             id: newSid(),
             name: (x.name + ' (copy)').slice(0, 60),
             ts: Date.now(),
+            savedAt: new Date().toISOString(),
             state: JSON.parse(JSON.stringify(x.state)),
           });
           if (saveSaved()) savedMsg = 'Duplicated “' + x.name + '”.';
@@ -19680,6 +19736,14 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     }
     const go = t.closest('[data-go]');
     if (go) goto(go.dataset.go);
+  });
+
+  app.addEventListener('keydown', (e) => {
+    const el = e.target && e.target.closest && e.target.closest('[data-snap]');
+    if (el && el === e.target && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      el.click();
+    }
   });
   /* ---------- reorder: Move up/down buttons and press-and-hold drag. List order = buy order; the trust funds each asset from everything before it, so nothing needs relinking. ---------- */
   let lastDragEnd = 0,

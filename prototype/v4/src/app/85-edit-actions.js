@@ -357,6 +357,7 @@
           id: newSid(),
           name: 'Portfolio ' + portNo() + ' (before the update)',
           ts: Date.now(),
+          savedAt: new Date().toISOString(),
           state: old,
         });
         if (saveSaved()) UI.migNote = SAVED[0].name;
@@ -398,7 +399,7 @@
       savedMsg = 'You can keep up to ' + MAXSAVED + ' saved portfolios. Delete one first.';
       return false;
     }
-    SAVED.unshift({ id: newSid(), name: nm, ts: Date.now(), state: JSON.parse(JSON.stringify(S)) });
+    SAVED.unshift({ id: newSid(), name: nm, ts: Date.now(), savedAt: new Date().toISOString(), state: JSON.parse(JSON.stringify(S)) });
     if (!saveSaved()) {
       SAVED.shift();
       savedMsg =
@@ -416,10 +417,31 @@
       render();
       return;
     }
+    /* the current portfolio is saved first (with today's date); if that cannot be stored, nothing is replaced */
+    if (S.houses.length) {
+      if (SAVED.length >= MAXSAVED) {
+        savedMsg = 'Nothing was replaced: you have ' + MAXSAVED + ' saved portfolios, so your current one could not be saved first. Delete one and try again.';
+        render();
+        return;
+      }
+      SAVED.unshift({
+        id: newSid(),
+        name: uniqueName('Portfolio ' + portNo() + ' (current, saved before replacing)').slice(0, 60),
+        ts: Date.now(),
+        savedAt: new Date().toISOString(),
+        state: JSON.parse(JSON.stringify(S)),
+      });
+      if (!saveSaved()) {
+        SAVED.shift();
+        savedMsg = 'Nothing was replaced: your current portfolio could not be saved first (this device has no storage space left).';
+        render();
+        return;
+      }
+    }
     safeCopy('before opening a saved portfolio');
     logEv('open-saved', 'opened a saved portfolio');
     setUndo({
-      text: 'Opened “' + x.name + '”. Your previous portfolio is kept: tap Undo to bring it back.',
+      text: 'Replaced with “' + x.name + '”. Your previous portfolio was saved in Saved, and Undo brings it back.',
       label: 'previous portfolio',
       snap: JSON.stringify(S),
     });

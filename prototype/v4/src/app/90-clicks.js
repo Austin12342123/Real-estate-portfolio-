@@ -2,6 +2,14 @@
     const t = e.target;
     if (t.closest('input,select,textarea,label.filebtn')) return;
     if (notesClick(t)) return;
+    const snapEl = t.closest('[data-snap]');
+    if (snapEl && !t.closest('button')) {
+      const sid = snapEl.dataset.snap;
+      ask = ask === 'snap:' + sid ? null : 'snap:' + sid;
+      savedMsg = '';
+      render();
+      return;
+    }
     if (timelineClick(t)) return;
     if (t.dataset.copyprompt !== undefined) {
       const m = document.getElementById('cpm');
@@ -149,6 +157,7 @@
             id: newSid(),
             name: (x.name + ' (copy)').slice(0, 60),
             ts: Date.now(),
+            savedAt: new Date().toISOString(),
             state: JSON.parse(JSON.stringify(x.state)),
           });
           if (saveSaved()) savedMsg = 'Duplicated “' + x.name + '”.';
@@ -1050,4 +1059,12 @@
     }
     const go = t.closest('[data-go]');
     if (go) goto(go.dataset.go);
+  });
+
+  app.addEventListener('keydown', (e) => {
+    const el = e.target && e.target.closest && e.target.closest('[data-snap]');
+    if (el && el === e.target && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      el.click();
+    }
   });

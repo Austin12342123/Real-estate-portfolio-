@@ -320,7 +320,8 @@
             .map((x) => ({
               id: String(x.id),
               name: String(x.name || 'Saved portfolio').slice(0, 60),
-              ts: +x.ts || Date.now(),
+              ts: +x.ts || 0 /* never invent a save date: 0 = unknown, shown as 'Date unknown' */,
+              ...(typeof x.savedAt === 'string' && !isNaN(new Date(x.savedAt)) ? { savedAt: x.savedAt } : {}),
               state: x.state,
             }))
         : [];
