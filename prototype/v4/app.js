@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'aeb5c10b'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'57b2cb9a'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2977,7 +2977,7 @@
     return { base, list, dflt, year, m: E.nwYearMonth(pl, base, year), explicit: NWPICK != null || NWR.rule !== 'now' };
   };
   const nwPickerHtml = (st, open) =>
-    `<div class="nwyr" data-testid="nwyear-row"><label class="nwy">Year <input class="loansel" type="number" inputmode="numeric" data-nwyear min="${st.list[0]}" max="${st.list[st.list.length - 1]}" step="1" value="${st.year}" aria-label="Net worth year" data-testid="nwyear-sel"></label><button type="button" class="chip link chkbtn" data-coll="nwdef" aria-expanded="${open}" data-testid="nwdef-toggle">Opens on ${open ? '▾' : '▸'}</button></div>${open ? '<div class="fold" data-testid="nwdef-body">' : ''}<div class="f stack"><span class="lb">Open on</span><select class="loansel" data-nwrule aria-label="Year the card opens on" data-testid="nwrule-sel">${NWRULES.map((x) => `<option value="${x[0]}"${NWR.rule === x[0] ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></div>${NWR.rule === 'after' ? `<div class="f stack"><span class="lb">Years after the last purchase</span><input class="loansel" type="number" inputmode="numeric" min="0" max="99" step="1" value="${NWR.n}" data-nwn aria-label="Years after the last purchase" data-testid="nwn-input"></div>` : ''}<p class="note">Saved on this device. It follows the plan when assets or dates change.</p></div>' : ''}`;
+    `<div class="nwyr" data-testid="nwyear-row"><span class="nwy">Year <button type="button" class="chip chkbtn" data-nwstep="-1" aria-label="Previous year" data-testid="nwyear-prev">‹</button><b data-testid="nwyear-sel" data-year="${st.year}" data-min="${st.list[0]}" data-max="${st.list[st.list.length - 1]}" aria-live="polite">${st.year}</b><button type="button" class="chip chkbtn" data-nwstep="1" aria-label="Next year" data-testid="nwyear-next">›</button></span><button type="button" class="chip link chkbtn" data-coll="nwdef" aria-expanded="${open}" data-testid="nwdef-toggle">Opens on ${open ? '▾' : '▸'}</button></div>${open ? `<div class="fold" data-testid="nwdef-body"><div class="f stack"><span class="lb">Open on</span><select class="loansel" data-nwrule aria-label="Year the card opens on" data-testid="nwrule-sel">${NWRULES.map((x) => `<option value="${x[0]}"${NWR.rule === x[0] ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></div>${NWR.rule === 'after' ? `<div class="f stack"><span class="lb">Years after the last purchase</span><input class="loansel" type="number" inputmode="numeric" min="0" max="99" step="1" value="${NWR.n}" data-nwn aria-label="Years after the last purchase" data-testid="nwn-input"></div>` : ''}<p class="note">Saved on this device. It follows the plan when assets or dates change.</p></div>` : ''}`;
   /* ---------- main page ---------- */
   function main() {
     const pl = PLAN(S);
@@ -3436,7 +3436,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       `<tr><td>${label}</td><td data-k="c-${label}-a">${f(a)}</td><td data-k="c-${label}-b">${f(b)}</td><td class="${cls || ''}" data-k="c-${label}-c"><b>${f(c)}</b></td></tr>`;
     const nws = nwState(S, pl) /* NW1: the year the card shows; the breakdown follows it once a year is chosen or a non-default rule is set, else it stays at the plan end */,
       bm = nws.explicit ? nws.m : Math.min(pl.T, pl.planM),
-      bf = E.nwAtMonth(S, pl, bm),
+      bf = nws.explicit ? E.nwAtMonth(S, pl, bm) : { assets: pl.snap.filter((x) => !ownSn.includes(x)), sav: sn.sav, cash: sn.cash, nw: sn.nw } /* the default view is exactly the old plan-end breakdown */,
       bYr = dtm(bm),
       restSn = bf.assets,
       td = E.todayTotals(
@@ -3471,7 +3471,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       ${Math.abs(bf.sav || 0) > 0.5 ? bRow('Your savings', { value: bf.sav, equity: bf.sav, cf: 0 }, '', ' data-testid="bd-savings"') : ''}
       ${bf.cash > 0.5 ? bRow('Trust cash', { value: bf.cash, equity: bf.cash, cf: 0 }) : ''}
       ${bRow('Portfolio', { value: restSn.reduce((a, x) => a + x.value, 0), equity: bf.nw, cf: nws.explicit && bm > 0 ? restSn.reduce((a, x) => a + x.cf, 0) : td.cf }, 'tot')}</tbody></table>`;
-    const savNote = Math.abs(bf.sav || 0) > 0.5
+    const savNote = nws.explicit && Math.abs(bf.sav || 0) > 0.5
       ? (() => {
           const rem = bf.sav - bf.startSav - bf.jobSaved;
           return `<p class="note" data-testid="sav-breakdown" data-total="${Math.round(bf.sav)}">Your savings at ${bYr} (${UNIT()}): ${$f(bf.startSav)} saved now + ${$f(bf.jobSaved)} job money saved through ${dateAt(bm).getFullYear()}${Math.abs(rem) > 0.5 ? (rem < 0 ? ' − ' : ' + ') + $f(Math.abs(rem)) + (rem < 0 ? ' spent on purchases and other costs' : ' from rent and other changes') : ''} = <b>${$f(bf.sav)}</b>.</p>`;
@@ -9173,6 +9173,13 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         injectNotes();
         return;
       }
+    }
+    const nst = t.closest('[data-nwstep]');
+    if (nst) {
+      const nws0 = nwState(S, PLAN(S)), L = nws0.list, i = L.indexOf(nws0.year) + (+nst.dataset.nwstep || 0);
+      NWPICK = L[Math.max(0, Math.min(L.length - 1, i))]; /* NW1: step the card's year by one (no text box on the Portfolio page, C02) */
+      render();
+      return;
     }
     const cs = t.closest('[data-coll]');
     if (cs) {

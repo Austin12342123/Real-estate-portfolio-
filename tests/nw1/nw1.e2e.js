@@ -15,14 +15,15 @@ const num = (t) => { t = String(t || '').replace(/−/g, '-'); const m = /(-?)\$
   const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, serviceWorkers: 'block' });
   await ctx.addInitScript(() => { window.REP_TODAY = '2026-11-12'; });
   const page = await ctx.newPage(); page.on('pageerror', (e) => { console.log('PAGEERROR ' + e.message); fails++; });
-  const boot = () => BOOT.boot(page, { base, tag: 'nw', S, DATA_V, hash: '#', write: [BOOT.writeS, ['rep-v4', S]] });
+  const boot = () => BOOT.boot(page, { base, tag: 'nw', noPin: true, S, DATA_V, hash: '#', write: [BOOT.writeS, ['rep-v4', S]] });
   await boot();
   const pl = E.planIn(S, 'today'), b0 = { year: 2026, month: 10 }, list = E.nwYearList(pl, b0);
   const txt = async (id) => (await page.textContent('[data-testid=' + id + ']')) || '';
-  t((await page.getAttribute('[data-testid=nwyear-sel]', 'min')) === String(list[0]) && (await page.getAttribute('[data-testid=nwyear-sel]', 'max')) === String(list[list.length - 1]), 'the year box spans the plan (' + list[0] + ' to ' + list[list.length - 1] + ')');
-  t(+(await page.$eval('[data-testid=nwyear-sel]', (e) => e.value)) === E.nwDefaultYear(S, pl, b0, 'last', 5), 'a new install opens on the last purchase year');
+  t((await page.getAttribute('[data-testid=nwyear-sel]', 'data-min')) === String(list[0]) && (await page.getAttribute('[data-testid=nwyear-sel]', 'data-max')) === String(list[list.length - 1]), 'the year box spans the plan (' + list[0] + ' to ' + list[list.length - 1] + ')');
+  t(+(await page.$eval('[data-testid=nwyear-sel]', (e) => e.dataset.year)) === E.nwDefaultYear(S, pl, b0, 'last', 5), 'a new install opens on the last purchase year');
+  t(await page.evaluate(() => { const sd = document.querySelector('.side'), so = document.querySelector('[data-testid=cat-sold]'); return !!sd && (!so || sd.contains(so)) && !/' : ''/.test(sd.textContent); }), 'the year picker leaves the left column intact (Sold card inside .side, no stray markup text)');
   const nw0 = num(await txt('kpi-networth'));
-  const pick = async (y) => { await page.fill('[data-testid=nwyear-sel]', String(y)); await page.press('[data-testid=nwyear-sel]', 'Enter'); await page.evaluate(() => document.activeElement && document.activeElement.blur()); await page.waitForTimeout(150); };
+  const pick = async (y) => { for (let k = 0; k < 80; k++) { const cur = +(await page.$eval('[data-testid=nwyear-sel]', (e) => e.dataset.year)); if (cur === y) break; await page.click('[data-testid=' + (cur < y ? 'nwyear-next' : 'nwyear-prev') + ']'); await page.waitForTimeout(40); } await page.waitForTimeout(120); };
   for (const y of [list[3], list[list.length - 1]]) {
     await pick(y); const m = E.nwYearMonth(pl, b0, y), f = E.nwAtMonth(S, pl, m), shown = num(await txt('kpi-networth')), cf = num(await txt('kpi-cashflow'));
     t(Math.abs(shown - Math.round(f.nw)) <= Math.max(1, Math.abs(f.nw) * 0.001) && Math.abs(cf - Math.round(f.cf)) <= Math.max(1, Math.abs(f.cf) * 0.001), y + ': net worth ' + shown + ' and cash flow ' + cf + ' match the plan (' + Math.round(f.nw) + ', ' + Math.round(f.cf) + ')');
@@ -37,9 +38,9 @@ const num = (t) => { t = String(t || '').replace(/−/g, '-'); const m = /(-?)\$
     await page.click('[data-testid=nwdef-toggle]'); await page.waitForTimeout(80);
     await page.selectOption('[data-testid=nwrule-sel]', rule); await page.waitForTimeout(150);
     if (rule === 'after') { await page.fill('[data-testid=nwn-input]', String(n)); await page.press('[data-testid=nwn-input]', 'Enter'); await page.evaluate(() => document.activeElement && document.activeElement.blur()); await page.waitForTimeout(150); }
-    const want = E.nwDefaultYear(S, pl, b0, rule, n), got = +(await page.$eval('[data-testid=nwyear-sel]', (e) => e.value));
+    const want = E.nwDefaultYear(S, pl, b0, rule, n), got = +(await page.$eval('[data-testid=nwyear-sel]', (e) => e.dataset.year));
     t(got === want, rule + ' N=' + n + ': card opens on ' + got + ' (engine ' + want + ')');
-    await page.reload(); await page.waitForSelector('[data-testid=nwyear-sel]'); const g2 = +(await page.$eval('[data-testid=nwyear-sel]', (e) => e.value)); t(g2 === want, 'kept after a reload: ' + g2);
+    await page.reload(); await page.waitForSelector('[data-testid=nwyear-sel]'); const g2 = +(await page.$eval('[data-testid=nwyear-sel]', (e) => e.dataset.year)); t(g2 === want, 'kept after a reload: ' + g2);
   }
   await browser.close(); srv.close(); console.log(fails ? 'NW1 e2e FAIL ' + fails : 'NW1 e2e PASS'); process.exit(fails ? 1 : 0);
 })();

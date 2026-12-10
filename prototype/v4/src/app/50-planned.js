@@ -456,7 +456,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       `<tr><td>${label}</td><td data-k="c-${label}-a">${f(a)}</td><td data-k="c-${label}-b">${f(b)}</td><td class="${cls || ''}" data-k="c-${label}-c"><b>${f(c)}</b></td></tr>`;
     const nws = nwState(S, pl) /* NW1: the year the card shows; the breakdown follows it once a year is chosen or a non-default rule is set, else it stays at the plan end */,
       bm = nws.explicit ? nws.m : Math.min(pl.T, pl.planM),
-      bf = E.nwAtMonth(S, pl, bm),
+      bf = nws.explicit ? E.nwAtMonth(S, pl, bm) : { assets: pl.snap.filter((x) => !ownSn.includes(x)), sav: sn.sav, cash: sn.cash, nw: sn.nw } /* the default view is exactly the old plan-end breakdown */,
       bYr = dtm(bm),
       restSn = bf.assets,
       td = E.todayTotals(
@@ -491,7 +491,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       ${Math.abs(bf.sav || 0) > 0.5 ? bRow('Your savings', { value: bf.sav, equity: bf.sav, cf: 0 }, '', ' data-testid="bd-savings"') : ''}
       ${bf.cash > 0.5 ? bRow('Trust cash', { value: bf.cash, equity: bf.cash, cf: 0 }) : ''}
       ${bRow('Portfolio', { value: restSn.reduce((a, x) => a + x.value, 0), equity: bf.nw, cf: nws.explicit && bm > 0 ? restSn.reduce((a, x) => a + x.cf, 0) : td.cf }, 'tot')}</tbody></table>`;
-    const savNote = Math.abs(bf.sav || 0) > 0.5
+    const savNote = nws.explicit && Math.abs(bf.sav || 0) > 0.5
       ? (() => {
           const rem = bf.sav - bf.startSav - bf.jobSaved;
           return `<p class="note" data-testid="sav-breakdown" data-total="${Math.round(bf.sav)}">Your savings at ${bYr} (${UNIT()}): ${$f(bf.startSav)} saved now + ${$f(bf.jobSaved)} job money saved through ${dateAt(bm).getFullYear()}${Math.abs(rem) > 0.5 ? (rem < 0 ? ' − ' : ' + ') + $f(Math.abs(rem)) + (rem < 0 ? ' spent on purchases and other costs' : ' from rent and other changes') : ''} = <b>${$f(bf.sav)}</b>.</p>`;
