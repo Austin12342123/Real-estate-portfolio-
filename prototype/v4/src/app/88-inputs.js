@@ -441,7 +441,8 @@
       return;
     }
     if (e.target.dataset.nwyear !== undefined) {
-      NWPICK = Math.round(+e.target.value) || null;
+      NWPICK = Math.round(+e.target.value) || null; /* a year outside the plan is not found in the list and falls back to the default */
+      { const L = E.nwYearList(PLAN(S), nwBase()); if (NWPICK != null) NWPICK = Math.max(L[0], Math.min(L[L.length - 1], NWPICK)); }
       render();
       return;
     }

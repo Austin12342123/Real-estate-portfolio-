@@ -1,5 +1,5 @@
 {
- "run": "2026-12-09T19:10:33.793Z",
+ "run": "2026-12-09T23:58:52.742Z",
  "total": 100,
  "max": 100,
  "categories": {
@@ -352,7 +352,7 @@
    "pts": 4,
    "earned": 4,
    "pass": true,
-   "detail": "0 disagree of 553 planned assets in 120 portfolios (528 bought after month 0) ",
+   "detail": "0 disagree of 553 planned assets in 120 portfolios (533 bought after month 0) ",
    "source": "",
    "disclosedOnly": false
   },
@@ -429,7 +429,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "peak DTI 33.6% at month 116 vs limit 43",
+   "detail": "peak DTI 36.3% at month 125 vs limit 43",
    "source": "",
    "disclosedOnly": false
   },
@@ -440,7 +440,7 @@
    "pts": 0.5,
    "earned": 0.5,
    "pass": true,
-   "detail": "ok; peak 7(a) outstanding $3911823 at month 132",
+   "detail": "ok; peak 7(a) outstanding $3912955 at month 137",
    "source": "S2,S3,S4,S5",
    "disclosedOnly": false
   },
@@ -803,7 +803,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "NW (today's dollars) 25y $88.3M, 28y $138.1M (future $316.0M); step ratios 1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23; assets 36; business growth 4",
+   "detail": "NW (today's dollars) 25y $82.3M, 28y $131.3M (future $300.4M); step ratios 1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23; assets 36; business growth 4",
    "source": "",
    "disclosedOnly": false
   },
@@ -814,7 +814,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "after-tax cash flow today's dollars $1386600/mo (before tax $1961191, tax $574591), NW $138.1M, verdict yes",
+   "detail": "after-tax cash flow today's dollars $1322687/mo (before tax $1885938, tax $563251), NW $131.3M, verdict yes",
    "source": "",
    "disclosedOnly": false
   },
@@ -825,7 +825,7 @@
    "pts": 1.5,
    "earned": 1.5,
    "pass": true,
-   "detail": "today's dollars NW $138.12M, cash flow $1.961M/mo; future dollars NW $316.01M, cash flow $4.487M/mo (rows $4.487M), income before loans $4.487M, loan payments $0.000M",
+   "detail": "today's dollars NW $131.29M, cash flow $1.886M/mo; future dollars NW $300.39M, cash flow $4.315M/mo (rows $4.315M), income before loans $4.430M, loan payments $0.115M",
    "source": "",
    "disclosedOnly": false
   },
@@ -847,7 +847,7 @@
    "pts": 1.5,
    "earned": 1.5,
    "pass": true,
-   "detail": "6,11,14,18,18,21,21,29,39,45,53,65,84,93,101,116,125,125,127,132,147,150,160,171,189,189,199,208,221,224,235,244,255,260,269,269; verdict yes, lowest liquid cash $24844",
+   "detail": "6,11,14,18,18,21,21,29,39,45,53,65,84,93,101,116,125,129,133,137,150,154,163,174,192,196,202,211,225,229,238,248,259,264,273,277; verdict yes, lowest liquid cash $24844",
    "source": "",
    "disclosedOnly": false
   },
@@ -1056,7 +1056,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "owned false first pooled false no-job unfunded 36 NW on/off 316.0/56.9",
+   "detail": "owned false first pooled false no-job unfunded 36 NW on/off 300.4/105.8",
    "source": "",
    "disclosedOnly": false
   },
@@ -1140,11 +1140,11 @@
   {
    "cat": "L8",
    "id": "L8.7",
-   "name": "Default plan is robust and honest: with the default finance profile net worth >= $125M and cash flow >= $1.3M/mo in today's dollars, verdict Yes, debt-to-income peak <= 35%, no unfunded asset, every purchase inside the plan years; with a much tighter profile (about $580/mo of job money left after living costs) the plan is NOT silently Yes: the verdict is Not yet (no; was Tight before the can-I-buy-this tests: a purchase after the plan ends is not possible) with a reason that names the late last purchase",
+   "name": "Default plan is robust and honest: with the default finance profile net worth >= $125M and cash flow >= $1.3M/mo in today's dollars, verdict Yes, debt-to-income peak <= 37%, no unfunded asset, every purchase inside the plan years; with a much tighter profile (about $580/mo of job money left after living costs) the plan is NOT silently Yes: the verdict is Not yet (no; was Tight before the can-I-buy-this tests: a purchase after the plan ends is not possible) with a reason that names the late last purchase",
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "default NW $316.0M, cf $4.49M, DTI 34%, last buy month 269; weak profile (job money $580/mo): NW $35.3M, verdict no, last buy month 378",
+   "detail": "default NW $300.4M, cf $4.31M, DTI 36%, last buy month 277; weak profile (job money $580/mo): NW $105.4M, verdict no, last buy month 386",
    "source": "",
    "disclosedOnly": false
   },
@@ -1166,7 +1166,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "bought in month 169 (plan 240), verdict no, NW end $551M, cash flow after $1884535 vs carry $287500/mo",
+   "detail": "bought in month 169 (plan 240), verdict no, NW end $551M, cash flow after $1884491 vs carry $287500/mo",
    "source": "",
    "disclosedOnly": false
   },
@@ -1375,7 +1375,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "yes  138119087",
+   "detail": "yes  131293111",
    "source": "",
    "disclosedOnly": false
   },
@@ -1749,7 +1749,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": " nw=316006481",
+   "detail": " nw=300389142",
    "source": "",
    "disclosedOnly": false
   },

@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'89352e90'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'3fcb334c'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2829,10 +2829,10 @@
       list = E.nwYearList(pl, base),
       dflt = E.nwDefaultYear(s, pl, base, NWR.rule, NWR.n),
       year = NWPICK != null && list.indexOf(NWPICK) >= 0 ? NWPICK : dflt;
-    return { base, list, dflt, year, m: E.nwYearMonth(pl, base, year), explicit: true };
+    return { base, list, dflt, year, m: E.nwYearMonth(pl, base, year), explicit: NWPICK != null || NWR.rule !== 'now' };
   };
   const nwPickerHtml = (st, open) =>
-    `<div class="nwyr" data-testid="nwyear-row"><label class="nwy">Year <select class="loansel" data-nwyear aria-label="Net worth year" data-testid="nwyear-sel">${st.list.map((y) => `<option value="${y}"${y === st.year ? ' selected' : ''}>${y === st.base.year ? y + ' (today)' : y}</option>`).join('')}</select></label><button type="button" class="chip link chkbtn" data-coll="nwdef" aria-expanded="${open}" data-testid="nwdef-toggle">Opens on ${open ? '▾' : '▸'}</button></div>${open ? '<div class="fold" data-testid="nwdef-body">' : ''}<div class="f stack"><span class="lb">Open on</span><select class="loansel" data-nwrule aria-label="Year the card opens on" data-testid="nwrule-sel">${NWRULES.map((x) => `<option value="${x[0]}"${NWR.rule === x[0] ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></div>${NWR.rule === 'after' ? `<div class="f stack"><span class="lb">Years after the last purchase</span><input class="loansel" type="number" inputmode="numeric" min="0" max="99" step="1" value="${NWR.n}" data-nwn aria-label="Years after the last purchase" data-testid="nwn-input"></div>` : ''}<p class="note">Saved on this device. It follows the plan when assets or dates change.</p></div>' : ''}`;
+    `<div class="nwyr" data-testid="nwyear-row"><label class="nwy">Year <input class="loansel" type="number" inputmode="numeric" data-nwyear min="${st.list[0]}" max="${st.list[st.list.length - 1]}" step="1" value="${st.year}" aria-label="Net worth year" data-testid="nwyear-sel"></label><button type="button" class="chip link chkbtn" data-coll="nwdef" aria-expanded="${open}" data-testid="nwdef-toggle">Opens on ${open ? '▾' : '▸'}</button></div>${open ? '<div class="fold" data-testid="nwdef-body">' : ''}<div class="f stack"><span class="lb">Open on</span><select class="loansel" data-nwrule aria-label="Year the card opens on" data-testid="nwrule-sel">${NWRULES.map((x) => `<option value="${x[0]}"${NWR.rule === x[0] ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></div>${NWR.rule === 'after' ? `<div class="f stack"><span class="lb">Years after the last purchase</span><input class="loansel" type="number" inputmode="numeric" min="0" max="99" step="1" value="${NWR.n}" data-nwn aria-label="Years after the last purchase" data-testid="nwn-input"></div>` : ''}<p class="note">Saved on this device. It follows the plan when assets or dates change.</p></div>' : ''}`;
   /* ---------- main page ---------- */
   function main() {
     const pl = PLAN(S);
@@ -8090,7 +8090,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       return;
     }
     if (e.target.dataset.nwyear !== undefined) {
-      NWPICK = Math.round(+e.target.value) || null;
+      NWPICK = Math.round(+e.target.value) || null; /* a year outside the plan is not found in the list and falls back to the default */
+      { const L = E.nwYearList(PLAN(S), nwBase()); if (NWPICK != null) NWPICK = Math.max(L[0], Math.min(L[L.length - 1], NWPICK)); }
       render();
       return;
     }

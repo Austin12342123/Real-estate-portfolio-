@@ -19,9 +19,10 @@ const num = (t) => { t = String(t || '').replace(/−/g, '-'); const m = /(-?)\$
   await boot();
   const pl = E.planIn(S, 'today'), b0 = { year: 2026, month: 10 }, list = E.nwYearList(pl, b0);
   const txt = async (id) => (await page.textContent('[data-testid=' + id + ']')) || '';
-  t((await page.locator('[data-testid=nwyear-sel] option').count()) === list.length && list.length > 5, 'the year list has every year of the plan (' + list[0] + ' to ' + list[list.length - 1] + ')');
+  t((await page.getAttribute('[data-testid=nwyear-sel]', 'min')) === String(list[0]) && (await page.getAttribute('[data-testid=nwyear-sel]', 'max')) === String(list[list.length - 1]), 'the year box spans the plan (' + list[0] + ' to ' + list[list.length - 1] + ')');
+  t(+(await page.$eval('[data-testid=nwyear-sel]', (e) => e.value)) === E.nwDefaultYear(S, pl, b0, 'last', 5), 'a new install opens on the last purchase year');
   const nw0 = num(await txt('kpi-networth'));
-  const pick = async (y) => { await page.selectOption('[data-testid=nwyear-sel]', String(y)); await page.waitForTimeout(150); };
+  const pick = async (y) => { await page.fill('[data-testid=nwyear-sel]', String(y)); await page.press('[data-testid=nwyear-sel]', 'Enter'); await page.evaluate(() => document.activeElement && document.activeElement.blur()); await page.waitForTimeout(150); };
   for (const y of [list[3], list[list.length - 1]]) {
     await pick(y); const m = E.nwYearMonth(pl, b0, y), f = E.nwAtMonth(S, pl, m), shown = num(await txt('kpi-networth')), cf = num(await txt('kpi-cashflow'));
     t(Math.abs(shown - Math.round(f.nw)) <= Math.max(1, Math.abs(f.nw) * 0.001) && Math.abs(cf - Math.round(f.cf)) <= Math.max(1, Math.abs(f.cf) * 0.001), y + ': net worth ' + shown + ' and cash flow ' + cf + ' match the plan (' + Math.round(f.nw) + ', ' + Math.round(f.cf) + ')');
