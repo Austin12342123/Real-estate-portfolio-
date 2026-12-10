@@ -43,7 +43,7 @@
     return {
       month: m,
       nw: t.nw - sum('equity'),
-      cf: t.cf - sum('cf') + (S.p ? (pl.jobs && pl.jobs.net && pl.jobs.net[m]) || 0 : -(t.vcost || 0)) /* BUY2: + job pay left after living costs (vehicles are inside it) */,
+      cf: t.cf - sum('cf') + (S.p ? (((m <= 0 && pl.raw ? pl.raw : pl).jobs || {}).net || [])[m] || 0 : -(t.vcost || 0)) /* BUY2: + job pay left after living costs (vehicles are inside it) */,
       sav: t.sav,
       cash: t.cash,
       startSav: S.p ? +S.p.cash || 0 : 0,

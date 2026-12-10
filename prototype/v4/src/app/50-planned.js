@@ -481,8 +481,9 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         ).cf;
         return o;
       }; /* value and equity are at the plan end (2026* dollars); cash flow is today's (2026*) */
+    const bcs = (n) => (Math.abs(n) >= 1e6 && Math.abs(n) < 1e7 ? (n < 0 ? '−' : '+') + '$' + (Math.abs(n) / 1e6).toFixed(3) + 'M' : $cs(n)) /* BUY2: three decimals in the millions, so the Portfolio row agrees with the KPI within 0.1% */;
     const bRow = (label, o, cls, attrs) =>
-      `<tr class="${cls || ''}"${attrs || ''}><td>${label}</td><td>${$c(o.value)}</td><td>${$c(o.equity)}</td><td><span class="${cfc(o.cf)}">${$cs(o.cf)}</span></td></tr>`;
+      `<tr class="${cls || ''}"${attrs || ''}><td>${label}</td><td>${$c(o.value)}</td><td>${$c(o.equity)}</td><td><span class="${cfc(o.cf)}">${bcs(o.cf)}</span></td></tr>`;
     const bCfAt = nws.explicit && bm > 0 ? 'per month in ' + bYr : 'per month today';
     const breakdown = `<table class="cmp" data-testid="breakdown"><caption class="byr" data-testid="bd-years">Value and equity at ${bm > 0 ? bYr : 'today'}; cash flow ${bCfAt}</caption><thead><tr><th></th><th>Value</th><th><span class="nw">Equity${infoBtn('equity')}</span></th><th><span class="nw">Cash flow/mo</span></th></tr></thead><tbody>
       ${E.kindGroups(

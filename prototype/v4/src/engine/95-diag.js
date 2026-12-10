@@ -169,7 +169,7 @@
           S,
           pl,
           sn.filter((x) => !own[x.id]).map((x) => x.id),
-        ).cf,
+        ).cf + (S.p ? ((((pl.raw || pl).jobs || {}).net || [])[0] || 0) : 0) /* BUY2: the total on screen includes your job pay left after living costs (month 0 = today's money) */,
       };
     }; /* top / rows: the plan-end total and the sum of its rows (engine consistency); today: the Planned total shown on screen is in today's terms (2026*) */
     function checks(c) {

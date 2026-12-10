@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'6eb8511b'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'bdd7dd65'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -8775,7 +8775,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           S,
           pl,
           sn.filter((x) => !own[x.id]).map((x) => x.id),
-        ).cf,
+        ).cf + (S.p ? ((((pl.raw || pl).jobs || {}).net || [])[0] || 0) : 0) /* BUY2: the total on screen includes your job pay left after living costs (month 0 = today's money) */,
       };
     }; /* top / rows: the plan-end total and the sum of its rows (engine consistency); today: the Planned total shown on screen is in today's terms (2026*) */
     function checks(c) {
@@ -9252,7 +9252,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     return {
       month: m,
       nw: t.nw - sum('equity'),
-      cf: t.cf - sum('cf') + (S.p ? (pl.jobs && pl.jobs.net && pl.jobs.net[m]) || 0 : -(t.vcost || 0)) /* BUY2: + job pay left after living costs (vehicles are inside it) */,
+      cf: t.cf - sum('cf') + (S.p ? (((m <= 0 && pl.raw ? pl.raw : pl).jobs || {}).net || [])[m] || 0 : -(t.vcost || 0)) /* BUY2: + job pay left after living costs (vehicles are inside it) */,
       sav: t.sav,
       cash: t.cash,
       startSav: S.p ? +S.p.cash || 0 : 0,
@@ -9299,7 +9299,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   };
   /* BUY2: your job's cash flow at month t (take-home pay minus living costs, other debts, vehicles and extra payments; signed). Total cash flow shown anywhere = the portfolio's cash flow + this, from the plan's one series. Works on a future-dollar plan and on a realPlan (today's dollars). */
   const jobCfAt = (pl, t) => {
-    const a = pl && pl.jobs && pl.jobs.net;
+    const src = pl && Math.round(t || 0) <= 0 && pl.raw ? pl.raw : pl /* month 0 is today's money in every money view (the rent figures beside it are today's terms) */,
+      a = src && src.jobs && src.jobs.net;
     return a && a.length ? a[Math.max(0, Math.min(a.length - 1, Math.round(t || 0)))] || 0 : 0;
   };
   const E = {
