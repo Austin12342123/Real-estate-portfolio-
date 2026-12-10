@@ -619,7 +619,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       head +
       `
     <div class="pg"><aside class="side">
-    <section class="card hero" data-testid="summary"><p class="plantarget" data-testid="plan-target">${isToday() ? `<b data-testid="unit-label">${nwPickHtml(nws, nws.year + '*')}</b>` : `<b data-testid="unit-label">Future dollars, year ${FY(S)}</b><span class="note" data-testid="unit-foot"> every figure in the dollars of that year · net worth for </span>${nwPickHtml(nws, nws.year)}`}${nwInfo(nws)}</p>
+    <section class="card hero" data-testid="summary"><p class="plantarget" data-testid="plan-target">${isToday() ? nwPickHtml(nws, `<b data-testid="unit-label">${nws.year}*</b>`) : `<b data-testid="unit-label">Future dollars, year ${FY(S)}</b><span class="note" data-testid="unit-foot"> every figure in the dollars of that year · net worth for </span>${nwPickHtml(nws, nws.year)}`}${infoBtn('units')}</p>
       <div class="kg herokg">
       ${nwF ? kpi('kpi-networth', 'Net worth', $f(nwF.nw), 'end of ' + nws.year, '', 0, '', $f(sn.nw)) : kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
       ${nwF ? kpi('kpi-cashflow', 'Cash flow / mo', $s(nwF.cf), 'per month in ' + nws.year, cfc(nwF.cf), 1, '') : kpi('kpi-cashflow', 'Cash flow / mo', $s(cfPlanTot), cfPlanTot < -0.5 ? 'Negative income' : 'Positive total income', cfc(cfPlanTot), 1, '')}</div>

@@ -28,14 +28,14 @@ const num = (t) => { t = String(t || '').replace(/−/g, '-'); const m = /(-?)\$
   const pop = async () => { await page.click('[data-testid=plan-target] [data-info]'); await page.waitForTimeout(100); const x = (await page.textContent('[data-testid=info-pop]')) || ''; await page.keyboard.press('Escape'); await page.mouse.click(5, 5); await page.waitForTimeout(80); return x; };
   const dflt = E.nwDefaultYear(S, pl, b0, 'last', 5);
   t((await lbl()) === String(dflt), 'NW2: the 2026* label shows the default last-purchase year ' + dflt + ' (got ' + (await lbl()) + ')');
-  t((await pop()).includes('end of ' + dflt), 'NW2: the label (i) text names the default year ' + dflt);
+  t((await txt('nw-note')).includes('end of ' + dflt) && /year before the \*/.test(await pop()), 'NW2: the note names the default year ' + dflt + ' and the (i) explains the year before the *');
   t(await page.evaluate(() => !document.querySelector('[data-testid=nwyear-row],[data-testid=nwdef-toggle],[data-nwstep]')), 'NW2: no year row, no Opens-on pill, no circled step buttons on the card');
-  t(await page.evaluate(() => { const r = document.querySelector('[data-testid=nwyear-sel]').getBoundingClientRect(); return r.height >= 44; }), 'NW2: the year control hit area is >= 44px tall');
+  t(await page.evaluate(() => { const l = document.querySelector('[data-testid=unit-label]'); if (/opens here|▾/.test(l.textContent)) return false; const r = document.querySelector('[data-testid=nwyear-sel]').getBoundingClientRect(); return r.height >= 44; }), 'NW2: the year control hit area is >= 44px tall and no option text or chevron leaks into the label');
   for (const y of [list[3], list[list.length - 1]]) {
     await pick(y); const m = E.nwYearMonth(pl, b0, y), f = E.nwAtMonth(S, pl, m), shown = num(await txt('kpi-networth')), cf = num(await txt('kpi-cashflow'));
     t(Math.abs(shown - Math.round(f.nw)) <= Math.max(1, Math.abs(f.nw) * 0.001) && Math.abs(cf - Math.round(f.cf)) <= Math.max(1, Math.abs(f.cf) * 0.001), y + ': net worth ' + shown + ' and cash flow ' + cf + ' match the plan (' + Math.round(f.nw) + ', ' + Math.round(f.cf) + ')');
     t((await lbl()) === String(y), y + ': the 2026* label now shows ' + y + ' (got ' + (await lbl()) + ')');
-    t((await pop()).includes('end of ' + y) && /picked on the card/.test(await pop()), y + ': the label (i) text names ' + y + ' and that it was picked');
+    t((await txt('nw-note')).includes('end of ' + y) && (await page.getAttribute('[data-testid=nwyear-sel]', 'aria-label')).includes(String(y)), y + ': the note and the menu name ' + y);
     t(new RegExp('end of ' + y).test(await txt('nw-note')) && new RegExp(String(y)).test(await txt('bd-unit')) || m >= pl.planM, y + ': labels name the year');
     const yrs = await txt('bd-years'), sb = await page.locator('[data-testid=sav-breakdown]').count() ? await txt('sav-breakdown') : '';
     t(yrs.includes(String(y)) || m >= pl.planM && yrs.includes(String(list[list.length - 1])), 'breakdown column labels carry the year: "' + yrs.trim() + '"');

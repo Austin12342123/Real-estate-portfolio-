@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"b9a9d84c"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"7885a909"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -901,5 +901,5 @@ input,select,textarea,pre,code,[contenteditable]{-webkit-user-select:text;user-s
 .calc-out,.snapbox,.snapbox *{-webkit-user-select:text;user-select:text} /* TLY1/NS1: results a person copies (calculator answer, loan payment, saved snapshot figures) stay selectable */
 .nwyl{position:relative;display:inline-block;cursor:pointer;margin-right:var(--gxs)} /* NW2: the year label is the control; the select is invisible and its hit area is 44px tall */
 .nwcv{margin-left:2px;color:var(--mut);font-size:var(--fs)}
-.nwysel{position:absolute;left:calc(-1*var(--gxs));top:50%;height:44px;transform:translateY(-50%);width:calc(100% + 2*var(--gxs));opacity:0;cursor:pointer;font-size:var(--fm)}
+.nwysel{position:absolute;left:calc(-1*var(--gxs));top:50%;height:44px;transform:translateY(-50%);width:calc(100% + 2*var(--gxs));appearance:none;-webkit-appearance:none;background:transparent;color:transparent;border:0;border-radius:var(--rm);cursor:pointer;font-size:var(--fm)}.nwysel option{color:var(--ink);background:var(--card)} /* transparent (not opacity:0) so the one rounded focus ring shows (K51) */
 /* end design system v10 */

@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"b9a9d84c"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"7885a909"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -933,13 +933,13 @@ input,select,textarea,pre,code,[contenteditable]{-webkit-user-select:text;user-s
 .calc-out,.snapbox,.snapbox *{-webkit-user-select:text;user-select:text} /* TLY1/NS1: results a person copies (calculator answer, loan payment, saved snapshot figures) stay selectable */
 .nwyl{position:relative;display:inline-block;cursor:pointer;margin-right:var(--gxs)} /* NW2: the year label is the control; the select is invisible and its hit area is 44px tall */
 .nwcv{margin-left:2px;color:var(--mut);font-size:var(--fs)}
-.nwysel{position:absolute;left:calc(-1*var(--gxs));top:50%;height:44px;transform:translateY(-50%);width:calc(100% + 2*var(--gxs));opacity:0;cursor:pointer;font-size:var(--fm)}
+.nwysel{position:absolute;left:calc(-1*var(--gxs));top:50%;height:44px;transform:translateY(-50%);width:calc(100% + 2*var(--gxs));appearance:none;-webkit-appearance:none;background:transparent;color:transparent;border:0;border-radius:var(--rm);cursor:pointer;font-size:var(--fm)}.nwysel option{color:var(--ink);background:var(--card)} /* transparent (not opacity:0) so the one rounded focus ring shows (K51) */
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'b9a9d84c'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'7885a909'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -10441,7 +10441,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'b9a9d84c'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'7885a909'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -10487,7 +10487,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     sellcost: { t: 'Selling costs', b: 'Agent or broker fees and closing costs when you sell. Homes are often 5% to 7%. Commercial properties and businesses vary with the size of the sale.' },
     merge: { t: 'Merge and synergy lift', b: "Folds this business into another one you own; value and income rise by the synergy lift." },
     proceeds: { t: 'Net proceeds before tax', b: 'What the sale leaves before tax: the sale price, minus selling costs, minus the loan and any liens paid off. The estimated tax is paid from your cash afterwards; cash profit is the figure after tax and after the cash you put in.' },
-    units: { t: 'Money view', b: '2026* means today\'s dollars with no inflation, the default. Pick Today\'s money only, Future money only, or Today\'s with the future amount as a small line. Future money uses the year you choose (the plan\'s last year by default) and the Cost increase per year you typed. Cash flow, payments and DSCR on the main page are today\'s terms. Prices are today\'s, not inflated.', e: '$304M in 28 years at 3% a year is about $133M in 2026* (today\'s dollars).' },
+    units: { t: 'Money view', b: '2026* means today\'s dollars with no inflation, the default. Pick Today\'s money only, Future money only, or Today\'s with the future amount as a small line. Future money uses the year you choose (the plan\'s last year by default) and the Cost increase per year you typed. Cash flow, payments and DSCR on the main page are today\'s terms. Prices are today\'s, not inflated. The year before the * is the year the card shows (last purchase by default).', e: '$304M in 28 years at 3% a year is about $133M in 2026* (today\'s dollars).' },
     openon: { t: 'Open the app on', b: 'Which page you see first when you open the app: Planned (your plan and its math), Real (what you have already bought) or Saved (portfolios you kept). You can still switch pages with the buttons at the top of the main screen.' },
     startview: { t: 'Planned page opens with', b: 'Whether the Planned page opens with the timeline (when each asset is bought) and the net worth chart shown together, or with them hidden. You can still show or hide them with the buttons on the Planned page; that only lasts until you leave the page.' },
     vehdep: { t: 'How a vehicle loses value', b: 'Leave the yearly loss blank and the value falls on its own. It depends on the kind and the price. A new $40k car loses about 18% in year 1, then less each year. A $2M car loses far less. The value never drops below a floor share of the new price. You can add its age when bought, a collector flag, and miles a year. A percent you type replaces all of this.', e: 'A $40k new gas car is worth about $21,600 after 5 years.' },
@@ -10635,7 +10635,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'b9a9d84c'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'7885a909'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -13612,16 +13612,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   const nwSrc = (st) =>
     NWPICK != null && st.year !== st.dflt ? 'the year you picked on the card' : NWR.rule === 'now' ? 'this year' : NWR.rule === 'last' ? 'the year the last asset is bought' : NWR.n + (NWR.n === 1 ? ' year' : ' years') + ' after the last asset is bought';
   const nwPickHtml = (st, text) =>
-    `<label class="nwyl">${text}<span class="nwcv" aria-hidden="true">▾</span><select class="nwysel" data-nwyear aria-label="Year the net worth is shown for" data-testid="nwyear-sel" data-year="${st.year}" data-min="${st.list[0]}" data-max="${st.list[st.list.length - 1]}">${st.list.map((y) => `<option value="${y}"${y === st.year ? ' selected' : ''}>${y}${y === st.dflt ? ' (opens here)' : ''}</option>`).join('')}</select></label>`;
-  /* the (i) beside the label: its text always names the chosen year and where it comes from */
-  const nwInfo = (st) => {
-    const base = window.Info.INFO.units || { b: '' };
-    window.Info.INFO.nwyr = {
-      t: 'Net worth year',
-      b: 'The net worth and cash flow on this card are for the end of ' + st.year + ' (' + nwSrc(st) + '). Change it with the year at the top of the card; change which year it opens on in Settings. ' + base.b,
-    };
-    return infoBtn('nwyr');
-  };
+    `<span class="nwyl">${text}<span class="nwcv" aria-hidden="true">▾</span><select class="nwysel" data-nwyear aria-label="Year the net worth is shown for, now ${st.year}" data-testid="nwyear-sel" data-year="${st.year}" data-min="${st.list[0]}" data-max="${st.list[st.list.length - 1]}">${st.list.map((y) => `<option value="${y}"${y === st.year ? ' selected' : ''}>${y}${y === st.dflt ? ' (opens here)' : ''}</option>`).join('')}</select></span>`;
   const nwSettingsHtml = () =>
     `<div class="sec">Net worth year on Home</div><section class="card" data-testid="nw-card"><div class="f stack"><span class="lb">Home opens on</span><select class="loansel" data-nwrule aria-label="Year the Home net worth opens on" data-testid="nwrule-sel">${NWRULES.map((x) => `<option value="${x[0]}"${NWR.rule === x[0] ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></div>${NWR.rule === 'after' ? `<div class="f stack"><span class="lb">Years after the last purchase</span><input class="loansel" type="number" inputmode="numeric" min="0" max="99" step="1" value="${NWR.n}" data-nwn aria-label="Years after the last purchase" data-testid="nwn-input"></div>` : ''}<p class="note">Saved on this device. It follows the plan when assets or dates change. You can still pick any year on the Home card.</p></section>`;
   /* ---------- main page ---------- */
@@ -14245,7 +14236,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       head +
       `
     <div class="pg"><aside class="side">
-    <section class="card hero" data-testid="summary"><p class="plantarget" data-testid="plan-target">${isToday() ? `<b data-testid="unit-label">${nwPickHtml(nws, nws.year + '*')}</b>` : `<b data-testid="unit-label">Future dollars, year ${FY(S)}</b><span class="note" data-testid="unit-foot"> every figure in the dollars of that year · net worth for </span>${nwPickHtml(nws, nws.year)}`}${nwInfo(nws)}</p>
+    <section class="card hero" data-testid="summary"><p class="plantarget" data-testid="plan-target">${isToday() ? nwPickHtml(nws, `<b data-testid="unit-label">${nws.year}*</b>`) : `<b data-testid="unit-label">Future dollars, year ${FY(S)}</b><span class="note" data-testid="unit-foot"> every figure in the dollars of that year · net worth for </span>${nwPickHtml(nws, nws.year)}`}${infoBtn('units')}</p>
       <div class="kg herokg">
       ${nwF ? kpi('kpi-networth', 'Net worth', $f(nwF.nw), 'end of ' + nws.year, '', 0, '', $f(sn.nw)) : kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
       ${nwF ? kpi('kpi-cashflow', 'Cash flow / mo', $s(nwF.cf), 'per month in ' + nws.year, cfc(nwF.cf), 1, '') : kpi('kpi-cashflow', 'Cash flow / mo', $s(cfPlanTot), cfPlanTot < -0.5 ? 'Negative income' : 'Positive total income', cfc(cfPlanTot), 1, '')}</div>
