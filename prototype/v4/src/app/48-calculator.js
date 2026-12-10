@@ -3,8 +3,10 @@
     const L = Number(amount),
       y = Number(years),
       r = Number(ratePct);
-    if (!(L > 0) || !(y > 0) || !(r >= 0) || !isFinite(L + y + r)) return null;
-    const n = Math.round(y * 12),
+    if (!(L > 0) || !(y > 0) || !(r >= 0) || !isFinite(L + y + r) || y > 100 || L > 1e12) return null;
+    const n = Math.round(y * 12);
+    if (n < 1) return null;
+    const
       pay = E.pmt(L, r / 1200, n);
     return { pay, total: pay * n, interest: pay * n - L, n };
   };
