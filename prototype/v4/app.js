@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'b80f86c6'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'6eb8511b'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -3433,6 +3433,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       bm = nws.explicit ? nws.m : Math.min(pl.T, pl.planM),
       bf = nws.explicit ? E.nwAtMonth(S, pl, bm) : { assets: pl.snap.filter((x) => !ownSn.includes(x)), sav: sn.sav, cash: sn.cash, nw: sn.nw } /* the default view is exactly the old plan-end breakdown */,
       bYr = dtm(bm),
+      bJm = nws.explicit && bm > 0 ? bm : 0 /* BUY2: the month the breakdown's job pay is taken at: the chosen year, else today (same as the KPI) */,
       restSn = bf.assets,
       td = E.todayTotals(
         S,
@@ -3463,9 +3464,9 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       )
         .map((g) => bRow(g.label + ' (' + g.n + ')', bt(g.ids), '', ` data-testid="bd-kind-${g.key}" data-n="${g.n}"`))
         .join('')}
-      ${Math.abs(bf.sav || 0) > 0.5 || Math.abs(E.jobCfAt(pl, bm)) > 0.5 ? bRow('Your savings', { value: bf.sav, equity: bf.sav, cf: E.jobCfAt(pl, bm) }, '', ' data-testid="bd-savings"') : ''}
+      ${Math.abs(bf.sav || 0) > 0.5 || Math.abs(E.jobCfAt(pl, bJm)) > 0.5 ? bRow('Your savings', { value: bf.sav, equity: bf.sav, cf: E.jobCfAt(pl, bJm) }, '', ' data-testid="bd-savings"') : ''}
       ${bf.cash > 0.5 ? bRow('Trust cash', { value: bf.cash, equity: bf.cash, cf: 0 }) : ''}
-      ${bRow('Portfolio', { value: restSn.reduce((a, x) => a + x.value, 0), equity: bf.nw, cf: (nws.explicit && bm > 0 ? restSn.reduce((a, x) => a + x.cf, 0) : td.cf) + E.jobCfAt(pl, bm) }, 'tot')}</tbody></table>`;
+      ${bRow('Portfolio', { value: restSn.reduce((a, x) => a + x.value, 0), equity: bf.nw, cf: (nws.explicit && bm > 0 ? restSn.reduce((a, x) => a + x.cf, 0) : td.cf) + E.jobCfAt(pl, bJm) }, 'tot')}</tbody></table>`;
     const savNote = nws.explicit && Math.abs(bf.sav || 0) > 0.5
       ? (() => {
           const rem = bf.sav - bf.startSav - bf.jobSaved;
@@ -3596,7 +3597,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       <div class="kg herokg">
       ${nwF ? kpi('kpi-networth', 'Net worth', $f(nwF.nw), 'end of ' + nws.year, '', 0, '', $f(sn.nw)) : kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
       ${nwF ? kpi('kpi-cashflow', 'Cash flow / mo', $s(nwF.cf), 'per month in ' + nws.year, cfc(nwF.cf), 1, '') : kpi('kpi-cashflow', 'Cash flow / mo', $s(cfPlanTot), cfPlanTot < -0.5 ? 'Negative income' : 'Positive total income', cfc(cfPlanTot), 1, '')}</div>
-      <p class="note" data-testid="cf-basis">Cash flow / mo = rent from every asset in the plan after costs and loan payments + your job pay left after living costs${S.p ? ' (job ' + $s(E.jobCfAt(pl, nwF ? nws.m : 0)) + '/mo)' : ''}.</p>
+      <p class="note" data-testid="cf-basis">Cash flow = rent after costs + job pay left${S.p ? ' (job ' + $s(E.jobCfAt(pl, nwF ? nws.m : 0)) + '/mo)' : ''}.</p>
       ${nwPickerHtml(nws, nwOpen)}
       <p class="note" data-testid="nw-note">${nwF ? 'Net worth at the end of ' + nws.year + ' (' + UNIT() + '), with the cash flow per month in that year' + (vn.n ? ', vehicles included' : '') : n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' + (vn.n ? ' and your vehicles' : '') : 'Net worth today is your savings' + (vn.n ? ' and your vehicles' : '') + ' only: nothing is bought yet'}. At the plan end it reaches <b data-testid="nw-planend">${$f(sn.nw)}</b>${isToday() ? " (today's dollars)" : ''}.</p>${vehNote()}
       ${fin ? `<div class="vrow big ${affS}" data-go="finances" data-testid="afford-line" role="link"><span class="vq"><b>Can I afford this?</b><span class="note">${esc(affS !== fin.status ? 'Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : fin.headline.replace(/^(Yes|Tight|Not yet)\.\s*/, ''))}</span></span><span class="vgo"><span class="vchip ${affS}" data-testid="afford-chip" data-lvl="${affS === 'yes' ? 'ok' : affS === 'tight' ? 'warn' : 'bad'}">${VL[affS]}</span> ›</span></div>` : ''}
