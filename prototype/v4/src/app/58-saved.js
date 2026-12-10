@@ -64,7 +64,7 @@
     const rows = [['Vacancy', g.vac, '%'], ['Management', g.mgmt, '%'], ['Repairs', g.maint, '%'], ['Appreciation', g.appr, '%/yr'], ['Plan length', g.planYears, ' yr'], ['Months between purchases', g.gap, ''], ['Other debt payments', g.otherDebt, '/mo']]
       .filter((r) => r[1] !== undefined && r[1] !== null && r[1] !== '')
       .map((r) => esc(r[0]) + ' ' + esc(String(r[1])) + r[2]);
-    return `<div style="margin-top:6px;border-top:1px solid #8884;padding-top:4px" data-testid="saved-snapshot"><p class="note" style="margin:6px 0">Read-only. Looking here changes nothing in your portfolio.</p><ol style="margin:0;padding:0;list-style:none">${hs.join('') || '<li>No assets</li>'}</ol><p class="note" data-testid="snap-settings">Finance settings saved with it: ${rows.join(' · ') || 'none'}</p></div>`;
+    return `<div class="snapbox" data-testid="saved-snapshot"><p class="note" style="margin:6px 0">Read-only. Looking here changes nothing in your portfolio.</p><ol style="margin:0;padding:0;list-style:none">${hs.join('') || '<li>No assets</li>'}</ol><p class="note" data-testid="snap-settings">Finance settings saved with it: ${rows.join(' · ') || 'none'}</p></div>`;
   };
   function savedPage(pl) {
     const th = pl.horizon,
