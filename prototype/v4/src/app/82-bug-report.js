@@ -478,7 +478,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) dgSave();
   });
-  /* Assumptions: Safety copies and Report a problem */
+  /* Settings: Safety copies and Report a problem */
   const isOpenSec = (id, def) => !(UI.coll[id] === undefined ? true : UI.coll[id]);
   const lazySec = (id, title, sum, fn, def) => colSec(id, title, sum, isOpenSec(id, def) ? fn() : '', def);
   const safeStats = (it) => (it.state ? statsOf({ id: 'sc' + it.ts, ts: it.ts, state: it.state }) : null);
@@ -529,7 +529,7 @@
       if (n) n.focus();
     }
   });
-  /* keyboard shortcuts (desktop, fine pointer only; documented in the (i) on Assumptions and opened with ?) */
+  /* keyboard shortcuts (desktop, fine pointer only; documented in the (i) on Settings and opened with ?) */
   window.addEventListener('keydown', (e) => {
     if (
       e.ctrlKey ||

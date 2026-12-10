@@ -14,8 +14,8 @@
   /* A3: the one-line explanation of the DSCR every screen shows */
   function dscrBasisLine() {
     return E.dscrBasisOf(S) === 'noi'
-      ? 'DSCR = income after costs / loan payment (principal, interest, mortgage insurance), for every asset. Change the basis in Assumptions.'
-      : 'DSCR = rent / full payment (loan, mortgage insurance, tax, insurance, HOA) for homes, which is how DSCR lenders count; commercial and business use income after costs / loan payment. Change the basis in Assumptions.';
+      ? 'DSCR = income after costs / loan payment (principal, interest, mortgage insurance), for every asset. Change the basis in Settings.'
+      : 'DSCR = rent / full payment (loan, mortgage insurance, tax, insurance, HOA) for homes, which is how DSCR lenders count; commercial and business use income after costs / loan payment. Change the basis in Settings.';
   }
   function verdictFor(pl, h) {
     const tr = pl.trust[h.id],

@@ -1,5 +1,5 @@
   /* MF1 manager fee: every manager is paid a PERCENT of that asset's revenue (rent for a property, revenue for a business).
-     Nothing here changes a stored number: h.mgmtPct (property) and h.managerPct (business) stay null until the user types a percent or accepts an inline suggestion, so a plan without one keeps the Assumptions rate / the flat Finances manager pay exactly as before.
+     Nothing here changes a stored number: h.mgmtPct (property) and h.managerPct (business) stay null until the user types a percent or accepts an inline suggestion, so a plan without one keeps the Settings rate / the flat Finances manager pay exactly as before.
      The suggestion comes from data/manager-fees.json (state average, else national average, else the midpoint of a published range, else nothing). The data is a default; setManagerFeeData() swaps in a newer file (the GitHub Action output) without touching any portfolio. */
   let MF_DATA = MF_DATA_DEFAULT;
   const setManagerFeeData = (d) => {
@@ -42,7 +42,7 @@
       };
     return { pct: null, kind: 'none', label: 'no published average', source: '', state: st };
   };
-  /* the manager percent this asset uses and where it came from: 'typed'/'area' (chosen) or 'default' (Assumptions rate / flat pay, nothing chosen yet) */
+  /* the manager percent this asset uses and where it came from: 'typed'/'area' (chosen) or 'default' (Settings rate / flat pay, nothing chosen yet) */
   const managerFeeOf = (S, h) =>
     (h.type || 'house') === 'business'
       ? h.managerPct != null

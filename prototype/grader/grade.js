@@ -81,6 +81,7 @@ function startServer() {
 let BASE, browser;
 const collect = { errors: [], requests: [], paused: false };
 const INIT = () => {
+  try { if (!localStorage.getItem('rep-nw-year')) localStorage.setItem('rep-nw-year', '{"rule":"now","n":5}'); } catch (e) {} /* NW1: the grader pins the Home card's saved year rule to 'This year' (the old behaviour) so every KPI check keeps measuring today; the new default is tested in tests/nw1 */
   window.REP_TODAY = '2026-11-12'; window.__persist = 0; window.__cls = 0; /* the app's "today" is pinned so dates are stable */
   try { const o = navigator.storage && navigator.storage.persist; if (o) navigator.storage.persist = function () { window.__persist++; return o.apply(this, arguments); }; } catch (e) {}
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); } catch (e) {}

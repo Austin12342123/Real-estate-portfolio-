@@ -20,7 +20,7 @@
       ? 'Type what you pay your manager as a percent of this business\'s revenue. There is no published average.'
       : sg.pct == null
         ? 'No published manager fee for this kind of asset yet. Type the percent you pay.'
-        : `Suggested manager fee: <b>${r(sg.pct, 2)}%</b> of rent (${esc(sg.label)}). Until you accept it the plan uses the Assumptions rate (${r(S.g.mgmt, 1)}%).`;
+        : `Suggested manager fee: <b>${r(sg.pct, 2)}%</b> of rent (${esc(sg.label)}). Until you accept it the plan uses the Settings rate (${r(S.g.mgmt, 1)}%).`;
     return `<div class="note" data-testid="mf-card" data-mfkind="${sg.kind}"><p>${ask}</p>${!biz && sg.pct != null ? `<button type="button" class="btn" data-mf-accept="${id}" data-testid="mf-accept">Use ${r(sg.pct, 2)}%</button> ` : ''}<button type="button" class="btn plain" data-mf-dismiss="${id}" data-testid="mf-dismiss">Not now</button></div>`;
   };
   /* the dismissed cards come back only at named moments: once per device after this update, and whenever an asset is added */

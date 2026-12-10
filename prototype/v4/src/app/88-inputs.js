@@ -440,6 +440,26 @@
       }
       return;
     }
+    if (e.target.dataset.nwyear !== undefined) {
+      NWPICK = Math.round(+e.target.value) || null; /* a year outside the plan is not found in the list and falls back to the default */
+      { const L = E.nwYearList(PLAN(S), nwBase()); if (NWPICK != null) NWPICK = Math.max(L[0], Math.min(L[L.length - 1], NWPICK)); }
+      render();
+      return;
+    }
+    if (e.target.dataset.nwrule !== undefined) {
+      NWR.rule = NWRULES.some((x) => x[0] === e.target.value) ? e.target.value : 'now';
+      NWPICK = null; /* a new rule applies at once */
+      nwSaveRule();
+      render();
+      return;
+    }
+    if (e.target.dataset.nwn !== undefined) {
+      NWR.n = Math.max(0, Math.min(99, Math.round(+e.target.value) || 0));
+      NWPICK = null;
+      nwSaveRule();
+      render();
+      return;
+    }
     if (e.target.dataset.fyear !== undefined) {
       const y = Math.round(+e.target.value),
         last = Math.max(1, Math.round(S.g.planYears || 20));

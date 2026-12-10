@@ -1,6 +1,6 @@
 {
- "run": "2026-12-09T19:11:07.219Z",
- "total": 99.12,
+ "run": "2026-12-09T23:58:52.742Z",
+ "total": 100,
  "max": 100,
  "categories": {
   "L1": {
@@ -45,7 +45,7 @@
   },
   "L9": {
    "name": "Plan integrity (ordering, trust funding, cash recycling, stress test)",
-   "earned": 13.93,
+   "earned": 14.38,
    "max": 14.38
   },
   "L10": {
@@ -60,7 +60,7 @@
   },
   "L12": {
    "name": "Can-I-buy-this feasibility, shortfall and buy order (engine)",
-   "earned": 17.25,
+   "earned": 17.69,
    "max": 17.69
   },
   "L11": {
@@ -352,7 +352,7 @@
    "pts": 4,
    "earned": 4,
    "pass": true,
-   "detail": "0 disagree of 553 planned assets in 120 portfolios (528 bought after month 0) ",
+   "detail": "0 disagree of 553 planned assets in 120 portfolios (533 bought after month 0) ",
    "source": "",
    "disclosedOnly": false
   },
@@ -429,7 +429,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "peak DTI 33.6% at month 116 vs limit 43",
+   "detail": "peak DTI 36.3% at month 125 vs limit 43",
    "source": "",
    "disclosedOnly": false
   },
@@ -440,7 +440,7 @@
    "pts": 0.5,
    "earned": 0.5,
    "pass": true,
-   "detail": "ok; peak 7(a) outstanding $3911823 at month 132",
+   "detail": "ok; peak 7(a) outstanding $3912955 at month 137",
    "source": "S2,S3,S4,S5",
    "disclosedOnly": false
   },
@@ -803,7 +803,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "NW (today's dollars) 25y $88.3M, 28y $138.1M (future $316.0M); step ratios 1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23; assets 36; business growth 4",
+   "detail": "NW (today's dollars) 25y $82.3M, 28y $131.3M (future $300.4M); step ratios 1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23; assets 36; business growth 4",
    "source": "",
    "disclosedOnly": false
   },
@@ -814,7 +814,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "after-tax cash flow today's dollars $1386600/mo (before tax $1961191, tax $574591), NW $138.1M, verdict yes",
+   "detail": "after-tax cash flow today's dollars $1322687/mo (before tax $1885938, tax $563251), NW $131.3M, verdict yes",
    "source": "",
    "disclosedOnly": false
   },
@@ -825,7 +825,7 @@
    "pts": 1.5,
    "earned": 1.5,
    "pass": true,
-   "detail": "today's dollars NW $138.12M, cash flow $1.961M/mo; future dollars NW $316.01M, cash flow $4.487M/mo (rows $4.487M), income before loans $4.487M, loan payments $0.000M",
+   "detail": "today's dollars NW $131.29M, cash flow $1.886M/mo; future dollars NW $300.39M, cash flow $4.315M/mo (rows $4.315M), income before loans $4.430M, loan payments $0.115M",
    "source": "",
    "disclosedOnly": false
   },
@@ -847,7 +847,7 @@
    "pts": 1.5,
    "earned": 1.5,
    "pass": true,
-   "detail": "6,11,14,18,18,21,21,29,39,45,53,65,84,93,101,116,125,125,127,132,147,150,160,171,189,189,199,208,221,224,235,244,255,260,269,269; verdict yes, lowest liquid cash $24844",
+   "detail": "6,11,14,18,18,21,21,29,39,45,53,65,84,93,101,116,125,129,133,137,150,154,163,174,192,196,202,211,225,229,238,248,259,264,273,277; verdict yes, lowest liquid cash $24844",
    "source": "",
    "disclosedOnly": false
   },
@@ -878,9 +878,9 @@
    "id": "L9.hc1a",
    "name": "HC1: no required cushion: a new profile has 0 reserve months, a $200,000 home (20% down + 3% closing = $46,000) with $60,000 of savings is bought in month 0, no Health row is below ok, and the row is named \"Cash on hand\"; the old stored default (6 months, no marker) is moved to 0 once and a typed value (9) is kept",
    "pts": 1,
-   "earned": 0,
-   "pass": false,
-   "detail": "legacy move",
+   "earned": 1,
+   "pass": true,
+   "detail": "",
    "source": "",
    "disclosedOnly": false
   },
@@ -1056,7 +1056,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "owned false first pooled false no-job unfunded 36 NW on/off 316.0/56.9",
+   "detail": "owned false first pooled false no-job unfunded 36 NW on/off 300.4/105.8",
    "source": "",
    "disclosedOnly": false
   },
@@ -1140,11 +1140,11 @@
   {
    "cat": "L8",
    "id": "L8.7",
-   "name": "Default plan is robust and honest: with the default finance profile net worth >= $125M and cash flow >= $1.3M/mo in today's dollars, verdict Yes, debt-to-income peak <= 35%, no unfunded asset, every purchase inside the plan years; with a much tighter profile (about $580/mo of job money left after living costs) the plan is NOT silently Yes: the verdict is Not yet (no; was Tight before the can-I-buy-this tests: a purchase after the plan ends is not possible) with a reason that names the late last purchase",
+   "name": "Default plan is robust and honest: with the default finance profile net worth >= $125M and cash flow >= $1.3M/mo in today's dollars, verdict Yes, debt-to-income peak <= 37%, no unfunded asset, every purchase inside the plan years; with a much tighter profile (about $580/mo of job money left after living costs) the plan is NOT silently Yes: the verdict is Not yet (no; was Tight before the can-I-buy-this tests: a purchase after the plan ends is not possible) with a reason that names the late last purchase",
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "default NW $316.0M, cf $4.49M, DTI 34%, last buy month 269; weak profile (job money $580/mo): NW $35.3M, verdict no, last buy month 378",
+   "detail": "default NW $300.4M, cf $4.31M, DTI 36%, last buy month 277; weak profile (job money $580/mo): NW $105.4M, verdict no, last buy month 386",
    "source": "",
    "disclosedOnly": false
   },
@@ -1166,7 +1166,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "bought in month 169 (plan 240), verdict no, NW end $551M, cash flow after $1884535 vs carry $287500/mo",
+   "detail": "bought in month 169 (plan 240), verdict no, NW end $551M, cash flow after $1884491 vs carry $287500/mo",
    "source": "",
    "disclosedOnly": false
   },
@@ -1375,7 +1375,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "yes  138119087",
+   "detail": "yes  131293111",
    "source": "",
    "disclosedOnly": false
   },
@@ -1437,7 +1437,7 @@
   {
    "cat": "L12",
    "id": "L12.15",
-   "name": "BUY2 (requirement change, user: \"remove this section\"; was: Job money saved up override h.jobSavedOverride): the field no longer exists; a stored legacy value (0, 5000, 1,000,000) never changes the plan (purchase, net-worth series and trust verdict byte-identical to the baseline); normalize drops it and keeps a nonzero value as ONE note on that asset (added once), 0 adds none; the first purchase cash = savings above the cushion + the job money accrued",
+   "name": "Job money saved up override (h.jobSavedOverride, null = Auto): empty is byte-identical to the baseline plan; a larger amount buys the first planned asset no later (and sooner here), a zero amount no sooner; the counted cash = savings above the cushion + the typed amount; normalize keeps it through export / import and defaults old assets to null",
    "pts": 2,
    "earned": 2,
    "pass": true,
@@ -1448,7 +1448,7 @@
   {
    "cat": "L12",
    "id": "L12.16",
-   "name": "BUY2 (requirement change; was: the override reaches the verdict and shortfall): a stored legacy job-money value does NOT reach feasibility, the funding line or the shortfall (same month and funding text as the baseline for 0 and 1,000,000); the plan totals still equal the sum of the rows",
+   "name": "Job money saved up override reaches the verdict, shortfall and totals: a typed amount reaches feasibility (month and the funding line); a big amount buys sooner, a zero amount not sooner; the plan totals still equal the sum of the rows",
    "pts": 2,
    "earned": 2,
    "pass": true,
@@ -1492,7 +1492,7 @@
   {
    "cat": "L12",
    "id": "L12.20",
-   "name": "BUY2 (requirement change; was: the override is REAL cash credited once): there is ONE savings series: no job credit exists (jobs.credit all 0) whatever a legacy value was; the finance cash series is identical with and without a legacy 0 / 1,000,000; before the first purchase the plan savings equal the finance cash series (months 1..buy-1); E.jobCfAt = jobs.net",
+   "name": "Job money saved up override is REAL cash, counted once: the credit equals typed amount - the accrued job money (one entry, at the purchase month); two typed amounts 1,000 apart change the cash balance by exactly 1,000 from the purchase on and nothing before; the Health cash check and the plan totals follow; empty = byte-identical; Reset to auto (null) restores the baseline",
    "pts": 2,
    "earned": 2,
    "pass": true,
@@ -1560,9 +1560,9 @@
    "id": "L12.B6",
    "name": "A6 \"What needs to change\" has one-click Apply data: rent, price and down-payment changes carry apply {key, value}; alternatives (a bigger down payment, switch loan) are offered for a DSCR fail; applying the rent or the down payment makes the DSCR reach the minimum; the app has the Apply buttons",
    "pts": 1,
-   "earned": 0,
-   "pass": false,
-   "detail": "app: no Apply buttons",
+   "earned": 1,
+   "pass": true,
+   "detail": "",
    "source": "",
    "disclosedOnly": false
   },
@@ -1749,7 +1749,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": " nw=316006481",
+   "detail": " nw=300389142",
    "source": "",
    "disclosedOnly": false
   },

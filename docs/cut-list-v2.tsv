@@ -1,5 +1,5 @@
 kind	id	verdict	replacement
-info	refi	SHORTEN	At the due month the app refinances the balance at the refinance rate and term. Blank boxes use Assumptions.
+info	refi	SHORTEN	At the due month the app refinances the balance at the refinance rate and term. Blank boxes use Settings.
 info	debtcapbiz	SHORTEN	The default is 50% of the business value, a conservative choice, not a lender rule.
 info	housing	SHORTEN	Counted in your debt to income, and it rises each year at the cost increase rate.
 info	nnn	SHORTEN	Enter the share tenants repay. The app adds it to income, so still enter the full costs.
@@ -98,7 +98,7 @@ info	jobend	SHORTEN	Months from today. Leave blank if the job has no end date.
 info	jobstart	SHORTEN	Months from today. 0 means you already have the job.
 info	checks	SHORTEN	Plain is safe, amber is past the caution line, red is over the limit everywhere, including Can I afford this.
 info	runway	SHORTEN	Months your cash lasts with no job pay, counting portfolio income. Amber under 3, red under 1.
-info	cltv	SHORTEN	Measured at the month the last asset is bought, against the debt cap in Assumptions.
+info	cltv	SHORTEN	Measured at the month the last asset is bought, against the debt cap in Settings.
 info	concentration	SHORTEN	Price share of the biggest asset. Amber above 35%, red above 60%, once there are at least 3 assets.
 info	cushion	SHORTEN	Shows the lowest your cash gets over the plan. It only fails if cash runs out.
 info	lasts	SHORTEN	Assumes the biggest earners, about 45% of a group's assets, stop paying. Months your cash and trust cash cover bills.

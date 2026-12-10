@@ -657,7 +657,7 @@
     const dti = pl.series.dti[Math.min(pl.T, m)],
       lim = S.g.dti;
     if (dti >= 999)
-      return { cls: 'bad', dti, txt: '✗ Short', why: 'No qualifying income is set (see Assumptions).' };
+      return { cls: 'bad', dti, txt: '✗ Short', why: 'No qualifying income is set (see Settings).' };
     const cls = dti <= lim * 0.8 ? 'ok' : dti <= lim ? 'warn' : 'bad';
     return {
       cls,
