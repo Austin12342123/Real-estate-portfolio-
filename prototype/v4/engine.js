@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'84799e34'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'9acf8cf4'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -8081,6 +8081,156 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       ],
     },
   ];
+  /* ---------- BEST AVAILABLE CATALOG (BA0): extra example assets the 'Best available' scan can pick from, on top of the 16 purchase EXAMPLES above (which stay fixed: L11.1).
+     DATA ONLY. Each entry is { id, cat: 'house'|'multi'|'commercial'|'business', name, type, loanId, units/pack (multi only), f: the fields that go on the new asset, note, prov }.
+     prov = { kind: 'curated' | 'scanned', source: where the figures came from (a market benchmark or an allowed listing page, in words), date: 'YYYY-MM-DD' the figures were read, real: false }.
+     real is ALWAYS false: these are typical examples, not live listings and not an offer. Nothing is scraped by the app; entries are typed in by a person (or by an agent from a page the user allowed) with prototype/best-catalog/add-entry.js,
+     which checks the schema and appends the entry just before the closing marker below. Procedure and growth plan: agents/playbook/best-available.md. The ids start with 'bc-' and are never reused or renumbered. */
+  const BEST_PROV_CURATED = (src) => ({ kind: 'curated', source: src, date: '2026-12-11', real: false });
+  const BEST_CATALOG_DATA = [
+    {
+      id: 'bc-house-midwest-sfr',
+      cat: 'house',
+      name: 'Midwest single-family rental',
+      type: 'house',
+      loanId: 'dscr',
+      f: { price: 165000, rent: 1550, tax: 230, ins: 115, hoa: 0 },
+      note: 'A typical 3-bed rental in a Midwest metro, bought with a DSCR investor loan. Typical, not a quote.',
+      prov: BEST_PROV_CURATED('hand-entered typical Midwest single-family figures (price, rent, tax, insurance); not a listing'),
+    },
+    {
+      id: 'bc-house-sunbelt-turnkey',
+      cat: 'house',
+      name: 'Sun Belt turnkey 4 bed',
+      type: 'house',
+      loanId: 'conv30',
+      f: { price: 330000, rent: 2450, tax: 420, ins: 210, hoa: 40, dp: 25 },
+      note: 'A move-in-ready 4-bed in a Sun Belt suburb, 25% down on a 30-year loan. Typical, not a quote.',
+      prov: BEST_PROV_CURATED('hand-entered typical Sun Belt single-family figures; not a listing'),
+    },
+    {
+      id: 'bc-house-cash-cheap',
+      cat: 'house',
+      name: 'Low-price rental, paid in cash',
+      type: 'house',
+      loanId: 'cashh',
+      f: { price: 85000, rent: 1050, tax: 120, ins: 90, hoa: 0 },
+      note: 'A low-price 2-bed rental bought with cash, no loan. Typical, not a quote.',
+      prov: BEST_PROV_CURATED('hand-entered typical low-price single-family figures; not a listing'),
+    },
+    {
+      id: 'bc-multi-duplex',
+      cat: 'multi',
+      name: 'Duplex, investor loan',
+      type: 'house',
+      loanId: 'mfConvInv',
+      units: 2,
+      pack: false,
+      f: { price: 310000, rent: 2900 },
+      note: 'A side-by-side duplex bought as an investment (20% down). Typical, not a quote.',
+      prov: BEST_PROV_CURATED('hand-entered typical duplex figures; not a listing'),
+    },
+    {
+      id: 'bc-multi-8unit',
+      cat: 'multi',
+      name: '8-unit apartment building',
+      type: 'house',
+      loanId: 'mfBank5',
+      units: 8,
+      pack: false,
+      f: { price: 1100000, rent: 9800 },
+      note: 'A small apartment building on a 5-year bank loan. Typical, not a quote.',
+      prov: BEST_PROV_CURATED('hand-entered typical small apartment building figures; not a listing'),
+    },
+    {
+      id: 'bc-multi-12unit',
+      cat: 'multi',
+      name: '12-unit apartment building',
+      type: 'house',
+      loanId: 'mfSbl',
+      units: 12,
+      pack: false,
+      f: { price: 1650000, rent: 14400 },
+      note: 'A 12-unit building on a small-balance loan. Typical, not a quote.',
+      prov: BEST_PROV_CURATED('hand-entered typical 12-unit building figures; not a listing'),
+    },
+    {
+      id: 'bc-comm-net-lease',
+      cat: 'commercial',
+      name: 'Single-tenant net-lease store',
+      type: 'commercial',
+      loanId: 'comm25',
+      capTarget: 7.2,
+      capBand: [6, 9],
+      f: { price: 2400000, rent: 17500, tax: 1500, ins: 450, hoa: 0, nnn: 100, dp: 40 },
+      note: 'One national tenant on a long triple-net lease. Typical, not a quote.',
+      prov: BEST_PROV_CURATED('hand-entered typical single-tenant net-lease figures; not a listing'),
+    },
+    {
+      id: 'bc-comm-self-storage',
+      cat: 'commercial',
+      name: 'Self-storage facility',
+      type: 'commercial',
+      loanId: 'comm25',
+      capTarget: 6.6,
+      capBand: [5.5, 9],
+      f: { price: 3200000, rent: 24500, tax: 2200, ins: 700, hoa: 0, nnn: 70, dp: 40 },
+      note: 'A small self-storage property with a manager on site. Typical, not a quote.',
+      prov: BEST_PROV_CURATED('hand-entered typical self-storage figures; not a listing'),
+    },
+    {
+      id: 'bc-comm-medical-office',
+      cat: 'commercial',
+      name: 'Small medical office',
+      type: 'commercial',
+      loanId: 'comm25',
+      capTarget: 7.0,
+      capBand: [6, 9],
+      f: { price: 1400000, rent: 11000, tax: 950, ins: 300, hoa: 0, nnn: 100, dp: 35 },
+      note: 'A small medical office with two long-term tenants. Typical, not a quote.',
+      prov: BEST_PROV_CURATED('hand-entered typical small medical office figures; not a listing'),
+    },
+    {
+      id: 'bc-biz-pool-route',
+      cat: 'business',
+      name: 'Pool service route',
+      type: 'business',
+      loanId: 'sba7a',
+      multRange: [2.5, 5],
+      f: { price: 240000, rent: 4200, revenue: 14000, margin: 30, managerPct: 4, mgmtSrc: 'size' },
+      note: 'A route of about 120 weekly pool customers run by a crew. Typical, not a quote.',
+      prov: BEST_PROV_CURATED('hand-entered typical route-business figures; not a listing'),
+    },
+    {
+      id: 'bc-biz-car-wash',
+      cat: 'business',
+      name: 'Hands-off car wash',
+      type: 'business',
+      loanId: 'sba7a',
+      multRange: [3.5, 6],
+      f: { price: 1000000, rent: 16687, revenue: 59167, margin: 28.2, managerPct: 4.3, mgmtSrc: 'size' },
+      note: 'A car wash run by a general manager, owned absentee (see listing-import/example-hands-off-car-wash.business.json). Typical, not a quote.',
+      prov: BEST_PROV_CURATED('BizBuySell car wash benchmarks as recorded in listing-import/example-hands-off-car-wash.business.json; not a listing'),
+    },
+    {
+      id: 'bc-biz-landscaping',
+      cat: 'business',
+      name: 'Hands-off landscaping company',
+      type: 'business',
+      loanId: 'sba7a',
+      multRange: [2.5, 5.5],
+      f: { price: 620000, rent: 10250, revenue: 41000, margin: 25, managerPct: 4.5, mgmtSrc: 'size' },
+      note: 'A landscaping company run by a general manager and crews. Typical, not a quote.',
+      prov: BEST_PROV_CURATED('hand-entered typical landscaping-company figures; not a listing'),
+    },
+    /* BEST-CATALOG-APPEND-MARKER: add-entry.js inserts new entries above this line; do not remove it */
+  ];
+  /* each catalog entry becomes a normal example (tier 0 = not one of the four tiers, so examplesFor and the Add screen never list it), with a plain 'why' for its (i) text */
+  const BEST_CATALOG = BEST_CATALOG_DATA.map((x) =>
+    Object.assign({ tier: 0, tierName: 'Catalog', best: true }, x, {
+      why: (m) => [TYP + x.note, 'Price ' + usd(m.price) + ', rent ' + usd(m.rent) + '/mo, cash needed ' + usd(m.cash) + ' = ' + usd(m.down) + ' down + ' + usd(m.closing) + ' closing.'],
+    }),
+  );
   const exCat = (type, multi) => (type === 'house' ? (multi ? 'multi' : 'house') : type);
   /* ---------- editable examples. EXAMPLES above is the shipped table and is never changed. The user's own edits are a separate map of overrides { <example id>: { field: value } } (EXOV below, kept in localStorage 'rep-v4-examples' by the app).
      EVERY consumer reads an example through exEff(): shipped fields merged with the overrides. A field the user never edited follows the shipped value; an edited field wins. Overrides are not part of any portfolio, Saved portfolio or Undo snapshot. ---------- */
@@ -8585,6 +8735,187 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       void a1;
     }
     return { t: sh.tierName + ': ' + sh.name + (ed.length ? ' (edited)' : ''), b, e };
+  }
+  /* ---------- BA0: BEST AVAILABLE. E.bestAvailable(S, opts) picks the best asset to buy next from the example catalog (the 16 purchase examples, with the user's own edits, plus BEST_CATALOG).
+     Pure: never changes S, no DOM, no storage, no clock, no random. For every candidate the existing planner runs on the user's state with the candidate appended as the LAST planned asset (exactly what the Add button does),
+     so every number comes from existing engine math: plan-end net worth = planR(S').horizon.nw (today's dollars, the app default), cash flow / cash needed / DSCR = exampleMetrics, feasibility = E.feasible's verdict for that asset.
+     opts: { sort: 'networth' (default) | 'cashflow' | 'coc' | 'dscr' | 'cash', types: ['house','multi','commercial','business'] (default all), minPrice, maxPrice, limit (default 10), maxScan (default 60), includeInfeasible (default false) }.
+     Ranking: an asset the plan can buy (verdict ok or tight) always ranks above one it cannot (verdict no / never funded / bought after the plan ends); among the buyable ones by the chosen sort; ties by plan-end net worth, then id.
+     Spec and growth plan: agents/playbook/best-available.md. */
+  const BEST_TYPES = ['house', 'multi', 'commercial', 'business'],
+    BEST_SORTS = ['networth', 'cashflow', 'coc', 'dscr', 'cash'],
+    BEST_MAX_SCAN = 60;
+  const bestMoney = (n) => {
+    const a = Math.abs(+n || 0),
+      s = n < -0.5 ? '-' : '';
+    return s + '$' + (a >= 1e6 ? String(+(a / 1e6).toFixed(2)) + 'M' : a >= 1e4 ? Math.round(a / 1e3) + 'K' : Math.round(a).toLocaleString('en-US'));
+  };
+  /* every candidate: the four tiers of each category as the user sees them (their edits applied) then the catalog; { ex, src, key } */
+  function bestPool() {
+    const out = [];
+    BEST_TYPES.forEach((c) =>
+      examplesFor(c === 'multi' ? 'house' : c, c === 'multi').forEach((ex) => out.push({ ex, src: 'example', key: ex.id })),
+    );
+    BEST_CATALOG.forEach((ex) => out.push({ ex, src: 'catalog', key: ex.id }));
+    return out;
+  }
+  /* the asset the candidate would become: the Add path (exampleAsset), named after the example. id = null gives the normal fresh id (what the app adds); evaluation uses a fixed id so results are repeatable. */
+  function bestAsset(ex, id) {
+    const h = exampleAsset(ex);
+    if (id) h.id = id;
+    h.addr = ex.name;
+    return h;
+  }
+  /* the candidates a call will scan: filtered by type and price, in catalog order, capped at maxScan */
+  function bestCandidates(S, opts) {
+    opts = opts || {};
+    const types = Array.isArray(opts.types) && opts.types.length ? opts.types : BEST_TYPES,
+      lo = +opts.minPrice > 0 ? +opts.minPrice : 0,
+      hi = +opts.maxPrice > 0 ? +opts.maxPrice : Infinity,
+      cap = Math.max(1, Math.min(500, Math.round(+opts.maxScan) || BEST_MAX_SCAN));
+    const all = bestPool().filter((c) => types.indexOf(c.ex.cat) >= 0 && c.ex.f.price >= lo && c.ex.f.price <= hi);
+    return { list: all.slice(0, cap), pool: all.length, capped: all.length > cap };
+  }
+  const BEST_MEMO = new Map(); /* fingerprint of the state -> { candidate fingerprint -> result }; at most 4 states are kept */
+  const bestFp = (S) => JSON.stringify([S.g, S.p, S.houses, S.veh || null, S.orderV || 0]);
+  const bestCandFp = (c) => JSON.stringify([c.ex.id, c.ex.f, c.ex.loanId, c.ex.units || 0, !!c.ex.pack, c.ex.type]);
+  function bestMemoFor(S) {
+    const fp = bestFp(S);
+    let m = BEST_MEMO.get(fp);
+    if (!m) {
+      if (BEST_MEMO.size >= 4) BEST_MEMO.delete(BEST_MEMO.keys().next().value);
+      m = new Map();
+      BEST_MEMO.set(fp, m);
+    }
+    return m;
+  }
+  const bestStateWith = (S, h) => withVeh(Object.assign({}, S, { houses: (S.houses || []).concat([h]) }), S.veh);
+  /* the plan without any candidate: plan-end net worth to compare with */
+  function bestBase(S) {
+    const pl = planR(withVeh(Object.assign({}, S), S.veh));
+    return { nw: pl.horizon.nw, planM: pl.planM, cf: pl.horizon.cf };
+  }
+  /* one candidate through the planner: { id, key, ex, src, name, cat, price, verdict: 'ok'|'tight'|'no'|'never'|'late', feasible, month, nwEnd, nwGain, cf, cash, dscr, coc, short } */
+  function bestEvaluate(S, cand, base) {
+    const memo = bestMemoFor(S),
+      ck = bestCandFp(cand),
+      hit = memo.get(ck);
+    if (hit) return hit;
+    base = base || bestBase(S);
+    const ex = cand.ex,
+      h = bestAsset(ex, 'ba-' + ex.id),
+      m = exampleMetrics(S, ex),
+      S2 = bestStateWith(S, h),
+      pl = planR(S2),
+      month = pl.purchase[h.id];
+    const r = {
+      id: ex.id,
+      src: cand.src,
+      ex,
+      name: ex.name,
+      cat: ex.cat,
+      tierName: ex.tierName || '',
+      price: m.price,
+      verdict: 'never',
+      feasible: false,
+      month,
+      nwEnd: 0,
+      nwGain: 0,
+      cf: m.cf,
+      cash: m.cash,
+      dscr: m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : null,
+      coc: m.cash > 0 ? ((m.cf * 12) / m.cash) * 100 : null,
+      short: '',
+    };
+    if (!isFinite(month)) {
+      r.short = 'Your plan never has enough cash and borrowing room to buy it';
+    } else if (month > pl.planM) {
+      r.verdict = 'late';
+      r.short = 'It could only be bought after your plan ends';
+    } else {
+      const A = feasible(S2, pl.raw || pl).assets[h.id];
+      r.verdict = A ? (A.verdict === 'yes' ? 'ok' : A.verdict) : 'ok'; /* E.feasible says yes / tight / no */
+      r.short = A ? (A.top && A.top.text) || (A.short || '').replace(/^(Not possible|Lender rule|Plan rule|Tight|Late) - /, '') : '';
+      r.feasible = r.verdict !== 'no';
+      r.nwEnd = pl.horizon.nw;
+      r.nwGain = pl.horizon.nw - base.nw;
+    }
+    memo.set(ck, r);
+    return r;
+  }
+  const bestWhen = (m) => (m <= 0 ? 'now' : m < 12 ? 'in ' + m + ' mo' : 'in ' + Math.round((m / 12) * 10) / 10 + ' yr');
+  const BEST_KEY = {
+    networth: (r) => r.nwEnd,
+    cashflow: (r) => r.cf,
+    coc: (r) => (r.coc == null ? -Infinity : r.coc),
+    dscr: (r) => (r.dscr == null ? Infinity : r.dscr) /* no loan = nothing to cover = best */,
+    cash: (r) => -r.cash,
+  };
+  /* the one plain-language line for a ranked result */
+  function bestWhy(r, sort) {
+    if (!r.feasible) return r.short + '.';
+    const nw = (r.nwGain >= 0 ? 'Adds ' : 'Costs ') + bestMoney(Math.abs(r.nwGain)) + ' of net worth by plan end',
+      cf = 'cash flow ' + bestMoney(r.cf) + '/mo',
+      cash = bestMoney(r.cash) + ' cash needed',
+      when = 'bought ' + bestWhen(r.month);
+    const line =
+      sort === 'cashflow'
+        ? 'Highest cash flow: ' + bestMoney(r.cf) + '/mo; ' + cash + '; ' + when
+        : sort === 'coc'
+          ? 'Best return on your cash: ' + (r.coc == null ? 'n/a' : Math.round(r.coc * 10) / 10 + '% a year') + ' (' + cf + ' on ' + cash + '); ' + when
+          : sort === 'dscr'
+            ? 'Safest to pay: ' + (r.dscr == null ? 'no loan to pay' : 'DSCR ' + r.dscr.toFixed(2)) + '; ' + cf + '; ' + when
+            : sort === 'cash'
+              ? 'Least cash to start: ' + cash + '; ' + cf + '; ' + when
+              : nw + ' (' + cf + '); ' + cash + '; ' + when;
+    return line + (r.verdict === 'tight' && r.short ? '. Tight: ' + r.short : '') + '.';
+  }
+  function bestRank(results, opts) {
+    opts = opts || {};
+    const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
+      key = BEST_KEY[sort];
+    const sorted = results.slice().sort((a, b) => {
+      const ka = key(a),
+        kb = key(b);
+      return (
+        (b.feasible ? 1 : 0) - (a.feasible ? 1 : 0) ||
+        (a.feasible && ka !== kb ? (kb > ka ? 1 : -1) : 0) ||
+        b.nwEnd - a.nwEnd ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+      );
+    });
+    return sorted.map((r, i) => Object.assign({}, r, { rank: i + 1, why: bestWhy(r, sort) }));
+  }
+  function bestAvailable(S, opts) {
+    opts = opts || {};
+    const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
+      sc = bestCandidates(S, opts),
+      base = bestBase(S),
+      all = sc.list.map((c) => bestEvaluate(S, c, base));
+    const ok = all.filter((r) => r.feasible),
+      bad = all.filter((r) => !r.feasible);
+    const ranked = bestRank(opts.includeInfeasible ? all : ok, Object.assign({}, opts, { sort })),
+      limit = Math.max(1, Math.round(+opts.limit) || 10);
+    let none = '';
+    if (!sc.list.length) none = 'No example matches this type and price range. Try another type or a wider price range.';
+    else if (!ok.length) {
+      const why = {};
+      bad.forEach((r) => (why[r.short] = (why[r.short] || 0) + 1));
+      const top = Object.keys(why).sort((a, b) => why[b] - why[a] || (a < b ? -1 : 1))[0];
+      none = 'None of the ' + bad.length + ' examples can be bought next with your plan as it is. Most common reason: ' + top.charAt(0).toLowerCase() + top.slice(1) + '. More savings, more income or a later plan end can change that.';
+    }
+    return {
+      sort,
+      list: ranked.slice(0, limit),
+      total: ranked.length,
+      feasibleCount: ok.length,
+      rejected: bad.map((r) => ({ id: r.id, name: r.name, verdict: r.verdict, short: r.short })),
+      scanned: sc.list.length,
+      pool: sc.pool,
+      capped: sc.capped,
+      base,
+      none,
+    };
   }
   /* ---------- AFF1a: WHAT PRICE CAN I REACH? E.priceRange(S, { type, multi, units, pack, loanId, saved, monthly, months }) ----------
      Pure (no DOM, no storage). Cash at the buy month C = saved + monthly x months (no interest, no planned purchases). A trial asset is built with newAsset (so the down payment, closing %, MIP, a financed 203(k) rehab and the loan
@@ -9825,6 +10156,15 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     exampleAsset,
     exampleMetrics,
     exampleInfo,
+    BEST_CATALOG,
+    BEST_TYPES,
+    BEST_SORTS,
+    bestAvailable,
+    bestCandidates,
+    bestEvaluate,
+    bestBase,
+    bestRank,
+    bestAsset,
     ADDITIONS,
     managerFeeSuggest,
     managerFeeOf,

@@ -40,7 +40,7 @@ Status: LIVE = on main/published; DONE-UNMERGED = built+pushed on its branch, wa
 | - | Timeline per-year collapse + no text selecting | TLY1+NS1 (agent/tly1) | DONE-UNMERGED |
 | - | Settings rename, header Planned/Real/Saved tabs, calculator | RN1 (agent/rn1) | IN-PROGRESS (slices clean) |
 | - | Salary allocation by asset | SAL1 | QUEUED (partly BUY2) |
-| - | Two accounts; Best available (200+ cards, scan workflow) | ACC2, BA0-BA7 | QUEUED |
+| - | Two accounts; Best available (200+ cards, scan workflow) | ACC2, BA0-BA7 | ACC2 QUEUED; BA0 DONE-UNMERGED (agent/ba0: spec playbook/best-available.md, E.bestAvailable, #best page, 12 catalog entries; no full grader run yet); BA1-BA7 QUEUED (catalog growth, see spec s5) |
 | - | Vehicle depreciation | VH3 | LIVE v87 |
 | - | Multi-job date ranges | - | already exists in app (Finances job Starts/Ends); no card |
 | - | Dec 4 items: ~$30K/mo drain bug root cause + shortfall auto-place rule; AF1 4th run; buy-date calendar; furthest-purchase year label; red cash flow jumps; trust-funds label; percent changes; months without paycheck; duplicate 40% warning; Your month step graph; drag re-flow + auto-place; timeline 10 yrs past longest line + blue-line hover cash flow; months to next buy; scroll jump on drop; next down payment detail; back button keeps state; full-card dropdown tap area; cash flow in net worth tooltip; wider hands-off examples + manager fee; typed % allowed | - | NOT-IN-MY-RECORDS: needs the sending session's queue.md (some may be live in v80-v87); orchestrator cannot confirm each |

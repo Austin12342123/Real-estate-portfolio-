@@ -282,7 +282,7 @@
     const hint = backR || last ? '' : mc && !AF.ans[c.id] ? `<span class="note">${c.withRate ? 'Pick one, then check the rate' : 'Pick one'}</span>` : '';
     return `<div data-testid="deck">${afStrip()}<div class="mast"><button class="ic" data-go="" aria-label="Close and go back">×</button><span class="kick">${esc(c.sec)}</span><span class="kick" data-testid="dk-count">${pos + 1} of ${P.length}</span></div><div class="bar" role="progressbar" aria-valuenow="${pos + 1}" aria-valuemin="1" aria-valuemax="${P.length}"><i style="width:${Math.round(((pos + 1) / P.length) * 100)}%"></i></div>
     <section class="card" id="dkcard" data-card="${c.id}">${afBody(c)}</section>
-    <div data-testid="dk-ft">${hint}${foot}<button class="btn plain" data-dknav="-1" ${pos ? '' : 'disabled'} aria-label="Previous question">‹ Back</button></div>${pos === 0 ? '<button class="chip link" data-dkclassic>Use the classic add form</button>' : ''}</div>`;
+    <div data-testid="dk-ft">${hint}${foot}<button class="btn plain" data-dknav="-1" ${pos ? '' : 'disabled'} aria-label="Previous question">‹ Back</button></div>${pos === 0 ? '<button class="chip link" data-go="best" data-testid="best-from-add">Best available: let the app pick</button><button class="chip link" data-dkclassic>Use the classic add form</button>' : ''}</div>`;
   }
   function afHas(c) {
     if (c.kind === 'mc') return !!AF.ans[c.id];

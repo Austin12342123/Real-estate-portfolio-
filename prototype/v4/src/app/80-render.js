@@ -138,6 +138,8 @@
     host.innerHTML =
       route === 'finances'
         ? finances()
+        : route === 'best'
+          ? bestPage()
         : route === 'order'
           ? orderPage()
           : route.startsWith('assets/')

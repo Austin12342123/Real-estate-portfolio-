@@ -286,7 +286,7 @@
         : '';
     return `<div class="mast"><button class="ic back" data-go="" aria-label="Cancel and go back">‹</button><span class="kick">New entry</span></div>
     <h1 class="disp" data-testid="add-title">${title}</h1><p class="dek">${UI.addOwned ? 'It goes on the Real page. Next you set the loan and how many months you have already paid.' : 'Four facts are enough to begin.'}</p>${UI.addOwned ? '<span data-testid="add-owned-note" hidden></span>' : ''}<button type="button" class="chip link" data-dkopen data-testid="dk-open">Answer one question at a time instead</button>
-    <div class="seg pill" role="tablist">${['house', 'commercial', 'business'].map((x) => `<button data-addtype="${x}" class="${x === tp ? 'on' : ''}">${TL[x]}</button>`).join('')}</div>${typeCard}${multiCard}
+    ${UI.addOwned ? '' : '<button type="button" class="chip link" data-go="best" data-testid="best-from-add">Best available: let the app pick</button>'}<div class="seg pill" role="tablist">${['house', 'commercial', 'business'].map((x) => `<button data-addtype="${x}" class="${x === tp ? 'on' : ''}">${TL[x]}</button>`).join('')}</div>${typeCard}${multiCard}
     <section class="card lg" data-testid="add-essentials">${ef(
       tp === 'business' ? 'Business name' : 'Address or name',
       'a.add.name',
