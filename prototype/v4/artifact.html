@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"572ca8fe"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"b1605d1c"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -934,15 +934,15 @@ input,select,textarea,pre,code,[contenteditable]{-webkit-user-select:text;user-s
 .nwyl{position:relative;display:inline-block;cursor:pointer;margin-right:var(--gxs)} /* NW2: the year label is the control; the select is invisible and its hit area is 44px tall */
 .nwcv{margin-left:2px;color:var(--mut);font-size:var(--fs)}
 .nwysel{position:absolute;left:calc(-1*var(--gxs));top:50%;height:44px;transform:translateY(-50%);width:calc(100% + 2*var(--gxs));appearance:none;-webkit-appearance:none;background:transparent;color:transparent;border:0;border-radius:var(--rm);cursor:pointer;font-size:var(--fm)}.nwysel option{color:var(--ink);background:var(--card)} /* transparent (not opacity:0) so the one rounded focus ring shows (K51) */
-.wa{color:var(--bad);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px} html[data-wa="off"] .wa{color:inherit;text-decoration:none} /* WA0: wording audit marker: every text changed by the Dec 11 audit is wrapped in .wa (red + underline); Settings > "Mark changed wording" sets html[data-wa=off] to hide it */
-.seg button.on .wa{color:inherit} /* WA3: on a selected (dark) segment button the tag keeps the button text colour and stays underlined */
+.wa{color:inherit;text-decoration:underline;text-decoration-color:var(--bad);text-decoration-thickness:2px;text-underline-offset:2px} html[data-wa="off"] .wa{color:inherit;text-decoration:none} /* WA0: wording audit marker: every text changed by the Dec 11 audit is wrapped in .wa (red underline, text colour inherited so contrast never fails); Settings > "Mark changed wording" sets html[data-wa=off] to hide it */
+details[data-testid=plan-math-details]:not([open])>.note{display:none} /* WA2/A7: the closed Details keeps its text out of the layout, so the cash-cushion row below never has text drawn over it */
 .tlp .tlbrh{display:flex;align-items:center;gap:var(--gxs);flex-wrap:wrap} /* WA2/T6: BRRRR section header: the toggle chip and its (i) side by side */
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'572ca8fe'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'b1605d1c'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -10444,14 +10444,14 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'572ca8fe'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'b1605d1c'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
   const INFO = {
     nextbuy: { t: 'Next buy', b: 'Months until the trust has saved the cash to close on the next planned asset in this category (down payment, closing costs and any rehab budget). Planned assets are funded in buy order.' },
     tllines: { t: 'Timeline lines', b: "Each box sits on the year the asset is bought. The dashed line is its loan until it is paid off. The hollow line runs until the trust can pay for the next buy. The solid line is the asset's cash flow a month in each year; it turns thin and red in years it loses money." },
-    brrrr: { t: 'BRRRR', b: 'Buy, rehab, rent, refinance, repeat.' },
+    brrrr: { t: 'BRRRR', b: 'Buy, rehab, rent, refinance, repeat. You buy a run-down property, fix it up, rent it out, refinance to pull your cash back out, then reuse that cash on the next one.' },
     tlpull: { t: 'Pull out (borrowing room)', b: "The borrowing room the trust has across every asset it holds in that year, after the lender's limit. A cash-out refinance or a draw on the line could free about this much. It is room, not cash you have." },
     tldrag: { t: 'Move a buy year', b: "Hold a box (press and hold on a phone), then drag it up or down to another year. A tip says whether the plan can buy it then. Releasing sets the asset's Not before (months) to the start of that year. On a keyboard, press Alt with the up or down arrow." },
     refi: { t: 'Loan comes due and refinance', b: "A loan that comes due before it is paid off has to be refinanced. At the due month the app refinances the balance at the refinance rate and term. Blank boxes use Settings." },
@@ -10640,7 +10640,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'572ca8fe'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'b1605d1c'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -14525,7 +14525,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         ${ask === 'ren:' + id ? '' : info}
         ${ask === 'load:' + id ? confirmBox('Replace your current portfolio with “' + esc(rec.name) + '”? Your current portfolio is saved here first, so nothing is lost, and Undo brings it back.', 'data-load-yes="' + id + '" data-testid="load-confirm"', 'Yes, replace it') : ask === 'sdel:' + id ? confirmBox('Delete “' + esc(rec.name) + '”? This cannot be undone.', 'data-sdel-yes="' + id + '" data-testid="delete-confirm"', 'Yes, delete') : `<div class="sact"><button class="btn" data-load="${id}" data-testid="saved-open">Replace current portfolio</button><button class="pbtn" data-rename="${id}" data-testid="saved-rename">Rename</button><button class="pbtn" data-sdup="${id}" data-testid="saved-duplicate">Duplicate</button><button class="pbtn" data-sdel="${id}" data-testid="saved-delete">Delete</button></div>`}</section>`;
     }).join('');
-    return `<div class="sec">Saved portfolios${infoBtn('saved')}</div><section class="card" data-testid="save-card"><p class="note" style="margin:4px 0 8px" data-testid="save-now"><span class="wa">Current portfolio: ${S.houses.length} asset${S.houses.length === 1 ? '' : 's'} · ${$f(th.nw)} net worth at plan end</span></p>${savedMsg ? `<div class="warnbox okbox" data-testid="saved-msg">${esc(savedMsg)}</div>` : ''}${form}</section>
+    return `<div class="sec">Saved portfolios${infoBtn('saved')}</div><section class="card" data-testid="save-card"><p class="note" style="margin:4px 0 8px" data-testid="save-now"><span class="wa">Current portfolio${isExample() ? ' (example plan)' : ''}: ${S.houses.length} asset${S.houses.length === 1 ? '' : 's'} · ${$f(th.nw)} net worth at plan end</span></p>${savedMsg ? `<div class="warnbox okbox" data-testid="saved-msg">${esc(savedMsg)}</div>` : ''}${form}</section>
       ${SAVED.length ? cards : '<p class="note" style="margin:8px 4px" data-testid="saved-empty">Nothing saved yet.</p>'}
       ${SAVED.length ? '<p class="note" style="margin:0 4px">Stays on this device and in your backup. Replacing your portfolio saves the current one first; Undo brings it back.</p>' : ''}`; /* S3: the clear-the-plan card is not on Saved any more; the Remove button stays on Home */
   }
@@ -14931,7 +14931,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         })()
       : '';
     const NUMB = E.numbering(S, pl);
-    return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2><input class="t" data-p="${P}addr" type="text" autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" value="${esc(h.addr)}" aria-label="Name or address"></h2><span class="tag" style="margin:0" data-testid="asset-buy-no" data-no="${NUMB.num[h.id]}" data-nview="${NUMB.view[h.id]}" aria-label="${NUMB.view[h.id] === 'owned' ? 'Bought' : 'Planned'} asset number ${NUMB.num[h.id]}">#${NUMB.num[h.id]} ${NUMB.view[h.id] === 'owned' ? 'bought' : 'planned'} · ${multi ? 'Multi-family' : TL[type]}${multi ? ' · ' + (h.pack ? 'pack of ' + mf.units : mf.units + ' units') : ''}</span></div>${String(h.addr).length > 19 && type === 'house' ? `<p class="fulladdr" data-testid="full-addr">${esc(h.addr)}</p>` : ''}
+    return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2><input class="t" data-p="${P}addr" type="text" autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" value="${esc(h.addr)}" aria-label="Name or address"></h2><span class="tag" style="margin:0" data-testid="asset-buy-no" data-no="${NUMB.num[h.id]}" data-nview="${NUMB.view[h.id]}" aria-label="${NUMB.view[h.id] === 'owned' ? 'Bought' : 'Planned'} asset number ${NUMB.num[h.id]}">#${NUMB.num[h.id]} ${NUMB.view[h.id] === 'owned' ? 'bought' : 'planned'} · ${multi ? 'Multi-family' : TL[type]}${multi ? ' · ' + (h.pack ? 'pack of ' + mf.units : mf.units + ' units') : ''}</span></div>${String(h.addr).length > (type === 'house' ? 19 : 22) ? `<p class="fulladdr" data-testid="full-addr">${esc(h.addr)}</p>` : ''}
     ${saleCard}
     ${homeLoses}
     ${assetNotesHtml(h)}
@@ -19079,7 +19079,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     }
   });
   app.addEventListener('click', (e) => {
-    const t = e.target;
+    const t = (e.target.closest && e.target.closest('.wa') && e.target.closest('.wa').closest('button')) || e.target; /* WA: a tap on the red-marked words inside a button counts as a tap on the button */
     if (t.closest('input,select,textarea,label.filebtn')) return;
     if (notesClick(t)) return;
     const snapEl = t.closest('[data-snap]');
