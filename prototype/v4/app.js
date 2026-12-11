@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'9ef2b1a1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'233e59f9'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -4530,8 +4530,24 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     })();
     const row = (label, v, cls, bold) =>
       `<tr class="${bold ? 'tot' : ''}"><td>${label}</td><td>${cls ? '<span class="' + cls + '">' : ''}${bold ? '<b>' + $s(v) + '</b>' : $s(v)}${cls ? '</span>' : ''}</td></tr>`;
-    const picture = `<table class="cmp" data-testid="monthly-picture"><tbody>
-      ${row('Your take-home pay', k.takeHome)}${row('Portfolio cash flow', k.portfolioAfterTax, cfc(k.portfolioAfterTax))}${row('Managers (not you)', -k.managerCost0)}${row('Extra payments', -k.extra)}${row('Living costs', -k.living)}${row('Other debts', -k.debts)}${row('Left over each month', k.net0, k.net0 < 0 ? 'bad' : '', true)}</tbody></table>`;
+    /* D4-11: the same seven numbers as the table below, drawn as steps (a waterfall): each bar starts where the one above stopped, the last bar is what is left over each month. The table is its text alternative. Display only: every number is a k.* value the table already shows. */
+    const ymSteps = (() => {
+      const st = [['Take-home pay', k.takeHome], ['Portfolio cash flow', k.portfolioAfterTax], ['Managers (not you)', -k.managerCost0], ['Extra payments', -k.extra], ['Living costs', -k.living], ['Other debts', -k.debts]];
+      if (k.vehicles > 0.5) st.push(['Vehicles', -k.vehicles]);
+      let run = 0;
+      const rows = st.map(([lb, v]) => { const a = run; run += v; return { lb, v, a, b: run }; });
+      const all = [0, ...rows.flatMap((x) => [x.a, x.b])],
+        lo = Math.min.apply(null, all),
+        hi = Math.max.apply(null, all),
+        span = hi - lo || 1,
+        X = (n) => ((n - lo) / span) * 100,
+        bar = (a, b, cls) => `<span class="ymtr"><i class="ymz" style="left:${X(0).toFixed(2)}%"></i><i class="ymb ${cls}" style="left:${X(Math.min(a, b)).toFixed(2)}%;width:${Math.max(0.8, Math.abs(X(b) - X(a))).toFixed(2)}%"></i></span>`,
+        line = (lb, v, a, b, cls, tot) => `<div class="yms${tot ? ' tot' : ''}" data-testid="ym-step" data-v="${Math.round(v)}"><span class="ymh"><span>${lb}</span><b class="${cls === 'neg' || (tot && v < 0) ? 'bad' : ''}">${$s(v)}</b></span>${bar(a, b, tot ? (v < 0 ? 'neg tot' : 'tot') : cls)}</div>`;
+      const alt = rows.map((x) => x.lb + ' ' + $s(x.v)).join(', ') + '; left over each month ' + $s(run);
+      return `<div class="ymsteps" data-testid="ym-steps" role="img" aria-label="${esc('Your month as steps: ' + alt + '. The table below has the same numbers.')}">${rows.map((x) => line(x.lb, x.v, x.a, x.b, x.v < -0.5 ? 'neg' : 'pos', false)).join('')}${line('Left over each month', run, 0, run, '', true)}</div>`;
+    })();
+    const picture = `${ymSteps}<table class="cmp" data-testid="monthly-picture"><tbody>
+      ${row('Your take-home pay', k.takeHome)}${row('Portfolio cash flow', k.portfolioAfterTax, cfc(k.portfolioAfterTax))}${row('Managers (not you)', -k.managerCost0)}${row('Extra payments', -k.extra)}${row('Living costs', -k.living)}${row('Other debts', -k.debts)}${k.vehicles > 0.5 ? row('Vehicles', -k.vehicles) : ''}${row('Left over each month', k.net0, k.net0 < 0 ? 'bad' : '', true)}</tbody></table>`;
     /* where your job money goes: pay minus living costs, other debts and your extra payments is the job surplus; it is split across the assets (the trust while something is waiting, then the loans equally) and never takes your cash below the cushion */
     const jobNote = (() => {
       if (!p.jobs.length || !(R.income[0] > 0))
@@ -4565,6 +4581,17 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Until the first buy, this <b>${$s(js)}</b> a month builds up in your cash. After that it goes to the trust and the loans${(p.emergencyMonths || 0) > 0 ? ', never below your cushion' : ''}.</p>`;
       return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Of your job income, <b>${$f(js)}/mo</b> is left after living costs, other debts and extra payments. With the portfolio's after-tax cash flow (less managers) that is the <b>${$s(k.net0)}</b> left over each month in the table above. ${body}</p>`;
     })();
+    /* D4-6: red cash flow jumps = the months the engine (E.cashFlowJumps) says the monthly left-over drops sharply from the month before; shown in red with the plain reason */
+    const cfJumpsCard = () => {
+      const js = E.cashFlowJumps(SF, pl, f),
+        top = js.slice().sort((a, b) => b.drop - a.drop).slice(0, E.CF_JUMP.max).sort((a, b) => a.month - b.month),
+        rule = `A drop of at least ${E.CF_JUMP.pct}% and ${$f(E.CF_JUMP.min)} a month from one month to the next.`;
+      return `<div class="sec">Cash flow drops${infoBtn('cfjump')}</div><section class="card" data-testid="cf-jumps" data-n="${js.length}">${
+        js.length
+          ? top.map((j) => `<div class="cfj" data-testid="cf-jump" data-month="${j.month}"><span class="cfjh"><span>${cap(mond(j.month))}</span><b class="bad">${$s(-j.drop)}/mo</b></span><span class="note">${esc(cap(j.why))}. Cash flow goes from ${$s(j.from)} to ${$s(j.to)} a month (down ${Math.round(j.pct)}%).</span></div>`).join('') + (js.length > top.length ? `<p class="note">Showing the ${top.length} biggest of ${js.length}.</p>` : '')
+          : `<p class="note" data-testid="cf-jump-none">No sharp drops: your monthly cash flow never falls ${E.CF_JUMP.pct}% or more from one month to the next.</p>`
+      }<p class="note">${rule}</p></section>`;
+    };
     const taxEff = R.taxable[0] > 0 ? (R.portTax[0] / R.taxable[0]) * 100 : 0;
     const calls = f.calls
       .slice(0, 3)
@@ -4615,6 +4642,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     <div data-testid="finances-sync" style="border-top:2px solid var(--line);margin-top:8px;padding-top:6px"><b>At plan end (${dateAt(pe.month).getFullYear()})</b><div class="f"><span class="lb">Before tax</span><b data-testid="sync-cf">${$s(pe.cfBefore)}</b></div><div class="f"><span class="lb">After tax</span><b>${$s(pe.cfAfter)}</b></div><div class="f"><span class="lb">Left over each month</span><b>${$s(pe.net)}</b></div>
     </div>`;
     })()}</section>
+    ${cfJumpsCard()}
     ${colSec('fin-inc', 'Your income', p.jobs.length + (p.jobs.length === 1 ? ' job' : ' jobs') + ' · ' + $f(p.jobs.reduce((s0, j) => s0 + E.jobMonthly(j, 0) * (1 - E.taxPctFor(j) / 100), 0)) + '/mo', `${jobs}${jobWarns}<button class="addrow cardbtn" data-addjob="salary" data-testid="add-job">+ Add a salaried job</button><button class="addrow cardbtn" data-addjob="hourly" data-testid="add-hourly-job">+ Add an hourly job (wage and tips)</button>`, true)}
     ${colSec('fin-cash', 'Your cash and expenses', $f(p.cash) + ' saved', `<section class="card">${field('Savings you have now', 'p.cash', grp(p.cash), { pre: '$' })}${field('Cash interest', 'p.cashApy', r(p.cashApy, 2), { suf: '%' })}${field('Cash cushion (months)', 'p.emergencyMonths', r(p.emergencyMonths, 1))}${field('Living costs / month', 'p.living', grp(p.living), { pre: '$' })}${field('Your own rent or mortgage / month', 'p.housing', grp(p.housing), { pre: '$' })}<p class="note">Already part of living costs.</p>${field('Cost increases / year', 'p.inflation', r(p.inflation, 1), { suf: '%' })}${field('Other debts / month', 'g.otherDebt', grp(g.otherDebt), { pre: '$' })}</section>`, true)}
     <div class="sec">Cash over time</div><section class="card" data-testid="cash-card">${finChart(f)}
