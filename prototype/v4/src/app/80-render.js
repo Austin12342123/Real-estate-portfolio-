@@ -2,6 +2,7 @@
   let prev = {};
   let inRender = false; /* a box removed by a re-render fires focusout: that is not the user leaving it */
   let cfTrig = null; /* SP1b: selector of the control that opened the confirm dialog */
+  let navRestore = null; /* D4-17: the sections and scroll of the history entry Back returned to (set by the hashchange handler in 82-bug-report.js) */
   let keepScrollY = null; /* D3: set by Duplicate on an asset page: the copy opens at the same scroll position */
   function render() {
     /* D3: a redraw of the same page never moves the scroll position (the page shrinks for a moment while it is rebuilt, and a click-away commit or Duplicate used to land somewhere else) */
@@ -93,8 +94,9 @@
       ); /* a pending name always lands before anything is redrawn (route change, Back, another control) */
     const route = routeOf();
     if (window.__dc1Route !== undefined && window.__dc1Route !== route + '|' + UI.view) {
-      UI.coll = { drivers: true };
+      UI.coll = navRestore ? Object.assign({}, navRestore.coll) : { drivers: true }; /* D4-17: Back returns with the sections as they were left */
       applyStartView();
+      if (navRestore && navRestore.view !== undefined) UI.view = navRestore.view;
       UI.addLoanOpen = false;
       UI.addMore = false;
     } /* DC1: leaving a page folds everything */

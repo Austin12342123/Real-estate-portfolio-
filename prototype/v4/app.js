@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c77886d1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'696475bf'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -5591,6 +5591,38 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     clearTimeout(t._t);
     t._t = setTimeout(() => t.remove(), 4500);
   }
+  /* D4-12: where every box sits now (by asset), so the boxes can glide from there to their new place after a drop re-flows the plan around the dropped one */
+  const tlBoxPos = () => {
+    const o = {};
+    document.querySelectorAll('.tlp .box[data-tl-sel]').forEach((b) => {
+      o[b.dataset.tlSel] = { l: parseFloat(b.style.left) || 0, t: parseFloat(b.style.top) || 0 };
+    });
+    return o;
+  };
+  function tlGlide(was) {
+    let calm = false;
+    try {
+      calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (e) {}
+    if (calm) return;
+    const mv = [];
+    document.querySelectorAll('.tlp .box[data-tl-sel]').forEach((b) => {
+      const o = was[b.dataset.tlSel],
+        dx = o ? o.l - (parseFloat(b.style.left) || 0) : 0,
+        dy = o ? o.t - (parseFloat(b.style.top) || 0) : 0;
+      if (dx || dy) mv.push([b, dx, dy]);
+    });
+    if (!mv.length) return;
+    mv.forEach(([b, dx, dy]) => {
+      b.classList.add('flip0');
+      b.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    });
+    void document.body.offsetHeight; /* the start position is painted without a glide, then the glide to the real place */
+    mv.forEach(([b]) => {
+      b.classList.remove('flip0');
+      b.style.transform = '';
+    });
+  }
   function tlMove(id, y) {
     const h = H(id),
       M = tlBase(),
@@ -5603,7 +5635,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     h.buyIn = v.n;
     save();
     TLS.sel = id;
+    const was = tlBoxPos();
     render();
+    tlGlide(was);
     tlToast((h.addr || 'Asset') + ' moved to ' + y + ' (not before month ' + v.n + ').');
   }
   /* labels: placed on the picked box's lines, dropped when they would cover a box or another label */
@@ -6221,6 +6255,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   let prev = {};
   let inRender = false; /* a box removed by a re-render fires focusout: that is not the user leaving it */
   let cfTrig = null; /* SP1b: selector of the control that opened the confirm dialog */
+  let navRestore = null; /* D4-17: the sections and scroll of the history entry Back returned to (set by the hashchange handler in 82-bug-report.js) */
   let keepScrollY = null; /* D3: set by Duplicate on an asset page: the copy opens at the same scroll position */
   function render() {
     /* D3: a redraw of the same page never moves the scroll position (the page shrinks for a moment while it is rebuilt, and a click-away commit or Duplicate used to land somewhere else) */
@@ -6312,8 +6347,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       ); /* a pending name always lands before anything is redrawn (route change, Back, another control) */
     const route = routeOf();
     if (window.__dc1Route !== undefined && window.__dc1Route !== route + '|' + UI.view) {
-      UI.coll = { drivers: true };
+      UI.coll = navRestore ? Object.assign({}, navRestore.coll) : { drivers: true }; /* D4-17: Back returns with the sections as they were left */
       applyStartView();
+      if (navRestore && navRestore.view !== undefined) UI.view = navRestore.view;
       UI.addLoanOpen = false;
       UI.addMore = false;
     } /* DC1: leaving a page folds everything */
@@ -6993,6 +7029,37 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       if (routeOf().startsWith('h/')) render();
     });
   } catch (e) {} /* desktop: the asset page moves beside or under the list */
+  /* D4-17: Back (and Forward) return to the page as it was left: the same sections open or closed and the same scroll position. Every history entry gets a small id (history.state); on leaving a page its open sections and scroll are remembered under that id, and coming back to that entry restores them. A fresh visit (a tap on a link) still opens folded at the top. */
+  const navMem = new Map();
+  let navRid = 0,
+    navCur = 0,
+    navY = 0;
+  try {
+    history.scrollRestoration = 'manual';
+  } catch (e) {}
+  window.addEventListener('scroll', () => (navY = window.scrollY), { passive: true });
+  const navStamp = () => {
+    try {
+      const st = history.state;
+      if (st && st.rid) return st.rid;
+      history.replaceState({ rid: ++navRid }, '');
+      return navRid;
+    } catch (e) {
+      return 0;
+    }
+  };
+  navCur = navStamp();
+  window.addEventListener('hashchange', () => {
+    const left = navCur;
+    if (left) navMem.set(left, { coll: Object.assign({}, UI.coll), view: UI.view, y: navY });
+    let rid = 0;
+    try {
+      rid = (history.state && history.state.rid) || 0;
+    } catch (e) {}
+    const back = rid && navMem.has(rid) ? navMem.get(rid) : null;
+    navCur = back ? rid : navStamp();
+    navRestore = back;
+  });
   window.addEventListener('hashchange', () => {
     if (
       exEdit &&
@@ -7010,6 +7077,11 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     window.scrollTo(0, keepScrollY == null ? 0 : keepScrollY);
     keepScrollY = null;
     render();
+    if (navRestore) {
+      window.scrollTo(0, navRestore.y);
+      navY = window.scrollY;
+      navRestore = null;
+    }
   });
 
   /* ---------- editing: every field is an input; derived fields back-solve ---------- */
@@ -9588,7 +9660,10 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       press = null;
       return;
     }
+    const pick0 = wrap.getBoundingClientRect().top;
     app.classList.add('dragmode'); /* open panels fold away so every row is the same size while it moves */
+    const pickDy = wrap.getBoundingClientRect().top - pick0;
+    if (Math.abs(pickDy) > 1) window.scrollBy(0, pickDy); /* D4-15: the folding must not slide the held row away from the finger */
     const items = [...body.children].filter((c) => c.classList && c.classList.contains('rw')),
       sy = window.scrollY;
     const rects = items.map((el) => ({ el, top: el.getBoundingClientRect().top + sy, h: el.offsetHeight })),
@@ -9663,11 +9738,13 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     press = null;
     if (!d) return;
     cancelAnimationFrame(d.raf);
+    const dropTop = d.rects[d.to].top + (d.to > d.idx ? d.rects[d.to].h - d.h : 0) - window.scrollY; /* D4-15: where the row's new slot is on screen right now (the list is still folded) */
     d.items.forEach((el) => {
       el.style.transform = '';
       el.classList.remove('lift');
     });
     app.classList.remove('dragmode');
+    d.keepTop = dropTop;
     lastDragEnd = Date.now();
     if (commit && d.to !== d.idx) {
       const ids = d.items.map((el) => el.dataset.rw),
@@ -9684,6 +9761,12 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       save();
     }
     render();
+    const w2 = app.querySelector('[data-rw="' + d.id + '"]');
+    if (w2) {
+      /* D4-15: the open panels fold while a row is held and unfold on the drop; the dropped row stays where the finger left it, so the page does not jump */
+      const dy = w2.getBoundingClientRect().top - d.keepTop;
+      if (Math.abs(dy) > 1 && commit) window.scrollBy(0, dy);
+    }
   }
   app.addEventListener('pointerdown', (e) => {
     if (drag) return;

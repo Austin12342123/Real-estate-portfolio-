@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"c77886d1"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"696475bf"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -941,12 +941,14 @@ details[data-testid=plan-math-details]:not([open])>.note{display:none} /* WA2/A7
 .axl .axt{bottom:2px;transform:translateX(-50%)}.axl .axt.l{transform:none}.axl .axt.r{transform:translateX(-100%)}.axl .axm{top:0}
 .tip .tipcf{font-size:12px}
 .confirm .btn{min-height:44px} /* SP1b: both buttons of every confirm dialog are 44px tall */
+.tlp .box{transition:top .28s ease,left .28s ease,transform .28s ease}.tlp .box.drag,.tlp .box.flip0{transition:none} /* D4-12: boxes glide to their new place when the others re-flow around a dropped asset; no glide while held (or for people who ask for less motion) */
+@media(prefers-reduced-motion:reduce){.tlp .box{transition:none}}
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'c77886d1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'696475bf'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -2954,8 +2956,15 @@ details[data-testid=plan-math-details]:not([open])>.note{display:none} /* WA2/A7
               outflow += x2.sched + x2.hi + Math.max(0, x2.a.v.egi - x2.a.v.noi) * x2.a.gfi;
             });
             const reserve = (pp ? Math.max(0, L) : 0) + C - useC0,
-              cu = { month: t, reserve, outflow, months: outflow > 0.005 ? reserve / outflow : Infinity, gap: gp };
-            if (reserve >= gp * outflow - 1e-6) {
+              cush = pp ? cushionMonthsOf(pp, N) : gp; /* D4-2: the waiver uses the asset's OWN editable cushion (default 4 months), not the gap */
+            /* D4-2: buying sooner than the gap must also keep the monthly cash flow at or above 0 and your savings not falling. Cash flow is on the same basis as the Planned page (BUY2): the whole portfolio's rent minus loans, line interest and costs, with this asset, plus the job money left after living costs and debts. Savings move by exactly that amount each month, so one number answers both. */
+            const sm0 = sumSnap(snap, t),
+              assetCf = sm0.cf + vN.noi - vN.P - vN.mip - ((needAmt - useC0) * hel) / 1200,
+              jobCf = pp ? jobsNet(S, t) - (pp.living || 0) * Math.pow(1 + infl, t / 12) - (g.otherDebt || 0) - vcost(t) : 0,
+              cfAfter = assetCf + jobCf,
+              saveDelta = cfAfter,
+              cu = { month: t, reserve, outflow, months: outflow > 0.005 ? reserve / outflow : Infinity, gap: gp, cushion: cush, cfAfter, saveDelta };
+            if (reserve >= cush * outflow - 1e-6 && cfAfter >= -1e-6 && saveDelta >= -1e-6) {
               gateOn = false;
               gateWaived[N.id] = cu;
             } else if (!gateHeld[N.id]) gateHeld[N.id] = cu;
@@ -10461,7 +10470,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'c77886d1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'696475bf'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -10657,7 +10666,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c77886d1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'696475bf'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -16250,6 +16259,38 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     clearTimeout(t._t);
     t._t = setTimeout(() => t.remove(), 4500);
   }
+  /* D4-12: where every box sits now (by asset), so the boxes can glide from there to their new place after a drop re-flows the plan around the dropped one */
+  const tlBoxPos = () => {
+    const o = {};
+    document.querySelectorAll('.tlp .box[data-tl-sel]').forEach((b) => {
+      o[b.dataset.tlSel] = { l: parseFloat(b.style.left) || 0, t: parseFloat(b.style.top) || 0 };
+    });
+    return o;
+  };
+  function tlGlide(was) {
+    let calm = false;
+    try {
+      calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (e) {}
+    if (calm) return;
+    const mv = [];
+    document.querySelectorAll('.tlp .box[data-tl-sel]').forEach((b) => {
+      const o = was[b.dataset.tlSel],
+        dx = o ? o.l - (parseFloat(b.style.left) || 0) : 0,
+        dy = o ? o.t - (parseFloat(b.style.top) || 0) : 0;
+      if (dx || dy) mv.push([b, dx, dy]);
+    });
+    if (!mv.length) return;
+    mv.forEach(([b, dx, dy]) => {
+      b.classList.add('flip0');
+      b.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    });
+    void document.body.offsetHeight; /* the start position is painted without a glide, then the glide to the real place */
+    mv.forEach(([b]) => {
+      b.classList.remove('flip0');
+      b.style.transform = '';
+    });
+  }
   function tlMove(id, y) {
     const h = H(id),
       M = tlBase(),
@@ -16262,7 +16303,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     h.buyIn = v.n;
     save();
     TLS.sel = id;
+    const was = tlBoxPos();
     render();
+    tlGlide(was);
     tlToast((h.addr || 'Asset') + ' moved to ' + y + ' (not before month ' + v.n + ').');
   }
   /* labels: placed on the picked box's lines, dropped when they would cover a box or another label */
@@ -16880,6 +16923,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   let prev = {};
   let inRender = false; /* a box removed by a re-render fires focusout: that is not the user leaving it */
   let cfTrig = null; /* SP1b: selector of the control that opened the confirm dialog */
+  let navRestore = null; /* D4-17: the sections and scroll of the history entry Back returned to (set by the hashchange handler in 82-bug-report.js) */
   let keepScrollY = null; /* D3: set by Duplicate on an asset page: the copy opens at the same scroll position */
   function render() {
     /* D3: a redraw of the same page never moves the scroll position (the page shrinks for a moment while it is rebuilt, and a click-away commit or Duplicate used to land somewhere else) */
@@ -16971,8 +17015,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       ); /* a pending name always lands before anything is redrawn (route change, Back, another control) */
     const route = routeOf();
     if (window.__dc1Route !== undefined && window.__dc1Route !== route + '|' + UI.view) {
-      UI.coll = { drivers: true };
+      UI.coll = navRestore ? Object.assign({}, navRestore.coll) : { drivers: true }; /* D4-17: Back returns with the sections as they were left */
       applyStartView();
+      if (navRestore && navRestore.view !== undefined) UI.view = navRestore.view;
       UI.addLoanOpen = false;
       UI.addMore = false;
     } /* DC1: leaving a page folds everything */
@@ -17652,6 +17697,37 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       if (routeOf().startsWith('h/')) render();
     });
   } catch (e) {} /* desktop: the asset page moves beside or under the list */
+  /* D4-17: Back (and Forward) return to the page as it was left: the same sections open or closed and the same scroll position. Every history entry gets a small id (history.state); on leaving a page its open sections and scroll are remembered under that id, and coming back to that entry restores them. A fresh visit (a tap on a link) still opens folded at the top. */
+  const navMem = new Map();
+  let navRid = 0,
+    navCur = 0,
+    navY = 0;
+  try {
+    history.scrollRestoration = 'manual';
+  } catch (e) {}
+  window.addEventListener('scroll', () => (navY = window.scrollY), { passive: true });
+  const navStamp = () => {
+    try {
+      const st = history.state;
+      if (st && st.rid) return st.rid;
+      history.replaceState({ rid: ++navRid }, '');
+      return navRid;
+    } catch (e) {
+      return 0;
+    }
+  };
+  navCur = navStamp();
+  window.addEventListener('hashchange', () => {
+    const left = navCur;
+    if (left) navMem.set(left, { coll: Object.assign({}, UI.coll), view: UI.view, y: navY });
+    let rid = 0;
+    try {
+      rid = (history.state && history.state.rid) || 0;
+    } catch (e) {}
+    const back = rid && navMem.has(rid) ? navMem.get(rid) : null;
+    navCur = back ? rid : navStamp();
+    navRestore = back;
+  });
   window.addEventListener('hashchange', () => {
     if (
       exEdit &&
@@ -17669,6 +17745,11 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     window.scrollTo(0, keepScrollY == null ? 0 : keepScrollY);
     keepScrollY = null;
     render();
+    if (navRestore) {
+      window.scrollTo(0, navRestore.y);
+      navY = window.scrollY;
+      navRestore = null;
+    }
   });
 
   /* ---------- editing: every field is an input; derived fields back-solve ---------- */
@@ -20247,7 +20328,10 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       press = null;
       return;
     }
+    const pick0 = wrap.getBoundingClientRect().top;
     app.classList.add('dragmode'); /* open panels fold away so every row is the same size while it moves */
+    const pickDy = wrap.getBoundingClientRect().top - pick0;
+    if (Math.abs(pickDy) > 1) window.scrollBy(0, pickDy); /* D4-15: the folding must not slide the held row away from the finger */
     const items = [...body.children].filter((c) => c.classList && c.classList.contains('rw')),
       sy = window.scrollY;
     const rects = items.map((el) => ({ el, top: el.getBoundingClientRect().top + sy, h: el.offsetHeight })),
@@ -20322,11 +20406,13 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     press = null;
     if (!d) return;
     cancelAnimationFrame(d.raf);
+    const dropTop = d.rects[d.to].top + (d.to > d.idx ? d.rects[d.to].h - d.h : 0) - window.scrollY; /* D4-15: where the row's new slot is on screen right now (the list is still folded) */
     d.items.forEach((el) => {
       el.style.transform = '';
       el.classList.remove('lift');
     });
     app.classList.remove('dragmode');
+    d.keepTop = dropTop;
     lastDragEnd = Date.now();
     if (commit && d.to !== d.idx) {
       const ids = d.items.map((el) => el.dataset.rw),
@@ -20343,6 +20429,12 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       save();
     }
     render();
+    const w2 = app.querySelector('[data-rw="' + d.id + '"]');
+    if (w2) {
+      /* D4-15: the open panels fold while a row is held and unfold on the drop; the dropped row stays where the finger left it, so the page does not jump */
+      const dy = w2.getBoundingClientRect().top - d.keepTop;
+      if (Math.abs(dy) > 1 && commit) window.scrollBy(0, dy);
+    }
   }
   app.addEventListener('pointerdown', (e) => {
     if (drag) return;

@@ -382,8 +382,15 @@
               outflow += x2.sched + x2.hi + Math.max(0, x2.a.v.egi - x2.a.v.noi) * x2.a.gfi;
             });
             const reserve = (pp ? Math.max(0, L) : 0) + C - useC0,
-              cu = { month: t, reserve, outflow, months: outflow > 0.005 ? reserve / outflow : Infinity, gap: gp };
-            if (reserve >= gp * outflow - 1e-6) {
+              cush = pp ? cushionMonthsOf(pp, N) : gp; /* D4-2: the waiver uses the asset's OWN editable cushion (default 4 months), not the gap */
+            /* D4-2: buying sooner than the gap must also keep the monthly cash flow at or above 0 and your savings not falling. Cash flow is on the same basis as the Planned page (BUY2): the whole portfolio's rent minus loans, line interest and costs, with this asset, plus the job money left after living costs and debts. Savings move by exactly that amount each month, so one number answers both. */
+            const sm0 = sumSnap(snap, t),
+              assetCf = sm0.cf + vN.noi - vN.P - vN.mip - ((needAmt - useC0) * hel) / 1200,
+              jobCf = pp ? jobsNet(S, t) - (pp.living || 0) * Math.pow(1 + infl, t / 12) - (g.otherDebt || 0) - vcost(t) : 0,
+              cfAfter = assetCf + jobCf,
+              saveDelta = cfAfter,
+              cu = { month: t, reserve, outflow, months: outflow > 0.005 ? reserve / outflow : Infinity, gap: gp, cushion: cush, cfAfter, saveDelta };
+            if (reserve >= cush * outflow - 1e-6 && cfAfter >= -1e-6 && saveDelta >= -1e-6) {
               gateOn = false;
               gateWaived[N.id] = cu;
             } else if (!gateHeld[N.id]) gateHeld[N.id] = cu;

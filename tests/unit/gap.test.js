@@ -93,8 +93,8 @@ describe('GAP1 months between purchases', () => {
     expect(g.length).toBeGreaterThan(0);
     g.forEach((h) => {
       const c = pl.trust[h.id].gapHeld;
-      expect(c.reserve).toBeLessThan(4 * c.outflow);
-      expect(c.months).toBeLessThan(4);
+      /* D4-2: held when the cushion was thin OR buying sooner would make cash flow / savings negative */
+      expect(c.reserve < c.cushion * c.outflow || c.cfAfter < 0 || c.saveDelta < 0).toBe(true);
     });
     expect(hs.some((h) => pl.trust[h.id].gapWaived)).toBe(true);
     const { m: m0 } = run(0);

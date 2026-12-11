@@ -569,6 +569,37 @@
       if (routeOf().startsWith('h/')) render();
     });
   } catch (e) {} /* desktop: the asset page moves beside or under the list */
+  /* D4-17: Back (and Forward) return to the page as it was left: the same sections open or closed and the same scroll position. Every history entry gets a small id (history.state); on leaving a page its open sections and scroll are remembered under that id, and coming back to that entry restores them. A fresh visit (a tap on a link) still opens folded at the top. */
+  const navMem = new Map();
+  let navRid = 0,
+    navCur = 0,
+    navY = 0;
+  try {
+    history.scrollRestoration = 'manual';
+  } catch (e) {}
+  window.addEventListener('scroll', () => (navY = window.scrollY), { passive: true });
+  const navStamp = () => {
+    try {
+      const st = history.state;
+      if (st && st.rid) return st.rid;
+      history.replaceState({ rid: ++navRid }, '');
+      return navRid;
+    } catch (e) {
+      return 0;
+    }
+  };
+  navCur = navStamp();
+  window.addEventListener('hashchange', () => {
+    const left = navCur;
+    if (left) navMem.set(left, { coll: Object.assign({}, UI.coll), view: UI.view, y: navY });
+    let rid = 0;
+    try {
+      rid = (history.state && history.state.rid) || 0;
+    } catch (e) {}
+    const back = rid && navMem.has(rid) ? navMem.get(rid) : null;
+    navCur = back ? rid : navStamp();
+    navRestore = back;
+  });
   window.addEventListener('hashchange', () => {
     if (
       exEdit &&
@@ -586,5 +617,10 @@
     window.scrollTo(0, keepScrollY == null ? 0 : keepScrollY);
     keepScrollY = null;
     render();
+    if (navRestore) {
+      window.scrollTo(0, navRestore.y);
+      navY = window.scrollY;
+      navRestore = null;
+    }
   });
 

@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"c77886d1"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"696475bf"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -909,4 +909,6 @@ details[data-testid=plan-math-details]:not([open])>.note{display:none} /* WA2/A7
 .axl .axt{bottom:2px;transform:translateX(-50%)}.axl .axt.l{transform:none}.axl .axt.r{transform:translateX(-100%)}.axl .axm{top:0}
 .tip .tipcf{font-size:12px}
 .confirm .btn{min-height:44px} /* SP1b: both buttons of every confirm dialog are 44px tall */
+.tlp .box{transition:top .28s ease,left .28s ease,transform .28s ease}.tlp .box.drag,.tlp .box.flip0{transition:none} /* D4-12: boxes glide to their new place when the others re-flow around a dropped asset; no glide while held (or for people who ask for less motion) */
+@media(prefers-reduced-motion:reduce){.tlp .box{transition:none}}
 /* end design system v10 */

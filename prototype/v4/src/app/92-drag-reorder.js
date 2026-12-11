@@ -49,7 +49,10 @@
       press = null;
       return;
     }
+    const pick0 = wrap.getBoundingClientRect().top;
     app.classList.add('dragmode'); /* open panels fold away so every row is the same size while it moves */
+    const pickDy = wrap.getBoundingClientRect().top - pick0;
+    if (Math.abs(pickDy) > 1) window.scrollBy(0, pickDy); /* D4-15: the folding must not slide the held row away from the finger */
     const items = [...body.children].filter((c) => c.classList && c.classList.contains('rw')),
       sy = window.scrollY;
     const rects = items.map((el) => ({ el, top: el.getBoundingClientRect().top + sy, h: el.offsetHeight })),
@@ -124,11 +127,13 @@
     press = null;
     if (!d) return;
     cancelAnimationFrame(d.raf);
+    const dropTop = d.rects[d.to].top + (d.to > d.idx ? d.rects[d.to].h - d.h : 0) - window.scrollY; /* D4-15: where the row's new slot is on screen right now (the list is still folded) */
     d.items.forEach((el) => {
       el.style.transform = '';
       el.classList.remove('lift');
     });
     app.classList.remove('dragmode');
+    d.keepTop = dropTop;
     lastDragEnd = Date.now();
     if (commit && d.to !== d.idx) {
       const ids = d.items.map((el) => el.dataset.rw),
@@ -145,6 +150,12 @@
       save();
     }
     render();
+    const w2 = app.querySelector('[data-rw="' + d.id + '"]');
+    if (w2) {
+      /* D4-15: the open panels fold while a row is held and unfold on the drop; the dropped row stays where the finger left it, so the page does not jump */
+      const dy = w2.getBoundingClientRect().top - d.keepTop;
+      if (Math.abs(dy) > 1 && commit) window.scrollBy(0, dy);
+    }
   }
   app.addEventListener('pointerdown', (e) => {
     if (drag) return;
