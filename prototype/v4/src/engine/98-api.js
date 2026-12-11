@@ -215,6 +215,7 @@
     locMonths,
     payoffN,
     pmt,
+    calc: CalcE,
     VEH_TYPES,
     vehType,
     vehClean,
