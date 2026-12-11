@@ -38,9 +38,11 @@
     },
   ];
   const scnConfirm = (sc) => {
-    let ny = null;
+    let ny = null,
+      nr = 0;
     try {
       ny = sc.seed().g.planYears;
+      nr = E.realAssetsOf(S).length;
     } catch (e) {}
     const cy = S.g.planYears;
     return (
@@ -57,7 +59,8 @@
       (ny && ny !== cy
         ? 'The projection length changes from ' + cy + ' to ' + ny + (ny === 1 ? ' year. ' : ' years. ')
         : '') +
-      esc(sc.what)
+      esc(sc.what) +
+      (nr ? ' Your ' + nr + ' real asset' + (nr === 1 ? ' is' : 's are') + ' included, in buy order.' : '')
     );
   };
   const planCount = () => S.houses.filter((h) => h.status !== 'owned').length;
@@ -160,7 +163,7 @@
       snap,
       sid,
     });
-    S = sc.seed();
+    S = E.sampleFor(sc.seed, S); /* SMP1: the sample plus your real (owned) assets, at their place in the buy order; your own portfolio is only read */
     S.v = DATA_V;
     fixOrder(S);
     selId = null;
@@ -284,7 +287,7 @@
       'Sample portfolios',
       'load a sample',
       `<section class="card" data-testid="samples-card">${SCN.map((sc) => (ask === sc.k ? confirmBox(scnConfirm(sc), 'data-' + sc.k + '-yes', 'Yes, load it') : `<button type="button" class="scn" data-${sc.k} data-testid="${sc.test}"><b>${sc.title}</b><span>${sc.sub}</span></button>`)).join('')}
-      <p class="note">Loading one files your current plan in Saved first (as “Portfolio N (before …)”) and shows an Undo, so nothing is lost. The samples keep a few assets already bought, to show the Real page; your default plan starts with nothing bought. Every scenario is funded by the trust: an asset is bought when the pooled cash flow and borrowing room of the assets before it can pay for it. None of them needs outside money for the purchases.</p></section>`,
+      <p class="note" data-testid="samples-real-note"><b>Samples include your real assets.</b>${infoBtn('samplereal')} Loading one files your current plan in Saved first (as “Portfolio N (before …)”) and shows an Undo, so nothing is lost. The samples keep a few assets already bought, to show the Real page; your default plan starts with nothing bought. Every scenario is funded by the trust: an asset is bought when the pooled cash flow and borrowing room of the assets before it can pay for it. None of them needs outside money for the purchases.</p></section>`,
       true,
     )}
     ${ACCT.on ? acctSettingsHtml() : ''}
