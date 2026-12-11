@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c5ed1312'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'49c839a4'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2406,7 +2406,7 @@
       tk = [];
     for (let y = 0; y * 12 <= max; y += ys) tk.push(y);
     const grid = tk
-      .map((y) => `<i class="tk" style="left:${pc(y * 12)}%"><span>${y ? y + 'y' : 'Now'}</span></i>`)
+      .map((y) => `<i class="tk${pc(y * 12) > 88 ? ' r' : ''}" style="left:${pc(y * 12)}%"><span>${y ? y + 'y' : 'Now'}</span></i>`)
       .join('');
     const rows = steps
       .map((x) => {
@@ -4861,6 +4861,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     })();
     const row = (label, v, cls, bold) =>
       `<tr class="${bold ? 'tot' : ''}"><td>${label}</td><td>${cls ? '<span class="' + cls + '">' : ''}${bold ? '<b>' + $s(v) + '</b>' : $s(v)}${cls ? '</span>' : ''}</td></tr>`;
+    /* The step names are drawn from data-l by CSS (::before), not written as text: the picture is role=img with an aria-label that carries them, and the table below is the only place these labels exist as text. */
     /* D4-11: the same seven numbers as the table below, drawn as steps (a waterfall): each bar starts where the one above stopped, the last bar is what is left over each month. The table is its text alternative. Display only: every number is a k.* value the table already shows. */
     const ymSteps = (() => {
       const st = [['Take-home pay', k.takeHome], ['Portfolio cash flow', k.portfolioAfterTax], ['Managers (not you)', -k.managerCost0], ['Extra payments', -k.extra], ['Living costs', -k.living], ['Other debts', -k.debts]];
@@ -4873,7 +4874,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         span = hi - lo || 1,
         X = (n) => ((n - lo) / span) * 100,
         bar = (a, b, cls) => `<span class="ymtr"><i class="ymz" style="left:${X(0).toFixed(2)}%"></i><i class="ymb ${cls}" style="left:${X(Math.min(a, b)).toFixed(2)}%;width:${Math.max(0.8, Math.abs(X(b) - X(a))).toFixed(2)}%"></i></span>`,
-        line = (lb, v, a, b, cls, tot) => `<div class="yms${tot ? ' tot' : ''}" data-testid="ym-step" data-v="${Math.round(v)}"><span class="ymh"><span>${lb}</span><b class="${cls === 'neg' || (tot && v < 0) ? 'bad' : ''}">${$s(v)}</b></span>${bar(a, b, tot ? (v < 0 ? 'neg tot' : 'tot') : cls)}</div>`;
+        line = (lb, v, a, b, cls, tot) => `<div class="yms${tot ? ' tot' : ''}" data-testid="ym-step" data-v="${Math.round(v)}"><span class="ymh"><span class="yml" data-l="${esc(lb)}"></span><b class="${cls === 'neg' || (tot && v < 0) ? 'bad' : ''}">${$s(v)}</b></span>${bar(a, b, tot ? (v < 0 ? 'neg tot' : 'tot') : cls)}</div>`;
       const alt = rows.map((x) => x.lb + ' ' + $s(x.v)).join(', ') + '; left over each month ' + $s(run);
       return `<div class="ymsteps" data-testid="ym-steps" role="img" aria-label="${esc('Your month as steps: ' + alt + '. The table below has the same numbers.')}">${rows.map((x) => line(x.lb, x.v, x.a, x.b, x.v < -0.5 ? 'neg' : 'pos', false)).join('')}${line('Left over each month', run, 0, run, '', true)}</div>`;
     })();

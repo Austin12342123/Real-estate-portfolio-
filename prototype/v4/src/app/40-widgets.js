@@ -71,7 +71,7 @@
       tk = [];
     for (let y = 0; y * 12 <= max; y += ys) tk.push(y);
     const grid = tk
-      .map((y) => `<i class="tk" style="left:${pc(y * 12)}%"><span>${y ? y + 'y' : 'Now'}</span></i>`)
+      .map((y) => `<i class="tk${pc(y * 12) > 88 ? ' r' : ''}" style="left:${pc(y * 12)}%"><span>${y ? y + 'y' : 'Now'}</span></i>`)
       .join('');
     const rows = steps
       .map((x) => {
