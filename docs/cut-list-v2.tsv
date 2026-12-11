@@ -51,9 +51,9 @@ info	qualifying	KEEP
 info	cosigner	KEEP	
 info	rentcount	KEEP	
 info	haircut	KEEP	
-info	vacancy	SHORTEN	The default is 7%, about the U.S. rental vacancy rate.
+info	vacancy	SHORTEN	7% is about 26 empty days a year.
 info	mgmt	KEEP	
-info	repairs	SHORTEN	A yearly percent of the asset's value, not of rent.
+info	repairs	SHORTEN	A yearly percent of the asset's value, not of rent; 1% is a common rule of thumb.
 info	ownerocc	KEEP	
 info	fha	KEEP	
 info	k203	KEEP	
@@ -65,7 +65,7 @@ info	sellerfin	SHORTEN	Sellers rarely carry 80% or more, so treat this app's sel
 info	conv	KEEP	
 info	cashbuy	KEEP	
 info	bankloan	KEEP	
-info	buyin	SHORTEN	The earliest month to buy. The trust still waits until the pool can pay; 0 means no limit.
+info	buyin	SHORTEN	The trust still waits until the pool can pay; 0 means no limit.
 info	paid	KEEP	
 info	networth	KEEP	
 info	equity	KEEP	
@@ -90,17 +90,17 @@ info	planned	SHORTEN	Taken from your cash in the month you pick.
 info	capital	SHORTEN	Added to your cash in the month you pick.
 info	wage	SHORTEN	Before tax. The app multiplies it by your hours and weeks. Enter tips separately.
 info	tips	KEEP	
-info	hours	SHORTEN	Your job plus businesses you run, at the plan's busiest month. Amber above 70 hours.
+info	hours	SHORTEN	at the plan's busiest month. Amber above 70 hours.
 info	weeks	KEEP	
 info	taxrate	SHORTEN	Leave blank for a rough U.S. estimate with no state tax. Type a number to use your own.
 info	raise	KEEP	
 info	jobend	SHORTEN	Months from today. Leave blank if the job has no end date.
 info	jobstart	SHORTEN	Months from today. 0 means you already have the job.
 info	checks	SHORTEN	Plain is safe, amber is past the caution line, red is over the limit everywhere, including Can I afford this.
-info	runway	SHORTEN	Months your cash lasts with no job pay, counting portfolio income. Amber under 3, red under 1.
+info	runway	SHORTEN	Amber under 3, red under 1.
 info	cltv	SHORTEN	Measured at the month the last asset is bought, against the debt cap in Settings.
 info	concentration	SHORTEN	Price share of the biggest asset. Amber above 35%, red above 60%, once there are at least 3 assets.
-info	cushion	SHORTEN	Shows the lowest your cash gets over the plan. It only fails if cash runs out.
+info	cushion	SHORTEN	Shows the lowest your cash gets over the plan.
 info	lasts	SHORTEN	Assumes the biggest earners, about 45% of a group's assets, stop paying. Months your cash and trust cash cover bills.
 info	buyscore	SHORTEN	If a cash or lender test fails, the answer is Not possible. Near a limit, it is Tight.
 info	buypos	KEEP	

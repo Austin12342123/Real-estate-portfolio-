@@ -66,6 +66,14 @@
       render();
       return;
     }
+    const wam = t.closest('[data-wamark]');
+    if (wam) {
+      UI.waOff = wam.dataset.wamark === 'off';
+      applyWa();
+      save();
+      render();
+      return;
+    }
     const un = t.closest('[data-mv]');
     if (un) {
       UI.moneyView = ['future', 'todaySub'].indexOf(un.dataset.mv) >= 0 ? un.dataset.mv : 'today';
