@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"9acf8cf4"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"3cdd9e5d"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -940,6 +940,9 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .calc-row{display:grid;grid-template-columns:1fr auto;gap:var(--gs);align-items:center;border-top:1px solid var(--line)}.calc-row .f{border-top:0}.calc-cpt{min-width:76px;padding:0 var(--gm);font-size:var(--fs)}.calc-cpt.on{background:var(--acc);color:var(--onacc)}.calc-del{border-radius:var(--rp);background:var(--field);color:var(--ink);font-size:var(--fm)}.calc-del:disabled{opacity:.4}
 .calc-fin .calc-out{text-align:left;margin-top:var(--gm);padding:var(--gm);border-radius:var(--rs);background:var(--field);color:var(--ink)}.calc-fin .calc-out.err{color:var(--bad)}.calc-fin .calc-out:empty{display:none}
 @media(prefers-reduced-motion:reduce){.calc-k{transition:none}}
+/* ACC2: the account switcher under the page tabs (tokens only) */
+.pfbar{margin:0 0 var(--gs)}.pfsw{display:inline-flex;align-items:center;gap:var(--gxs);min-height:44px;min-width:44px;max-width:100%;padding:0 var(--gm);border:1px solid var(--line);border-radius:var(--rp);background:var(--field);color:var(--ink);font-size:var(--fs);font-weight:600}.pfsw .pfn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pfsw .pfc{color:var(--mut)}
+.pfpanel{margin-top:var(--gs);padding:var(--gm);border:1px solid var(--line);border-radius:var(--rm);background:var(--card);display:flex;flex-direction:column;align-items:stretch;gap:var(--gxs)}.pfpanel.confirm{background:color-mix(in srgb,var(--acc) 8%,var(--card))}.pfpanel .btn{min-height:44px;justify-content:flex-start;text-align:left}.pfpanel p{margin:0;font-size:var(--fs);color:var(--ink)}.pfpanel .pfhead{font-weight:600;display:flex;align-items:center;gap:var(--gxs);min-height:44px}.pfpanel .note,.pfmsg{color:var(--mut);font-size:var(--fs)}.pfpanel input{width:100%;min-height:44px;font-size:var(--fm)}
 /* end design system v10 */
 /* BA0 Best available: cards, tokens only */
 .bestcard{margin-top:var(--gm)}.bestcard .bchead{display:flex;align-items:center;justify-content:space-between;gap:var(--gs)}.bestcard .bchead b{font-size:var(--fm);min-width:0;overflow-wrap:anywhere}.bestcard .bcsub{margin:var(--gxs) 0 0}

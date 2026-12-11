@@ -19,7 +19,7 @@ def build(srcdir):
     if not files:
         raise SystemExit("no modules in " + srcdir)
     if srcdir == "src/app":  # the data layer (../../data/*.js, UMD, global RepData) is bundled into app.js right after 00-head.js, inside the same closure
-        files = files[:1] + [os.path.join(D, "../../data", n) for n in ("schema.js", "store.js", "migrate.js", "timeline.js", "accounts.js")] + files[1:]
+        files = files[:1] + [os.path.join(D, "../../data", n) for n in ("schema.js", "store.js", "migrate.js", "timeline.js", "accounts.js", "profiles.js")] + files[1:]
         # L1: the Learn logic (src/learn/*.js, UMD, global RepLearn) and the course data (data/learn.json, inlined as RepLearn.raw so Learn works offline) go in with the data layer
         files = files[:6] + [os.path.join(D, "src/learn", n) for n in ("content.js", "progress.js", "board.js")] + ["LEARN-DATA"] + files[6:]
     parts = []

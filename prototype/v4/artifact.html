@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"9acf8cf4"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"3cdd9e5d"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -972,6 +972,9 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .calc-row{display:grid;grid-template-columns:1fr auto;gap:var(--gs);align-items:center;border-top:1px solid var(--line)}.calc-row .f{border-top:0}.calc-cpt{min-width:76px;padding:0 var(--gm);font-size:var(--fs)}.calc-cpt.on{background:var(--acc);color:var(--onacc)}.calc-del{border-radius:var(--rp);background:var(--field);color:var(--ink);font-size:var(--fm)}.calc-del:disabled{opacity:.4}
 .calc-fin .calc-out{text-align:left;margin-top:var(--gm);padding:var(--gm);border-radius:var(--rs);background:var(--field);color:var(--ink)}.calc-fin .calc-out.err{color:var(--bad)}.calc-fin .calc-out:empty{display:none}
 @media(prefers-reduced-motion:reduce){.calc-k{transition:none}}
+/* ACC2: the account switcher under the page tabs (tokens only) */
+.pfbar{margin:0 0 var(--gs)}.pfsw{display:inline-flex;align-items:center;gap:var(--gxs);min-height:44px;min-width:44px;max-width:100%;padding:0 var(--gm);border:1px solid var(--line);border-radius:var(--rp);background:var(--field);color:var(--ink);font-size:var(--fs);font-weight:600}.pfsw .pfn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pfsw .pfc{color:var(--mut)}
+.pfpanel{margin-top:var(--gs);padding:var(--gm);border:1px solid var(--line);border-radius:var(--rm);background:var(--card);display:flex;flex-direction:column;align-items:stretch;gap:var(--gxs)}.pfpanel.confirm{background:color-mix(in srgb,var(--acc) 8%,var(--card))}.pfpanel .btn{min-height:44px;justify-content:flex-start;text-align:left}.pfpanel p{margin:0;font-size:var(--fs);color:var(--ink)}.pfpanel .pfhead{font-weight:600;display:flex;align-items:center;gap:var(--gxs);min-height:44px}.pfpanel .note,.pfmsg{color:var(--mut);font-size:var(--fs)}.pfpanel input{width:100%;min-height:44px;font-size:var(--fm)}
 /* end design system v10 */
 /* BA0 Best available: cards, tokens only */
 .bestcard{margin-top:var(--gm)}.bestcard .bchead{display:flex;align-items:center;justify-content:space-between;gap:var(--gs)}.bestcard .bchead b{font-size:var(--fm);min-width:0;overflow-wrap:anywhere}.bestcard .bcsub{margin:var(--gxs) 0 0}
@@ -982,7 +985,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'9acf8cf4'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'3cdd9e5d'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -11271,7 +11274,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'9acf8cf4'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'3cdd9e5d'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -11324,6 +11327,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     startview: { t: 'Planned page opens with', b: 'Whether the Planned page opens with the timeline (when each asset is bought) and the net worth chart shown together, or with them hidden. You can still show or hide them with the buttons on the Planned page; that only lasts until you leave the page.' },
     vehdep: { t: 'How a vehicle loses value', b: 'Leave the yearly loss blank and the value falls on its own. It depends on the kind and the price. A new $40k car loses about 18% in year 1, then less each year. A $2M car loses far less. The value never drops below a floor share of the new price. You can add its age when bought, a collector flag, and miles a year. A percent you type replaces all of this.', e: 'A $40k new gas car is worth about $21,600 after 5 years.' },
     vehicles: { t: 'Vehicles category', b: 'An extra Planned page card for cars, trucks, boats and other vehicles; hidden until you turn it on under Settings. While it is on they count: worth minus loans in net worth (it falls as they lose value), loan payment, insurance and upkeep in cash flow, cash on hand and the runway, and the loan payment in debt-to-income. Never rent, never a purchase in the buy order. Hiding the card takes them out of the figures but keeps them.' },
+    accounts: { t: 'Two accounts', b: 'You can keep two separate portfolios on this device, for example one personal and one for a business. Each has its own assets, settings, notes and Saved list, and nothing is shared between them. Everything stays on this device. Tap the name at the top to switch, rename or add the second one.', e: 'Account 1 is your personal plan and Account 2 is your business plan.' },
     saved: { t: 'Saved portfolios', b: 'A saved portfolio is a copy of all your assets, assumptions and finances at the moment you save it. It stays on this device and is part of your backup. Opening one replaces your current portfolio; Undo brings the previous one back.', e: 'Save your plan as Plan 2026-11-12, try changes, then open the saved copy to compare.' },
     creditline: { t: 'Line of credit (the trust’s line)', b: 'Every asset sits in one trust, and the trust borrows against all of it. The credit line shown on a bought asset is the most you could take against it today: up to 85% of its value (50% for a business; you can change this under Settings), minus its loan and liens. The trust also subtracts what it already drew. Its cash flow pays the line down, which opens more room.' },
     debtcap: { t: 'Max debt on a house', b: "The most total debt allowed against a house, as a share of its value. The app keeps the loan, liens and line of credit together under this share of value.", e: 'At 85% on a $200,000 home, total debt can be up to $170,000.' },
@@ -11469,7 +11473,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'9acf8cf4'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'3cdd9e5d'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -12493,6 +12497,48 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 });
 /* generated from data/learn.json by build.py: edit the json, not this line */
 (self.RepLearn = self.RepLearn || {}).raw = {"version":1,"checkedOn":"2026-11-20","course":{"modules":[{"id":"m1-basics","title":"Money basics: how a rental makes you rich","minutes":7,"summary":"A rental pays you four ways: cash flow each month, tenants paying down your loan, appreciation over time, and tax breaks. Learn the core words first so every later lesson clicks. Think of the property as a small business with rent coming in and bills going out.","keyPoints":["Four profit engines: cash flow, loan paydown, appreciation, tax savings.","Equity = value minus loan. It grows from paydown and appreciation.","Gross rent is the top line; expenses and vacancy come out next.","Leverage magnifies gains and losses alike."],"vocab":["gross-rent","equity","appreciation","amortization","down-payment","ltv"],"links":[{"type":"official","title":"Mortgages key terms","author":"CFPB","url":"https://www.consumerfinance.gov/consumer-tools/mortgages/answers/key-terms/","why":"Neutral glossary for escrow, amortization, balloon and interest-only loans.","checked":"ok"},{"type":"book","title":"The Millionaire Real Estate Investor","author":"Gary Keller, Dave Jenks, Jay Papasan","url":"https://www.mheducation.com/highered/mhp/product/millionaire-real-estate-investor.html","why":"Big-picture mindset and long-term wealth models from a classic.","checked":"ok"},{"type":"video","title":"How To Buy Your First Rental Property (With Graham Stephan)","author":"Nate O'Brien","url":"https://www.youtube.com/watch?v=LxAniFgeCOg","why":"Beginner walkthrough of buying a first rental, start to finish.","checked":"ok"}],"check":{"question":"You owe $180,000 on a house worth $240,000. What is your equity?","choices":["$240,000","$60,000","$180,000","$420,000"],"answer":1}},{"id":"m2-analyze","title":"Analyze a deal in 10 minutes","minutes":10,"summary":"Run every property through the same funnel: quick screens first, then real math. Estimate rent, subtract vacancy and operating expenses to get NOI, then subtract the mortgage for cash flow. Cap rate compares properties; cash-on-cash shows your return; DSCR shows if a lender will like it.","keyPoints":["Screen fast: 1% rule and 50% rule weed out bad deals.","NOI = rent - vacancy - operating expenses (no mortgage).","Cap rate = NOI / price. Cash-on-cash = yearly cash flow / cash invested.","DSCR = NOI / yearly loan payments; aim for 1.2+.","Budget for CapEx even when nothing is broken."],"vocab":["noi","cap-rate","cash-flow","cash-on-cash","dscr","one-percent-rule","fifty-percent-rule","operating-expenses","vacancy-rate","capex"],"links":[{"type":"book","title":"What Every Real Estate Investor Needs to Know About Cash Flow","author":"Frank Gallinelli","url":"https://www.goodreads.com/book/show/996","why":"The reference for deal math: NOI, cap rate, DSCR and more.","checked":"ok"},{"type":"book","title":"The Book on Rental Property Investing","author":"Brandon Turner","url":"https://www.barnesandnoble.com/w/the-book-on-rental-property-investing-brandon-turner/1137246601","why":"The standard beginner playbook for buy-and-hold rentals.","checked":"ok"},{"type":"forum","title":"BiggerPockets Forums","author":"BiggerPockets community","url":"https://www.biggerpockets.com/forums","why":"Ask deal questions and read how others solved the same problem.","checked":"ok"}],"check":{"question":"NOI is $12,000 and the price is $200,000. What is the cap rate?","choices":["6%","12%","1.67%","16.7%"],"answer":0}},{"id":"m3-financing","title":"Financing and scaling: loans, refis, BRRRR","minutes":10,"summary":"Your loan shapes the deal more than almost anything. FHA allows 3.5% down if you live there; conventional needs PMI under 20% down. Avoid loan features that hide risk, like interest-only periods and balloons. Later, refinancing and BRRRR turn built-up equity into the down payment for the next property.","keyPoints":["FHA: 3.5% down, must live there, 1-4 units.","Conventional under 20% down adds PMI until equity builds.","Interest-only and balloon loans lower payments now, raise risk later.","Cash-out refi turns equity into cash for the next deal.","BRRRR: buy below value, rehab, rent, refi, repeat. LLCs come later."],"vocab":["fha-loan","conventional-loan","pmi","piti","escrow","interest-only-loan","balloon-payment","refinance","cash-out-refi","arv","brrrr","llc","appraisal"],"links":[{"type":"official","title":"Understand the different kinds of loans available","author":"CFPB","url":"https://www.consumerfinance.gov/owning-a-home/explore/understand-the-different-kinds-of-loans-available/","why":"Conventional vs FHA vs VA, fixed vs adjustable, side by side.","checked":"ok"},{"type":"official","title":"FHA loans","author":"CFPB","url":"https://www.consumerfinance.gov/owning-a-home/fha-loans/","why":"Low-down-payment loan most house hackers start with.","checked":"ok"},{"type":"book","title":"Buy, Rehab, Rent, Refinance, Repeat","author":"David Greene","url":"https://biggerpockets.com/brrrr-book","why":"Step-by-step guide to recycling cash into the next property.","checked":"ok"}],"check":{"question":"Which loan lets you buy with 3.5% down, as long as you live in the home?","choices":["Interest-only loan","FHA loan","Balloon loan","Cash-out refinance"],"answer":1}},{"id":"m4-house-hack","title":"Your first property: the house hack","minutes":8,"summary":"House hacking means you live in the home and rent the other rooms or units. Owner-occupied loans keep the down payment small, and roommates cover most of the mortgage. Get pre-approved, know your DTI, run the numbers with your own room left empty, and plan closing costs and reserves before you offer.","keyPoints":["Rent the other rooms; your housing cost drops toward zero.","Lenders check DTI; pay down debts before applying.","Run numbers as if you move out later: is it still a good rental?","Budget closing costs (a few % of price) on top of the down payment.","Get inspection and title checked before closing."],"vocab":["house-hacking","dti","closing-costs","title","lien","reserves"],"links":[{"type":"book","title":"The House Hacking Strategy","author":"Craig Curelop","url":"https://www.biggerpockets.com/house-hacking-book","why":"Whole book on your exact first move: live in it, rent rooms.","checked":"ok"},{"type":"podcast","title":"Real Estate Rookie","author":"BiggerPockets (Ashley Kehr, Tony J. Robinson)","url":"https://podcasts.apple.com/us/podcast/real-estate-rookie/id1499646507","why":"Built for people buying their first one or two properties.","checked":"ok"},{"type":"official","title":"What is a debt-to-income ratio?","author":"CFPB","url":"https://www.consumerfinance.gov/ask-cfpb/what-is-a-debt-to-income-ratio-why-is-the-43-debt-to-income-ratio-important-en-1791/","why":"The number lenders check first to see how much you can borrow.","checked":"ok"}],"check":{"question":"Your payment is $2,200 and you rent 3 rooms at $650. What do you pay to live there?","choices":["$2,200","$1,550","$250","$0"],"answer":2}},{"id":"m5-operations","title":"Tenants, operations and risk","minutes":9,"summary":"Good operations protect cash flow. Screen every applicant with the same written criteria and follow fair housing law. Use a written lease, collect a deposit, and track everyone on a rent roll. Fix small problems fast. Keep reserves and proper insurance, and do not borrow so much that one vacancy breaks you.","keyPoints":["Same written screening rules for everyone: income, history, references.","Fair Housing Act bans discrimination on 7 protected classes.","Lease + deposit + rent roll = clean records.","Reserves cover vacancy and repairs; aim for months, not weeks.","Over-leverage is the classic way investors lose properties."],"vocab":["rent-roll","security-deposit","property-manager","reserves","vacancy-rate","nnn"],"links":[{"type":"official","title":"Housing Discrimination Under the Fair Housing Act","author":"HUD","url":"https://hud.gov/helping-americans/fair-housing-act-overview","why":"The federal rules every landlord must follow when screening.","checked":"ok"},{"type":"podcast","title":"BiggerPockets Real Estate Podcast","author":"BiggerPockets","url":"https://podcasts.apple.com/us/podcast/biggerpockets-real-estate-podcast/id594419649","why":"Long-running show of real investors walking through real deals.","checked":"ok"},{"type":"channel","title":"Coach Carson","author":"Chad Carson","url":"https://www.youtube.com/channel/UCMB4AigBkfj-TFKLDsXcOTg","why":"Calm, numbers-first advice on small, low-stress rental portfolios.","checked":"search-only"}],"check":{"question":"Which is the best defense against a surprise $6,000 repair plus a vacant room?","choices":["A higher-LTV loan","Cash reserves","Raising rent mid-lease","Skipping insurance"],"answer":1}},{"id":"m6-taxes","title":"Taxes and records","minutes":8,"summary":"Rental income and expenses go on Schedule E. The building, not the land, is depreciated over 27.5 years, which can shelter cash flow on paper. When you rent rooms in your own home, split shared costs between personal and rental use. Keep receipts and mileage. A 1031 exchange can defer gains on investment property.","keyPoints":["Report rental income and expenses on Schedule E.","Depreciate the building over 27.5 years; land never depreciates.","Renting rooms in your home: split costs by the rented share.","Save every receipt, lease and mileage log.","1031 exchange: 45 days to identify, 180 to close."],"vocab":["schedule-e","depreciation","cost-basis","1031-exchange"],"links":[{"type":"official","title":"Publication 527: Residential Rental Property","author":"IRS","url":"https://www.irs.gov/publications/p527","why":"Primary source on rental income, expenses and renting part of your home.","checked":"ok"},{"type":"official","title":"Publication 946: How To Depreciate Property","author":"IRS","url":"https://www.irs.gov/publications/p946","why":"Official depreciation rules, including the 27.5-year schedule.","checked":"ok"},{"type":"official","title":"Instructions for Schedule E (Form 1040)","author":"IRS","url":"https://www.irs.gov/node/40046","why":"How rental income and expenses land on your tax return.","checked":"ok"}],"check":{"question":"Building value is $220,000 (land excluded). About how much depreciation per year?","choices":["$22,000","$8,000","$5,500","$27,500"],"answer":1}}]},"board":[{"type":"podcast","title":"BiggerPockets Real Estate Podcast","author":"BiggerPockets","url":"https://podcasts.apple.com/us/podcast/biggerpockets-real-estate-podcast/id594419649","why":"Long-running show of real investors walking through real deals.","checked":"ok","tags":["podcast","deals"]},{"type":"podcast","title":"Real Estate Rookie","author":"BiggerPockets (Ashley Kehr, Tony J. Robinson)","url":"https://podcasts.apple.com/us/podcast/real-estate-rookie/id1499646507","why":"Built for people buying their first one or two properties.","checked":"ok","tags":["podcast","beginner"]},{"type":"forum","title":"BiggerPockets Forums","author":"BiggerPockets community","url":"https://www.biggerpockets.com/forums","why":"Ask deal questions and read how others solved the same problem.","checked":"ok","tags":["community"]},{"type":"book","title":"The Book on Rental Property Investing","author":"Brandon Turner","url":"https://www.barnesandnoble.com/w/the-book-on-rental-property-investing-brandon-turner/1137246601","why":"The standard beginner playbook for buy-and-hold rentals.","checked":"ok","tags":["book","beginner"]},{"type":"book","title":"The House Hacking Strategy","author":"Craig Curelop","url":"https://www.biggerpockets.com/house-hacking-book","why":"Whole book on your exact first move: live in it, rent rooms.","checked":"ok","tags":["book","house-hacking"]},{"type":"book","title":"Buy, Rehab, Rent, Refinance, Repeat","author":"David Greene","url":"https://biggerpockets.com/brrrr-book","why":"Step-by-step guide to recycling cash into the next property.","checked":"ok","tags":["book","scaling"]},{"type":"book","title":"The Millionaire Real Estate Investor","author":"Gary Keller, Dave Jenks, Jay Papasan","url":"https://www.mheducation.com/highered/mhp/product/millionaire-real-estate-investor.html","why":"Big-picture mindset and long-term wealth models from a classic.","checked":"ok","tags":["book","mindset"]},{"type":"book","title":"What Every Real Estate Investor Needs to Know About Cash Flow","author":"Frank Gallinelli","url":"https://www.goodreads.com/book/show/996","why":"The reference for deal math: NOI, cap rate, DSCR and more.","checked":"ok","tags":["book","deal-math"]},{"type":"official","title":"Publication 527: Residential Rental Property","author":"IRS","url":"https://www.irs.gov/publications/p527","why":"Primary source on rental income, expenses and renting part of your home.","checked":"ok","tags":["official","taxes"]},{"type":"official","title":"Like-Kind Exchanges: Real Estate Tax Tips","author":"IRS","url":"https://www.irs.gov/businesses/small-businesses-self-employed/like-kind-exchanges-real-estate-tax-tips","why":"Plain IRS overview of the 1031 exchange.","checked":"ok","tags":["official","taxes"]},{"type":"official","title":"FHA loans","author":"CFPB","url":"https://www.consumerfinance.gov/owning-a-home/fha-loans/","why":"Low-down-payment loan most house hackers start with.","checked":"ok","tags":["official","financing"]},{"type":"official","title":"Housing Discrimination Under the Fair Housing Act","author":"HUD","url":"https://hud.gov/helping-americans/fair-housing-act-overview","why":"The federal rules every landlord must follow when screening.","checked":"ok","tags":["official","tenants"]},{"type":"channel","title":"BiggerPockets on YouTube","author":"BiggerPockets","url":"https://www.youtube.com/c/biggerpockets","why":"Free deal breakdowns, rookie episodes and strategy explainers.","checked":"search-only","tags":["video","beginner"]},{"type":"channel","title":"Graham Stephan","author":"Graham Stephan","url":"https://www.youtube.com/@GrahamStephan","why":"Agent-turned-investor; clear takes on rentals and personal finance.","checked":"search-only","tags":["video","personal-finance"]},{"type":"channel","title":"Coach Carson","author":"Chad Carson","url":"https://www.youtube.com/channel/UCMB4AigBkfj-TFKLDsXcOTg","why":"Calm, numbers-first advice on small, low-stress rental portfolios.","checked":"search-only","tags":["video","strategy"]}],"vocab":[{"id":"gross-rent","term":"Gross rent","definition":"All rent the property could collect in a period before any expenses or vacancy.","example":"3 rooms x $700 x 12 = $25,200 a year."},{"id":"vacancy-rate","term":"Vacancy rate","definition":"Share of time or rent lost because a unit or room sits empty.","example":"Empty 1 month out of 12 = 8.3% vacancy."},{"id":"operating-expenses","term":"Operating expenses","definition":"Costs to run the property: taxes, insurance, repairs, utilities, management. Mortgage payments are not included.","example":"$300 taxes + $150 insurance + $200 repairs = $650/mo."},{"id":"noi","term":"NOI (net operating income)","definition":"Income left after vacancy and operating expenses, before any loan payments.","example":"$24,000 rent - $9,600 expenses = $14,400 NOI."},{"id":"cash-flow","term":"Cash flow","definition":"Money left each month after every expense and the mortgage payment.","example":"$2,000 rent - $800 expenses - $1,000 mortgage = $200/mo."},{"id":"cap-rate","term":"Cap rate","definition":"NOI divided by price. Compares properties as if bought with all cash.","example":"$14,400 NOI / $240,000 price = 6%."},{"id":"cash-on-cash","term":"Cash-on-cash return","definition":"Yearly cash flow divided by the cash you actually put in.","example":"$2,400 a year / $30,000 invested = 8%."},{"id":"dscr","term":"DSCR (debt service coverage ratio)","definition":"NOI divided by yearly loan payments. Most lenders want at least 1.2 to 1.25.","example":"$14,400 NOI / $12,000 payments = 1.2."},{"id":"one-percent-rule","term":"1% rule","definition":"Quick screen: monthly rent should be at least 1% of the purchase price. A filter, not a verdict.","example":"$250,000 house should rent for $2,500+/mo."},{"id":"fifty-percent-rule","term":"50% rule","definition":"Rough guess that operating expenses eat about half of gross rent over time, excluding the mortgage.","example":"$2,400 rent -> plan on about $1,200 in expenses."},{"id":"capex","term":"CapEx (capital expenditures)","definition":"Big, infrequent replacements like a roof, HVAC or water heater. Save for them monthly.","example":"$12,000 roof / 20 years = $50/mo set aside."},{"id":"reserves","term":"Reserves","definition":"Cash kept aside for vacancies, repairs and surprises so one bad month does not sink you.","example":"6 months x $2,300 costs = $13,800 reserve."},{"id":"equity","term":"Equity","definition":"The part of the property you own: value minus what you owe.","example":"$260,000 value - $200,000 loan = $60,000 equity."},{"id":"appreciation","term":"Appreciation","definition":"Increase in a property's value over time. Nice when it happens, risky to count on.","example":"$250,000 -> $260,000 is 4% appreciation."},{"id":"ltv","term":"LTV (loan-to-value)","definition":"Loan balance divided by property value. Lower LTV means more equity and less risk for the lender.","example":"$200,000 loan / $250,000 value = 80% LTV."},{"id":"dti","term":"Debt-to-income ratio (DTI)","definition":"Monthly debt payments divided by gross monthly income. Lenders use it to cap how much you can borrow.","example":"$1,800 debts / $5,000 income = 36%."},{"id":"down-payment","term":"Down payment","definition":"Cash you pay upfront toward the price. The loan covers the rest.","example":"20% of $250,000 = $50,000."},{"id":"conventional-loan","term":"Conventional loan","definition":"Mortgage not backed by a government agency. Usually needs stronger credit; PMI applies under 20% down."},{"id":"fha-loan","term":"FHA loan","definition":"Government-insured mortgage with as little as 3.5% down. You must live in the home; 1-4 units allowed.","example":"3.5% of $300,000 = $10,500 down."},{"id":"pmi","term":"PMI (private mortgage insurance)","definition":"Insurance protecting the lender on conventional loans with under 20% down. You pay it until enough equity builds."},{"id":"amortization","term":"Amortization","definition":"Paying a loan down on a schedule. Early payments are mostly interest; later ones mostly principal.","example":"$200k at 6.5%: payment $1,264, first month $1,083 is interest."},{"id":"piti","term":"PITI","definition":"Principal, interest, taxes and insurance: the full monthly housing payment lenders look at.","example":"$1,264 + $300 tax + $150 insurance = $1,714."},{"id":"escrow","term":"Escrow","definition":"Account your lender uses to collect and pay your property taxes and insurance for you.","example":"$3,600 taxes + $1,800 insurance = $450/mo into escrow."},{"id":"interest-only-loan","term":"Interest-only loan","definition":"Loan where early payments cover only interest, so the balance does not shrink.","example":"$200,000 at 7% = $1,167/mo; still owe $200,000."},{"id":"balloon-payment","term":"Balloon payment","definition":"A large lump sum due at the end of a loan whose regular payments did not pay it off.","example":"5-year loan ends with $180,000 due at once."},{"id":"refinance","term":"Refinance","definition":"Replacing your loan with a new one, usually for a lower rate or different term.","example":"Drop 7% to 6% on $200k: saves about $130/mo."},{"id":"cash-out-refi","term":"Cash-out refinance","definition":"New, larger loan that pays off the old one and hands you the difference in cash.","example":"75% of $300k = $225k loan - $150k owed = $75k cash before costs."},{"id":"appraisal","term":"Appraisal","definition":"A licensed professional's estimate of a property's value, ordered for the lender."},{"id":"arv","term":"ARV (after-repair value)","definition":"What a property should be worth once renovations are done. The key number in BRRRR.","example":"Buy $150k + $40k rehab, ARV $250k."},{"id":"brrrr","term":"BRRRR","definition":"Buy, Rehab, Rent, Refinance, Repeat: add value, refinance to pull cash out, reuse it on the next deal.","example":"75% of $250k ARV = $187,500 back out."},{"id":"house-hacking","term":"House hacking","definition":"Living in a property you own while renting the other rooms or units to cover the mortgage.","example":"Rent 3 rooms at $700 vs $2,300 payment: you pay $200."},{"id":"rent-roll","term":"Rent roll","definition":"List of every tenant with rent, deposit, lease dates and balance owed."},{"id":"security-deposit","term":"Security deposit","definition":"Money a tenant pays upfront to cover damage or unpaid rent. State law sets limits and return deadlines.","example":"One month's rent: $700."},{"id":"property-manager","term":"Property manager","definition":"Person or company you pay to handle tenants, rent and repairs. Often 8-10% of rent.","example":"10% of $2,100 = $210/mo."},{"id":"lien","term":"Lien","definition":"A legal claim on property for a debt, such as a mortgage or unpaid taxes. It must be cleared to sell cleanly."},{"id":"title","term":"Title","definition":"Legal ownership of a property. A title search checks for liens or ownership problems before you buy."},{"id":"closing-costs","term":"Closing costs","definition":"Fees paid to finish a purchase or refinance: lender, title, appraisal, recording and prepaid items.","example":"3% of $300,000 = $9,000."},{"id":"cost-basis","term":"Cost basis","definition":"What you paid for a property plus certain purchase costs and improvements. Used for depreciation and gains."},{"id":"depreciation","term":"Depreciation","definition":"Yearly tax deduction for wear on the building, not the land: 27.5 years for rentals. Taxed back partly when you sell.","example":"$240,000 building / 27.5 = $8,727 a year."},{"id":"schedule-e","term":"Schedule E","definition":"The IRS form where you report rental income and expenses each year."},{"id":"1031-exchange","term":"1031 exchange","definition":"Swap one investment property for another and defer the tax on the gain, if strict deadlines are met.","example":"Name new property in 45 days, close within 180."},{"id":"llc","term":"LLC","definition":"A legal entity that can own property and may limit personal liability. Costs fees and can complicate loans."},{"id":"nnn","term":"Triple net (NNN)","definition":"Lease where the tenant pays rent plus taxes, insurance and maintenance. Common in commercial real estate."}]};
+/* Two accounts on one device (card ACC2). Browser global RepData.profiles, or require() in node.
+   One person can keep TWO separate portfolios (for example personal and business) and switch from the header. Everything stays on this device: no server, no sign-in.
+   Account 1 is the portfolio the app has always kept: its keys, its IndexedDB database and its data are never moved, rewritten or renamed. Account 2 lives beside it:
+   every app key it uses is stored under the prefix 'rep-acct2:' and its IndexedDB database is 'rep-v4-store-acct2', so the two can never mix.
+   The only new key that Account 1 users could ever get is the small index 'rep-accts' (which account is open, the two names, whether Account 2 exists). It is written only
+   when the switcher is first used. Pure helpers, no I/O beyond the storage object they are given. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RepData = Object.assign(root.RepData || {}, { profiles: api });
+})(typeof self !== 'undefined' ? self : this, function () {
+  const INDEX_KEY = 'rep-accts', PREFIX = 'rep-acct2:', IDB_SUFFIX = 'acct2', MAXNAME = 24;
+  /* the keys that belong to one account's portfolio: every rep-v4* key and the net-worth-year rule. The theme, the calculator and the index itself are shared. */
+  const isAppKey = (k) => typeof k === 'string' && (k.indexOf('rep-v4') === 0 || k === 'rep-nw-year');
+  const cleanName = (s, n) => { const t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, MAXNAME).trim(); return t || 'Account ' + n; };
+  function readIndex(ls) {
+    let o = null;
+    try { o = JSON.parse(ls.getItem(INDEX_KEY)); } catch (e) { o = null; }
+    o = o && typeof o === 'object' ? o : {};
+    const has2 = o.has2 === true, names = Array.isArray(o.names) ? o.names : [];
+    return { active: has2 && o.active === 2 ? 2 : 1, has2, names: [cleanName(names[0], 1), cleanName(names[1], 2)], pendingDelete: o.pendingDelete === true };
+  }
+  /* writes the index and reads it back: false when the write failed or did not stick */
+  function writeIndex(ls, idx) {
+    const o = { active: idx.active === 2 && idx.has2 ? 2 : 1, has2: !!idx.has2, names: [cleanName(idx.names && idx.names[0], 1), cleanName(idx.names && idx.names[1], 2)], pendingDelete: !!idx.pendingDelete };
+    try {
+      const js = JSON.stringify(o);
+      ls.setItem(INDEX_KEY, js);
+      return ls.getItem(INDEX_KEY) === js;
+    } catch (e) { return false; }
+  }
+  /* a localStorage look-alike for Account 2: its app keys live under the prefix, every other key (theme, calculator, the index) passes straight through, and Account 1's keys are invisible */
+  function shim(ls) {
+    const map = (k) => (isAppKey(k) ? PREFIX + k : k);
+    const mine = () => { const o = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k == null) continue; if (k.indexOf(PREFIX) === 0) o.push(k.slice(PREFIX.length)); else if (!isAppKey(k)) o.push(k); } return o; };
+    return { getItem: (k) => ls.getItem(map(k)), setItem: (k, v) => ls.setItem(map(k), v), removeItem: (k) => ls.removeItem(map(k)), key: (i) => (mine()[i] === undefined ? null : mine()[i]), get length() { return mine().length; }, clear() { mine().forEach((k) => ls.removeItem(map(k))); } };
+  }
+  const keysOf = (ls) => { const o = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.indexOf(PREFIX) === 0) o.push(k); } return o; };
+  /* removes Account 2's keys and nothing else */
+  function removeAccount2(ls) { keysOf(ls).forEach((k) => ls.removeItem(k)); return keysOf(ls).length === 0; }
+  return { INDEX_KEY, PREFIX, IDB_SUFFIX, MAXNAME, isAppKey, cleanName, readIndex, writeIndex, shim, keysOf, removeAccount2 };
+});
   /* ---------- ACC1a: the sign-in gate (runs BEFORE any portfolio is read, so before the diagnostics, the state and the hash routing below).
      OFF by default: window.REP_ACCOUNTS.enabled must be true (a config switch; nothing sets it in a normal build), so with no account the app starts
      exactly as before, with no extra await. With it on, the gate shows inline screens (no modals) in #app and the rest of the app starts only after a
@@ -12607,6 +12653,187 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     });
   }
   if (ACCT.on) await acctGate();
+  /* ---------- ACC2: two accounts (portfolios) on one device, switched from the header. Runs BEFORE any portfolio is read (like the gate above).
+     Account 1 is exactly what the app has always stored: nothing about it moves or is rewritten. Account 2 keeps its own copy of every app key under the prefix
+     'rep-acct2:' and its own IndexedDB database ('rep-v4-store-acct2'), through the same kind of storage look-alike the gate uses. A switch saves the open account,
+     writes the one-line index (data/profiles.js) and reloads the page onto the other account, so the two can never mix. No server, no sign-in. It is off while the
+     sign-in gate (ACC1a) is on: that has its own per-person storage. ---------- */
+  const PFD = RepData.profiles;
+  const PF = { on: !ACCT.on && !!rawLS, idx: { active: 1, has2: false, names: ['Account 1', 'Account 2'], pendingDelete: false }, ui: null, msg: '', busy: false };
+  const PF_IDB = RepData.DB_NAME + '-' + PFD.IDB_SUFFIX;
+  /* remove Account 2 from this device: its keys, then its IndexedDB database (waits a moment for a closing page to let go) */
+  const pfPurge = () =>
+    new Promise((res) => {
+      let ok = false,
+        done = false;
+      try {
+        ok = PFD.removeAccount2(rawLS);
+      } catch (e) {}
+      const fin = (v) => {
+        if (!done) {
+          done = true;
+          res(ok && v);
+        }
+      };
+      if (typeof indexedDB === 'undefined') return fin(true);
+      try {
+        const q = indexedDB.deleteDatabase(PF_IDB);
+        q.onsuccess = () => fin(true);
+        q.onerror = () => fin(false);
+        q.onblocked = () => setTimeout(() => fin(false), 2500);
+      } catch (e) {
+        fin(false);
+      }
+    });
+  if (PF.on) {
+    PF.idx = PFD.readIndex(rawLS);
+    if (PF.idx.pendingDelete && !PF.idx.has2 && (await pfPurge())) {
+      PF.idx.pendingDelete = false;
+      PFD.writeIndex(rawLS, PF.idx);
+    }
+    if (PF.idx.has2 && PF.idx.active === 2) {
+      const sh2 = PFD.shim(rawLS);
+      Object.defineProperty(window, 'localStorage', { configurable: true, get: () => sh2 });
+      RepData.setAccount(PFD.IDB_SUFFIX);
+    }
+  }
+  const pfName = (n) => PF.idx.names[(n || PF.idx.active) - 1];
+  /* save the open account and say whether it landed: '' = saved, otherwise the reason */
+  async function pfFlush() {
+    try {
+      if (IDBMODE) {
+        if (STALE) return 'this page is not allowed to save right now (another tab changed the portfolio). Reload the app first.';
+        if (IDB_DIRTY || IDB_BUSY || RW.ok === false) {
+          IDB_DIRTY = true;
+          if (!IDB_BUSY) idbPump();
+          for (let i = 0; i < 80 && (IDB_BUSY || IDB_DIRTY) && !STALE; i++) {
+            await IDBP;
+            if (IDB_BUSY || IDB_DIRTY) await new Promise((r) => setTimeout(r, 25));
+          }
+        }
+        if (STALE) return 'this page is not allowed to save right now (another tab changed the portfolio). Reload the app first.';
+        if (IDB_BUSY || IDB_DIRTY || !storageOK || RW.ok === false) return 'your latest changes could not be saved on this device (' + (RW.err || 'storage may be full') + '). Nothing was changed.';
+      } else {
+        save();
+        if (STALE) return 'this page is not allowed to save right now (another tab changed the portfolio). Reload the app first.';
+        if (!storageOK || RW.ok === false) return 'your latest changes could not be saved on this device (' + (RW.err || 'storage may be full') + '). Nothing was changed.';
+      }
+    } catch (e) {
+      return 'saving failed (' + String((e && e.message) || e).slice(0, 60) + '). Nothing was changed.';
+    }
+    return '';
+  }
+  /* save, write the index, reload. mut(idx) returns the new index; pre() may write Account 2's first data and returns false on failure. Any failure leaves everything as it was. */
+  async function pfCommit(mut, pre) {
+    if (PF.busy) return;
+    PF.busy = true;
+    PF.msg = '';
+    const bad = await pfFlush();
+    if (bad) {
+      PF.busy = false;
+      PF.msg = 'Did not switch: ' + bad;
+      return render();
+    }
+    const next = mut({ active: PF.idx.active, has2: PF.idx.has2, names: PF.idx.names.slice(), pendingDelete: PF.idx.pendingDelete });
+    let wrote = true;
+    if (pre) wrote = await pre();
+    if (!wrote || !PFD.writeIndex(rawLS, next)) {
+      if (pre && !PF.idx.has2) PFD.removeAccount2(rawLS);
+      PF.busy = false;
+      PF.msg = 'Did not switch: this device could not store the account setting (storage may be full). Nothing was changed.';
+      return render();
+    }
+    PF.idx = PFD.readIndex(rawLS);
+    location.reload();
+  }
+  const pfEmptyState = () => {
+    const s = E.seedPlan();
+    s.houses = [];
+    s.g = Object.assign({}, E.GDEF);
+    s.p = E.samplePersonal();
+    s.seq = 0;
+    s.v = DATA_V;
+    return s;
+  };
+  async function pfAdd(empty) {
+    if (PF.idx.pendingDelete && !(await pfPurge())) {
+      PF.msg = 'Did not switch: the old Account 2 is still being removed. Close other tabs of this app and try again.';
+      PF.busy = false;
+      return render();
+    }
+    return pfCommit(
+      (i) => Object.assign(i, { has2: true, active: 2, pendingDelete: false }),
+      async () => {
+        if (!empty) return true; /* the example plan is what an account with nothing stored starts on */
+        try {
+          const sh = PFD.shim(rawLS);
+          const js = JSON.stringify(pfEmptyState());
+          sh.setItem('rep-v4', js);
+          return sh.getItem('rep-v4') === js;
+        } catch (e) {
+          return false;
+        }
+      },
+    );
+  }
+  const pfBar = () => {
+    if (!PF.on) return '';
+    const i = PF.idx,
+      other = i.active === 1 ? 2 : 1;
+    let panel = '';
+    const msg = PF.msg ? `<p class="note pfmsg" role="status" data-testid="acct-msg">${esc(PF.msg)}</p>` : '';
+    const cancel = '<button type="button" class="btn plain" data-pf="cancel" data-ask-cancel data-testid="acct-cancel">Cancel</button>';
+    if (PF.ui === 'menu')
+      panel = `<div class="pfpanel" data-testid="acct-menu" role="group" aria-label="Accounts"><p class="pfhead">Two accounts on this device${infoBtn('accounts')}</p>
+        ${i.has2 ? `<button type="button" class="btn plain" data-pf="switch" data-testid="acct-opt-switch">Switch to ${esc(pfName(other))}</button>` : ''}
+        <button type="button" class="btn plain" data-pf="rename" data-testid="acct-opt-rename">Rename ${esc(pfName())}</button>
+        ${!i.has2 ? '<button type="button" class="btn plain" data-pf="add" data-testid="acct-opt-add">Add a second account</button>' : ''}
+        ${i.has2 && i.active === 2 ? `<button type="button" class="btn plain dngrow" data-pf="del" data-testid="acct-opt-delete">Delete ${esc(pfName(2))}</button>` : ''}
+        ${i.has2 && i.active === 1 ? `<p class="note">To delete ${esc(pfName(2))}, switch to it first.</p>` : ''}${msg}</div>`;
+    else if (PF.ui === 'rename')
+      panel = `<div class="pfpanel" data-testid="acct-rename" role="group" aria-label="Rename this account"><label class="f"><span class="lb">Name (up to ${PFD.MAXNAME} characters)</span><span class="iw"><input type="text" id="pf-name" maxlength="${PFD.MAXNAME}" autocomplete="off" autocorrect="off" enterkeyhint="done" data-testid="acct-name-input" aria-label="Account name" value="${esc(pfName())}"></span></label><button type="button" class="btn" data-pf="rename-save" data-testid="acct-name-save">Save name</button>${cancel}${msg}</div>`;
+    else if (PF.ui === 'add')
+      panel = `<div class="confirm pfpanel" role="alertdialog" aria-label="Add a second account" data-testid="acct-add-box"><p>Add a second account with its own portfolio. Your current one stays exactly as it is. How should the new one start?</p><button type="button" class="btn" data-pf="add-example" data-testid="acct-add-example">Start from the example plan</button><button type="button" class="btn" data-pf="add-empty" data-testid="acct-add-empty">Start empty</button>${cancel}${msg}</div>`;
+    else if (PF.ui === 'del')
+      panel = `<div class="confirm pfpanel" role="alertdialog" aria-label="Delete this account" data-testid="acct-delete-box"><p>This will permanently delete ${esc(pfName(2))} and its whole portfolio from this device: its assets, settings, notes and Saved list. ${esc(pfName(1))} is not touched. This cannot be undone.</p><button type="button" class="btn plain" data-pf="backup" data-testid="acct-delete-backup">Save a backup file first</button><button type="button" class="btn danger" data-pf="del-yes" data-testid="acct-delete-yes">Yes, delete ${esc(pfName(2))}</button>${cancel}${msg}</div>`;
+    else if (PF.msg) panel = msg;
+    return `<div class="pfbar" data-testid="acct-bar"><button type="button" class="pfsw" data-pf="toggle" data-testid="acct-switch" aria-haspopup="true" aria-expanded="${PF.ui === 'menu'}" aria-label="Account: ${esc(pfName())}. Open the account menu"><span class="pfn">${esc(pfName())}</span><span class="pfc" aria-hidden="true">▾</span></button>${panel}</div>`;
+  };
+  document.getElementById('app').addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-pf]');
+    if (!b || !PF.on) return;
+    const a = b.dataset.pf;
+    PF.msg = a === 'toggle' || a === 'cancel' ? '' : PF.msg;
+    if (a === 'toggle') PF.ui = PF.ui ? null : 'menu';
+    else if (a === 'cancel') PF.ui = null;
+    else if (a === 'rename') PF.ui = 'rename';
+    else if (a === 'add') PF.ui = 'add';
+    else if (a === 'del') PF.ui = 'del';
+    else if (a === 'switch') return pfCommit((i) => Object.assign(i, { active: i.active === 1 ? 2 : 1 }));
+    else if (a === 'add-example') return pfAdd(false);
+    else if (a === 'add-empty') return pfAdd(true);
+    else if (a === 'backup') {
+      PF.msg = acctBackupFile() ? 'A backup file was saved.' : 'Could not save a backup file here. Use Settings > Backup and restore instead.';
+    } else if (a === 'del-yes') return pfCommit((i) => Object.assign(i, { active: 1, has2: false, pendingDelete: true }));
+    else if (a === 'rename-save') {
+      const el = document.getElementById('pf-name'),
+        idx = Object.assign({}, PF.idx, { names: PF.idx.names.slice() });
+      idx.names[PF.idx.active - 1] = PFD.cleanName(el ? el.value : '', PF.idx.active);
+      if (PFD.writeIndex(rawLS, idx)) {
+        PF.idx = PFD.readIndex(rawLS);
+        PF.ui = null;
+        PF.msg = '';
+      } else PF.msg = 'Did not rename: this device could not store it (storage may be full).';
+    }
+    render();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && PF.on && PF.ui && !PF.busy) {
+      PF.ui = null;
+      PF.msg = '';
+      render();
+    }
+  });
   const E = window.Engine,
     KEY = 'rep-v4',
     UIKEY = 'rep-v4-ui',
@@ -15167,7 +15394,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       )
       .join(
         '',
-      )}</div></div>
+      )}</div></div>${pfBar()}
         ${storageOK ? '' : '<div class="warnbox">⚠ Storage is unavailable, so changes will not be saved. Export a backup from Settings.</div>'}
 ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid="example-note"><b>Built-in example plan, not your data.</b> Every device starts with this same plan. Change anything and it becomes your own plan, kept only on this device.</p>' : ''}${userNotesBtn()}${userNotesSheet()}${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
     /* the quiet group at the bottom of Planned: the actions that are not the plan itself */
