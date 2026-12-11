@@ -1,10 +1,11 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'3c76b66b'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'3f834b42'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
   const INFO = {
     nextbuy: { t: 'Next buy', b: 'Months until the trust has saved the cash to close on the next planned asset in this category (down payment, closing costs and any rehab budget). Planned assets are funded in buy order.' },
     tllines: { t: 'Timeline lines', b: "Each box sits on the year the asset is bought. The dashed line is its loan until it is paid off. The hollow line runs until the trust can pay for the next buy. The solid line is the asset's cash flow a month in each year; it turns thin and red in years it loses money." },
+    brrrr: { t: 'BRRRR', b: 'Buy, rehab, rent, refinance, repeat.' },
     tlpull: { t: 'Pull out (borrowing room)', b: "The borrowing room the trust has across every asset it holds in that year, after the lender's limit. A cash-out refinance or a draw on the line could free about this much. It is room, not cash you have." },
     tldrag: { t: 'Move a buy year', b: "Hold a box (press and hold on a phone), then drag it up or down to another year. A tip says whether the plan can buy it then. Releasing sets the asset's Not before (months) to the start of that year. On a keyboard, press Alt with the up or down arrow." },
     refi: { t: 'Loan comes due and refinance', b: "A loan that comes due before it is paid off has to be refinanced. At the due month the app refinances the balance at the refinance rate and term. Blank boxes use Settings." },
@@ -119,6 +120,7 @@
     hours: { t: 'Hours in a week', b: "Your weekly hours across your job and any business you run. Your job plus businesses you run, at the plan's busiest month. Amber above 70 hours.", e: 'A 50-hour job plus two businesses at 10 hours each is 70 hours.' },
     cltv: { t: 'Debt vs value', b: "Combined loan to value is all your debt as a share of what your assets are worth. Measured at the month the last asset is bought, against the debt cap in Settings.", e: '$63 of debt on every $100 of value is 63%, under an 85% cap.' },
     concentration: { t: 'Concentration', b: "How much of your portfolio sits in one asset. Price share of the biggest asset. Amber above 35%, red above 60%, once there are at least 3 assets.", e: 'A $2M business in a $5M portfolio is 40%.' },
+    cashcushion: { t: 'Cash cushion', b: 'The earliest month is used when, after paying cash to close, you still have this many months of living costs and other debts in cash. Your job continues and this asset is assumed to earn nothing for this test.' },
     cushion: { t: 'Cash on hand', b: "Whether your cash ever runs out. No cash cushion is required: only a balance below $0 fails, and a reserve you typed yourself in Finances shows a caution. Shows the lowest your cash gets over the plan. It only fails if cash runs out." },
     lasts: { t: 'If big earners stop', b: "A stress test of what happens if your biggest earners stop paying. Assumes the biggest earners, about 45% of a group's assets, stop paying. Months your cash and trust cash cover bills.", e: 'Cash of $300,000 and a $50,000 monthly shortfall lasts 6 months.' },
     buyscore: { t: 'Can I buy this?', b: "The answer to whether you can afford this purchase. If a cash or lender test fails, the answer is Not possible. Near a limit, it is Tight.", e: 'A $10M business needs $2.5M down. If the plan can pull out only $1M, the cash test fails and you are $1.5M short.' },
@@ -171,7 +173,7 @@
   };
   const LABEL = {
     'Other liens': 'liens', 'Down payment': 'downpayment', 'Down payment $': 'downamt', 'Loan amount': 'loanamount', 'Interest rate': 'rate', 'Term (years)': 'term', 'Closing costs': 'closing', 'Extra / month': 'extra',
-    'Paid off in (months)': 'payoff', 'Appreciation / yr': 'growth', 'Value growth / yr': 'growth', 'Business growth / yr': 'growth', 'Total revenue': 'revenue', 'Profit margin': 'margin', 'Owner profit / month': 'ownerprofit', 'Owner profit / year': 'ownerprofit', 'Growth / yr': 'growth', 'Cap rate': 'caprate', 'Price ÷ yearly profit': 'multiple',
+    'Paid off in (months)': 'payoff', 'Value growth / yr': 'growth', 'Business growth / yr': 'growth', 'Total revenue': 'revenue', 'Profit margin': 'margin', 'Owner profit / month': 'ownerprofit', 'Owner profit / year': 'ownerprofit', 'Growth / yr': 'growth', 'Cap rate': 'caprate', 'Price ÷ yearly profit': 'multiple',
     'Improvement budget': 'capex', 'Months to finish': 'capexmonths', 'New appraised value': 'arv', 'Value gained (vs price + rehab)': 'gain', 'Rent increase': 'liftincome', 'Profit increase': 'liftincome', 'Property manager (of rent)': 'mgmt', 'Property manager $ / mo': 'mgmt', 'Bought on': 'boughton', 'Selling costs': 'sellcost', 'Net proceeds': 'proceeds',
     'Synergy lift': 'merge', 'Months already paid': 'paid', 'Not before (months)': 'buyin', 'Cash needed': 'cashneeded', 'Max loan vs value': 'debtcap', 'Appraisal cut': 'haircut',
     'Closing costs': 'closing', 'Line of credit rate': 'creditline', 'Co-signer 1 / yr': 'cosigner', 'Co-signer 2 / yr': 'cosigner', 'Debt-to-income limit': 'dti', 'Rent counted': 'rentcount',

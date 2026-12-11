@@ -73,7 +73,7 @@
             ? 'CAM & operating / mo'
             : k === 'growth'
               ? cat === 'house' || cat === 'multi'
-                ? 'Appreciation / yr'
+                ? 'Value growth / yr'
                 : cat === 'commercial'
                   ? 'Value growth / yr'
                   : 'Business growth / yr'

@@ -97,7 +97,7 @@ exports.run = async function run(X) {
     for (let i = 0; i < 30; i++) { const b = [...document.querySelectorAll('#app [data-coll][aria-expanded=false]')].filter((e) => e.dataset.coll !== 'drivers' && e.dataset.coll !== 'tgt')[0]; if (!b) break; b.click(); } /* graders open every collapsed section first */
     const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
     const o = { hash: location.hash, state: JSON.parse(JSON.stringify(window.__app.state)), t: {}, kv: [], kpis: [], tables: {}, notes: [], warns: [], chips: [], rows: [], impact: [], drivers: [], chart: null, text: document.getElementById('app').innerText };
-    document.querySelectorAll('#app [data-testid]').forEach((e) => { const k = e.dataset.testid; if (!(k in o.t)) o.t[k] = clean(e.textContent); });
+    document.querySelectorAll('#app [data-testid]').forEach((e) => { const k = e.dataset.testid; if (!(k in o.t)) o.t[k] = clean(e.textContent); }); const shEl = document.querySelector('#app [data-testid=asset-share]'); o.share = shEl ? { now: shEl.dataset.payNow === undefined ? null : shEl.dataset.payNow, end: shEl.dataset.payEnd === undefined ? null : shEl.dataset.payEnd } : null; /* WA2/A3: the line 'Price $X. Portfolio row ...' is gone; the two payments stay on the element */
     document.querySelectorAll('#app label.f, #app div.f').forEach((f) => { const lb = f.querySelector('.lb'), inp = f.querySelector('input'), sel = f.querySelector('select'), b = f.querySelector('b');
       o.kv.push({ lb: clean(lb ? lb.textContent : '').replace(/\s*auto$/, ''), p: inp ? inp.dataset.p || '' : '', v: inp ? inp.value : sel ? sel.value : b ? clean(b.textContent) : clean(f.textContent.replace(lb ? lb.textContent : '', '')), calc: f.classList.contains('calc'), ro: inp ? inp.readOnly : false, inImpact: !!f.closest('[data-testid=impact]'), full: clean(f.textContent) }); });
     document.querySelectorAll('#app .kpi').forEach((k) => { const b = k.querySelector('b'), s = k.querySelector('.sub'), l = k.querySelector('small'); o.kpis.push({ id: b ? b.dataset.testid : '', label: clean(l ? l.textContent : ''), v: clean(b ? (b.dataset.planEnd || b.textContent) : ''), now: clean(b ? b.textContent : ''), sub: clean(s ? s.textContent : ''), alt: clean((k.querySelector('.alt') || {}).textContent || '') }); });
@@ -288,11 +288,12 @@ exports.run = async function run(X) {
     } else {
       /* EXPECTATION CHANGE (user: shorten the note): the line is now "Price $X. Portfolio row: $P/mo." (or "no loan"); it no longer prints the year-28 cash flow or equity, so those two engine comparisons move to the row's own data attributes */
       /* EXPECTATION CHANGE (bug report part 2, C1): the line says the payment NOW and, separately, the plan-end payment: "Portfolio row: $P/mo now, $Q/mo at plan end (year 28)." / ", paid off by plan end (year 28)." / "no loan now."; before it printed only the plan-end figure and said "no loan" for a loan that is paid off by then */
-      const m = /Portfolio row: (?:−?\$[\d,.]+[MB]?\/mo now|no loan now)(?:, (?:(−?\$[\d,.]+[MB]?)\/mo at plan end \(year \d+\)|paid off by plan end \(year \d+\)))?\./.exec(share);
-      T('asset-share line is parseable', !!m, 1, share);
+      /* WA2/A3 EXPECTATION CHANGE: the visible "Price $X. Portfolio row: $P/mo now, $Q/mo at plan end (year N)." sentence is removed (wording audit); the same two engine values are read from data-pay-now / data-pay-end on the asset-share element, and the visible text must now be empty for an asset in the portfolio */
+      const m = hg.share && hg.share.now !== null && hg.share.end !== null ? [share, hg.share.end === '' ? undefined : hg.share.end] : null;
+      T('asset-share element carries the payments now and at plan end (the visible Portfolio row sentence is gone)', !!m && share === '' && isFinite(+hg.share.now) && hg.share.now !== '', 1, share + ' | ' + JSON.stringify(hg.share));
       if (m) {
         T('row data-equity = engine plan-horizon equity (was: share equity = row data-equity)', eq($c(+row.eqAttr), sp.equity), 2, $c(+row.eqAttr) + ' vs ' + $f(sp.equity));
-        T('share payment = engine plan-horizon payment (was: share = payment, cash flow and equity)', (m[1] ? eq(m[1], sp.payment) : sp.payment <= 0.5), 1, share + ' vs ' + $f(sp.payment));
+        T('share payment = engine plan-horizon payment (was: share = payment, cash flow and equity)', (m[1] ? Math.abs(+m[1] - Math.round(sp.payment)) <= 1 : sp.payment <= 0.5), 1, JSON.stringify(hg.share) + ' vs ' + $f(sp.payment));
       }
     }
   }
@@ -674,7 +675,7 @@ exports.run = async function run(X) {
           const noi = hg.notes.find((n) => /^Net operating income/.test(n)), cfv = kpiOf(hg, 'h-cf').v;
           if (noi) A.t('the same cash flow is not shown twice on one asset page', !(noi.match(money$) || []).some((x) => x === cfv.replace(/^\+?/, '+') || x === cfv), 1.5, d.tag + ' ' + id + ': hero "Cash flow now" ' + cfv + ' and again in "' + noi + '"');
           /* now vs plan-end basis: share line is labeled "In your portfolio total" and hero is labeled "now" */
-          A.t('asset hero and portfolio-share are labeled with their different bases', /now|while held/i.test(kpiOf(hg, 'h-cf').label) && /portfolio total|portfolio row/i.test(hg.t['asset-share'] || ''), 1, d.tag + ' ' + id);
+          A.t('asset hero and portfolio-share are labeled with their different bases', /now|while held/i.test(kpiOf(hg, 'h-cf').label) && (!(hg.t['asset-share'] || '') || /portfolio total|portfolio row/i.test(hg.t['asset-share'] || '')), 1, d.tag + ' ' + id);
         }
         /* contradictions on Portfolio rows */
         main.rows.forEach((r) => { const h = S.houses.find((x) => x.id === r.id), v = pl.V[r.id]; const losing = /home loses money/.test(r.hi.join(' ')), shown = /^−/.test(r.cf);

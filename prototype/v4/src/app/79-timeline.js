@@ -1,5 +1,5 @@
   /* ---------- TL1: the Timeline page (#timeline). Boxes by year, three lines per box, labels, a year column with cash flow and net worth, a pane for the picked asset with what-if controls. Every figure comes from the plan the engine built; the pure model is data/timeline.js (RepTimeline). Selection, what-ifs and the Lines/Details switch are never saved. A what-if changes a COPY of the portfolio, never the real one. Moving a box (drag, or Alt + arrow) sets the asset's real "Not before (months)" like typing it. ---------- */
-  const TLS = { sel: null, year: null, pane: 0, wi: {}, tip: null, rf: { ltv: 75, season: 6, rate: null, reinvest: true } };
+  const TLS = { sel: null, year: null, pane: 0, wi: {}, tip: null, rf: { ltv: 75, season: 6, rate: null, reinvest: true }, br: false };
   const TL_WI = [
     { k: 'buyIn', label: 'Not before (months)', min: 0, max: 240, step: 1 },
     { k: 'rent', label: 'Rent a month', min: 0, max: 20000, step: 25 },
@@ -160,7 +160,7 @@
     const hero = M.none
       ? `<h1 class="hero c-hero" data-testid="tl-hero">Nothing on your plan is affordable yet.</h1>`
       : `<h1 class="hero c-hero" data-testid="tl-hero">Cash flow grows from ${$s(first.cfM)}/mo in ${M.Y0} to ${$s(lastY.cfM)}/mo by ${M.show}.</h1>`;
-    const sub = `<p class="sub" data-testid="tl-sub">${next ? 'Next buy: ' + tlName(next) + ' in ' + tlWhen(next) + '.' : 'No planned buys.'}${M.unfunded.length ? ' ' + M.unfunded.length + (M.unfunded.length === 1 ? ' asset is' : ' assets are') + ' not funded within the plan.' : ''} Figures are in ${UNIT()}.${wi ? ' <b>What-if on:</b> your portfolio is not changed. <button type="button" class="chip link" data-tl-reset data-testid="tl-reset">Reset what-ifs</button>' : ''}</p>${tlCoachHtml()}`;
+    const sub = `<p class="sub" data-testid="tl-sub">${next ? 'Next buy: ' + tlName(next) + ' in ' + tlWhen(next) + '.' : 'No planned buys.'}${M.unfunded.length ? ' ' + M.unfunded.length + (M.unfunded.length === 1 ? ' asset is' : ' assets are') + ' not funded within the plan.' : ''}${wi ? ' <b>What-if on:</b> your portfolio is not changed. <button type="button" class="chip link" data-tl-reset data-testid="tl-reset">Reset what-ifs</button>' : ''}</p>${tlCoachHtml()}`;
     /* ONE scroll only (the page): the board is as wide as its column, never a scroller of its own. Lanes and boxes shrink to fit; many assets share a box per year. */
     const appEl = document.getElementById('app'),
       acs = appEl ? getComputedStyle(appEl) : null,
@@ -235,7 +235,7 @@
     }
     const lim = avail;
     let h = `<div class="tlp" data-testid="timeline-page" data-pane="${TLS.pane}"><div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="tl-back">‹</button><h2>Timeline</h2></div>${hero}${sub}`;
-    h += `<details class="tlkey" data-testid="tl-key"><summary class="chip">Show key</summary><div class="legend c-leg" data-testid="tl-legend"><span><i class="sw2 l1"></i>Loan, until paid off ${infoBtn('tllines')}</span><span><i class="sw2 l2"></i>Until you can buy the next one</span><span><i class="sw2 l3"></i>Cash flow a month, by year</span><span><i class="ptl"></i>Pull out (borrowing room) ${infoBtn('tlpull')}</span><span>⠿ Hold a box and drag up or down to move its buy year ${infoBtn('tldrag')}</span><span><button type="button" class="chip" data-tl-coach-show data-testid="tl-coach-show">Show the quick tour</button></span><span>Not shown: auto-buy, refinance and spare-cash markers. This plan buys through the trust, which draws on its line and sweeps cash flow by itself.</span></div></details>`;
+    h += `<details class="tlkey" data-testid="tl-key"><summary class="chip">Show key</summary><div class="legend c-leg" data-testid="tl-legend"><span><i class="sw2 l1"></i>Loan, until paid off ${infoBtn('tllines')}</span><span><i class="sw2 l2"></i>Until you can buy the next one</span><span><i class="sw2 l3"></i>Cash flow a month, by year</span><span><i class="ptl"></i>Pull out (borrowing room) ${infoBtn('tlpull')}</span><span>⠿ Hold a box and drag up or down to move its buy year ${infoBtn('tldrag')}</span><span><button type="button" class="chip" data-tl-coach-show data-testid="tl-coach-show">Show the quick tour</button></span></div></details>`;
     if (compact) h += '<p class="note c-note" data-testid="tl-compact-note">To fit the screen, only the box you pick shows its loan and cash flow lines.</p>';
     h += `<section class="card" data-testid="tl-networth"><b>Net worth</b>${nwChart(tlWhatIf() ? E.planIn(tlClone(TLS.wi), UI.unit, FY(S) * 12) : PLAN(S))}</section>`; /* TT1: the net worth chart sits on the Timeline page too, from the same plan as the boxes (what-ifs included) */
     h += `<div class="tlseg" role="group" aria-label="Show"><button type="button" class="chip${TLS.pane ? '' : ' on'}" data-tl-pane="0" aria-pressed="${!TLS.pane}" data-testid="tl-seg-lines">Lines</button><button type="button" class="chip${TLS.pane ? ' on' : ''}" data-tl-pane="1" aria-pressed="${!!TLS.pane}" data-testid="tl-seg-details">Details</button></div>${M.none ? unSec : ''}<div class="tlsplit"><div class="tlbd">`;
@@ -285,7 +285,7 @@
       const fd = folded(Y.year);
       h += `<div class="yw${fd ? ' fd' : ''}" style="height:${rhY(Y.year)}px"><button class="by${Y.year === TLS.year ? ' sel' : ''}${chg ? ' chg' : ''}" data-tl-year="${Y.year}" data-testid="tl-year" aria-label="${Y.year} details: cash flow ${$s(Y.cfM)} a month, net worth ${$f(Y.nw)}${chg ? ', changed by your what-if ' + Math.round(dcf) + ' a month' : ''}"><b class="num">${chg ? '✎ ' : ''}${Y.year}</b><span class="ycf ${cfc(Y.cfM)}">${Math.abs(Y.cfM) >= 1e5 ? (Y.cfM < 0 ? '−' : '+') + $k(Math.abs(Y.cfM)) : $s(Y.cfM)}/mo</span><span class="dl">NW ${$k(Y.nw)}</span></button><button type="button" class="fold" data-tl-fold="${Y.year}" data-testid="tl-fold" aria-expanded="${!fd}" aria-label="${fd ? 'Expand' : 'Collapse'} ${Y.year}">${fd ? '▸' : '▾'}</button></div>`;
     });
-    h += '</div></div></div></div>' + tlPane(M, sel) + '</div>' + (M.none ? '' : unSec) + '</div>';
+    h += '</div></div></div></div>' + tlPane(M, sel) + '</div>' + (M.none ? '' : unSec) + (M.none ? '' : tlBrrrr()) + '</div>';
     return h;
   }
   const tlSlider = (r, w) => {
@@ -312,6 +312,7 @@
       pr = RepTimeline.partRange(h.buyPart, y, m);
     tlToast((h.addr || 'Asset') + ': ' + MON[m] + ' ' + y + ', ' + h.buyPart + ' (' + pr[0] + 'th to ' + pr[1] + 'th). The plan buys it ' + (r2 ? tlWhen(r2) : '') + '.');
   }
+  const ordn = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10 < 4 ? n % 10 : 0]);
   function tlWhenPicker(r) {
     const c = RepTimeline.clock(TODAY0),
       h = H(r.id),
@@ -320,7 +321,7 @@
     for (let y = c.ty; y <= c.ty + 40; y++) yrs.push(y);
     const rg = RepTimeline.partRange(part, r.buyYear, r.buyMo || 0),
       nm = { early: 'Early', mid: 'Mid', late: 'Late' };
-    return `<details class="tlwhen" data-testid="tl-when"><summary class="chip">Buy date: ${tlWhen(r)}, ${part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div><div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note">${nm[part]} means the ${rg[0]}th to the ${rg[1]}th. The plan counts whole months, so this sets the month the plan starts looking and keeps the part with the asset. The plan can buy it later if the money is not there.</p></details>`;
+    return `<details class="tlwhen" data-testid="tl-when"><summary class="chip">Buy date: ${tlWhen(r)}, ${part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div><div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note" data-testid="tl-when-note"><span class="wa">${nm[part]} means the ${ordn(rg[0])} to ${part === 'late' ? 'the end of the month' : 'the ' + ordn(rg[1])}.</span> <span class="wa">The plan can still buy it later if the money is not there yet.</span></p></details>`;
   }
   /* the picked year: cash flow, cash and net worth from the plan, and the debt at the end of that year with each loan's due month */
   function tlYearPane(M) {
@@ -356,9 +357,13 @@
     if (rf.next)
       h += row('Next purchase: ' + esc(rf.next.name), tlMonthName(rf.next.monthBefore) + (rf.next.monthsEarlier > 0 ? ', with this cash ' + tlMonthName(rf.next.monthAfter) + ' (' + rf.next.monthsEarlier + ' months earlier)' : ', no earlier'));
     if (rf.ok)
-      h += `<button type="button" class="chip" data-tl-rf-apply data-testid="tl-refi-apply">Apply to plan</button><p class="note" data-testid="tl-refi-honest">Apply writes this refinance into your plan for this asset only: its loan is replaced in ${tlMonthName(rf.month)} (new loan ${$f(rf.newLoan)} at ${r1(rf.rate)}% over ${Math.round(rf.term / 12)} years, payment ${$f(rf.oldPay)} to ${$f(rf.newPay)}) and the ${$f(rf.proceeds)} cash goes to the trust for your next purchases${rf.next ? '; ' + esc(rf.next.name) + ' goes from ' + tlMonthName(rf.next.monthBefore) + ' to ' + tlMonthName(rf.next.monthAfter) : ''}. You can undo it here. Mortgage insurance loans (FHA) cannot be applied.</p>`;
-    h += `<p class="note">Your plan already borrows against your properties up to ${S.g.cap}% of their value, so a refinance only adds money for the next purchase above that. This is a re-run of your plan on a copy; nothing changes until you tap Apply to plan.</p>`;
+      h += `<button type="button" class="chip" data-tl-rf-apply data-testid="tl-refi-apply">Apply to plan</button><p class="note" data-testid="tl-refi-honest"><span class="wa">Apply replaces this loan in ${tlMonthName(rf.month)} and sends ${$f(rf.proceeds)} to the trust.${rf.next ? ' ' + esc(rf.next.name) + ' moves from ' + tlMonthName(rf.next.monthBefore) + ' to ' + tlMonthName(rf.next.monthAfter) + '.' : ''} You can undo it.</span> Mortgage insurance loans (FHA) cannot be applied.</p>`;
+    h += `<p class="note">Your plan already borrows against your properties up to ${S.g.cap}% of their value, so a refinance only adds money for the next purchase above that.</p>`;
     return h;
+  }
+  /* T6: the BRRRR ranking lives at page level (a collapsed section), not inside one asset's panel */
+  function tlBrrrr() {
+    return `<section class="card tlbr" data-testid="tl-brrrr"><div class="tlbrh"><button type="button" class="chip link" data-tl-br aria-expanded="${!!TLS.br}" data-testid="tl-brrrr-toggle"><span class="wa">Best returns on cash left in (BRRRR) ${TLS.br ? '▾' : '▸'}</span></button>${infoBtn('brrrr')}</div>${TLS.br ? `<div data-tl-rf-rank data-testid="tl-refi-rank">${tlRankTable()}</div>` : ''}</section>`;
   }
   function tlRankTable() {
     const rows = E.rankRefi(S, { ltv: TLS.rf.ltv, seasoning: TLS.rf.season, _pl: PLAN(S) }).filter((x) => x.ok).slice(0, 8);
@@ -399,7 +404,7 @@
     if (H(r.id) && H(r.id).cashOut) return tlRefiApplied(r);
     const f = TLS.rf,
       nb = (k, label, v, hint) => `<div class="tlsl"><label for="tlrf-${k}">${label}</label><input id="tlrf-${k}" class="tlnum" inputmode="decimal" value="${v}" data-tl-rf="${k}" aria-label="${label}${hint ? ', ' + hint : ''}"></div>`;
-    return `<details class="tlwi" data-testid="tl-refi"><summary class="chip">Cash-out refinance (what if, does not change your portfolio)</summary>${nb('season', 'Refinance this many months after buying', f.season, 'months')}${nb('ltv', 'New loan as % of the home value', f.ltv, 'percent')}${nb('rate', 'New loan rate % (blank = Settings)', f.rate === null ? '' : f.rate, 'percent')}<button type="button" class="chip" data-tl-rf-re aria-pressed="${f.reinvest}" data-testid="tl-refi-reinvest">Cash goes to the next down payment: ${f.reinvest ? 'Yes' : 'No'}</button><div data-tl-rf-out data-testid="tl-refi-out">${tlRefiOut(r)}</div><h4>Rank by return (BRRRR)</h4><div data-tl-rf-rank data-testid="tl-refi-rank">${tlRankTable()}</div></details>`;
+    return `<details class="tlwi" data-testid="tl-refi"><summary class="chip">Cash-out refinance (what if, does not change your portfolio)</summary>${nb('season', 'Refinance this many months after buying', f.season, 'months')}${nb('ltv', 'New loan as % of the home value', f.ltv, 'percent')}${nb('rate', 'New loan rate % (blank = Settings)', f.rate === null ? '' : f.rate, 'percent')}<button type="button" class="chip" data-tl-rf-re aria-pressed="${f.reinvest}" data-testid="tl-refi-reinvest">Cash goes to the next down payment: ${f.reinvest ? 'Yes' : 'No'}</button><div data-tl-rf-out data-testid="tl-refi-out">${tlRefiOut(r)}</div></details>`;
   }
   function tlPane(M, sel) {
     const r = sel ? M.assets[sel] : null;
@@ -417,6 +422,13 @@
     return h + '</aside>' + tlYearPane(M);
   }
   function timelineClick(t) {
+    if (t.closest('[data-tl-br]')) {
+      TLS.br = !TLS.br;
+      render();
+      const nb = document.querySelector('[data-tl-br]');
+      if (nb) nb.focus({ preventScroll: true });
+      return true;
+    }
     const fb = t.closest('[data-tl-fold]');
     if (fb) {
       const y = fb.dataset.tlFold;

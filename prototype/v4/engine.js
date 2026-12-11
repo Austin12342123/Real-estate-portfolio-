@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'3c76b66b'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'3f834b42'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -3499,8 +3499,8 @@ fund[N.id] = {
       line: !has
         ? 'No loan payment, so no DSCR.'
         : lender
-          ? 'DSCR ' + value.toFixed(2) + ' = rent ' + fm(num) + ' / full payment ' + fm(den) + ' (loan ' + fm(payment(h)) + (mipMonthly(h) > 0.5 ? ' + mortgage insurance ' + fm(mipMonthly(h)) : '') + ' + tax, insurance, HOA ' + fm(carry) + ').'
-          : 'DSCR ' + value.toFixed(2) + ' = income after costs ' + fm(num) + ' / loan payment ' + fm(den) + '.',
+          ? 'DSCR = rent ' + fm(num) + ' ÷ payment ' + fm(den)
+          : 'DSCR = income after costs ' + fm(num) + ' ÷ payment ' + fm(den),
     };
   }
   const mkC = (id, label, status, measured, limit, how, o) =>
@@ -8026,7 +8026,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             ? 'CAM & operating / mo'
             : k === 'growth'
               ? cat === 'house' || cat === 'multi'
-                ? 'Appreciation / yr'
+                ? 'Value growth / yr'
                 : cat === 'commercial'
                   ? 'Value growth / yr'
                   : 'Business growth / yr'

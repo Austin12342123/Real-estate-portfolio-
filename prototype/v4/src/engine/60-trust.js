@@ -68,8 +68,8 @@
       line: !has
         ? 'No loan payment, so no DSCR.'
         : lender
-          ? 'DSCR ' + value.toFixed(2) + ' = rent ' + fm(num) + ' / full payment ' + fm(den) + ' (loan ' + fm(payment(h)) + (mipMonthly(h) > 0.5 ? ' + mortgage insurance ' + fm(mipMonthly(h)) : '') + ' + tax, insurance, HOA ' + fm(carry) + ').'
-          : 'DSCR ' + value.toFixed(2) + ' = income after costs ' + fm(num) + ' / loan payment ' + fm(den) + '.',
+          ? 'DSCR = rent ' + fm(num) + ' ÷ payment ' + fm(den)
+          : 'DSCR = income after costs ' + fm(num) + ' ÷ payment ' + fm(den),
     };
   }
   const mkC = (id, label, status, measured, limit, how, o) =>
