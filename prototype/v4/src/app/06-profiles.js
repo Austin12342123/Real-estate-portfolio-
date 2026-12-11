@@ -142,7 +142,7 @@
     else if (PF.ui === 'del')
       panel = `<div class="confirm pfpanel" role="alertdialog" aria-label="Delete this account" data-testid="acct-delete-box"><p>This will permanently delete ${esc(pfName(2))} and its whole portfolio from this device: its assets, settings, notes and Saved list. ${esc(pfName(1))} is not touched. This cannot be undone.</p><button type="button" class="btn plain" data-pf="backup" data-testid="acct-delete-backup">Save a backup file first</button><button type="button" class="btn danger" data-pf="del-yes" data-testid="acct-delete-yes">Yes, delete ${esc(pfName(2))}</button>${cancel}${msg}</div>`;
     else if (PF.msg) panel = msg;
-    return `<div class="pfbar" data-testid="acct-bar"><button type="button" class="pfsw" data-pf="toggle" data-testid="acct-switch" aria-haspopup="true" aria-expanded="${PF.ui === 'menu'}" aria-label="Account: ${esc(pfName())}. Open the account menu"><span class="pfn">${esc(pfName())}</span><span class="pfc" aria-hidden="true">▾</span></button>${panel}</div>`;
+    return `<div class="pfbar" data-testid="acct-bar"><button type="button" class="pfsw" data-pf="toggle" data-testid="acct-switch" aria-haspopup="true" aria-expanded="${PF.ui === 'menu'}" aria-label="Account: ${esc(pfName())}. Open the account menu"><span class="pfn">${esc(pfName())}</span><span class="pfc" aria-hidden="true">▾</span></button>${infoBtn('accounts')}${panel}</div>`;
   };
   document.getElementById('app').addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-pf]');
