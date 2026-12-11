@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"9ef2b1a1"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"ecac7a3c"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -936,12 +936,13 @@ input,select,textarea,pre,code,[contenteditable]{-webkit-user-select:text;user-s
 .nwysel{position:absolute;left:calc(-1*var(--gxs));top:50%;height:44px;transform:translateY(-50%);width:calc(100% + 2*var(--gxs));appearance:none;-webkit-appearance:none;background:transparent;color:transparent;border:0;border-radius:var(--rm);cursor:pointer;font-size:var(--fm)}.nwysel option{color:var(--ink);background:var(--card)} /* transparent (not opacity:0) so the one rounded focus ring shows (K51) */
 details[data-testid=plan-math-details]:not([open])>.note{display:none} /* WA2/A7: the closed Details keeps its text out of the layout, so the cash-cushion row below never has text drawn over it */
 .tlp .tlbrh{display:flex;align-items:center;gap:var(--gxs);flex-wrap:wrap} /* WA2/T6: BRRRR section header: the toggle chip and its (i) side by side */
+.confirm .btn{min-height:44px} /* SP1b: both buttons of every confirm dialog are 44px tall */
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'9ef2b1a1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'ecac7a3c'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -10443,7 +10444,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'9ef2b1a1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'ecac7a3c'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -10639,7 +10640,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'9ef2b1a1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'ecac7a3c'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -16837,16 +16838,37 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   /* ---------- router + render ---------- */
   let prev = {};
   let inRender = false; /* a box removed by a re-render fires focusout: that is not the user leaving it */
+  let cfTrig = null; /* SP1b: selector of the control that opened the confirm dialog */
   let keepScrollY = null; /* D3: set by Duplicate on an asset page: the copy opens at the same scroll position */
   function render() {
     /* D3: a redraw of the same page never moves the scroll position (the page shrinks for a moment while it is rebuilt, and a click-away commit or Duplicate used to land somewhere else) */
     const y = window.scrollY,
       k0 = routeOf() + '|' + page;
+    /* SP1b: confirm dialogs (confirmBox): remember what had the focus before a dialog opens, move focus into it when it opens, give it back when it closes */
+    const hadDlg = !!app.querySelector('.confirm[role=alertdialog]');
+    if (!hadDlg) {
+      const ae = document.activeElement;
+      cfTrig = null;
+      if (ae && ae !== document.body && ae.closest && app.contains(ae)) {
+        const a = [...ae.attributes].find((q) => /^data-(?!ask-cancel)/.test(q.name));
+        cfTrig = a ? ae.tagName.toLowerCase() + '[' + a.name + (a.value ? '="' + a.value.replace(/["\\]/g, '\\$&') + '"' : '') + ']' : null;
+      }
+    }
     inRender = true;
     try {
       render0();
     } finally {
       inRender = false;
+    }
+    const dlg = app.querySelector('.confirm[role=alertdialog]');
+    if (dlg && !hadDlg) {
+      const f = dlg.querySelector('[data-ask-cancel]') || dlg.querySelector('button');
+      if (f) f.focus({ preventScroll: true });
+    } else if (!dlg && hadDlg && cfTrig) {
+      try {
+        const n = app.querySelector(cfTrig);
+        if (n) n.focus({ preventScroll: true });
+      } catch (e) {}
     }
     if (y > 0 && k0 === routeOf() + '|' + page && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   }
@@ -17953,10 +17975,29 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     return n;
   };
   const uniqueName = (nm) => {
-    let out = nm,
+    /* the "(2)" suffix is kept when the name is cut to 60 characters: the base is shortened, never the suffix */
+    const base = String(nm).slice(0, 60);
+    let out = base,
       k = 2;
-    while (SAVED.some((x) => x.name === out)) out = (nm + ' (' + k++ + ')').slice(0, 60);
+    while (SAVED.some((x) => x.name === out)) {
+      const suf = ' (' + k++ + ')';
+      out = base.slice(0, 60 - suf.length) + suf;
+    }
     return out;
+  };
+  /* SP1b: true when the working portfolio holds anything the user could lose: assets, vehicles, notes, or finance settings / personal data that differ from the factory defaults. Never "pristine" when unsure. */
+  const hasUserData = () => {
+    try {
+      if ((S.houses && S.houses.length) || (S.veh && S.veh.length) || (S.notes && S.notes.length)) return true;
+      const seed = E.seedPlan(),
+        js = (o) => JSON.stringify(o),
+        sp = E.samplePersonal();
+      if (js(S.g) !== js(seed.g)) return true;
+      if (js(S.p) !== js(seed.p) && js(S.p) !== js(sp)) return true;
+      return false;
+    } catch (e) {
+      return true;
+    }
   };
   const newSid = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   if (switched) {
@@ -18028,7 +18069,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       return;
     }
     /* the current portfolio is saved first (with today's date); if that cannot be stored, nothing is replaced */
-    if (S.houses.length) {
+    if (hasUserData()) {
       if (SAVED.length >= MAXSAVED) {
         savedMsg = 'Nothing was replaced: you have ' + MAXSAVED + ' saved portfolios, so your current one could not be saved first. Delete one and try again.';
         render();
@@ -18036,7 +18077,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       }
       SAVED.unshift({
         id: newSid(),
-        name: uniqueName('Portfolio ' + portNo() + ' (current, saved before replacing)').slice(0, 60),
+        name: uniqueName('Portfolio ' + portNo() + ' (current, saved before replacing)'),
         ts: Date.now(),
         savedAt: new Date().toISOString(),
         state: JSON.parse(JSON.stringify(S)),
@@ -20098,6 +20139,15 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (go) goto(go.dataset.go);
   });
 
+  /* SP1b: Escape in a confirm dialog = Cancel (nothing changes) */
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const c = app.querySelector('.confirm[role=alertdialog] [data-ask-cancel]');
+    if (c) {
+      e.preventDefault();
+      c.click();
+    }
+  });
   app.addEventListener('keydown', (e) => {
     const el = e.target && e.target.closest && e.target.closest('[data-snap]');
     if (el && el === e.target && (e.key === 'Enter' || e.key === ' ')) {

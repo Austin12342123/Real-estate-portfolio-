@@ -343,10 +343,29 @@
     return n;
   };
   const uniqueName = (nm) => {
-    let out = nm,
+    /* the "(2)" suffix is kept when the name is cut to 60 characters: the base is shortened, never the suffix */
+    const base = String(nm).slice(0, 60);
+    let out = base,
       k = 2;
-    while (SAVED.some((x) => x.name === out)) out = (nm + ' (' + k++ + ')').slice(0, 60);
+    while (SAVED.some((x) => x.name === out)) {
+      const suf = ' (' + k++ + ')';
+      out = base.slice(0, 60 - suf.length) + suf;
+    }
     return out;
+  };
+  /* SP1b: true when the working portfolio holds anything the user could lose: assets, vehicles, notes, or finance settings / personal data that differ from the factory defaults. Never "pristine" when unsure. */
+  const hasUserData = () => {
+    try {
+      if ((S.houses && S.houses.length) || (S.veh && S.veh.length) || (S.notes && S.notes.length)) return true;
+      const seed = E.seedPlan(),
+        js = (o) => JSON.stringify(o),
+        sp = E.samplePersonal();
+      if (js(S.g) !== js(seed.g)) return true;
+      if (js(S.p) !== js(seed.p) && js(S.p) !== js(sp)) return true;
+      return false;
+    } catch (e) {
+      return true;
+    }
   };
   const newSid = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   if (switched) {
@@ -418,7 +437,7 @@
       return;
     }
     /* the current portfolio is saved first (with today's date); if that cannot be stored, nothing is replaced */
-    if (S.houses.length) {
+    if (hasUserData()) {
       if (SAVED.length >= MAXSAVED) {
         savedMsg = 'Nothing was replaced: you have ' + MAXSAVED + ' saved portfolios, so your current one could not be saved first. Delete one and try again.';
         render();
@@ -426,7 +445,7 @@
       }
       SAVED.unshift({
         id: newSid(),
-        name: uniqueName('Portfolio ' + portNo() + ' (current, saved before replacing)').slice(0, 60),
+        name: uniqueName('Portfolio ' + portNo() + ' (current, saved before replacing)'),
         ts: Date.now(),
         savedAt: new Date().toISOString(),
         state: JSON.parse(JSON.stringify(S)),
