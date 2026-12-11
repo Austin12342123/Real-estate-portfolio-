@@ -328,7 +328,7 @@ exports.run = async function run(X) {
     P.t(seqOk(rs.map((r) => r.no)) && byNo.join() === listOrder.join(), 'default plan: numbers 1..36 in list order = purchase order', 1.5, byNo.slice(0, 5).join());
     const pl = E.plan(E.normalize(clone(st))), fm = st.houses.map((h) => pl.purchase[h.id]); P.t(fm.every((v, i) => i === 0 || v >= fm[i - 1]) && fm.every(isFinite), 'default plan: purchase months never go down the list and every asset is funded', 1, fm.slice(0, 6).join());
     const verdict = await page.evaluate(() => (document.querySelector('[data-testid=plan-headline]') || {}).textContent || '');
-    P.t(/^Nothing bought yet\. All 36 planned are possible/.test(verdict) && E.plan(E.normalize(clone(st))).unfunded.length === 0, 'default plan verdict still reads Yes (all 36 possible, none unfunded)', 0.5, String(verdict).slice(0, 80));
+    P.t(/^Nothing bought yet · last buy \d+ months? from today/.test(verdict) && E.plan(E.normalize(clone(st))).unfunded.length === 0, 'default plan verdict still reads Yes (WA1 H4: "Nothing bought yet · last buy N months from today", none unfunded; was "All 36 planned are possible")', 0.5, String(verdict).slice(0, 80));
     return P;
   });
 

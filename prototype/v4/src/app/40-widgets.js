@@ -78,10 +78,10 @@
         const h = H(x.id),
           tr = pl.trust[x.id];
         return `<div class="tr" data-go="h/${h.id}"><div class="tl">${esc(h.addr)}</div><div class="trk">${grid}${x.ok ? `<span class="seg2 pl" style="left:0%;width:${Math.max(1.5, pc(x.end))}%"></span><span class="dot" style="left:${pc(x.end)}%"></span>` : '<span class="nr">not reachable</span>'}</div>
-      <div class="tm">${x.ok ? `${tr && tr.pooled ? 'the trust can pay at' : 'paid from your savings + job money at'} <b>${mond(x.end)}</b>${tr && tr.pooled ? ` · pool of ${tr.n} asset${tr.n === 1 ? '' : 's'}` : ''}${tr && tr.held ? ` · held until your date, ${mond(tr.buyIn)}` : ''}` : 'the trust cannot pay for it within 50 years'}</div></div>`;
+      <div class="tm">${x.ok ? `<span class="wa">${tr && tr.pooled ? 'Funded' : 'Paid from your savings ·'} <b>${mond(x.end)}</b></span>${tr && tr.held ? ` · held until your date, ${mond(tr.buyIn)}` : ''}` : 'the trust cannot pay for it within 50 years'}</div></div>`;
       })
       .join('');
-    return `<div class="tlw" data-testid="timeline">${rows}</div><p class="note">Every bar and dot counts months from today: ● = the month the trust (everything above it in the list) can pay for it. Assets are paid for in list order, never ahead of the ones above them. Tap a row to edit.</p>`;
+    return `<div class="tlw" data-testid="timeline">${rows}</div><p class="note"><span class="wa">● = when it is funded. Assets are bought in list order. Tap a row to edit.</span></p>`;
   }
   function nwChart(pl) {
     const T = Math.max(12, Math.min(pl.T, pl.planM)),
@@ -122,7 +122,7 @@
       <line class="ax" x1="${pad}" x2="${W - pad}" y1="${y(0)}" y2="${y(0)}"/><path class="ar" d="${d}L${x(T)} ${y(0)}L${x(0)} ${y(0)}Z"/><path class="ln" d="${d}"/>${buys}${ticks}
       <text x="${pad}" y="12">${$f(max)}</text>${min < 0 ? `<text x="${pad}" y="${y(min) - 4}">${$f(min)}</text>` : ''}
       <line class="xh" id="nwx" y1="14" y2="${Hh - 24}" x1="0" x2="0" visibility="hidden"/><circle class="hv" id="nwd" r="5.5" cx="0" cy="0" visibility="hidden"/><rect class="hit" x="0" y="0" width="${W}" height="${Hh}"/></svg>
-      <div class="tip" id="nwtip" hidden></div></div><p class="note">Net worth in ${UNIT()} = value − loans − other liens − lines of credit drawn. Hover or drag across the line to read it. ● = the trust can pay for an asset.</p>`;
+      <div class="tip" id="nwtip" hidden></div></div><p class="note"><span class="wa">Hover or drag across the line to read a year. ● = a buy.</span></p>`;
   }
   function nwHover(e) {
     const svg = e.target.closest && e.target.closest('svg.nw');

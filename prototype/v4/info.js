@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'3c76b66b'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'fc2b9908'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -28,7 +28,7 @@
     extra: { t: 'Extra payment', b: "Money you add each month on top of the required loan payment. Only your own extra. The plan also sends this asset's profit and your job money to the loan.", e: 'Your extra $100 + own profit $522 + job $2,030 = $2,652 a month paying this loan down.' },
     payoff: { t: 'Paid off in', b: "How many months until the loan balance reaches zero. Type months and the app works out the extra needed. It counts only your own extra, not plan money." },
     loanoption: { t: 'Loan option', b: 'A type of loan with its own typical down payment, rate, term and rules. Picking one fills in those numbers, and you can still edit them. "Custom terms" means you set them yourself.' },
-    dscr: { t: 'DSCR', b: 'Debt service coverage ratio: the income an asset earns after operating costs, divided by its loan payments. 1.0 means the income just covers the loan. Lenders usually want 1.2 or more.', e: 'Income of $1,300 a month against a $1,000 payment is a DSCR of 1.3.' },
+    dscr: { t: 'DSCR', b: 'Debt service coverage ratio: the income an asset earns after operating costs, divided by its loan payments. 1.0 means the income just covers the loan. Lenders usually want 1.2 or more. Homes: rent ÷ full payment. Commercial and business: income after costs ÷ loan payment. You can change this in Settings.', e: 'Income of $1,300 a month against a $1,000 payment is a DSCR of 1.3.' },
     dscrloan: { t: 'DSCR investor loan', b: 'A loan for rental properties that is approved mainly on the rent compared with the payment, not on your job income. It usually needs about 20% to 25% down.' },
     noi: { t: 'Net operating income (NOI)', b: 'The rent or profit an asset earns minus its operating costs (taxes, insurance, repairs, vacancy, management), before any loan payment. For commercial property, enter the full tax, insurance and common-area maintenance, and set how much of it tenants repay (NNN). The repayment counts as income.' },
     caprate: { t: 'Cap rate', b: 'A year of net operating income divided by the asset\'s value. The chip is a rough rule of thumb, not advice. Chip lines, Low then Good: homes 5%, 7%; multi-family 5.5%, 7%; commercial 6%, 8%; businesses 15%, 25%.', e: '$80,000 a year on a $1,000,000 property is 8%: Good for commercial, Okay for a home.' },

@@ -16,7 +16,7 @@ const nOpen = (page) => page.evaluate(() => document.querySelectorAll('[aria-exp
     const page = await ctx.newPage(); await page.goto(BASE); await page.waitForTimeout(1000);
     ok((await nOpen(page)) === 0, w + ': fresh open: nothing expanded');
     const hv = await page.evaluate(() => { const e = document.querySelector('[data-testid=checks-ok],[data-testid=checks-flag]'); return e ? e.textContent : ''; });
-    ok(/afford this portfolio|Tight:|Not affordable:/.test(hv), w + ': Health collapsed verdict line: ' + hv.slice(0, 70));
+    ok(/checks are in the safe range|Tight:|Not affordable:/.test(hv), w + ': Health collapsed verdict line: ' + hv.slice(0, 70));
     await page.click('[data-testid=checks-details]'); await page.waitForTimeout(80);
     ok((await page.getAttribute('[data-testid=checks-details]', 'aria-expanded')) === 'true' && (await page.locator('[data-testid=checks-list]').count()) === 1, w + ': Health Details opens on the first tap');
     for (const b of await page.$$('[data-coll][aria-expanded="false"]')) { try { await b.click({ timeout: 800 }); } catch (e) {} }
