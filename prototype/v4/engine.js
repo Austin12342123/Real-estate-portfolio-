@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'3cdd9e5d'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'a9cc70fe'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -6622,6 +6622,48 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     });
     return S;
   }
+  /* SMP1: every sample portfolio includes the user's REAL assets (the ones they own). Derived at view/load time on a fresh copy of the sample: the user's own portfolio and Saved snapshots are never touched, nothing is stored.
+     A real asset already in the sample (same id or same address) is left as the sample has it. Each other real asset goes in at its place in the buy order: owned assets come first, oldest purchase first (h.paid = months since bought; a tie goes after the sample's own); the sample's planned assets keep their order after them.
+     With no real assets the sample is returned unchanged (same object, no number moves). The sample's own cash, jobs and settings are kept; only assets are added. */
+  const realAssetsOf = (S) => {
+    const own = (S && Array.isArray(S.sampleIds) && S.sampleIds) || []; /* S.sampleIds: the ids a loaded sample brought itself (set when a sample is loaded); those are the sample's, not the user's */
+    return ((S && S.houses) || []).filter((h) => h && h.status === 'owned' && own.indexOf(h.id) < 0);
+  };
+  function withReal(sample, real) {
+    const list = Array.isArray(real) ? real : realAssetsOf(real);
+    if (!list.length || !sample || !Array.isArray(sample.houses)) return sample;
+    const norm = (s) =>
+      String(s || '')
+        .trim()
+        .toLowerCase();
+    list.forEach((r) => {
+      if (sample.houses.some((x) => x.id === r.id || (norm(r.addr) && norm(x.addr) === norm(r.addr)))) return;
+      const h = JSON.parse(JSON.stringify(r));
+      while (sample.houses.some((x) => x.id === h.id)) h.id += '-r';
+      h.status = 'owned';
+      h.target = '';
+      let at = sample.houses.length;
+      for (let i = 0; i < sample.houses.length; i++) {
+        const x = sample.houses[i];
+        if (x.status !== 'owned' || (+x.paid || 0) < (+h.paid || 0)) {
+          at = i;
+          break;
+        }
+      }
+      sample.houses.splice(at, 0, h);
+      register(sample, h);
+    });
+    if (sample.orderV !== 2) orderByBuy(sample); /* an unsorted sample is sorted into buy order when it loads anyway; do it now so the real asset lands in its place */
+    return sample;
+  }
+  /* the sample a person loads: the seed plus their real assets; S.sampleIds lists what the sample itself brought */
+  function sampleFor(seed, current) {
+    const S = seed(),
+      mine = S.houses.map((h) => h.id);
+    withReal(S, current);
+    S.sampleIds = mine;
+    return S;
+  }
   const seedPlan = () => {
     const A = newAsset;
     const p = samplePersonal();
@@ -10198,6 +10240,9 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     housingAt,
     stress,
     seedPlan,
+    withReal,
+    sampleFor,
+    realAssetsOf,
     seedStradella,
     seedBig,
     orderByBuy,
