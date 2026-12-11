@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"ea7a3a5e"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"a8f71e5f"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -941,7 +941,7 @@ details[data-testid=plan-math-details]:not([open])>.note{display:none} /* WA2/A7
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'ea7a3a5e'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'a8f71e5f'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -10480,7 +10480,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'ea7a3a5e'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'a8f71e5f'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -10613,7 +10613,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     revenue: { t: 'Total revenue', b: "All the money a business takes in before its costs. Type per month or per year, like 100k/month or $1.2M per year. No period means per month.", e: '1,200,000/yr becomes 100,000 a month.' },
     margin: { t: 'Profit margin', b: 'The share of revenue you keep as owner profit after the business pays its own costs (staff, supplies, rent). Typical small businesses keep 10% to 25%. Owner profit = revenue x margin.', e: '$90,000 a month of revenue at 20% is $18,000 a month of owner profit.' },
     ownerprofit: { t: 'Owner profit', b: 'What the business pays you each month before any loan payment: total revenue times the profit margin. It is calculated, so change the revenue or the margin to change it.', e: '$90,000 revenue x 20% = $18,000 a month ($216,000 a year).' },
-    mgrsize: { t: 'Manager fee by size', b: 'A manager is paid a share of the business revenue. Bigger and busier businesses need a more senior manager, so they pay more dollars and a larger share of revenue, and the percent steps up as revenue grows: 3% of the first $250,000 a year, 5% to $1M, 7% to $3M, 9% to $10M, 10% above. Type your own percent on the asset to override it.', e: '$1,000,000 a year in revenue: about 4.5%, or $45,000 a year.' },
+    mgrsize: { t: 'Manager fee by size', b: 'A manager is paid a share of the money the business brings in. A bigger business needs a more senior manager, so the pay and the share both go up. The share is 3% of the first $250,000 a year, 5% to $1M, 7% to $3M, 9% to $10M, then 10%. You can type your own percent on the asset.', e: '$1,000,000 a year in revenue: about 4.5%, or $45,000 a year.' },
     calc: { t: 'Math in a number box', b: "You can type a sum into any number box. Type math like 650*3 or (2000-300)/2. Incomplete math keeps the last good number and shows Check the math.", e: 'Rent of $650 for each of 3 people: type 650*3 and it becomes 1,950.' },
     grosspay: { t: 'Gross pay', b: 'Your pay for the year before any taxes are taken out.' },
     hometype: { t: "Single or multi-family", b: "Single family is one home with one rent. Multi-family means two or more units under one price, such as a duplex, an apartment building or a pack of houses. You enter the number of units. Loans, costs and checks change with the size.", e: "2 to 4 units are financed like homes. 5 or more units are financed on the income of the building." },
@@ -10677,7 +10677,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'ea7a3a5e'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'a8f71e5f'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -15336,7 +15336,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       <p class="note">Worked out: profit = net operating income - loan interest - depreciation. Homes are written off over 27.5 years and commercial buildings over 39 (land excluded); a business price is split into goodwill (15 years) and equipment (7 years). Tax is the extra federal tax your wages plus this profit owe (2026 single brackets), plus 3.8% on rental profit above $200,000 of income. A loss pays no tax. Sales: long-term gains 0/15/20%, depreciation on buildings taxed up to 25%, business depreciation as ordinary income, 3.8% on property gains above $200,000. Short holds are ordinary income. Type a rate to use your own flat rate instead.</p></section>`,
       true,
     )}
-    ${colSec('fin-time', 'Time and managers', p.operating + ' run by you', `<section class="card">${field('Businesses you run yourself', 'p.operating', p.operating)}${field('Hours / week each takes', 'p.bizHours', r(p.bizHours, 0))}${field('Manager pay per other business / mo', 'p.gmMonthly', grp(p.gmMonthly), { pre: '$' })}<p class="note">A business profit figure assumes the owner does the work. Businesses beyond the ones you run need a paid manager.</p><p class="note" data-testid="gm-auto-note">Manager pay by business size${infoBtn('mgrsize')}: ${(p.gmAuto === true) ? 'on. A business with no percent of its own pays a share of its revenue that is larger for small businesses and smaller for big ones.' : 'off. Each business with no percent of its own pays the flat amount above.'}</p><button type="button" class="btn${p.gmAuto === true ? ' plain' : ''}" data-mf-gmauto="${p.gmAuto === true ? 0 : 1}" data-testid="gm-auto-toggle">${p.gmAuto === true ? 'Use the flat amount' : 'Pay by business size'}</button>${mfFinCard()}</section>`, true)}
+    ${colSec('fin-time', 'Time and managers', p.operating + ' run by you', `<section class="card">${field('Businesses you run yourself', 'p.operating', p.operating)}${field('Hours / week each takes', 'p.bizHours', r(p.bizHours, 0))}${field('Manager pay per other business / mo', 'p.gmMonthly', grp(p.gmMonthly), { pre: '$' })}<p class="note">A business profit figure assumes the owner does the work. Businesses beyond the ones you run need a paid manager.</p><p class="note" data-testid="gm-auto-note">Manager pay by business size${infoBtn('mgrsize')}: ${(p.gmAuto === true) ? 'on. A business with no percent of its own pays a share of its revenue that is larger for small businesses and smaller for big ones.' : 'off. Each business with no percent of its own pays the flat amount above.'}</p><button type="button" class="btn plain" data-mf-gmauto="${p.gmAuto === true ? 0 : 1}" data-testid="gm-auto-toggle">${p.gmAuto === true ? 'Use the flat amount' : 'Pay by business size'}</button>${mfFinCard()}</section>`, true)}
     ${colSec('fin-planned', 'Money going out', p.planned.length ? p.planned.length + ' planned' : 'none planned', `<section class="card"><div class="subh"><h3>Planned one-time expenses</h3>${infoBtn('planned')}</div>${p.planned.length ? p.planned.map((it) => listRow('pl', it, 'Expense')).join('') : ''}<button class="addrow" data-addplanned data-testid="add-planned">+ Add an expense</button></section>`, true)}
     ${colSec('fin-capital', 'Money coming in', p.capital.length ? p.capital.length + ' lined up' : 'none lined up', `<section class="card"><div class="subh"><h3>Outside capital you have lined up</h3>${infoBtn('capital')}</div>${p.capital.length ? p.capital.map((it) => listRow('cap', it, 'Capital')).join('') : ''}<button class="addrow" data-addcap data-testid="add-capital">+ Add capital</button></section>`, true)}`;
   }
