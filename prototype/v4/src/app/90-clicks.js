@@ -1,5 +1,5 @@
   app.addEventListener('click', (e) => {
-    const t = (e.target.closest && e.target.closest('.wa') && e.target.closest('.wa').closest('button')) || e.target; /* WA: a tap on the red-marked words inside a button counts as a tap on the button */
+    const t = e.target;
     if (t.closest('input,select,textarea,label.filebtn')) return;
     if (notesClick(t)) return;
     const snapEl = t.closest('[data-snap]');
@@ -62,14 +62,6 @@
     if (thp) {
       UI.theme = thp.dataset.themePick;
       applyTheme();
-      save();
-      render();
-      return;
-    }
-    const wam = t.closest('[data-wamark]');
-    if (wam) {
-      UI.waOff = wam.dataset.wamark === 'off';
-      applyWa();
       save();
       render();
       return;

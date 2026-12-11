@@ -107,6 +107,6 @@
     ]
       .map(
         ([k, l]) =>
-          `<button type="button" role="radio" data-vehon="${k}" class="${VEH.on === (k === 'on') ? 'on' : ''}" aria-checked="${VEH.on === (k === 'on')}" data-testid="veh-${k}">${l}${k === 'off' ? ' <span class="wa">(default)</span>' : ''}</button>`,
+          `<button type="button" role="radio" data-vehon="${k}" class="${VEH.on === (k === 'on') ? 'on' : ''}" aria-checked="${VEH.on === (k === 'on')}" data-testid="veh-${k}">${l}${k === 'off' ? ' (default)' : ''}</button>`,
       )
-      .join('')}</div><p class="note">Shown adds a Vehicles card to the Planned page and counts your vehicles in net worth, cash flow, cash on hand and debt-to-income (never as rent). Each loses value on its own by kind and price${infoBtn('vehdep')}. <span class="wa">Hiding the card keeps your vehicles.</span></p></section>`;
+      .join('')}</div><p class="note">Shown adds a Vehicles card to the Planned page and counts your vehicles in net worth, cash flow, cash on hand and debt-to-income (never as rent). Each loses value on its own by kind and price${infoBtn('vehdep')}. Hiding the card keeps your vehicles.</p></section>`;

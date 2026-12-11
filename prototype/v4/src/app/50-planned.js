@@ -387,7 +387,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       if (!ownedAll.length && !soldOwned.length)
         return (
           head +
-          `<section class="card realempty" data-testid="real-empty"><b data-testid="bought-empty">Nothing bought yet</b><p class="note"><span class="wa">Add a property or business you own to track its loan, line of credit and payoff.</span></p><button class="btn" data-add-owned data-testid="add-owned" aria-label="Add something you already own">+ Add owned</button></section>`
+          `<section class="card realempty" data-testid="real-empty"><b data-testid="bought-empty">Nothing bought yet</b><p class="note">Add a property or business you own to track its loan, line of credit and payoff.</p><button class="btn" data-add-owned data-testid="add-owned" aria-label="Add something you already own">+ Add owned</button></section>`
         );
       const rSn = pl.snap.filter((x) => ownedAll.some((h) => h.id === x.id)),
         rs = rSn.reduce((a, x) => ({ nw: a.nw + x.equity, pay: a.pay + x.payment, cf: a.cf + x.cf }), {
@@ -549,7 +549,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
           `<div class="chk lv-${x.lvl}" data-testid="${x.id}" data-lvl="${x.lvl}"><div class="ct"><b>${x.label}</b>${infoBtn(x.info)}<span class="cv lv-${x.lvl}">${x.val}</span></div><small>${x.sub}</small></div>`,
       )
       .join('');
-    const checks = `<section class="card checks ${chkAll ? 'safe' : chkWorst === 2 ? 'over' : 'caution'}" data-testid="checks" data-n="${chkRows.length}"><div class="chkh"><h2 class="chkt">Health${infoBtn('checks')}</h2><button type="button" class="chip link chkbtn" data-coll="checks" aria-expanded="${chkOpen}" data-testid="checks-details">Details ${chkOpen ? '▾' : '▸'}</button></div>${chkAll ? `<p class="chkok" data-testid="checks-ok"><span class="wa">✓ All ${chkRows.length} checks are in the safe range</span></p>` : `<p class="chkflag ${chkWorst === 2 ? 'bad' : 'warn'}" data-testid="checks-flag">${chkWorst === 2 ? 'Not affordable' : 'Tight'}: ${vWhy ? esc(vWhy.replace(/\.$/, '')) : `${chkTop.label}, ${chkTop.val} (${nFlag} of ${chkRows.length} to look at)`}</p>`}${chkOpen ? `<div class="chklist" data-testid="checks-list">${chkList}</div>` : ''}${fin ? '<button type="button" class="linkbtn leftbtn" data-go="finances" data-testid="checks-finances">Open Finances ›</button>' : ''}</section>`;
+    const checks = `<section class="card checks ${chkAll ? 'safe' : chkWorst === 2 ? 'over' : 'caution'}" data-testid="checks" data-n="${chkRows.length}"><div class="chkh"><h2 class="chkt">Health${infoBtn('checks')}</h2><button type="button" class="chip link chkbtn" data-coll="checks" aria-expanded="${chkOpen}" data-testid="checks-details">Details ${chkOpen ? '▾' : '▸'}</button></div>${chkAll ? `<p class="chkok" data-testid="checks-ok">✓ All ${chkRows.length} checks are in the safe range</p>` : `<p class="chkflag ${chkWorst === 2 ? 'bad' : 'warn'}" data-testid="checks-flag">${chkWorst === 2 ? 'Not affordable' : 'Tight'}: ${vWhy ? esc(vWhy.replace(/\.$/, '')) : `${chkTop.label}, ${chkTop.val} (${nFlag} of ${chkRows.length} to look at)`}</p>`}${chkOpen ? `<div class="chklist" data-testid="checks-list">${chkList}</div>` : ''}${fin ? '<button type="button" class="linkbtn leftbtn" data-go="finances" data-testid="checks-finances">Open Finances ›</button>' : ''}</section>`;
     /* TL1b: assets the plan cannot buy are never hidden: this notice lists every one with its reason (the rows below carry a 'not affordable yet' label), and when nothing is affordable it says so plainly with the first blocker and what to change. Display only. */
     const unfList = unfundedList(pl),
       unfundedNote = unfList.length
@@ -578,7 +578,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       ? pl.unfunded.length
         ? `${n - nPl ? n - nPl + ' bought. ' : 'Nothing bought yet. '}${nPl - pl.unfunded.length} of ${nPl} planned ${nPl === 1 ? 'is' : 'are'} possible; ${pl.unfunded.length} cannot. `
         : extraCash <= 0.5
-          ? `${n - nPl ? n - nPl + ' bought' : 'Nothing bought yet'}<span class="wa"> · last buy <b>${mond(lastReady)}</b></span>`
+          ? `${n - nPl ? n - nPl + ' bought' : 'Nothing bought yet'} · last buy <b>${mond(lastReady)}</b>`
           : `${n - nPl ? n - nPl + ' bought. ' : 'Nothing bought yet. '}${nPl === 1 ? 'The 1 planned asset is possible; it is' : 'All ' + nPl + ' planned are possible once you add ' + $f(extraCash) + ' from your own pocket; the last is'} funded at <b>${mond(lastReady)}</b>. `
       : n === 1
         ? 'Your 1 asset is bought. '
@@ -603,7 +603,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     }`;
     const dM = nPl > 0 && isFinite(pl.lastBuy) && pl.unfunded.length < nPl ? Math.min(pl.lastBuy, pl.T == null ? pl.lastBuy : pl.T) : 0,
       dPct = (pl.at ? pl.at(dM) : sn).cltv; /* the debt the Debt vs value check measures: all debt / all value when the last planned asset is bought (today when nothing is planned); the plan end is years later, when loans are mostly paid */
-    const bar = `<div class="bar"><i class="${dPct > g.cap ? 'over' : ''}" style="width:${Math.min(100, (dPct / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv"><span class="wa">Debt ${r(dPct, 0)}% of value ${dM > 0 ? 'at the last buy' : 'today'}</span></span><span>cap ${g.cap}%</span></div>`;
+    const bar = `<div class="bar"><i class="${dPct > g.cap ? 'over' : ''}" style="width:${Math.min(100, (dPct / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">Debt ${r(dPct, 0)}% of value ${dM > 0 ? 'at the last buy' : 'today'}</span><span>cap ${g.cap}%</span></div>`;
     const vn = E.vehNow(S) /* VH2: vehicles counted today (zeros when none): worth minus loans, and the monthly cost */,
       nwNow =
         E.todayTotals(
@@ -625,8 +625,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       <div class="kg herokg">
       ${nwF ? kpi('kpi-networth', 'Net worth', $f(nwF.nw), 'end of ' + nws.year, '', 0, '', $f(sn.nw)) : kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
       ${nwF ? kpi('kpi-cashflow', 'Cash flow / mo', $s(nwF.cf), 'per month in ' + nws.year, cfc(nwF.cf), 1, '') : kpi('kpi-cashflow', 'Cash flow / mo', $s(cfPlanTot), cfPlanTot < -0.5 ? 'Negative income' : 'Positive total income', cfc(cfPlanTot), 1, '')}</div>
-      ${S.p ? `<p class="note" data-testid="cf-basis"><span class="wa">Includes ${$s(E.jobCfAt(pl, nwF ? nws.m : 0))}/mo of job pay.</span></p>` : ''}
-      <p class="note" data-testid="nw-note">${nwF ? '' : (n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' + (vn.n ? ' and your vehicles' : '') : 'Net worth today is your savings' + (vn.n ? ' and your vehicles' : '') + ' only: nothing is bought yet') + '. '}<span class="wa">Plan end (${nws.list[nws.list.length - 1]}): <b data-testid="nw-planend">${$f(sn.nw)}</b>${nwF && vn.n ? ', vehicles included' : ''}</span></p>${vehNote()}
+      ${S.p ? `<p class="note" data-testid="cf-basis">Includes ${$s(E.jobCfAt(pl, nwF ? nws.m : 0))}/mo of job pay.</p>` : ''}
+      <p class="note" data-testid="nw-note">${nwF ? '' : (n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' + (vn.n ? ' and your vehicles' : '') : 'Net worth today is your savings' + (vn.n ? ' and your vehicles' : '') + ' only: nothing is bought yet') + '. '}Plan end (${nws.list[nws.list.length - 1]}): <b data-testid="nw-planend">${$f(sn.nw)}</b>${nwF && vn.n ? ', vehicles included' : ''}</p>${vehNote()}
       ${fin ? `<div class="vrow big ${affS}" data-go="finances" data-testid="afford-line" role="link"><span class="vq"><b>Can I afford this?</b><span class="note">${esc(affS !== fin.status ? 'Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : fin.headline.replace(/^(Yes|Tight|Not yet)\.\s*/, ''))}</span></span><span class="vgo"><span class="vchip ${affS}" data-testid="afford-chip" data-lvl="${affS === 'yes' ? 'ok' : affS === 'tight' ? 'warn' : 'bad'}">${VL[affS]}</span> ›</span></div>` : ''}
       ${(() => {
         CDEF.afford = true;
@@ -655,12 +655,12 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
           snF = isToday() ? snAlt : sn;
         return `<div class="tgt" data-testid="target-years"><button type="button" class="linkbtn leftbtn tgtb" data-coll="tgt" aria-expanded="${open}" data-testid="target-toggle">By year ${yrs}: ${$f(snAlt.nw)} ${isToday() ? 'in future' : "in today's"} <span class="nw">dollars ${open ? '▾' : '▸'}</span></button>${open ? `<div class="tgtf">${field('Years to reach this net worth', 'g.planYears', g.planYears, { info: 'projection' })}${S.p ? field('Cost increase / year', 'p.inflation', r(pp.inflation, 2), { suf: '%', info: 'inflation' }) : ''}</div><p class="note" data-testid="real-nw">${$f(snF.nw)} in ${yrs} year${+yrs === 1 ? '' : 's'} buys what ${$f(snT.nw)} buys today, at ${r(inf, 1)}% cost increase a year. Planned prices are today's; nothing is inflated. Change the years to move the target date.</p>` : ''}</div>`;
       })()}
-    <section class="card plain" id="ledger" data-testid="ledger"><div class="row totrow" data-testid="ledger-total"><div class="r1"><span class="nm"><span class="addr">Portfolio total</span><div class="pay"><span class="wa" data-testid="total-extra" data-k="tot">${$f(totNow)}/mo extra now${totLater > 0.5 ? ' · +' + $f(totLater) + ' later' : ''}</span></div></span><span class="cfl ${cfPlanTot < 0 ? 'bad' : 'ok'}"><b data-testid="total-cf">${$s(cfPlanTot)}/mo</b><small>${cfPlanTot < -0.5 ? 'Negative income' : 'Positive income'}</small></span></div></div></section>
+    <section class="card plain" id="ledger" data-testid="ledger"><div class="row totrow" data-testid="ledger-total"><div class="r1"><span class="nm"><span class="addr">Portfolio total</span><div class="pay"><span data-testid="total-extra" data-k="tot">${$f(totNow)}/mo extra now${totLater > 0.5 ? ' · +' + $f(totLater) + ' later' : ''}</span></div></span><span class="cfl ${cfPlanTot < 0 ? 'bad' : 'ok'}"><b data-testid="total-cf">${$s(cfPlanTot)}/mo</b><small>${cfPlanTot < -0.5 ? 'Negative income' : 'Positive income'}</small></span></div></div></section>
     </div></section>${soldSecP}</aside>
     <div class="mainc">
     <div class="listh"><h2>The buy order</h2></div>
     ${plannedSecs}
-    <section class="card" data-testid="plan-card"><b>Portfolio breakdown</b> <span class="note"><span class="wa">· ${nPl} asset${nPl === 1 ? '' : 's'} · ${noStart ? 'no purchase can be funded' : 'last buy ' + mond(pl.lastBuy)}</span>${infoBtn('planpace')}</span>
+    <section class="card" data-testid="plan-card"><b>Portfolio breakdown</b> <span class="note">· ${nPl} asset${nPl === 1 ? '' : 's'} · ${noStart ? 'no purchase can be funded' : 'last buy ' + mond(pl.lastBuy)}${infoBtn('planpace')}</span>
       ${bar}${breakdown}${savNote}
       ${homeWarn}${sn.cash > 0.5 ? `<p class="note" data-testid="cash-note">Trust cash = cash the trust holds: what is kept after selling costs and the loan payoff, and pooled cash flow not yet spent${infoBtn('cashfromselling')}. It counts in net worth.</p>` : ''}${drivers}
       <div class="seg" role="group" aria-label="Timeline and net worth"><button data-tab="show" class="${UI.open ? 'on' : ''}" aria-pressed="${UI.open}" data-testid="chart-show">Timeline and net worth</button><button data-tab="hide" class="${!UI.open ? 'on' : ''}" aria-pressed="${!UI.open}" data-testid="chart-hide">Hide</button></div>

@@ -201,10 +201,10 @@
       F = (l, k, o) => field(l, 'g.' + k, o && o.pre === '$' ? grp(g[k]) : g[k], o);
     return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2>Settings</h2></div>
     <p class="note" style="margin:0 4px 6px">Defaults work for most people. Change them when you know your lender. ${infoBtn('calc')} Keyboard shortcuts${infoBtn('shortcuts')}</p>${issuesBox()}
-    <div class="sec">Borrowing</div><section class="card">${F('Max loan vs value', 'cap', { suf: '%' })}${F('Max loan vs value (business)', 'capBiz', { suf: '%' })}${F('Appraisal cut', 'haircut', { suf: '%' })}${F('Closing costs', 'closing', { suf: '%' })}<p class="note" data-testid="closing-g-note"><span class="wa">Used for homes with no loan picked. Homes with a loan use that loan's closing %.</span></p>${F('Line of credit rate', 'hrate', { suf: '%' })}${F('Refinance rate', 'refiRate', { suf: '%' })}${field('Refinance term (years)', 'g.refiTermY', r(g.refiTerm / 12, 1), { info: 'refi' })}</section>
+    <div class="sec">Borrowing</div><section class="card">${F('Max loan vs value', 'cap', { suf: '%' })}${F('Max loan vs value (business)', 'capBiz', { suf: '%' })}${F('Appraisal cut', 'haircut', { suf: '%' })}${F('Closing costs', 'closing', { suf: '%' })}<p class="note" data-testid="closing-g-note">Used for homes with no loan picked. Homes with a loan use that loan's closing %.</p>${F('Line of credit rate', 'hrate', { suf: '%' })}${F('Refinance rate', 'refiRate', { suf: '%' })}${field('Refinance term (years)', 'g.refiTermY', r(g.refiTerm / 12, 1), { info: 'refi' })}</section>
     ${colSec('set-pay', 'Paying loans down', g.autoPay === false ? 'off' : 'on', `<section class="card" data-testid="autopay-card"><div class="subh"><h3>Paying loans down</h3>${infoBtn('autopay')}</div><div class="f" style="border-top:0;min-height:36px"><span class="lb">Send profit and job money to loans</span></div><div class="seg" style="margin-top:0" role="tablist" aria-label="Send profit and job money to loans"><button data-autopay="on" class="${g.autoPay !== false ? 'on' : ''}" data-testid="autopay-on">On</button><button data-autopay="off" class="${g.autoPay === false ? 'on' : ''}" data-testid="autopay-off">Off</button></div>${jobAllocUI(g)}</section>`, true)}
     ${colSec('set-qual', 'Who helps you qualify', 'DTI limit ' + g.dti + '%', `<section class="card"><div class="subh"><h3>Who helps you qualify</h3>${infoBtn('qualifying')}</div>${F('Co-signer 1 / yr', 'p1', { pre: '$' })}${F('Co-signer 2 / yr', 'p2', { pre: '$' })}${F('Debt-to-income limit', 'dti', { suf: '%' })}${F('Rent counted', 'rentCount', { suf: '%' })}${F('Other monthly debts', 'otherDebt', { pre: '$' })}</section>`, true)}
-    ${colSec('set-ops', 'Operating costs', 'vacancy ' + g.vac + '%', `<section class="card">${F('Vacancy', 'vac', { suf: '%' })}${F('Management (of rent)', 'mgmt', { suf: '%' })}${F('Repairs / yr', 'maint', { suf: '%' })}${F('Value growth / yr', 'appr', { suf: '%', wa: 1 })}${F('Projection length (years)', 'planYears', {})}${F('Months between purchases', 'gap', {})}<p class="note" data-testid="gap-help" style="margin:2px 0 6px">Applies only to homes you did not date. Two homes can still buy in the same month when, after buying, your cash (savings plus the trust's cash) covers this many months of everything the whole portfolio costs to carry: loan payments, tax, insurance, HOA, upkeep and management, before any rent. Otherwise the next home waits this many months after the one above it. Homes you gave a date never move.</p><div class="f stack"><span class="lb">DSCR basis${infoBtn('dscr')}</span><select class="loansel" data-dscrbasis aria-label="DSCR basis" data-testid="dscr-basis-sel"><option value="lender"${E.dscrBasisOf(S) === 'lender' ? ' selected' : ''}>Lender: rent / full payment (homes)</option><option value="noi"${E.dscrBasisOf(S) === 'noi' ? ' selected' : ''}>Income after costs / loan payment</option></select></div></section>`, true)}
+    ${colSec('set-ops', 'Operating costs', 'vacancy ' + g.vac + '%', `<section class="card">${F('Vacancy', 'vac', { suf: '%' })}${F('Management (of rent)', 'mgmt', { suf: '%' })}${F('Repairs / yr', 'maint', { suf: '%' })}${F('Value growth / yr', 'appr', { suf: '%' })}${F('Projection length (years)', 'planYears', {})}${F('Months between purchases', 'gap', {})}<p class="note" data-testid="gap-help" style="margin:2px 0 6px">Applies only to homes you did not date. Two homes can still buy in the same month when, after buying, your cash (savings plus the trust's cash) covers this many months of everything the whole portfolio costs to carry: loan payments, tax, insurance, HOA, upkeep and management, before any rent. Otherwise the next home waits this many months after the one above it. Homes you gave a date never move.</p><div class="f stack"><span class="lb">DSCR basis${infoBtn('dscr')}</span><select class="loansel" data-dscrbasis aria-label="DSCR basis" data-testid="dscr-basis-sel"><option value="lender"${E.dscrBasisOf(S) === 'lender' ? ' selected' : ''}>Lender: rent / full payment (homes)</option><option value="noi"${E.dscrBasisOf(S) === 'noi' ? ' selected' : ''}>Income after costs / loan payment</option></select></div></section>`, true)}
     <div class="sec">Money view${infoBtn('units')}</div><section class="card" data-testid="unit-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Money view">${[
       ['today', "Today's money only"],
       ['future', 'Future money only'],
@@ -218,20 +218,11 @@
         '',
       )}</div><div class="f stack"><span class="lb">Future year</span><select class="loansel" data-fyear aria-label="Future year" data-testid="future-year">${Array.from({ length: Math.max(1, Math.round(g.planYears || 20)) }, (_, i) => i + 1)
       .map((n) => `<option value="${n}"${n === FY(S) ? ' selected' : ''}>${new Date().getFullYear() + n} (year ${n})</option>`)
-      .join('')}</select></div><p class="note" data-testid="unit-help"><span class="wa">Changes how figures read, not your numbers.</span></p></section>
+      .join('')}</select></div><p class="note" data-testid="unit-help">Changes how figures read, not your numbers.</p></section>
     <div class="sec">Display</div><section class="card" data-testid="theme-card"><div class="swgrid" role="radiogroup" aria-label="Theme">${THEMES.map(
       ([k, l, m]) =>
-        `<button type="button" role="radio" class="sw thp-${k}${themeNow() === k ? ' on' : ''}" data-theme-pick="${k}" aria-checked="${themeNow() === k}" data-testid="theme-${k}"><b>${l}</b><span class="n">$12,345</span><span class="dots"><i></i><i></i><i></i><i></i></span><small>${m === 'dark' ? 'Dark' : 'Light'}${k === 'oxford' || k === 'technoir' ? ' <span class="wa">(default)</span>' : ''}</small></button>`,
+        `<button type="button" role="radio" class="sw thp-${k}${themeNow() === k ? ' on' : ''}" data-theme-pick="${k}" aria-checked="${themeNow() === k}" data-testid="theme-${k}"><b>${l}</b><span class="n">$12,345</span><span class="dots"><i></i><i></i><i></i><i></i></span><small>${m === 'dark' ? 'Dark' : 'Light'}${k === 'oxford' || k === 'technoir' ? ' (default)' : ''}</small></button>`,
     ).join('')}</div><p class="note">Looks only; no figure changes.</p></section>
-    <div class="sec">Mark changed wording</div><section class="card" data-testid="wa-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Mark changed wording in red">${[
-      ['on', 'On'],
-      ['off', 'Off'],
-    ]
-      .map(
-        ([k, l]) =>
-          `<button type="button" role="radio" data-wamark="${k}" class="${(k === 'off') === !!UI.waOff ? 'on' : ''}" aria-checked="${(k === 'off') === !!UI.waOff}" data-testid="wamark-${k}">${l}</button>`,
-      )
-      .join('')}</div><p class="note"><b>Mark changed wording in red</b><br>Shows the Dec 11 wording changes in red until you have checked them.</p></section>
     <div class="sec">Open the app on${infoBtn('openon')}</div><section class="card" data-testid="openon-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Open the app on">${[
       ['planned', 'Planned'],
       ['real', 'Real'],
@@ -239,7 +230,7 @@
     ]
       .map(
         ([k, l]) =>
-          `<button type="button" role="radio" data-openon="${k}" class="${UI.openOn === k ? 'on' : ''}" aria-checked="${UI.openOn === k}" data-testid="openon-${k}">${l}${k === 'planned' ? ' <span class="wa">(default)</span>' : ''}</button>`,
+          `<button type="button" role="radio" data-openon="${k}" class="${UI.openOn === k ? 'on' : ''}" aria-checked="${UI.openOn === k}" data-testid="openon-${k}">${l}${k === 'planned' ? ' (default)' : ''}</button>`,
       )
       .join(
         '',
@@ -250,7 +241,7 @@
     ]
       .map(
         ([k, l]) =>
-          `<button type="button" role="radio" data-startview="${k}" class="${UI.startView === k ? 'on' : ''}" aria-checked="${UI.startView === k}" data-testid="startview-${k}">${l}${k === 'both' ? ' <span class="wa">(default)</span>' : ''}</button>`,
+          `<button type="button" role="radio" data-startview="${k}" class="${UI.startView === k ? 'on' : ''}" aria-checked="${UI.startView === k}" data-testid="startview-${k}">${l}${k === 'both' ? ' (default)' : ''}</button>`,
       )
       .join(
         '',

@@ -1,11 +1,10 @@
   /* ---------- reusable bits ---------- */
-  const lblOf = (label, info, wa) => {
+  const lblOf = (label, info) => {
     const ib = infoBtn(info),
-      m = /^([\s\S]*\S)\s+(\S+)$/.exec(label),
-      W = (t) => (wa ? '<span class="wa">' + t + '</span>' : t); /* WA2: wa = the label text was changed by the wording audit: mark it red */
+      m = /^([\s\S]*\S)\s+(\S+)$/.exec(label);
     return m
-      ? W(m[1]) + ' <span class="nw">' + W(m[2]) + ib + '</span>'
-      : '<span class="nw">' + W(label) + ib + '</span>';
+      ? m[1] + ' <span class="nw">' + m[2] + ib + '</span>'
+      : '<span class="nw">' + label + ib + '</span>';
   }; /* the last word and its (i) never split across lines */
   /* the keyboard a number box asks for. Dollar boxes (and boxes that can go below zero) keep the text keyboard: the number pad has no * / + - for math like 650*3 and no minus on iOS. Every other box (months, buy position, counts, percents, rates, years, hours, ratios) never needs math, so it opens the number pad: numeric (no point) for whole numbers, decimal for the rest. */
   const imFor = (p, pre) =>
@@ -17,7 +16,7 @@
         ? 'numeric'
         : 'decimal';
   const field = (label, p, val, o = {}) =>
-    `<label class="f ${o.calc ? 'calc' : ''}"><span class="lb">${lblOf(label, o.info || GL.LABEL[label], o.wa)}${o.calc ? ' <i class="auto">auto</i>' : ''}${o.date ? `<small class="dh" data-testid="date-hint" data-dh="${p}" data-m="${isFinite(+val) && String(val) !== '' ? Math.round(+val) : ''}">${isFinite(+val) && String(val) !== '' ? (+val <= 0 ? 'today (' + dt(0) + ')' : 'on ' + dt(+val)) : 'no date yet'}</small>` : ''}</span><span class="iw">${o.pre ? `<em>${o.pre}</em>` : ''}<input inputmode="${o.ro ? 'decimal' : imFor(p, o.pre)}" ${o.ro ? '' : `data-num="1" data-pre="${esc(o.pre || '')}" data-suf="${esc(o.suf || '')}" ${o.per ? 'data-per="1"' : ''} enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false"`} data-p="${p}" data-k="${p}" aria-label="${esc(label)}" ${o.ro ? 'readonly tabindex="-1"' : ''} ${o.ph ? 'placeholder="' + esc(o.ph) + '"' : ''} value="${val}">${o.suf ? `<em>${o.suf}</em>` : ''}</span></label>`;
+    `<label class="f ${o.calc ? 'calc' : ''}"><span class="lb">${lblOf(label, o.info || GL.LABEL[label])}${o.calc ? ' <i class="auto">auto</i>' : ''}${o.date ? `<small class="dh" data-testid="date-hint" data-dh="${p}" data-m="${isFinite(+val) && String(val) !== '' ? Math.round(+val) : ''}">${isFinite(+val) && String(val) !== '' ? (+val <= 0 ? 'today (' + dt(0) + ')' : 'on ' + dt(+val)) : 'no date yet'}</small>` : ''}</span><span class="iw">${o.pre ? `<em>${o.pre}</em>` : ''}<input inputmode="${o.ro ? 'decimal' : imFor(p, o.pre)}" ${o.ro ? '' : `data-num="1" data-pre="${esc(o.pre || '')}" data-suf="${esc(o.suf || '')}" ${o.per ? 'data-per="1"' : ''} enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false"`} data-p="${p}" data-k="${p}" aria-label="${esc(label)}" ${o.ro ? 'readonly tabindex="-1"' : ''} ${o.ph ? 'placeholder="' + esc(o.ph) + '"' : ''} value="${val}">${o.suf ? `<em>${o.suf}</em>` : ''}</span></label>`;
   /* a date as two boxes in one row, year and month (1-12); off = months from today, null/'' = blank (no date) */
   const ymField = (label, p, off, o = {}) => {
     const has = off !== null && off !== undefined && off !== '',
@@ -79,10 +78,10 @@
         const h = H(x.id),
           tr = pl.trust[x.id];
         return `<div class="tr" data-go="h/${h.id}"><div class="tl">${esc(h.addr)}</div><div class="trk">${grid}${x.ok ? `<span class="seg2 pl" style="left:0%;width:${Math.max(1.5, pc(x.end))}%"></span><span class="dot" style="left:${pc(x.end)}%"></span>` : '<span class="nr">not reachable</span>'}</div>
-      <div class="tm">${x.ok ? `<span class="wa">${tr && tr.pooled ? 'Funded' : 'Paid from your savings ·'} <b>${mond(x.end)}</b></span>${tr && tr.held ? ` · held until your date, ${mond(tr.buyIn)}` : ''}` : 'the trust cannot pay for it within 50 years'}</div></div>`;
+      <div class="tm">${x.ok ? `${tr && tr.pooled ? 'Funded' : 'Paid from your savings ·'} <b>${mond(x.end)}</b>${tr && tr.held ? ` · held until your date, ${mond(tr.buyIn)}` : ''}` : 'the trust cannot pay for it within 50 years'}</div></div>`;
       })
       .join('');
-    return `<div class="tlw" data-testid="timeline">${rows}</div><p class="note"><span class="wa">● = when it is funded. Assets are bought in list order. Tap a row to edit.</span></p>`;
+    return `<div class="tlw" data-testid="timeline">${rows}</div><p class="note">● = when it is funded. Assets are bought in list order. Tap a row to edit.</p>`;
   }
   function nwChart(pl) {
     const T = Math.max(12, Math.min(pl.T, pl.planM)),
@@ -123,7 +122,7 @@
       <line class="ax" x1="${pad}" x2="${W - pad}" y1="${y(0)}" y2="${y(0)}"/><path class="ar" d="${d}L${x(T)} ${y(0)}L${x(0)} ${y(0)}Z"/><path class="ln" d="${d}"/>${buys}${ticks}
       <text x="${pad}" y="12">${$f(max)}</text>${min < 0 ? `<text x="${pad}" y="${y(min) - 4}">${$f(min)}</text>` : ''}
       <line class="xh" id="nwx" y1="14" y2="${Hh - 24}" x1="0" x2="0" visibility="hidden"/><circle class="hv" id="nwd" r="5.5" cx="0" cy="0" visibility="hidden"/><rect class="hit" x="0" y="0" width="${W}" height="${Hh}"/></svg>
-      <div class="tip" id="nwtip" hidden></div></div><p class="note"><span class="wa">Hover or drag across the line to read a year. ● = a buy.</span></p>`;
+      <div class="tip" id="nwtip" hidden></div></div><p class="note">Hover or drag across the line to read a year. ● = a buy.</p>`;
   }
   function nwHover(e) {
     const svg = e.target.closest && e.target.closest('svg.nw');

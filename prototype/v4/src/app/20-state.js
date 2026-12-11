@@ -287,12 +287,6 @@
   const themeNow = () =>
     UI.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'technoir' : 'oxford');
   applyTheme();
-  const applyWa = () => {
-    const el = document.documentElement;
-    if (UI.waOff) el.setAttribute('data-wa', 'off');
-    else el.removeAttribute('data-wa');
-  }; /* WA: Settings > Mark changed wording (default on): data-wa=off hides the red marking of the Dec 11 wording changes; saved per device in the UI prefs */
-  applyWa();
   const isSub = () => UI.moneyView === 'todaySub';
   let VEH_SYNC = () => {}; /* set by the Vehicles module: puts the vehicle list on S as the plan's one extra input */
   const PLAN = (s) => {

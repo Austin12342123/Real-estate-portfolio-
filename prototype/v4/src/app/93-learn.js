@@ -55,7 +55,7 @@
       sm = RepLearn.progress.summary(meta, ids),
       tags = RepLearn.board.tags(d.board);
     return `<div class="top"><button class="ic" data-go="settings" aria-label="Back">‹</button><h2>Learn</h2></div>
-    <p class="note" data-testid="learn-progress">${sm.done} of ${sm.total} lessons done. <span class="wa">Short lessons on how rentals make money.</span></p>
+    <p class="note" data-testid="learn-progress">${sm.done} of ${sm.total} lessons done. Short lessons on how rentals make money.</p>
     <div class="sec">Lessons</div>${d.modules.map((m) => learnModule(m, RepLearn.progress.isDone(meta, m.id))).join('') || '<p class="note">No lessons are available.</p>'}
     <div class="sec">More to explore</div>
     ${colSec('lrn-res', 'Resources', d.board.length + ' links', `<section class="card">${['all'].concat(tags).map((t) => `<button type="button" class="chip${LRN.tag === t ? ' on' : ''}" data-lrn-tag="${esc(t)}" aria-pressed="${LRN.tag === t}">${esc(t)}</button>`).join('')}<div id="lrn-board">${learnBoard()}</div></section>`)}

@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"b1605d1c"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"9ef2b1a1"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -902,7 +902,6 @@ input,select,textarea,pre,code,[contenteditable]{-webkit-user-select:text;user-s
 .nwyl{position:relative;display:inline-block;cursor:pointer;margin-right:var(--gxs)} /* NW2: the year label is the control; the select is invisible and its hit area is 44px tall */
 .nwcv{margin-left:2px;color:var(--mut);font-size:var(--fs)}
 .nwysel{position:absolute;left:calc(-1*var(--gxs));top:50%;height:44px;transform:translateY(-50%);width:calc(100% + 2*var(--gxs));appearance:none;-webkit-appearance:none;background:transparent;color:transparent;border:0;border-radius:var(--rm);cursor:pointer;font-size:var(--fm)}.nwysel option{color:var(--ink);background:var(--card)} /* transparent (not opacity:0) so the one rounded focus ring shows (K51) */
-.wa{color:inherit;text-decoration:underline;text-decoration-color:var(--bad);text-decoration-thickness:2px;text-underline-offset:2px} html[data-wa="off"] .wa{color:inherit;text-decoration:none} /* WA0: wording audit marker: every text changed by the Dec 11 audit is wrapped in .wa (red underline, text colour inherited so contrast never fails); Settings > "Mark changed wording" sets html[data-wa=off] to hide it */
 details[data-testid=plan-math-details]:not([open])>.note{display:none} /* WA2/A7: the closed Details keeps its text out of the layout, so the cash-cushion row below never has text drawn over it */
 .tlp .tlbrh{display:flex;align-items:center;gap:var(--gxs);flex-wrap:wrap} /* WA2/T6: BRRRR section header: the toggle chip and its (i) side by side */
 /* end design system v10 */

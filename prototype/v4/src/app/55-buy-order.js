@@ -19,7 +19,7 @@
       })
       .join('');
     return `<div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="order-back">‹</button><h2>Buy order</h2></div>
-    <section class="card" data-testid="order-intro"><p class="note" style="margin:0"><span class="wa" data-testid="order-hint">Top is bought first. Drag a row (on a phone, press and hold first) or type a number. Owned assets are not listed.</span></p></section>
+    <section class="card" data-testid="order-intro"><p class="note" style="margin:0"><span data-testid="order-hint">Top is bought first. Drag a row (on a phone, press and hold first) or type a number. Owned assets are not listed.</span></p></section>
     ${n ? `<section class="card ordlist" data-testid="order-list">${rows}</section>` : '<section class="card"><p class="note" style="margin:0" data-testid="order-empty">Nothing is planned yet.</p></section>'}`;
   }
 

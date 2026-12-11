@@ -265,7 +265,7 @@
       : tp === 'house'
         ? multi
           ? 'Add a multi-family'
-          : '<span class="wa">Add an asset</span>'
+          : 'Add an asset'
         : tp === 'commercial'
           ? 'Add a commercial property'
           : 'Add a business';
