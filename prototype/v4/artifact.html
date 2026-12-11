@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"d9d37acb"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"280503c4"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -972,12 +972,14 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .calc-row{display:grid;grid-template-columns:1fr auto;gap:var(--gs);align-items:center;border-top:1px solid var(--line)}.calc-row .f{border-top:0}.calc-cpt{min-width:76px;padding:0 var(--gm);font-size:var(--fs)}.calc-cpt.on{background:var(--acc);color:var(--onacc)}.calc-del{border-radius:var(--rp);background:var(--field);color:var(--ink);font-size:var(--fm)}.calc-del:disabled{opacity:.4}
 .calc-fin .calc-out{text-align:left;margin-top:var(--gm);padding:var(--gm);border-radius:var(--rs);background:var(--field);color:var(--ink)}.calc-fin .calc-out.err{color:var(--bad)}.calc-fin .calc-out:empty{display:none}
 @media(prefers-reduced-motion:reduce){.calc-k{transition:none}}
+/* D4-21: the note that says what a typed percent was converted from wraps (two or three short lines) instead of running off a 320 px screen */
+.chint.long{white-space:normal;max-width:min(260px,80vw);width:max-content;text-align:left;font-size:var(--fs);line-height:1.3}
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'d9d37acb'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'280503c4'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -9607,6 +9609,64 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     }
     return { t: sh.tierName + ': ' + sh.name + (ed.length ? ' (edited)' : ''), b, e };
   }
+  /* ---------- D4-21: A PERCENT TYPED IN A DOLLAR BOX. E.pctToDollars(path, text, ctx) -> { ok, v, live, note } | { ok:false, reason, live, end }
+     Pure (no DOM, no storage). Austin's decision: "Yes accept it". The percent is turned into dollars with that field's NATURAL BASE, at the moment of typing:
+     a SNAPSHOT, never a live link (the dollars are stored; nothing remembers the percent). ctx = { price, rent, units, wage } = what the form holds right now.
+     PCT_RULES is the data-driven map: field path -> base. A path with no rule has no meaningful base (default: nothing to take a percent of, so it is explained, not guessed).
+       price   the purchase price: down payment, closing, rehab / improvement budget, new appraised value, comp value, other liens, a vehicle's down payment
+       price/yr  a yearly rate of the price, shown as dollars a MONTH (property tax, insurance: 1.2% of the price a year = price x 1.2% / 12)  [CONVENTION: tax and insurance are quoted a year]
+       rent    the asset's rent (revenue for a business) a month: other owner-paid costs
+       priceUnit  the price of ONE unit, a year: the multifamily replacement reserve per unit per year  [CONVENTION]
+       wage    the hourly wage on the same form: tips per hour */
+  const PCT_BASES = {
+    price: { word: 'the price', get: (c) => +c.price },
+    rent: { word: 'the rent', get: (c) => +c.rent },
+    priceUnit: { word: 'the price per unit', get: (c) => (+c.price || 0) / Math.max(1, +c.units || 1) },
+    wage: { word: 'the hourly wage', get: (c) => +c.wage },
+  };
+  const PCT_RULES = [
+    [/^h\.[^.]+\.(down|capex|arv|comp|liens)$/, 'price', 1, ''],
+    [/^h\.[^.]+\.(tax|ins)$/, 'price', 12, 'a year'],
+    [/^h\.[^.]+\.mfOther$/, 'rent', 1, ''],
+    [/^h\.[^.]+\.mfRes$/, 'priceUnit', 1, 'a year'],
+    [/^a\.add\.(closing|rehab)$/, 'price', 1, ''],
+    [/^a\.add\.mgr$/, 'rent', 1, ''],
+    [/^x\.(capex|arv)$/, 'price', 1, ''],
+    [/^x\.(tax|ins)$/, 'price', 12, 'a year'],
+    [/^v\.[^.]+\.down$/, 'price', 1, ''],
+    [/^j\.[^.]+\.tips$/, 'wage', 1, ''],
+  ];
+  const pctRule = (p) => {
+    for (const r of PCT_RULES) if (r[0].test(p || '')) return { base: r[1], div: r[2], per: r[3] };
+    return null;
+  };
+  const pctUsd = (x) => '$' + (Math.round(x * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const pctToDollars = (p, text, ctx) => {
+    const m = /^\s*\$?\s*(\d[\d,]*\.?\d*|\.\d+)\s*%\s*$/.exec(String(text == null ? '' : text)),
+      rule = pctRule(p);
+    if (!rule)
+      return { ok: false, reason: 'nobase', live: 'There is nothing to take a percent of here, type dollars', end: 'Nothing to take a percent of here, kept' };
+    if (!m)
+      return { ok: false, reason: 'form', live: 'Type one percent, like 20%', end: 'Type one percent like 20%, kept' };
+    const B = PCT_BASES[rule.base],
+      b = B.get(ctx || {}),
+      pct = parseFloat(m[1].replace(/,/g, ''));
+    if (!isFinite(pct)) return { ok: false, reason: 'form', live: 'Type one percent, like 20%', end: 'Type one percent like 20%, kept' };
+    if (!(b > 0))
+      return { ok: false, reason: 'nobase', live: 'Set ' + B.word + ' first, then a percent can use it', end: 'Set ' + B.word + ' first, kept' };
+    const v = Math.round(((b * pct) / 100 / rule.div) * 100) / 100,
+      ps = pct.toLocaleString('en-US', { maximumFractionDigits: 4 }) + '%',
+      per = rule.div === 12 ? ' a month' : '';
+    return {
+      ok: true,
+      v,
+      pct,
+      base: b,
+      live: ps + ' of ' + B.word + (rule.per ? ' ' + rule.per : '') + ' = ' + pctUsd(v) + per,
+      note:
+        'Converted from ' + ps + ' of ' + B.word + (rule.per ? ' ' + rule.per : '') + ' (' + pctUsd(b) + "), fixed at today's " + B.word.replace(/^the /, '') + '; it does not follow later ' + B.word.replace(/^the /, '') + ' changes.',
+    };
+  };
   /* ---------- AFF1a: WHAT PRICE CAN I REACH? E.priceRange(S, { type, multi, units, pack, loanId, saved, monthly, months }) ----------
      Pure (no DOM, no storage). Cash at the buy month C = saved + monthly x months (no interest, no planned purchases). A trial asset is built with newAsset (so the down payment, closing %, MIP, a financed 203(k) rehab and the loan
      defaults all come from the engine) at price P with rent / tax / insurance as a share of the price (the median of YOUR planned assets of that type, else of the catalog examples). high = the lender's maximum (largest P where
@@ -10938,6 +10998,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     view,
     plan,
     afford,
+    pctToDollars,
+    pctRule,
     priceRange,
     without,
     extraFor,
@@ -10971,7 +11033,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'d9d37acb'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'280503c4'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -11170,7 +11232,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'d9d37acb'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'280503c4'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -13340,7 +13402,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     editGood =
       null; /* calcHint = { p, text, bad }: the small '= 1,950' / 'Check the math' / 'Kept $3,600' callout above the field being typed in; it floats over the page (position:absolute), so a field never moves while you type. editGood = the last valid text of the box being edited. */
   const hintHtml = (c) =>
-    `<small class="chint${c.bad ? ' bad' : ''}" role="status" aria-live="polite" data-testid="calc-hint">${esc(c.text)}</small>`;
+    `<small class="chint${c.bad ? ' bad' : ''}${c.long || String(c.text).length > 30 ? ' long' : ''}" role="status" aria-live="polite" data-testid="calc-hint">${esc(c.text)}</small>`;
   const placeHint = () => {
     document.querySelectorAll('#app .chint').forEach((n) => n.remove());
     if (!calcHint) return;
@@ -13348,14 +13410,14 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       iw = el && el.closest('.iw');
     if (iw) iw.insertAdjacentHTML('beforeend', hintHtml(calcHint));
   };
-  const showNote = (p, text) => {
+  const showNote = (p, text, long) => {
     clearTimeout(hintTimer);
-    calcHint = { p, text };
+    calcHint = { p, text, long: !!long };
     placeHint();
     hintTimer = setTimeout(() => {
       calcHint = null;
       document.querySelectorAll('#app .chint').forEach((n) => n.remove());
-    }, 2800);
+    }, long ? 7000 : 2800);
   };
   /* a revenue box: an amount (plain, math, or with k / m) and an optional period, per month or per year ('1,200,000/yr', '$1.2M per year', '100k/month', '90000 mo', '15000*12/yr'). Always answers in dollars PER MONTH. A bare trailing m is a million ('1.2m'); '/m' or 'per m' is a month. No period = per month. */
   const PER_M = '(?:\\/\\s*(?:months?|mo|m)|per\\s*(?:months?|mo|m)|a\\s*month|monthly|months?|mo)',
@@ -19622,15 +19684,45 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   /* what a number box cannot hold: a percent in a box that is not a percent box, and a negative number where the value cannot be below zero. Returns null when the text is fine. */
   const UNITSBOX = (p) => p === 'a.add.units' || p === 'x.units' || /^h\.[^.]+\.units$/.test(p);
   const NEGOK = (p) => /\.(growth|gain|raise)$/.test(p) || p === 'g.appr';
+  /* D4-21: a percent typed in a dollar box is ACCEPTED: it becomes dollars of that field's natural base (E.pctToDollars: the data-driven map of field -> base), a snapshot taken now. null = this box holds no percent (or is not a dollar box). */
+  function pctCtx(p) {
+    const m = /^([a-z])\.([^.]+)\.([^.]+)$/.exec(p || '') || /^(x)\.([^.]+)$/.exec(p || '') || [],
+      ph = (k) => {
+        const n = document.querySelector('#app input[data-p="a.add.' + k + '"]');
+        return n ? parseFloat(String(n.placeholder).replace(/[^0-9.]/g, '')) : NaN;
+      };
+    if (m[1] === 'h') {
+      const h = H(m[2]);
+      return h ? { price: h.price, rent: h.type === 'business' ? E.revOf(h) : h.rent, units: E.unitsOf(h) } : {};
+    }
+    if (m[1] === 'a') {
+      const AF = UI.addF || {};
+      return { price: AF.price > 0 ? AF.price : ph('price'), rent: AF.rent > 0 ? AF.rent : ph('rent') };
+    }
+    if (m[1] === 'x') return exEdit && exEdit.draft ? { price: exEdit.draft.price, rent: exEdit.draft.rent } : {};
+    if (m[1] === 'v') {
+      const v = vehById(m[2]);
+      return v ? { price: v.price } : {};
+    }
+    if (m[1] === 'j') {
+      const j = S.p.jobs.find((q) => q.id === m[2]);
+      return j ? { wage: j.wage } : {};
+    }
+    return {};
+  }
+  const pctOf = (el) =>
+    el && el.dataset && el.dataset.pre === '$' && el.dataset.suf !== '%' && /%/.test(String(el.value))
+      ? E.pctToDollars(el.dataset.p, el.value, pctCtx(el.dataset.p))
+      : null;
   function boxBad(el, c) {
     const t = String(el.value),
-      pct = /%/.test(t) && el.dataset.suf !== '%';
-    if (pct)
-      return {
-        live: el.dataset.pre === '$' ? 'No % in a dollar box' : 'No % in this box',
-        end: el.dataset.pre === '$' ? 'No % in a dollar box, kept' : 'No % in this box, kept',
-      };
-    const v = c.kind === 'plain' ? parseFloat(t.replace(/[,$%\s]/g, '')) : c.ok ? c.v : NaN;
+      pct = /%/.test(t) && el.dataset.suf !== '%',
+      pr = pctOf(el);
+    if (pct && !(pr && pr.ok))
+      return pr
+        ? { live: pr.live, end: pr.end }
+        : { live: 'No % in this box', end: 'No % in this box, kept' };
+    const v = pr ? pr.v : c.kind === 'plain' ? parseFloat(t.replace(/[,$%\s]/g, '')) : c.ok ? c.v : NaN;
     if (UNITSBOX(el.dataset.p) && isFinite(v) && (v !== Math.round(v) || v < 2 || v > 500))
       return {
         live: 'Use a whole number, 2 to 500',
@@ -19707,7 +19799,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     return t;
   };
   const boxNum = (el, c) =>
-    c.kind === 'plain' ? parseFloat(String(el.value).replace(/[,$%\s]/g, '')) : c.ok ? c.v : NaN;
+    pctOf(el) && pctOf(el).ok ? pctOf(el).v : c.kind === 'plain' ? parseFloat(String(el.value).replace(/[,$%\s]/g, '')) : c.ok ? c.v : NaN;
   /* commit what is in the box right now, only if it is a complete valid entry for this box (never a prefix of something that turns out invalid) */
   /* leaving the down payment $ or % box: the other one of the pair shows the new value right now (same formats as the asset page), without waiting for the deferred render */
   const syncDownPair = (p, from) => {
@@ -19725,7 +19817,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       c = evalBox(el);
     if (boxBad(el, c)) return false;
     let ok = false;
-    if (c.kind === 'plain') ok = setField(p, el.value);
+    const pr = pctOf(el);
+    if (pr && pr.ok) ok = setField(p, String(pr.v)); /* the dollars are stored, never the percent */
+    else if (c.kind === 'plain') ok = setField(p, el.value);
     else if (c.ok) ok = setField(p, String(c.v));
     if (ok) {
       save();
@@ -19766,7 +19860,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         return;
       }
       const flip = loanFlip(p, boxNum(e.target, c)),
-        base = c.kind === 'plain' ? '' : c.hint || '= ' + c.v.toLocaleString('en-US', { maximumFractionDigits: 4 });
+        pr = pctOf(e.target),
+        base = pr ? pr.live : c.kind === 'plain' ? '' : c.hint || '= ' + c.v.toLocaleString('en-US', { maximumFractionDigits: 4 });
       calcHint =
         base || flip
           ? { p, text: base + (base && flip ? ' · ' : '') + (flip ? 'Loan becomes Custom' : '') }
@@ -19782,6 +19877,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       if (
         c.kind === 'plain' &&
         !dh &&
+        !pr &&
         !POSBOX(p) &&
         String(e.target.value).trim() !== '' &&
         isFinite(boxNum(e.target, c)) &&
@@ -20025,13 +20121,15 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         el.value = String(n2);
       }
     }
+    const prc = pctOf(el);
     const had = !!calcHint || !!document.querySelector('#app .chint'),
       flipLo = blank ? null : loanFlip(p, n2);
     clearHintDom();
     const changed = liveCommit(el, true),
       txt = blank ? '' : fmtBox(el, n2, editGood && editGood.p === p ? editGood.text : '');
     if (mnote) showNote(p, mnote);
-    if (changed && flipLo) showNote(p, 'Loan is now Custom');
+    if (changed && prc && prc.ok) showNote(p, prc.note + (flipLo ? ' Loan is now Custom.' : ''), true);
+    else if (changed && flipLo) showNote(p, 'Loan is now Custom');
     if (el.value !== txt) el.value = txt;
     if (changed) syncDownPair(p, el); /* the down payment % and the down $ boxes follow at once when you leave either one, never 0.3 to 2 s later via the deferred render */
     if (nxtP) {

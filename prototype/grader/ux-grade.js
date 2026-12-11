@@ -293,7 +293,7 @@ exports.run = async function run(X) {
     const P = new Parts(); const S = withV(E.seedPlan()); await load(S, '#house-maple'); await openAllColl(); const sel = '[data-p="h.maple.rent"]';
     const rent = async () => (await store()).houses.find((h) => h.id === 'maple').rent, before = await rent(), hint = () => page.locator('[data-testid=calc-hint]').first().textContent().catch(() => '');
     const clearType = async (t) => { await page.locator(sel).first().click(); await page.keyboard.press('Control+A'); await page.keyboard.press('Delete'); await page.keyboard.type(t, { delay: 15 }); await page.waitForTimeout(60); };
-    for (const [t, re] of [['5/0', /^Kept \$[\d,]+$/], ['650*', /^Kept \$[\d,]+$/], ['(2+3', /^Kept \$[\d,]+$/], ['-5', /^Can't be negative, kept \$[\d,]+$/], ['10%', /^No % in a dollar box, kept \$[\d,]+$/]]) {
+    for (const [t, re] of [['5/0', /^Kept \$[\d,]+$/], ['650*', /^Kept \$[\d,]+$/], ['(2+3', /^Kept \$[\d,]+$/], ['-5', /^Can't be negative, kept \$[\d,]+$/], ['10%', /^Nothing to take a percent of here, kept \$[\d,]+$/]]) {
       await clearType(t); await page.keyboard.press('Enter'); await page.waitForTimeout(120); const h = await hint(), v = await rent(), box = num(await page.inputValue(sel));
       P.t(v === before && box === before && re.test(h), `"${t}" typed key by key: ends at ${before} (state ${v}, box ${box}) with the note "${h}"`, 1.8, h);
     }
@@ -479,12 +479,12 @@ exports.run = async function run(X) {
     if (await page.locator(es).count()) { await typeIn(es, '100000'); await blur(); const jv = (await store()).p.jobs.find((j) => j.end !== null && j.end !== undefined); P.t(jv && jv.end === 600, 'a job "Ends in (months)" of 100000 is capped at 600 as well', 1, JSON.stringify(jv && jv.end)); } else P.t(false, 'Finances has a job end box', 1, '');
     return P;
   });
-  await jcheck('J27', '% handling is consistent: 5% in a dollar box stays as typed with a hint until you leave, then goes back with "No % in a dollar box, kept"; 4% in a percent box stays 4% while typing and becomes 4 on leaving; at 320 the (i) and the ▸ arrow stay glued to their last word', 8, 'rent box, vacancy box, target toggle, stat grid labels', async () => {
+  await jcheck('J27', '% handling is consistent: 5% in a dollar box stays as typed with a hint until you leave, then goes back with "Nothing to take a percent of here, kept" (the rent box has no base for a percent; D4-21); 4% in a percent box stays 4% while typing and becomes 4 on leaving; at 320 the (i) and the ▸ arrow stay glued to their last word', 8, 'rent box, vacancy box, target toggle, stat grid labels', async () => {
     const P = new Parts(); await page.setViewportSize({ width: 390, height: 844 }); const S = withV(E.seedPlan()); await load(S, '#house-maple'); await openAllColl();
     const rs = '[data-p="h.maple.rent"]', rent = async () => (await store()).houses.find((h) => h.id === 'maple').rent, r0 = E.H(S, 'maple').rent;
     await page.locator(rs).first().click(); await page.keyboard.press('Control+A'); await page.keyboard.type('5%', { delay: 20 }); await page.waitForTimeout(500);
     const hh = await page.locator('[data-testid=calc-hint]').first().textContent().catch(() => '');
-    P.t((await page.inputValue(rs)) === '5%' && /No % in a dollar box/.test(hh) && (await rent()) === r0, '5% in a dollar box: text kept while typing, hint shown, nothing stored', 2, (await page.inputValue(rs)) + ' / ' + hh + ' / ' + (await rent()));
+    P.t((await page.inputValue(rs)) === '5%' && /nothing to take a percent of here/i.test(hh) && (await rent()) === r0, '5% in a dollar box: text kept while typing, hint shown, nothing stored', 2, (await page.inputValue(rs)) + ' / ' + hh + ' / ' + (await rent()));
     await blur(); const hh2 = await page.locator('[data-testid=calc-hint]').first().textContent().catch(() => '');
     P.t((await rent()) === r0 && /kept/i.test(hh2) && (await page.inputValue(rs)) === r0.toLocaleString('en-US'), 'after leaving: the box goes back to the stored rent with a "kept" note', 2, (await rent()) + ' / ' + hh2 + ' / ' + (await page.inputValue(rs)));
     await load(S, '#assumptions'); await openAllColl(); const vs = '[data-p="g.vac"]';

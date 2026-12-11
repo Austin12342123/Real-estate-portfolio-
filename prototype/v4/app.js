@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'d9d37acb'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'280503c4'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2168,7 +2168,7 @@
     editGood =
       null; /* calcHint = { p, text, bad }: the small '= 1,950' / 'Check the math' / 'Kept $3,600' callout above the field being typed in; it floats over the page (position:absolute), so a field never moves while you type. editGood = the last valid text of the box being edited. */
   const hintHtml = (c) =>
-    `<small class="chint${c.bad ? ' bad' : ''}" role="status" aria-live="polite" data-testid="calc-hint">${esc(c.text)}</small>`;
+    `<small class="chint${c.bad ? ' bad' : ''}${c.long || String(c.text).length > 30 ? ' long' : ''}" role="status" aria-live="polite" data-testid="calc-hint">${esc(c.text)}</small>`;
   const placeHint = () => {
     document.querySelectorAll('#app .chint').forEach((n) => n.remove());
     if (!calcHint) return;
@@ -2176,14 +2176,14 @@
       iw = el && el.closest('.iw');
     if (iw) iw.insertAdjacentHTML('beforeend', hintHtml(calcHint));
   };
-  const showNote = (p, text) => {
+  const showNote = (p, text, long) => {
     clearTimeout(hintTimer);
-    calcHint = { p, text };
+    calcHint = { p, text, long: !!long };
     placeHint();
     hintTimer = setTimeout(() => {
       calcHint = null;
       document.querySelectorAll('#app .chint').forEach((n) => n.remove());
-    }, 2800);
+    }, long ? 7000 : 2800);
   };
   /* a revenue box: an amount (plain, math, or with k / m) and an optional period, per month or per year ('1,200,000/yr', '$1.2M per year', '100k/month', '90000 mo', '15000*12/yr'). Always answers in dollars PER MONTH. A bare trailing m is a million ('1.2m'); '/m' or 'per m' is a month. No period = per month. */
   const PER_M = '(?:\\/\\s*(?:months?|mo|m)|per\\s*(?:months?|mo|m)|a\\s*month|monthly|months?|mo)',
@@ -8450,15 +8450,45 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   /* what a number box cannot hold: a percent in a box that is not a percent box, and a negative number where the value cannot be below zero. Returns null when the text is fine. */
   const UNITSBOX = (p) => p === 'a.add.units' || p === 'x.units' || /^h\.[^.]+\.units$/.test(p);
   const NEGOK = (p) => /\.(growth|gain|raise)$/.test(p) || p === 'g.appr';
+  /* D4-21: a percent typed in a dollar box is ACCEPTED: it becomes dollars of that field's natural base (E.pctToDollars: the data-driven map of field -> base), a snapshot taken now. null = this box holds no percent (or is not a dollar box). */
+  function pctCtx(p) {
+    const m = /^([a-z])\.([^.]+)\.([^.]+)$/.exec(p || '') || /^(x)\.([^.]+)$/.exec(p || '') || [],
+      ph = (k) => {
+        const n = document.querySelector('#app input[data-p="a.add.' + k + '"]');
+        return n ? parseFloat(String(n.placeholder).replace(/[^0-9.]/g, '')) : NaN;
+      };
+    if (m[1] === 'h') {
+      const h = H(m[2]);
+      return h ? { price: h.price, rent: h.type === 'business' ? E.revOf(h) : h.rent, units: E.unitsOf(h) } : {};
+    }
+    if (m[1] === 'a') {
+      const AF = UI.addF || {};
+      return { price: AF.price > 0 ? AF.price : ph('price'), rent: AF.rent > 0 ? AF.rent : ph('rent') };
+    }
+    if (m[1] === 'x') return exEdit && exEdit.draft ? { price: exEdit.draft.price, rent: exEdit.draft.rent } : {};
+    if (m[1] === 'v') {
+      const v = vehById(m[2]);
+      return v ? { price: v.price } : {};
+    }
+    if (m[1] === 'j') {
+      const j = S.p.jobs.find((q) => q.id === m[2]);
+      return j ? { wage: j.wage } : {};
+    }
+    return {};
+  }
+  const pctOf = (el) =>
+    el && el.dataset && el.dataset.pre === '$' && el.dataset.suf !== '%' && /%/.test(String(el.value))
+      ? E.pctToDollars(el.dataset.p, el.value, pctCtx(el.dataset.p))
+      : null;
   function boxBad(el, c) {
     const t = String(el.value),
-      pct = /%/.test(t) && el.dataset.suf !== '%';
-    if (pct)
-      return {
-        live: el.dataset.pre === '$' ? 'No % in a dollar box' : 'No % in this box',
-        end: el.dataset.pre === '$' ? 'No % in a dollar box, kept' : 'No % in this box, kept',
-      };
-    const v = c.kind === 'plain' ? parseFloat(t.replace(/[,$%\s]/g, '')) : c.ok ? c.v : NaN;
+      pct = /%/.test(t) && el.dataset.suf !== '%',
+      pr = pctOf(el);
+    if (pct && !(pr && pr.ok))
+      return pr
+        ? { live: pr.live, end: pr.end }
+        : { live: 'No % in this box', end: 'No % in this box, kept' };
+    const v = pr ? pr.v : c.kind === 'plain' ? parseFloat(t.replace(/[,$%\s]/g, '')) : c.ok ? c.v : NaN;
     if (UNITSBOX(el.dataset.p) && isFinite(v) && (v !== Math.round(v) || v < 2 || v > 500))
       return {
         live: 'Use a whole number, 2 to 500',
@@ -8535,7 +8565,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     return t;
   };
   const boxNum = (el, c) =>
-    c.kind === 'plain' ? parseFloat(String(el.value).replace(/[,$%\s]/g, '')) : c.ok ? c.v : NaN;
+    pctOf(el) && pctOf(el).ok ? pctOf(el).v : c.kind === 'plain' ? parseFloat(String(el.value).replace(/[,$%\s]/g, '')) : c.ok ? c.v : NaN;
   /* commit what is in the box right now, only if it is a complete valid entry for this box (never a prefix of something that turns out invalid) */
   /* leaving the down payment $ or % box: the other one of the pair shows the new value right now (same formats as the asset page), without waiting for the deferred render */
   const syncDownPair = (p, from) => {
@@ -8553,7 +8583,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       c = evalBox(el);
     if (boxBad(el, c)) return false;
     let ok = false;
-    if (c.kind === 'plain') ok = setField(p, el.value);
+    const pr = pctOf(el);
+    if (pr && pr.ok) ok = setField(p, String(pr.v)); /* the dollars are stored, never the percent */
+    else if (c.kind === 'plain') ok = setField(p, el.value);
     else if (c.ok) ok = setField(p, String(c.v));
     if (ok) {
       save();
@@ -8594,7 +8626,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         return;
       }
       const flip = loanFlip(p, boxNum(e.target, c)),
-        base = c.kind === 'plain' ? '' : c.hint || '= ' + c.v.toLocaleString('en-US', { maximumFractionDigits: 4 });
+        pr = pctOf(e.target),
+        base = pr ? pr.live : c.kind === 'plain' ? '' : c.hint || '= ' + c.v.toLocaleString('en-US', { maximumFractionDigits: 4 });
       calcHint =
         base || flip
           ? { p, text: base + (base && flip ? ' · ' : '') + (flip ? 'Loan becomes Custom' : '') }
@@ -8610,6 +8643,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       if (
         c.kind === 'plain' &&
         !dh &&
+        !pr &&
         !POSBOX(p) &&
         String(e.target.value).trim() !== '' &&
         isFinite(boxNum(e.target, c)) &&
@@ -8853,13 +8887,15 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         el.value = String(n2);
       }
     }
+    const prc = pctOf(el);
     const had = !!calcHint || !!document.querySelector('#app .chint'),
       flipLo = blank ? null : loanFlip(p, n2);
     clearHintDom();
     const changed = liveCommit(el, true),
       txt = blank ? '' : fmtBox(el, n2, editGood && editGood.p === p ? editGood.text : '');
     if (mnote) showNote(p, mnote);
-    if (changed && flipLo) showNote(p, 'Loan is now Custom');
+    if (changed && prc && prc.ok) showNote(p, prc.note + (flipLo ? ' Loan is now Custom.' : ''), true);
+    else if (changed && flipLo) showNote(p, 'Loan is now Custom');
     if (el.value !== txt) el.value = txt;
     if (changed) syncDownPair(p, el); /* the down payment % and the down $ boxes follow at once when you leave either one, never 0.3 to 2 s later via the deferred render */
     if (nxtP) {

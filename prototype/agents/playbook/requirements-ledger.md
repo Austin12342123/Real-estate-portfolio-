@@ -69,7 +69,7 @@ Counts of 21: LIVE 3 | PARTIAL 10 | NOT DONE 2 | UNCLEAR / needs user 5 | NOT-IN
 | 18 | Full-card dropdown tap area | UNCLEAR (hit area unverified) | D4-18 |
 | 19 | Cash flow in net worth tooltip | DONE (agent/d413, pending full grader) | D4-13 (with the hover) |
 | 20 | Wider hands-off examples + manager fee | PARTIAL: manager fee MF1 live; hands-off example set not found | D4-20 |
-| 21 | Typed % allowed in fields | LIVE for percent boxes; a % typed in a $ box is rejected (may be wanted) | D4-21 question |
+| 21 | Typed % allowed in fields | DECIDED (Austin: "Yes accept it"), D4-21 built on agent/d421: a % typed in a $ box is converted to dollars with the field's natural base (E.pctToDollars, data-driven map PCT_RULES in src/engine/93-pctbox.js), a snapshot taken at typing (live hint '20% of the price = $60,000', blur note says it is fixed at today's value); no base (cash, rent, price, one-off amounts, gross pay) = 'There is nothing to take a percent of here, type dollars'. Percent boxes unchanged. Checks: tests/unit/pctbox.test.js, tests/d421/d421.e2e.js, ux-grade J14/J27 wording | D4-21 closed pending orchestrator full run |
 Queue order: BUY2 (changes numbers), SP1, D4-2, then D4-13/19, D4-15/17/12 (test-first), the rest, then two accounts, Best available.
 
 ## Dec 4 clarifications from the user (relayed 2026-12-09, orchestrator updates)

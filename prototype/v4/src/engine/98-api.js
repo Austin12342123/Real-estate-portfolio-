@@ -215,6 +215,8 @@
     view,
     plan,
     afford,
+    pctToDollars,
+    pctRule,
     priceRange,
     without,
     extraFor,
