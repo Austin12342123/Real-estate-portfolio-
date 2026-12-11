@@ -21,12 +21,12 @@ const srv = http.createServer((q, r) => { const p = path.join(dir, q.url.split('
     const nav = await pg.evaluate(() => { location.hash = '#assumptions'; return 1; }); await pg.waitForTimeout(200);
     t(!!(await pg.$('#calcpanel')) && (await pg.inputValue('[data-calc-expr]')) === '1955', w + ': the calculator and its sum survive going to another page');
     t(/Settings/.test(await pg.textContent('.top h2')), w + ': the settings page is titled Settings');
-    await pg.click('[data-testid=calc-mode-loan]');
+    await pg.click('[data-testid=calc-mode-fin]'); await pg.click('[data-testid=calc-tool-lo]');
     const ins = pg.locator('[data-calc-lo]'); await ins.nth(0).fill('250000'); await ins.nth(1).fill('6.5'); await ins.nth(2).fill('30');
     t(/\$1,580 a month/.test(await pg.textContent('[data-testid=calc-out]')), w + ': loan payment $250,000 at 6.5% for 30 years = $1,580 a month');
     const tall = await pg.evaluate(() => [...document.querySelectorAll('#calcpanel button')].every((x) => x.getBoundingClientRect().height >= 43.5));
     t(tall, w + ': every calculator button is at least 44px tall');
-    await pg.keyboard.press('Escape'); t(!(await pg.$('#calcpanel')), w + ': Escape closes the calculator');
+    await pg.keyboard.press('Escape'); await pg.waitForSelector('#calcpanel', { state: 'detached', timeout: 2000 }).catch(() => {}); t(!(await pg.$('#calcpanel')), w + ': Escape closes the calculator');
   }
   await b.close(); srv.close(); console.log(fails ? 'FAILED ' + fails : 'ALL PASS'); process.exit(fails ? 1 : 0);
 })();

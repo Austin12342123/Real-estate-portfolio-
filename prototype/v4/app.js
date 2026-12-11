@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'9ef2b1a1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'36c13b82'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2805,7 +2805,7 @@
           `<button type="button" role="radio" data-vehon="${k}" class="${VEH.on === (k === 'on') ? 'on' : ''}" aria-checked="${VEH.on === (k === 'on')}" data-testid="veh-${k}">${l}${k === 'off' ? ' (default)' : ''}</button>`,
       )
       .join('')}</div><p class="note">Shown adds a Vehicles card to the Planned page and counts your vehicles in net worth, cash flow, cash on hand and debt-to-income (never as rent). Each loses value on its own by kind and price${infoBtn('vehdep')}. Hiding the card keeps your vehicles.</p></section>`;
-  /* ---------- Calculator (RN1): a small panel on <body> (fixed, never re-rendered with the pages, so a half-typed sum survives navigation). Two modes: Math (the same parser as the number boxes, so "650*3" gives the same answer there and here) and Loan (monthly payment from amount, rate and years, the engine's own level-payment formula). The panel touches no portfolio data. ---------- */
+  /* ---------- Calculator (RN1, CAL2): its own full-screen page on <body> under the header (fixed, never re-rendered with the pages, so a half-typed sum survives navigation); it grows out of the header button (clip-path circle from the button, ~280ms; reduced motion = a short fade). Modes: Simple, Scientific (engine parser E.calc.evalExpr, no eval) and Financial (time value of money, cash flows NPV/IRR, growth, interest, and the Loan payment tool with the engine's level-payment formula). The panel touches no portfolio data. ---------- */
   const calcPay = (amount, ratePct, years) => {
     const L = Number(amount),
       y = Number(years),
@@ -2818,7 +2818,37 @@
     return { pay, total: pay * n, interest: pay * n - L, n };
   };
   window.RepCalcPay = calcPay;
-  const CALC = { mode: 'math', open: false, expr: '', lo: { a: '', r: '', y: '' } };
+  const CX = E.calc;
+  const modeLoad = () => {
+    try {
+      const m = localStorage.getItem('calc.mode');
+      return m === 'sci' || m === 'fin' ? m : 'simple';
+    } catch (e) {
+      return 'simple';
+    }
+  };
+  const modeSave = (m) => {
+    try {
+      localStorage.setItem('calc.mode', m);
+    } catch (e) {}
+  };
+  const CALC = {
+    mode: modeLoad(),
+    open: false,
+    expr: '',
+    hist: '',
+    fresh: false,
+    ans: 0,
+    mem: 0,
+    hasMem: false,
+    angle: 'deg',
+    tool: 'tvm',
+    tvm: { n: '', iy: '', pv: '', pmt: '', fv: '', ppy: '12', begin: false, full: {}, shown: {}, cpt: '', msg: '' },
+    cf: { r: '', rows: ['', '', ''] },
+    gr: { a: '', b: '', y: '', c: '', d: '' },
+    ii: { p: '', r: '', y: '', m: '1' },
+    lo: { a: '', r: '', y: '' },
+  };
   const calcVal = (raw) => {
     const c = calcEval(raw);
     if (c.kind === 'plain') {
@@ -2827,128 +2857,411 @@
     }
     return c.ok ? c.v : null;
   };
-  const calcKeys = [
-    ['C', 'C', 'fn'],
-    ['(', '(', 'fn'],
-    [')', ')', 'fn'],
-    ['÷', '/', 'op'],
-    ['7', '7'],
-    ['8', '8'],
-    ['9', '9'],
-    ['×', '*', 'op'],
-    ['4', '4'],
-    ['5', '5'],
-    ['6', '6'],
-    ['−', '-', 'op'],
-    ['1', '1'],
-    ['2', '2'],
-    ['3', '3'],
-    ['+', '+', 'op'],
-    ['0', '0'],
-    ['.', '.'],
-    ['⌫', 'B', 'fn'],
-    ['=', '=', 'eq'],
+  /* keys: [label, key, class]; a key with no class is a digit */
+  const PAD = [['C', 'C', 'fn'], ['⌫', 'B', 'fn'], ['%', '%', 'fn'], ['÷', '/', 'op'], ['7'], ['8'], ['9'], ['×', '*', 'op'], ['4'], ['5'], ['6'], ['−', '-', 'op'], ['1'], ['2'], ['3'], ['+', '+', 'op'], ['±', 'S', 'fn'], ['0'], ['.'], ['=', '=', 'eq']];
+  const SCI = [
+    ['MC', 'MC', 'mem'], ['MR', 'MR', 'mem'], ['M+', 'M+', 'mem'], ['M−', 'M-', 'mem'], ['DEG', 'DEG', 'mem'],
+    ['(', '(', 'fn'], [')', ')', 'fn'], ['π', 'π', 'fn'], ['e', 'e', 'fn'], ['Ans', 'ans', 'fn'],
+    ['sin', 'sin(', 'fn'], ['cos', 'cos(', 'fn'], ['tan', 'tan(', 'fn'], ['ln', 'ln(', 'fn'], ['log', 'log(', 'fn'],
+    ['√', 'sqrt(', 'fn'], ['x²', '^2', 'fn'], ['xʸ', '^', 'fn'], ['1/x', 'INV', 'fn'], ['n!', '!', 'fn'],
+    ['eˣ', 'e^(', 'fn'], ['|x|', 'abs(', 'fn'], ['sin⁻¹', 'asin(', 'fn'], ['cos⁻¹', 'acos(', 'fn'], ['tan⁻¹', 'atan(', 'fn'],
   ];
-  const calcShown = () => {
-    const c = calcEval(CALC.expr);
-    return !CALC.expr ? '' : c.kind === 'expr' ? (c.ok ? '= ' + grp2(c.v) : 'Check the math') : '';
+  const AL = { C: 'Clear', B: 'Delete last', '=': 'Equals', '/': 'Divide', '*': 'Times', '-': 'Minus', '+': 'Plus', S: 'Change sign', '%': 'Percent', MC: 'Memory clear', MR: 'Memory recall', 'M+': 'Add to memory', 'M-': 'Subtract from memory', 'sin(': 'Sine', 'cos(': 'Cosine', 'tan(': 'Tangent', 'ln(': 'Natural log', 'log(': 'Log base 10', 'sqrt(': 'Square root', '^2': 'Square', '^': 'To the power of', INV: 'One over x', '!': 'Factorial', 'e^(': 'e to the power of', 'abs(': 'Absolute value', 'asin(': 'Inverse sine', 'acos(': 'Inverse cosine', 'atan(': 'Inverse tangent', ans: 'Last answer', π: 'Pi', e: 'The number e', '(': 'Open bracket', ')': 'Close bracket', '.': 'Decimal point' };
+  const keyBtn = ([l, k, c]) => {
+    k = k || l;
+    const lab = k === 'DEG' ? (CALC.angle === 'deg' ? 'DEG' : 'RAD') : l;
+    const al = k === 'DEG' ? (CALC.angle === 'deg' ? 'Angles in degrees, tap for radians' : 'Angles in radians, tap for degrees') : AL[k] || l;
+    return `<button type="button" class="calc-k ${c || ''}" data-calc-key="${esc(k)}" aria-label="${esc(al)}">${esc(lab)}</button>`;
   };
-  const grp2 = (v) => (Math.abs(v) >= 1e15 ? String(v) : v.toLocaleString('en-US', { maximumFractionDigits: 4 }));
-  const calcBody = () =>
-    CALC.mode === 'math'
-      ? `<input class="calc-in" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" data-calc-expr value="${esc(CALC.expr)}" aria-label="Sum to work out" placeholder="650*3"><div class="calc-out" role="status" aria-live="polite" data-testid="calc-out">${esc(calcShown())}</div><div class="calc-keys">${calcKeys
-          .map(([l, k, c]) => `<button type="button" class="calc-k ${c || ''}" data-calc-key="${k}" aria-label="${({ C: 'Clear', B: 'Delete last', '=': 'Equals', '/': 'Divide', '*': 'Times', '-': 'Minus', '+': 'Plus' })[k] || l}">${l}</button>`)
-          .join('')}</div>`
-      : `<div class="calc-loan" data-testid="calc-loan">${[
-          ['a', 'Loan amount', '$', '250000'],
-          ['r', 'Interest rate / yr', '%', '6.5'],
-          ['y', 'Term (years)', '', '30'],
-        ]
-          .map(([k, l, u, ph]) => `<label class="f"><span class="lb">${l}</span><span class="iw">${u === '$' ? '<span class="pre">$</span>' : ''}<input type="text" inputmode="decimal" autocomplete="off" data-calc-lo="${k}" value="${esc(CALC.lo[k])}" placeholder="${ph}" aria-label="${l}">${u === '%' ? '<span class="suf">%</span>' : ''}</span></label>`)
-          .join('')}<div class="calc-out" role="status" aria-live="polite" data-testid="calc-out">${esc(calcLoanText())}</div></div>`;
-  function calcLoanText() {
-    const a = calcVal(CALC.lo.a),
-      r = calcVal(CALC.lo.r),
-      y = calcVal(CALC.lo.y),
-      p = a == null || r == null || y == null ? null : calcPay(a, r, y);
-    return p ? `${$f(p.pay)} a month. Interest over the term: ${$f(p.interest)}.` : 'Fill in all three boxes.';
-  }
-  const calcRender = () => {
-    let el = document.getElementById('calcpanel');
-    if (!CALC.open) {
-      if (el) el.remove();
-      document.querySelectorAll('[data-calc-open][aria-expanded=true]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
-      return;
+  const calcEv = (x) => CX.evalExpr(x, { angle: CALC.angle, ans: CALC.ans });
+  const calcShown = () => {
+    if (!CALC.expr || /^[\d.,−-]*$/.test(CALC.expr)) return { t: '', e: false };
+    const c = calcEv(CALC.expr);
+    return c.ok ? { t: '= ' + CX.fmt(c.v, { group: true }), e: false } : c.err === 'incomplete' ? { t: '', e: false } : { t: c.err, e: true };
+  };
+  const calcInd = () => (CALC.mode === 'sci' ? CALC.angle.toUpperCase() : '') + (CALC.hasMem ? ' M' : '');
+  const money = (v) => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pctTxt = (v) => CX.fmt(Number(v.toFixed(4)), { group: true }) + '%';
+  const fld = (attr, k, label, val, ph, u, sub) =>
+    `<label class="f"><span class="lb">${label}${sub ? `<small class="calc-sub">${sub}</small>` : ''}</span><span class="iw">${u === '$' ? '<span class="pre">$</span>' : ''}<input type="text" inputmode="decimal" autocomplete="off" ${attr}="${k}" value="${esc(val)}" placeholder="${ph}" aria-label="${esc(label)}">${u === '%' ? '<span class="suf">%</span>' : ''}</span></label>`;
+  const outBox = (id, test) => `<div class="calc-out" role="status" aria-live="polite" data-calc-res="${id}"${test ? ` data-testid="${test}"` : ''}></div>`;
+  const TV = [['n', 'N', 'payments in all', '360', ''], ['iy', 'I/Y', 'yearly rate', '6', '%'], ['pv', 'PV', 'value now', '300000', '$'], ['pmt', 'PMT', 'each payment', '-1798.65', '$'], ['fv', 'FV', 'value at the end', '0', '$']];
+  const FT = [['tvm', 'TVM', 'Time value of money'], ['cf', 'Cash flows', 'NPV and IRR'], ['gr', 'Growth', 'Compound growth and percent change'], ['ii', 'Interest', 'Simple and compound interest'], ['lo', 'Loan', 'Loan payment']];
+  const finBody = () => {
+    const t = CALC.tool;
+    let b = '';
+    if (t === 'tvm') {
+      const v = CALC.tvm;
+      b = `<div class="card calc-card" data-testid="calc-tvm"><p class="calc-note">Money you receive is positive, money you pay out is negative. Fill in the boxes you know and tap Compute beside the one you want. A blank PV, PMT or FV counts as 0.</p>${TV.map(([k, l, s, ph, u]) => `<div class="calc-row">${fld('data-calc-tvm', k, l, v[k], ph, u, s)}<button type="button" class="btn calc-cpt${v.cpt === k ? ' on' : ''}" data-calc-solve="${k}" aria-label="Compute ${l}" data-testid="calc-cpt-${k}">Compute</button></div>`).join('')}<div class="calc-row">${fld('data-calc-tvm', 'ppy', 'P/Y', v.ppy, '12', '', 'payments a year')}</div><div class="seg" role="radiogroup" aria-label="When payments are made">${[[0, 'End of period'], [1, 'Start of period']].map(([k, l]) => `<button type="button" role="radio" aria-checked="${!!v.begin === !!k}" class="${!!v.begin === !!k ? 'on' : ''}" data-calc-begin="${k}">${l}</button>`).join('')}</div>${outBox('tvm', 'calc-out')}</div>`;
+    } else if (t === 'cf') {
+      b = `<div class="card calc-card" data-testid="calc-cf"><p class="calc-note">Money in is positive, money out is negative. Period 0 is today. NPV needs a rate for each period.</p>${fld('data-calc-cfr', 'r', 'Discount rate', CALC.cf.r, '8', '%', 'per period')}${CALC.cf.rows.map((v, i) => `<div class="calc-row">${fld('data-calc-cf', i, i ? 'Period ' + i : 'Period 0', v, i ? '300' : '-1000', '$', i ? '' : 'today')}<button type="button" class="ic calc-del" data-calc-cfdel="${i}" aria-label="Remove period ${i}"${CALC.cf.rows.length <= 2 ? ' disabled' : ''}>✕</button></div>`).join('')}<button type="button" class="btn plain" data-calc-cfadd data-testid="calc-cf-add">Add a period</button>${outBox('cf', 'calc-out')}</div>`;
+    } else if (t === 'gr') {
+      b = `<div class="card calc-card" data-testid="calc-gr"><b>Compound growth (CAGR)</b>${fld('data-calc-gr', 'a', 'Start value', CALC.gr.a, '100', '$')}${fld('data-calc-gr', 'b', 'End value', CALC.gr.b, '200', '$')}${fld('data-calc-gr', 'y', 'Years', CALC.gr.y, '5', '')}${outBox('cagr', 'calc-out')}</div><div class="card calc-card"><b>Percent change</b>${fld('data-calc-gr', 'c', 'From', CALC.gr.c, '80', '')}${fld('data-calc-gr', 'd', 'To', CALC.gr.d, '100', '')}${outBox('pct', 'calc-out-2')}</div>`;
+    } else if (t === 'ii') {
+      b = `<div class="card calc-card" data-testid="calc-ii">${fld('data-calc-ii', 'p', 'Principal', CALC.ii.p, '1000', '$')}${fld('data-calc-ii', 'r', 'Rate', CALC.ii.r, '5', '%', 'per year')}${fld('data-calc-ii', 'y', 'Years', CALC.ii.y, '10', '')}${fld('data-calc-ii', 'm', 'Compounded', CALC.ii.m, '12', '', 'times a year')}${outBox('int', 'calc-out')}</div>`;
+    } else {
+      b = `<div class="calc-loan card calc-card" data-testid="calc-loan">${[['a', 'Loan amount', '$', '250000'], ['r', 'Interest rate / yr', '%', '6.5'], ['y', 'Term (years)', '', '30']].map(([k, l, u, ph]) => fld('data-calc-lo', k, l, CALC.lo[k], ph, u)).join('')}${outBox('lo', 'calc-out')}</div>`;
     }
+    return `<div class="seg calc-tools" role="tablist" aria-label="Financial tools">${FT.map(([k, l, d]) => `<button type="button" role="tab" class="${t === k ? 'on' : ''}" aria-selected="${t === k}" aria-label="${d}" data-calc-tool="${k}" data-testid="calc-tool-${k}">${l}</button>`).join('')}</div>${b}`;
+  };
+  const dispBody = () =>
+    `<div class="calc-disp"><div class="calc-hist"><span data-calc-hist>${esc(CALC.hist)}</span><span class="calc-ind" data-calc-ind>${calcInd()}</span></div><input class="calc-in" type="text" inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" data-calc-expr value="${esc(CALC.expr)}" aria-label="Sum to work out" placeholder="0">${outBox('expr', 'calc-out')}</div>`;
+  const calcBody = () =>
+    CALC.mode === 'fin'
+      ? `<div class="calc-fin">${finBody()}</div>`
+      : CALC.mode === 'sci'
+        ? `<div class="calc-pads"><div class="calc-keys five" style="--rows:5">${SCI.map(keyBtn).join('')}</div><div class="calc-keys" style="--rows:5">${PAD.map(keyBtn).join('')}</div></div>`
+        : `<div class="calc-pads"><div class="calc-keys" style="--rows:5">${PAD.map(keyBtn).join('')}</div></div>`;
+  const calcShell = () =>
+    `<div class="calc-wrap ${CALC.mode}"><div class="calc-head"><div class="calc-top"><div class="seg calc-mode" role="tablist" aria-label="Calculator mode">${[['simple', 'Simple'], ['sci', 'Scientific'], ['fin', 'Financial']].map(([k, l]) => `<button type="button" role="tab" data-calc-mode="${k}" class="${CALC.mode === k ? 'on' : ''}" aria-selected="${CALC.mode === k}" data-testid="calc-mode-${k}">${l}</button>`).join('')}</div><button type="button" class="ic calc-x" data-calc-close aria-label="Close the calculator" data-testid="calc-close">✕</button></div>${CALC.mode === 'fin' ? '' : dispBody()}</div><div class="calc-main" id="calcbody">${calcBody()}</div></div>`;
+  /* live results: each [data-calc-res] box is worked out from the state; lines are plain text */
+  const RES = {
+    expr: () => {
+      const s = calcShown();
+      return { lines: s.t ? [s.t] : [], err: s.e };
+    },
+    lo: () => {
+      const a = calcVal(CALC.lo.a),
+        r = calcVal(CALC.lo.r),
+        y = calcVal(CALC.lo.y),
+        p = a == null || r == null || y == null ? null : calcPay(a, r, y);
+      return { lines: [p ? `${$f(p.pay)} a month. Interest over the term: ${$f(p.interest)}.` : 'Fill in all three boxes.'] };
+    },
+    tvm: () => ({ lines: [CALC.tvm.msg || 'Tap Compute beside the box you want to find.'], err: CALC.tvm.err }),
+    cf: () => {
+      const fl = CALC.cf.rows.map((x) => (x === '' ? 0 : calcVal(x)));
+      if (fl.some((x) => x == null)) return { lines: ['Check the amounts.'], err: true };
+      const rate = calcVal(CALC.cf.r),
+        i = CX.irr(fl);
+      return { lines: [rate == null ? 'NPV: enter a discount rate.' : `NPV at ${CX.fmt(rate)}%: ${money(CX.npv(rate, fl))}`, i == null ? 'IRR needs at least one amount out (negative) and one in (positive).' : `IRR: ${pctTxt(i)} per period`] };
+    },
+    cagr: () => {
+      const a = calcVal(CALC.gr.a),
+        b = calcVal(CALC.gr.b),
+        y = calcVal(CALC.gr.y),
+        r = a == null || b == null || y == null ? null : CX.cagr(a, b, y);
+      return { lines: [r == null ? 'Enter a start value, an end value (both above 0) and the years.' : `Grows ${pctTxt(r)} a year`] };
+    },
+    pct: () => {
+      const a = calcVal(CALC.gr.c),
+        b = calcVal(CALC.gr.d),
+        r = a == null || b == null ? null : CX.pctChange(a, b);
+      return { lines: [r == null ? 'Enter both numbers (the first cannot be 0).' : `Change: ${r > 0 ? '+' : ''}${pctTxt(r)}`] };
+    },
+    int: () => {
+      const p = calcVal(CALC.ii.p),
+        r = calcVal(CALC.ii.r),
+        y = calcVal(CALC.ii.y),
+        m = CALC.ii.m === '' ? 1 : calcVal(CALC.ii.m);
+      if (p == null || r == null || y == null || m == null || !(m > 0)) return { lines: ['Fill in the principal, rate and years.'] };
+      const s = CX.simpleInterest(p, r, y),
+        c = CX.compoundInterest(p, r, y, m);
+      return { lines: [`Simple interest: ${money(s)} (total ${money(p + s)})`, `Compound interest: ${money(c)} (total ${money(p + c)})`] };
+    },
+  };
+  const calcLive = () => {
+    document.querySelectorAll('#calcpanel [data-calc-res]').forEach((o) => {
+      const r = RES[o.dataset.calcRes]();
+      o.innerHTML = r.lines.map((l) => `<div>${esc(l)}</div>`).join('');
+      o.classList.toggle('err', !!r.err);
+    });
+  };
+  const calcSync = () => {
+    const p = document.getElementById('calcpanel');
+    if (!p) return;
+    const i = p.querySelector('[data-calc-expr]');
+    if (i && i.value !== CALC.expr) i.value = CALC.expr;
+    const h = p.querySelector('[data-calc-hist]');
+    if (h) h.textContent = CALC.hist;
+    const d = p.querySelector('[data-calc-ind]');
+    if (d) d.textContent = calcInd();
+    const g = p.querySelector('[data-calc-key=DEG]');
+    if (g) {
+      g.textContent = CALC.angle === 'deg' ? 'DEG' : 'RAD';
+      g.setAttribute('aria-label', CALC.angle === 'deg' ? 'Angles in degrees, tap for radians' : 'Angles in radians, tap for degrees');
+    }
+    calcLive();
+  };
+  /* ---- simple and scientific key presses ---- */
+  const FN_END = /(asin|acos|atan|sin|cos|tan|ln|log|sqrt|abs|e\^)\($|ans$/;
+  const calcEquals = () => {
+    const c = calcEv(CALC.expr);
+    if (c.ok) {
+      CALC.hist = CALC.expr + ' =';
+      CALC.expr = CX.fmt(c.v);
+      CALC.ans = c.v;
+      CALC.fresh = true;
+    }
+    return c;
+  };
+  const calcCur = () => {
+    const c = calcEv(CALC.expr);
+    return c.ok ? c.v : null;
+  };
+  function calcPress(k) {
+    const e = CALC.expr;
+    if (k === 'C') Object.assign(CALC, { expr: '', hist: '', fresh: false });
+    else if (k === 'B') {
+      if (CALC.fresh) Object.assign(CALC, { hist: '', fresh: false });
+      const m = FN_END.exec(e);
+      CALC.expr = m ? e.slice(0, e.length - m[0].length) : e.slice(0, -1);
+    } else if (k === '=') calcEquals();
+    else if (k === 'S') {
+      if (/^[-−]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/.test(e)) CALC.expr = /^[-−]/.test(e) ? e.slice(1) : '−' + e;
+      else if (/\(−(\d*\.?\d*)\)$/.test(e)) CALC.expr = e.replace(/\(−(\d*\.?\d*)\)$/, '$1');
+      else {
+        const m = /(\d*\.?\d+|\d+\.)$/.exec(e);
+        CALC.expr = m ? e.slice(0, e.length - m[0].length) + '(−' + m[0] + ')' : e + '−';
+      }
+      CALC.fresh = false;
+    } else if (k === 'DEG') CALC.angle = CALC.angle === 'deg' ? 'rad' : 'deg';
+    else if (k === 'MC') Object.assign(CALC, { mem: 0, hasMem: false });
+    else if (k === 'M+' || k === 'M-') {
+      const v = calcCur();
+      if (v != null) Object.assign(CALC, { mem: CX.round(CALC.mem + (k === 'M+' ? v : -v), 15), hasMem: true });
+    } else if (k === 'INV') {
+      CALC.expr = e ? '1÷(' + e + ')' : '1÷(';
+      CALC.fresh = false;
+    } else {
+      let t = k === 'MR' ? (CALC.mem < 0 ? '(−' + CX.fmt(-CALC.mem) + ')' : CX.fmt(CALC.mem)) : { '*': '×', '/': '÷', '-': '−' }[k] || k;
+      if (k === 'MR' && !CALC.hasMem) t = '';
+      const op = /^[+−×÷^!%]$/.test(t),
+        cont = CALC.fresh && !op;
+      let x = cont ? '' : e;
+      if (cont) CALC.hist = '';
+      if (/^[+×÷]$/.test(t) && /[+−×÷]$/.test(x)) x = x.slice(0, -1);
+      else if (t === '−' && /[−+]$/.test(x)) x = x.slice(0, -1);
+      CALC.expr = x.length > 150 ? x : x + t;
+      CALC.fresh = false;
+    }
+    calcSync();
+  }
+  /* ---- financial: compute one TVM variable ---- */
+  const tvNum = (k) => {
+    const v = CALC.tvm;
+    if (v.full[k] != null && v.shown[k] === v[k]) return v.full[k];
+    return v[k] === '' ? null : calcVal(v[k]);
+  };
+  function calcSolve(k) {
+    const v = CALC.tvm,
+      a = {};
+    for (const q of ['n', 'iy', 'pv', 'pmt', 'fv']) {
+      const x = tvNum(q);
+      a[q] = q === k ? NaN : x == null ? (q === 'pv' || q === 'pmt' || q === 'fv' ? 0 : NaN) : x;
+    }
+    const ppy = tvNum('ppy');
+    a.ppy = ppy > 0 ? ppy : 1;
+    a.begin = !!v.begin;
+    const r = CX.tvm(k, a);
+    v.err = !r.ok;
+    if (!r.ok) v.msg = r.err;
+    else {
+      const d = k === 'n' || k === 'iy' ? 4 : 2,
+        txt = CX.fmt(Number(r.v.toFixed(d)), { group: true }).replace(/,/g, '');
+      v[k] = txt;
+      v.full[k] = r.v;
+      v.shown[k] = txt;
+      v.cpt = k;
+      const say = { n: `N = ${txt} payments (${CX.fmt(Number((r.v / a.ppy).toFixed(2)))} years at ${CX.fmt(a.ppy)} a year)`, iy: `I/Y = ${txt}% a year`, pv: `PV = ${money(r.v)}`, pmt: `PMT = ${money(r.v)} each period${r.v < 0 ? ' (you pay)' : ' (you receive)'}`, fv: `FV = ${money(r.v)}` };
+      v.msg = say[k];
+    }
+    const p = document.getElementById('calcpanel');
+    if (p) {
+      const i = p.querySelector(`[data-calc-tvm=${k}]`);
+      if (i && r.ok) i.value = v[k];
+      p.querySelectorAll('[data-calc-solve]').forEach((b) => b.classList.toggle('on', r.ok && b.dataset.calcSolve === k));
+    }
+    calcLive();
+  }
+  /* ---- the panel: open (grows out of the header button), close, focus, scroll lock ---- */
+  const calcBtn = () => document.querySelector('[data-calc-open]');
+  const calcEl = () => document.getElementById('calcpanel');
+  let calcFinish = null;
+  const calcPlace = () => {
+    const el = calcEl(),
+      h = document.querySelector('.mast,.top');
+    if (el) el.style.setProperty('--calc-top', Math.max(0, Math.round(h ? h.getBoundingClientRect().bottom : 0)) + 'px');
+    if (CALC.open) document.querySelectorAll('[data-calc-open]').forEach((b) => b.setAttribute('aria-expanded', 'true'));
+  };
+  const calcRender = (focusSel) => {
+    let el = calcEl();
     if (!el) {
       el = document.createElement('div');
       el.id = 'calcpanel';
       el.className = 'calcpanel';
+      el.tabIndex = -1;
       el.setAttribute('role', 'dialog');
       el.setAttribute('aria-label', 'Calculator');
       el.setAttribute('data-testid', 'calc-panel');
       document.body.appendChild(el);
     }
-    el.innerHTML = `<div class="calc-top"><div class="calc-mode" role="tablist" aria-label="Calculator mode">${[
-      ['math', 'Math'],
-      ['loan', 'Loan payment'],
-    ]
-      .map(([k, l]) => `<button type="button" role="tab" data-calc-mode="${k}" class="${CALC.mode === k ? 'on' : ''}" aria-selected="${CALC.mode === k}" data-testid="calc-mode-${k}">${l}</button>`)
-      .join('')}</div><button type="button" class="ic" data-calc-close aria-label="Close the calculator" data-testid="calc-close">✕</button></div>${calcBody()}`;
-    document.querySelectorAll('[data-calc-open]').forEach((b) => b.setAttribute('aria-expanded', 'true'));
-  };
-  const calcLive = () => {
-    const o = document.querySelector('#calcpanel [data-testid=calc-out]');
-    if (o) o.textContent = CALC.mode === 'math' ? calcShown() : calcLoanText();
-  };
-  const calcSet = (open) => {
-    CALC.open = open;
-    calcRender();
-    if (open) {
-      const f = document.querySelector('#calcpanel input');
-      if (f && !(window.matchMedia && matchMedia('(pointer:coarse)').matches)) f.focus();
+    el.innerHTML = calcShell();
+    calcPlace();
+    calcSync();
+    if (focusSel) {
+      const f = el.querySelector(focusSel);
+      if (f) f.focus({ preventScroll: true });
     }
+    return el;
   };
-  const calcEquals = () => {
-    const c = calcEval(CALC.expr);
-    if (c.kind === 'expr' && c.ok) CALC.expr = String(c.v);
-    return c;
+  const calcBodyRender = (focusSel) => {
+    const b = document.getElementById('calcbody');
+    if (!b) return;
+    b.innerHTML = calcBody();
+    calcLive();
+    const f = focusSel && b.querySelector(focusSel);
+    if (f) f.focus({ preventScroll: true });
   };
+  function calcAnimate(el, opening, done) {
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!el.animate) return done && done();
+    let frames, opt;
+    if (reduce) {
+      frames = [{ opacity: 0 }, { opacity: 1 }];
+      opt = { duration: 120, easing: 'linear' };
+    } else {
+      const b = calcBtn(),
+        r = b && b.getBoundingClientRect(),
+        top = parseFloat(el.style.getPropertyValue('--calc-top')) || 0,
+        W = innerWidth,
+        H = innerHeight - top,
+        cx = r ? r.left + r.width / 2 : W - 32,
+        cy = r ? r.top + r.height / 2 - top : -24,
+        R = Math.hypot(Math.max(cx, W - cx), Math.max(Math.abs(cy), Math.abs(H - cy))) + 4;
+      el.style.transformOrigin = cx + 'px ' + cy + 'px';
+      frames = [
+        { clipPath: `circle(${r ? Math.min(r.width, r.height) / 2 : 20}px at ${cx}px ${cy}px)`, transform: 'scale(.92)' },
+        { clipPath: `circle(${R}px at ${cx}px ${cy}px)`, transform: 'scale(1)' },
+      ];
+      opt = { duration: opening ? 280 : 220, easing: opening ? 'cubic-bezier(.16,1,.3,1)' : 'cubic-bezier(.5,0,.75,0)' };
+    }
+    const a = el.animate(opening ? frames : frames.slice().reverse(), Object.assign({ fill: opening ? 'none' : 'forwards' }, opt));
+    a.onfinish = a.oncancel = () => done && done();
+  }
+  function calcSet(open) {
+    if (open === CALC.open) return;
+    if (open) {
+      if (calcFinish) calcFinish();
+      CALC.open = true;
+      const el = calcRender();
+      document.documentElement.classList.add('calc-lock');
+      document.querySelectorAll('[data-calc-open]').forEach((b) => b.setAttribute('aria-expanded', 'true'));
+      calcAnimate(el, true);
+      const f = el.querySelector('[data-calc-expr]') || el.querySelector('input');
+      const touch = window.matchMedia && matchMedia('(pointer:coarse)').matches;
+      (f && !touch ? f : el).focus({ preventScroll: true });
+    } else {
+      CALC.open = false;
+      const el = calcEl(),
+        b = calcBtn();
+      document.querySelectorAll('[data-calc-open]').forEach((x) => x.setAttribute('aria-expanded', 'false'));
+      if (b) b.focus({ preventScroll: true });
+      if (!el) return;
+      el.setAttribute('inert', '');
+      const fin = () => {
+        calcFinish = null;
+        el.remove();
+        if (!CALC.open) document.documentElement.classList.remove('calc-lock');
+      };
+      calcFinish = fin;
+      calcAnimate(el, false, fin);
+    }
+  }
+  /* ---- events ---- */
   document.addEventListener('click', (e) => {
-    const t = e.target.closest && e.target.closest('[data-calc-open],[data-calc-close],[data-calc-mode],[data-calc-key]');
+    const t = e.target.closest && e.target.closest('[data-calc-open],[data-calc-close],[data-calc-mode],[data-calc-key],[data-calc-tool],[data-calc-solve],[data-calc-begin],[data-calc-cfadd],[data-calc-cfdel]');
     if (!t) return;
+    const d = t.dataset;
     if (t.hasAttribute('data-calc-open')) return calcSet(!CALC.open);
     if (t.hasAttribute('data-calc-close')) return calcSet(false);
-    if (t.hasAttribute('data-calc-mode')) {
-      CALC.mode = t.dataset.calcMode;
-      return calcRender();
+    if ('calcMode' in d) {
+      CALC.mode = d.calcMode;
+      modeSave(CALC.mode);
+      return calcRender('[data-calc-mode=' + d.calcMode + ']');
     }
-    const k = t.dataset.calcKey;
-    CALC.expr = k === 'C' ? '' : k === 'B' ? CALC.expr.slice(0, -1) : k === '=' ? (calcEquals(), CALC.expr) : CALC.expr + k;
-    const i = document.querySelector('#calcpanel [data-calc-expr]');
-    if (i) i.value = CALC.expr;
-    calcLive();
+    if ('calcKey' in d) return calcPress(d.calcKey);
+    if ('calcTool' in d) {
+      CALC.tool = d.calcTool;
+      calcBodyRender();
+      const tb = document.querySelector('#calcpanel [data-calc-tool=' + d.calcTool + ']');
+      return tb && tb.focus({ preventScroll: true });
+    }
+    if ('calcSolve' in d) return calcSolve(d.calcSolve);
+    if ('calcBegin' in d) {
+      CALC.tvm.begin = d.calcBegin === '1';
+      CALC.tvm.msg = '';
+      return calcBodyRender('[data-calc-begin="' + d.calcBegin + '"]');
+    }
+    if (t.hasAttribute('data-calc-cfadd')) {
+      CALC.cf.rows.push('');
+      return calcBodyRender('[data-calc-cf="' + (CALC.cf.rows.length - 1) + '"]');
+    }
+    if ('calcCfdel' in d) {
+      if (CALC.cf.rows.length > 2) CALC.cf.rows.splice(+d.calcCfdel, 1);
+      return calcBodyRender('[data-calc-cfadd]');
+    }
   });
   document.addEventListener('input', (e) => {
     const t = e.target;
     if (!t || !t.closest || !t.closest('#calcpanel')) return;
-    if (t.hasAttribute('data-calc-expr')) CALC.expr = t.value;
-    else if (t.dataset.calcLo) CALC.lo[t.dataset.calcLo] = t.value;
+    const d = t.dataset;
+    if ('calcExpr' in d) {
+      const p = t.selectionStart,
+        v = t.value.replace(/\*/g, '×').replace(/\//g, '÷').replace(/(\d|\))x(?=[\d(.])/gi, '$1×');
+      if (v !== t.value) {
+        t.value = v;
+        if (p != null) t.setSelectionRange(p, p);
+      }
+      CALC.expr = t.value;
+      CALC.fresh = false;
+      CALC.hist = '';
+      const h = document.querySelector('#calcpanel [data-calc-hist]');
+      if (h) h.textContent = '';
+    } else if ('calcLo' in d) CALC.lo[d.calcLo] = t.value;
+    else if ('calcTvm' in d) {
+      CALC.tvm[d.calcTvm] = t.value;
+      if (CALC.tvm.cpt === d.calcTvm) CALC.tvm.cpt = '';
+      CALC.tvm.msg = '';
+      CALC.tvm.err = false;
+      document.querySelectorAll('#calcpanel [data-calc-solve]').forEach((b) => b.classList.toggle('on', b.dataset.calcSolve === CALC.tvm.cpt));
+    } else if ('calcCfr' in d) CALC.cf.r = t.value;
+    else if ('calcCf' in d) CALC.cf.rows[+d.calcCf] = t.value;
+    else if ('calcGr' in d) CALC.gr[d.calcGr] = t.value;
+    else if ('calcIi' in d) CALC.ii[d.calcIi] = t.value;
     calcLive();
   });
+  const KEYMAP = { Enter: '=', '=': '=', Backspace: 'B', Delete: 'C', '*': '*', '/': '/', '-': '-', '+': '+', '.': '.', ',': '.', '(': '(', ')': ')', '^': '^', '%': '%', '!': '!' };
+  let calcTabbed = false;
+  document.addEventListener('pointerdown', () => (calcTabbed = false), true);
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') calcTabbed = true;
     if (!CALC.open) return;
-    if (e.key === 'Escape' && document.getElementById('calcpanel')) {
-      calcSet(false);
-      const b = document.querySelector('[data-calc-open]');
-      if (b) b.focus();
-    } else if (e.key === 'Enter' && e.target && e.target.hasAttribute && e.target.hasAttribute('data-calc-expr')) {
+    if (e.key === 'Escape' && calcEl()) {
       e.preventDefault();
-      calcEquals();
-      e.target.value = CALC.expr;
-      calcLive();
+      return calcSet(false);
     }
+    if (e.ctrlKey || e.metaKey || e.altKey || CALC.mode === 'fin') return;
+    const t = e.target,
+      field = t && t.matches && t.matches('input,textarea,select');
+    if (field) {
+      if (e.key === 'Enter' && t.hasAttribute('data-calc-expr')) {
+        e.preventDefault();
+        calcPress('=');
+      }
+      return;
+    }
+    if (t && t !== document.body && !(t.closest && t.closest('#calcpanel'))) return;
+    const onBtn = t && t.tagName === 'BUTTON' && calcTabbed; /* a key you reached with Tab keeps Enter = press it; after a tap or click Enter means equals */
+    const k = /^\d$/.test(e.key) ? e.key : KEYMAP[e.key];
+    if (!k || (onBtn && (e.key === 'Enter' || e.key === '='))) return;
+    e.preventDefault();
+    calcPress(k);
   });
+  const calcReplace = () => {
+    if (CALC.open) requestAnimationFrame(() => requestAnimationFrame(calcPlace));
+  };
+  addEventListener('resize', calcReplace);
+  addEventListener('hashchange', calcReplace);
   window.RepCalcPanel = { state: CALC, set: calcSet };
   /* ---------- NW1: the year the Home net worth card shows. Pick any year in the plan; the default rule is saved on this device (never in the portfolio). ---------- */
   const NWK = 'rep-nw-year';
@@ -3347,7 +3660,7 @@
       0,
       ...ownedAll.filter((h) => pl.V[h.id].B0 > 0.5).map((h) => pl.loanEnd[h.id]),
     );
-    const head = `<div class="mast"><span class="kick"><span class="kl">The </span>Portfolio<span class="kl"> Review</span></span><span class="hb">${page === 'planned' && S.houses.filter((x) => x.status !== 'owned').length > 1 ? '<button type="button" class="btn reorderbtn" data-go="order" data-testid="reorder-main-btn" aria-label="Reorder the buy order"><span class="ri" aria-hidden="true">⇅</span><span class="rl">Reorder</span></button>' : ''}<button class="txtbtn" data-go="finances" data-testid="finances-link"><span class="fd" aria-hidden="true">$</span><span class="tl">Finances</span></button><button type="button" class="ic" data-calc-open aria-expanded="false" aria-label="Calculator" data-testid="calc-btn"><span aria-hidden="true">=</span></button><button class="ic" data-go="settings" aria-label="Settings" data-testid="settings-link">⚙</button></span>
+    const head = `<div class="mast"><span class="kick"><span class="kl">The </span>Portfolio<span class="kl"> Review</span></span><span class="hb">${page === 'planned' && S.houses.filter((x) => x.status !== 'owned').length > 1 ? '<button type="button" class="btn reorderbtn" data-go="order" data-testid="reorder-main-btn" aria-label="Reorder the buy order"><span class="ri" aria-hidden="true">⇅</span><span class="rl">Reorder</span></button>' : ''}<button class="txtbtn" data-go="finances" data-testid="finances-link"><span class="fd" aria-hidden="true">$</span><span class="tl">Finances</span></button><button type="button" class="ic calcbtn" data-calc-open aria-expanded="false" aria-label="Calculator" data-testid="calc-btn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><rect x="4.5" y="2.5" width="15" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="7.2" y="5.3" width="9.6" height="4" rx="1" fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="1.2"/><path d="M8.6 13h.01M12 13h.01M15.4 13h.01M8.6 16h.01M12 16h.01M15.4 16h.01M8.6 19h.01M12 19h.01M15.4 19h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="ic" data-go="settings" aria-label="Settings" data-testid="settings-link">⚙</button></span>
 <h1 class="disp sr">Portfolio</h1><div class="seg pagetabs pill" role="tablist" aria-label="Portfolio pages" data-testid="page-tabs">${[
       ['planned', 'Planned'],
       ['real', 'Real'],
