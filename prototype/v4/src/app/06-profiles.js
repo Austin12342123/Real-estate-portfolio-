@@ -79,6 +79,13 @@
       PF.msg = 'Did not switch: ' + bad;
       return render();
     }
+    /* a second tab may have changed the accounts since this page loaded: never write from a stale view */
+    if (JSON.stringify(PFD.readIndex(rawLS)) !== JSON.stringify(PF.idx)) {
+      PF.busy = false;
+      PF.ui = null;
+      PF.msg = 'Did not switch: the accounts were changed in another tab. Reload this page and try again. Nothing was changed.';
+      return render();
+    }
     const next = mut({ active: PF.idx.active, has2: PF.idx.has2, names: PF.idx.names.slice(), pendingDelete: PF.idx.pendingDelete });
     let wrote = true;
     if (pre) wrote = await pre();
@@ -101,6 +108,13 @@
     return s;
   };
   async function pfAdd(empty) {
+    PF.idx = PFD.readIndex(rawLS);
+    if (PF.idx.has2) {
+      /* another tab already made Account 2: adding again would write over its portfolio */
+      PF.ui = null;
+      PF.msg = 'Did not add: a second account already exists (it was made in another tab). Nothing was changed.';
+      return render();
+    }
     if (PF.idx.pendingDelete && !(await pfPurge())) {
       PF.msg = 'Did not switch: the old Account 2 is still being removed. Close other tabs of this app and try again.';
       PF.busy = false;
@@ -109,6 +123,7 @@
     return pfCommit(
       (i) => Object.assign(i, { has2: true, active: 2, pendingDelete: false }),
       async () => {
+        if (!PF.idx.has2 && rawLS.getItem(PFD.PREFIX + 'rep-v4') != null) return false; /* never write over account-2 data that already exists */
         if (!empty) return true; /* the example plan is what an account with nothing stored starts on */
         try {
           const sh = PFD.shim(rawLS);
