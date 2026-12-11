@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'a8f71e5f'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'20d33dfc'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2667,7 +2667,7 @@
     if (h.mgmtDismissed) return '';
     if (biz && (S.p || {}).gmMonthly > 0 && E.revOf(h) > 0) {
       const eq = Math.round(((S.p || {}).gmMonthly / E.revOf(h)) * 10000) / 100;
-      return `<div class="note" data-testid="mf-card" data-mfkind="legacy"><p>${$f((S.p || {}).gmMonthly)} a month is about <b>${r(eq, 2)}%</b> of this business's revenue. Your money stays exactly as it is until you use it.</p><button type="button" class="btn" data-mf-usebiz="${id}" data-pct="${eq}" data-testid="mf-use-legacy">Use ${r(eq, 2)}%</button> <button type="button" class="btn plain" data-mf-dismiss="${id}" data-testid="mf-dismiss">Keep as is</button></div>`;
+      return `<div class="note" data-testid="mf-card" data-mfkind="legacy"><p>${$f((S.p || {}).gmMonthly)} a month is about <b>${r(eq, 2)}%</b> of this business's revenue. Your money stays exactly as it is until you use it.</p><button type="button" class="btn plain" data-mf-usebiz="${id}" data-pct="${eq}" data-testid="mf-use-legacy">Use ${r(eq, 2)}%</button> <button type="button" class="btn plain" data-mf-dismiss="${id}" data-testid="mf-dismiss">Keep as is</button></div>`;
     }
     const sg = E.managerFeeSuggest(h);
     const ask = biz
@@ -2685,7 +2685,7 @@
       yr = Math.round((rev * 12) / 1000) * 1000,
       cur = h.managerPct != null ? +h.managerPct : null,
       on = (S.p || {}).gmAuto === true;
-    return `<div class="note" data-testid="mf-size" data-pct="${pct}"><p>Manager fee ${r(pct, 1)}% of revenue: businesses with ${$f(yr)} a year in revenue usually pay about this.${infoBtn('mgrsize')} ${cur != null && Math.abs(cur - pct) < 0.005 ? 'This is the percent you use.' : cur != null ? `You use ${r(cur, 2)}%.` : on ? 'The plan uses it, because Finances has size-based manager pay on.' : `The plan uses the flat Finances pay until you use this.`}</p>${cur != null && Math.abs(cur - pct) < 0.005 ? '' : `<button type="button" class="btn" data-mf-usebiz="${h.id}" data-pct="${pct}" data-testid="mf-use-size">Use ${r(pct, 1)}%</button>`}</div>`;
+    return `<div class="note" data-testid="mf-size" data-pct="${pct}"><p>Manager fee ${r(pct, 1)}% of revenue: businesses with ${$f(yr)} a year in revenue usually pay about this.${infoBtn('mgrsize')} ${cur != null && Math.abs(cur - pct) < 0.005 ? 'This is the percent you use.' : cur != null ? `You use ${r(cur, 2)}%.` : on ? 'The plan uses it, because Finances has size-based manager pay on.' : `The plan uses the flat Finances pay until you use this.`}</p>${cur != null && Math.abs(cur - pct) < 0.005 ? '' : `<button type="button" class="btn plain" data-mf-usebiz="${h.id}" data-pct="${pct}" data-testid="mf-use-size">Use ${r(pct, 1)}%</button>`}</div>`;
   };
   /* the dismissed cards come back only at named moments: once per device after this update, and whenever an asset is added */
   const mfRearm = () => S.houses.forEach((h) => (h.mgmtDismissed = false));
