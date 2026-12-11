@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"9e16ccf7"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"c35e1960"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -919,4 +919,9 @@ details[data-testid=plan-math-details]:not([open])>.note{display:none} /* WA2/A7
 @media(max-width:369px){.tlcal-g{margin-inline:calc(-1*(var(--gm) + var(--gpage) + 1px))}} /* narrow phones: seven 44px columns need the full screen width, so the grid runs edge to edge inside the page */
 .chkh,.tlbrh,.scard .sname{cursor:pointer} /* D4-18: the whole header row is the dropdown's tap area */
 .scard .sname{min-height:44px;display:flex;align-items:center}
+/* D4-11 Your month steps (waterfall) and D4-6 cash flow drops; tokens only, text 12px and up */
+.ymsteps{margin:var(--gs) 0 var(--gm)}.yms{padding:var(--gxs) 0}.yms.tot{border-top:1px solid var(--line);margin-top:var(--gxs);padding-top:var(--gs)}
+.ymh{display:flex;justify-content:space-between;align-items:baseline;gap:var(--gs);font-size:var(--fxs);color:var(--mut);overflow-wrap:anywhere}.yms.tot .ymh{color:var(--ink);font-weight:600}.ymh b{color:var(--ink);font-weight:600;white-space:nowrap}.ymh b.bad{color:var(--bad)}
+.ymtr{position:relative;display:block;height:var(--gm);margin-top:var(--gxs);background:var(--field);border-radius:var(--rp);overflow:hidden}.ymb{position:absolute;top:0;bottom:0;border-radius:var(--rp);background:var(--ok)}.ymb.neg{background:var(--bad)}.ymb.tot{background:var(--acc)}.ymb.tot.neg{background:var(--bad)}.ymz{position:absolute;top:0;bottom:0;width:1px;background:var(--mut);z-index:1}
+.cfj{padding:var(--gs) 0;border-top:1px solid var(--line)}.cfj:first-child{border-top:0;padding-top:0}.cfjh{display:flex;justify-content:space-between;gap:var(--gs);font-size:var(--fm);font-weight:600}.cfjh b.bad{color:var(--bad);white-space:nowrap}.cfj .note{display:block;margin:var(--gxs) 0 0}
 /* end design system v10 */

@@ -554,7 +554,31 @@
     const lead = feas.reasons
       .filter((x) => x.asset || /^p-(funding|cltv|concentration|earners)$/.test(x.id))
       .map((x) => ({ sev: x.sev, text: x.text, short: x.short }));
-    out.reasons = lead.concat(out.reasons);
+    /* D4-10: the debt-to-income limit is ONE message. The portfolio row ('Lenders may decline ... (limit N%)') and each planned asset's 'debt-to-income reaches N% with this loan (limit N%)' row are the same root cause, so they merge into one row that names the assets (Austin: the 40% message showed twice on one screen). */
+    const dtiAsset = /debt-to-income reaches \d+% with this loan \(limit \d+%\)/,
+      dtiRows = lead.filter((x) => dtiAsset.test(x.text)),
+      lead2 = lead.filter((x) => !dtiAsset.test(x.text));
+    if (dtiRows.length) {
+      const names = dtiRows.map((x) => x.text.split(' - ')[0]),
+        namesTxt = names.slice(0, 3).join(', ') + (names.length > 3 ? ' and ' + (names.length - 3) + ' more' : ''),
+        anyBad = dtiRows.some((x) => x.sev === 'bad'),
+        gi = out.reasons.findIndex((x) => /^Lenders may decline/.test(x.text));
+      if (gi >= 0) {
+        out.reasons[gi] = Object.assign({}, out.reasons[gi], {
+          sev: anyBad ? 'bad' : out.reasons[gi].sev,
+          text: out.reasons[gi].text.replace(/\.$/, '') + '. Loans that close over it: ' + namesTxt + '.',
+        });
+      } else {
+        const peak = Math.max.apply(null, dtiRows.map((x) => +/reaches (\d+)%/.exec(x.text)[1])),
+          lim = /\(limit (\d+)%\)/.exec(dtiRows[0].text)[1];
+        lead2.push({
+          sev: anyBad ? 'bad' : dtiRows[0].sev,
+          text: 'Debt-to-income reaches ' + peak + '% with ' + (names.length === 1 ? 'this loan' : 'these loans') + ' (limit ' + lim + '%): ' + namesTxt + '.',
+          short: dtiRows[0].short,
+        });
+      }
+    }
+    out.reasons = lead2.concat(out.reasons);
     const topAsset =
       feas.reasons.find((x) => x.asset && x.sev === 'bad') || feas.reasons.find((x) => x.asset);
     if (topAsset) {

@@ -69,6 +69,8 @@
     addMissing,
     netWorth,
     checkList,
+    cashFlowJumps,
+    CF_JUMP: JUMP,
     shortfall,
     moveTo,
     plannedIds,

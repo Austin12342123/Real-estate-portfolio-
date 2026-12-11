@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"9e16ccf7"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"c35e1960"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -951,12 +951,17 @@ details[data-testid=plan-math-details]:not([open])>.note{display:none} /* WA2/A7
 @media(max-width:369px){.tlcal-g{margin-inline:calc(-1*(var(--gm) + var(--gpage) + 1px))}} /* narrow phones: seven 44px columns need the full screen width, so the grid runs edge to edge inside the page */
 .chkh,.tlbrh,.scard .sname{cursor:pointer} /* D4-18: the whole header row is the dropdown's tap area */
 .scard .sname{min-height:44px;display:flex;align-items:center}
+/* D4-11 Your month steps (waterfall) and D4-6 cash flow drops; tokens only, text 12px and up */
+.ymsteps{margin:var(--gs) 0 var(--gm)}.yms{padding:var(--gxs) 0}.yms.tot{border-top:1px solid var(--line);margin-top:var(--gxs);padding-top:var(--gs)}
+.ymh{display:flex;justify-content:space-between;align-items:baseline;gap:var(--gs);font-size:var(--fxs);color:var(--mut);overflow-wrap:anywhere}.yms.tot .ymh{color:var(--ink);font-weight:600}.ymh b{color:var(--ink);font-weight:600;white-space:nowrap}.ymh b.bad{color:var(--bad)}
+.ymtr{position:relative;display:block;height:var(--gm);margin-top:var(--gxs);background:var(--field);border-radius:var(--rp);overflow:hidden}.ymb{position:absolute;top:0;bottom:0;border-radius:var(--rp);background:var(--ok)}.ymb.neg{background:var(--bad)}.ymb.tot{background:var(--acc)}.ymb.tot.neg{background:var(--bad)}.ymz{position:absolute;top:0;bottom:0;width:1px;background:var(--mut);z-index:1}
+.cfj{padding:var(--gs) 0;border-top:1px solid var(--line)}.cfj:first-child{border-top:0;padding-top:0}.cfjh{display:flex;justify-content:space-between;gap:var(--gs);font-size:var(--fm);font-weight:600}.cfjh b.bad{color:var(--bad);white-space:nowrap}.cfj .note{display:block;margin:var(--gxs) 0 0}
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'9e16ccf7'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'c35e1960'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -4155,7 +4160,31 @@ fund[N.id] = {
     const lead = feas.reasons
       .filter((x) => x.asset || /^p-(funding|cltv|concentration|earners)$/.test(x.id))
       .map((x) => ({ sev: x.sev, text: x.text, short: x.short }));
-    out.reasons = lead.concat(out.reasons);
+    /* D4-10: the debt-to-income limit is ONE message. The portfolio row ('Lenders may decline ... (limit N%)') and each planned asset's 'debt-to-income reaches N% with this loan (limit N%)' row are the same root cause, so they merge into one row that names the assets (Austin: the 40% message showed twice on one screen). */
+    const dtiAsset = /debt-to-income reaches \d+% with this loan \(limit \d+%\)/,
+      dtiRows = lead.filter((x) => dtiAsset.test(x.text)),
+      lead2 = lead.filter((x) => !dtiAsset.test(x.text));
+    if (dtiRows.length) {
+      const names = dtiRows.map((x) => x.text.split(' - ')[0]),
+        namesTxt = names.slice(0, 3).join(', ') + (names.length > 3 ? ' and ' + (names.length - 3) + ' more' : ''),
+        anyBad = dtiRows.some((x) => x.sev === 'bad'),
+        gi = out.reasons.findIndex((x) => /^Lenders may decline/.test(x.text));
+      if (gi >= 0) {
+        out.reasons[gi] = Object.assign({}, out.reasons[gi], {
+          sev: anyBad ? 'bad' : out.reasons[gi].sev,
+          text: out.reasons[gi].text.replace(/\.$/, '') + '. Loans that close over it: ' + namesTxt + '.',
+        });
+      } else {
+        const peak = Math.max.apply(null, dtiRows.map((x) => +/reaches (\d+)%/.exec(x.text)[1])),
+          lim = /\(limit (\d+)%\)/.exec(dtiRows[0].text)[1];
+        lead2.push({
+          sev: anyBad ? 'bad' : dtiRows[0].sev,
+          text: 'Debt-to-income reaches ' + peak + '% with ' + (names.length === 1 ? 'this loan' : 'these loans') + ' (limit ' + lim + '%): ' + namesTxt + '.',
+          short: dtiRows[0].short,
+        });
+      }
+    }
+    out.reasons = lead2.concat(out.reasons);
     const topAsset =
       feas.reasons.find((x) => x.asset && x.sev === 'bad') || feas.reasons.find((x) => x.asset);
     if (topAsset) {
@@ -4285,6 +4314,59 @@ fund[N.id] = {
         h.addr +
         ' closes.',
     };
+  }
+  /* ---------- D4-6: red cash flow jumps. A JUMP is a month where the monthly left-over cash flow (finance series 'net', the number the Finances 'Your month' card shows) drops from the month before by at least JUMP.pct percent of that month's size AND at least JUMP.min dollars. Chosen from the sample plan: the typical month-to-month dip is about $250, the ones that matter (a purchase's new payment, a sale, a job ending) are 13% to 22% of that month's cash flow and $290 and up; growth-driven dips of a few thousand dollars on a multi-million cash flow (0.6% or less) are not jumps. Adjacent flagged months merge into one jump. Only differences of existing series: no new money math. The reason names the series that fell the most (and the asset bought or sold that month when there is one). ---------- */
+  const JUMP = { pct: 10, min: 200, max: 6 };
+  function cashFlowJumps(S, pl, f) {
+    const R = f && f.series;
+    if (!R || !R.net) return [];
+    const T = Math.min(f.T, R.net.length - 1),
+      comp = (t) => ({
+        income: R.income[t],
+        port: R.portfolio[t] - R.portTax[t],
+        mgr: -R.gm[t],
+        extra: -R.extra[t],
+        living: -R.living[t],
+        debts: -R.debts[t] - (R.veh ? R.veh[t] : 0),
+      }),
+      out = [];
+    const raw = [];
+    for (let t = 1; t <= T; t++) {
+      const drop = R.net[t - 1] - R.net[t];
+      if (drop >= JUMP.min && drop >= (JUMP.pct / 100) * Math.max(Math.abs(R.net[t - 1]), 1)) raw.push(t);
+    }
+    for (let i = 0; i < raw.length; ) {
+      let j = i;
+      while (j + 1 < raw.length && raw[j + 1] === raw[j] + 1) j++;
+      const t0 = raw[i],
+        t1 = raw[j],
+        a = comp(t0 - 1),
+        b = comp(t1),
+        d = {};
+      Object.keys(a).forEach((k) => (d[k] = b[k] - a[k]));
+      const worst = Object.keys(d).reduce((x, k) => (d[k] < d[x] ? k : x), 'income'),
+        bought = (S.houses || []).filter((h) => pl.purchase && pl.purchase[h.id] >= t0 && pl.purchase[h.id] <= t1).map((h) => h.addr || 'a planned asset'),
+        sold = (S.houses || []).filter((h) => pl.exits && pl.exits[h.id] && pl.exits[h.id].month >= t0 && pl.exits[h.id].month <= t1).map((h) => h.addr || 'an asset');
+      const why =
+        worst === 'port'
+          ? bought.length
+            ? 'you buy ' + bought.slice(0, 2).join(' and ') + ' and its loan payment starts'
+            : sold.length
+              ? sold.slice(0, 2).join(' and ') + ' is sold, so its rent stops'
+              : 'rent or loan payments change (a rent step, a loan payment or a refinance)'
+          : worst === 'income'
+            ? 'your job pay drops or a job ends'
+            : worst === 'mgr'
+              ? 'manager pay goes up'
+              : worst === 'extra'
+                ? 'your extra loan payments go up'
+                : worst === 'living'
+                  ? 'your living costs go up'
+                  : 'your debt or vehicle payments go up';
+      out.push({ month: t0, last: t1, from: R.net[t0 - 1], to: R.net[t1], drop: R.net[t0 - 1] - R.net[t1], pct: (100 * (R.net[t0 - 1] - R.net[t1])) / Math.max(Math.abs(R.net[t0 - 1]), 1), cause: worst, why });
+      i = j + 1;
+    }
+    return out;
   }
   /* B1: cash-out refinance what-if (the Timeline page). PURE: it reads the plan the engine built and never changes the portfolio or the plan.
      cashOutRefi(S, id, o): month (months from today; default = purchase month + 6 'seasoning', or 6 for an owned asset), ltv % of the value at that month (75), rate % (Settings refinance rate), term months (Settings refinance term), costPct % of the new loan (2), reinvest (true = the cash goes into the next planned purchase's down payment).
@@ -10308,6 +10390,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     addMissing,
     netWorth,
     checkList,
+    cashFlowJumps,
+    CF_JUMP: JUMP,
     shortfall,
     moveTo,
     plannedIds,
@@ -10478,11 +10562,12 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'9e16ccf7'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'c35e1960'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
   const INFO = {
+    cfjump: { t: 'Cash flow drop', b: "A month where your monthly cash flow falls sharply from the month before: at least 10% and at least $200 a month. It is shown in red with the reason, such as a new loan payment when you buy, a sale, or a job ending. A smaller dip is normal and not listed.", e: 'Cash flow goes from $2,071 to $1,851 a month when a new home is bought: down $220, 11%.' },
     nextbuy: { t: 'Next buy', b: 'Months until the trust has saved the cash to close on the next planned asset in this category (down payment, closing costs and any rehab budget). Planned assets are funded in buy order.' },
     tllines: { t: 'Timeline lines', b: "Each box sits on the year the asset is bought. The dashed line is its loan until it is paid off. The hollow line runs until the trust can pay for the next buy. The solid line is the asset's cash flow a month in each year; it turns thin and red in years it loses money." },
     brrrr: { t: 'BRRRR', b: 'Buy, rehab, rent, refinance, repeat. You buy a run-down property, fix it up, rent it out, refinance to pull your cash back out, then reuse that cash on the next one.' },
@@ -10674,7 +10759,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'9e16ccf7'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c35e1960'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -15214,8 +15299,24 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     })();
     const row = (label, v, cls, bold) =>
       `<tr class="${bold ? 'tot' : ''}"><td>${label}</td><td>${cls ? '<span class="' + cls + '">' : ''}${bold ? '<b>' + $s(v) + '</b>' : $s(v)}${cls ? '</span>' : ''}</td></tr>`;
-    const picture = `<table class="cmp" data-testid="monthly-picture"><tbody>
-      ${row('Your take-home pay', k.takeHome)}${row('Portfolio cash flow', k.portfolioAfterTax, cfc(k.portfolioAfterTax))}${row('Managers (not you)', -k.managerCost0)}${row('Extra payments', -k.extra)}${row('Living costs', -k.living)}${row('Other debts', -k.debts)}${row('Left over each month', k.net0, k.net0 < 0 ? 'bad' : '', true)}</tbody></table>`;
+    /* D4-11: the same seven numbers as the table below, drawn as steps (a waterfall): each bar starts where the one above stopped, the last bar is what is left over each month. The table is its text alternative. Display only: every number is a k.* value the table already shows. */
+    const ymSteps = (() => {
+      const st = [['Take-home pay', k.takeHome], ['Portfolio cash flow', k.portfolioAfterTax], ['Managers (not you)', -k.managerCost0], ['Extra payments', -k.extra], ['Living costs', -k.living], ['Other debts', -k.debts]];
+      if (k.vehicles > 0.5) st.push(['Vehicles', -k.vehicles]);
+      let run = 0;
+      const rows = st.map(([lb, v]) => { const a = run; run += v; return { lb, v, a, b: run }; });
+      const all = [0, ...rows.flatMap((x) => [x.a, x.b])],
+        lo = Math.min.apply(null, all),
+        hi = Math.max.apply(null, all),
+        span = hi - lo || 1,
+        X = (n) => ((n - lo) / span) * 100,
+        bar = (a, b, cls) => `<span class="ymtr"><i class="ymz" style="left:${X(0).toFixed(2)}%"></i><i class="ymb ${cls}" style="left:${X(Math.min(a, b)).toFixed(2)}%;width:${Math.max(0.8, Math.abs(X(b) - X(a))).toFixed(2)}%"></i></span>`,
+        line = (lb, v, a, b, cls, tot) => `<div class="yms${tot ? ' tot' : ''}" data-testid="ym-step" data-v="${Math.round(v)}"><span class="ymh"><span>${lb}</span><b class="${cls === 'neg' || (tot && v < 0) ? 'bad' : ''}">${$s(v)}</b></span>${bar(a, b, tot ? (v < 0 ? 'neg tot' : 'tot') : cls)}</div>`;
+      const alt = rows.map((x) => x.lb + ' ' + $s(x.v)).join(', ') + '; left over each month ' + $s(run);
+      return `<div class="ymsteps" data-testid="ym-steps" role="img" aria-label="${esc('Your month as steps: ' + alt + '. The table below has the same numbers.')}">${rows.map((x) => line(x.lb, x.v, x.a, x.b, x.v < -0.5 ? 'neg' : 'pos', false)).join('')}${line('Left over each month', run, 0, run, '', true)}</div>`;
+    })();
+    const picture = `${ymSteps}<table class="cmp" data-testid="monthly-picture"><tbody>
+      ${row('Your take-home pay', k.takeHome)}${row('Portfolio cash flow', k.portfolioAfterTax, cfc(k.portfolioAfterTax))}${row('Managers (not you)', -k.managerCost0)}${row('Extra payments', -k.extra)}${row('Living costs', -k.living)}${row('Other debts', -k.debts)}${k.vehicles > 0.5 ? row('Vehicles', -k.vehicles) : ''}${row('Left over each month', k.net0, k.net0 < 0 ? 'bad' : '', true)}</tbody></table>`;
     /* where your job money goes: pay minus living costs, other debts and your extra payments is the job surplus; it is split across the assets (the trust while something is waiting, then the loans equally) and never takes your cash below the cushion */
     const jobNote = (() => {
       if (!p.jobs.length || !(R.income[0] > 0))
@@ -15249,6 +15350,17 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Until the first buy, this <b>${$s(js)}</b> a month builds up in your cash. After that it goes to the trust and the loans${(p.emergencyMonths || 0) > 0 ? ', never below your cushion' : ''}.</p>`;
       return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Of your job income, <b>${$f(js)}/mo</b> is left after living costs, other debts and extra payments. With the portfolio's after-tax cash flow (less managers) that is the <b>${$s(k.net0)}</b> left over each month in the table above. ${body}</p>`;
     })();
+    /* D4-6: red cash flow jumps = the months the engine (E.cashFlowJumps) says the monthly left-over drops sharply from the month before; shown in red with the plain reason */
+    const cfJumpsCard = () => {
+      const js = E.cashFlowJumps(SF, pl, f),
+        top = js.slice().sort((a, b) => b.drop - a.drop).slice(0, E.CF_JUMP.max).sort((a, b) => a.month - b.month),
+        rule = `A drop of at least ${E.CF_JUMP.pct}% and ${$f(E.CF_JUMP.min)} a month from one month to the next.`;
+      return `<div class="sec">Cash flow drops${infoBtn('cfjump')}</div><section class="card" data-testid="cf-jumps" data-n="${js.length}">${
+        js.length
+          ? top.map((j) => `<div class="cfj" data-testid="cf-jump" data-month="${j.month}"><span class="cfjh"><span>${cap(mond(j.month))}</span><b class="bad">${$s(-j.drop)}/mo</b></span><span class="note">${esc(cap(j.why))}. Cash flow goes from ${$s(j.from)} to ${$s(j.to)} a month (down ${Math.round(j.pct)}%).</span></div>`).join('') + (js.length > top.length ? `<p class="note">Showing the ${top.length} biggest of ${js.length}.</p>` : '')
+          : `<p class="note" data-testid="cf-jump-none">No sharp drops: your monthly cash flow never falls ${E.CF_JUMP.pct}% or more from one month to the next.</p>`
+      }<p class="note">${rule}</p></section>`;
+    };
     const taxEff = R.taxable[0] > 0 ? (R.portTax[0] / R.taxable[0]) * 100 : 0;
     const calls = f.calls
       .slice(0, 3)
@@ -15299,6 +15411,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     <div data-testid="finances-sync" style="border-top:2px solid var(--line);margin-top:8px;padding-top:6px"><b>At plan end (${dateAt(pe.month).getFullYear()})</b><div class="f"><span class="lb">Before tax</span><b data-testid="sync-cf">${$s(pe.cfBefore)}</b></div><div class="f"><span class="lb">After tax</span><b>${$s(pe.cfAfter)}</b></div><div class="f"><span class="lb">Left over each month</span><b>${$s(pe.net)}</b></div>
     </div>`;
     })()}</section>
+    ${cfJumpsCard()}
     ${colSec('fin-inc', 'Your income', p.jobs.length + (p.jobs.length === 1 ? ' job' : ' jobs') + ' · ' + $f(p.jobs.reduce((s0, j) => s0 + E.jobMonthly(j, 0) * (1 - E.taxPctFor(j) / 100), 0)) + '/mo', `${jobs}${jobWarns}<button class="addrow cardbtn" data-addjob="salary" data-testid="add-job">+ Add a salaried job</button><button class="addrow cardbtn" data-addjob="hourly" data-testid="add-hourly-job">+ Add an hourly job (wage and tips)</button>`, true)}
     ${colSec('fin-cash', 'Your cash and expenses', $f(p.cash) + ' saved', `<section class="card">${field('Savings you have now', 'p.cash', grp(p.cash), { pre: '$' })}${field('Cash interest', 'p.cashApy', r(p.cashApy, 2), { suf: '%' })}${field('Cash cushion (months)', 'p.emergencyMonths', r(p.emergencyMonths, 1))}${field('Living costs / month', 'p.living', grp(p.living), { pre: '$' })}${field('Your own rent or mortgage / month', 'p.housing', grp(p.housing), { pre: '$' })}<p class="note">Already part of living costs.</p>${field('Cost increases / year', 'p.inflation', r(p.inflation, 1), { suf: '%' })}${field('Other debts / month', 'g.otherDebt', grp(g.otherDebt), { pre: '$' })}</section>`, true)}
     <div class="sec">Cash over time</div><section class="card" data-testid="cash-card">${finChart(f)}
