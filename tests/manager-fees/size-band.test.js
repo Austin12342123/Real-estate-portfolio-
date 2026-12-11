@@ -7,18 +7,18 @@ const biz = (id, rev, pct) =>
 describe('MF2 size-aware default manager fee', () => {
   it('band table (yearly revenue -> effective percent of revenue)', () => {
     const y = (a) => E.managerFeeSizePct(a / 12);
-    expect(y(250000)).toBe(10);
-    expect(y(1000000)).toBe(7);
-    expect(y(3000000)).toBe(5.3);
-    expect(y(10000000)).toBe(3.7);
-    expect(y(50000000)).toBe(1.5);
-    expect(y(0)).toBe(10);
+    expect(y(250000)).toBe(3);
+    expect(y(1000000)).toBe(4.5);
+    expect(y(3000000)).toBe(6.2);
+    expect(y(10000000)).toBe(8.2);
+    expect(y(50000000)).toBe(9.6);
+    expect(y(0)).toBe(3);
   });
-  it('percent falls and dollar pay rises as revenue grows (monotonic)', () => {
-    let lp = 101, ld = -1;
+  it('percent and dollar pay both rise as revenue grows (monotonic)', () => {
+    let lp = -1, ld = -1;
     for (let r = 1000; r <= 5e6; r *= 1.07) {
       const p = E.managerFeeSizeFee(r) / r, d = E.managerFeeSizeFee(r);
-      expect(p * 100).toBeLessThanOrEqual(lp + 1e-9);
+      expect(p * 100).toBeGreaterThanOrEqual(lp - 1e-9);
       expect(d).toBeGreaterThan(ld);
       lp = p * 100; ld = d;
     }

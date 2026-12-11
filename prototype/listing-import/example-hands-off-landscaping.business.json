@@ -22,8 +22,8 @@
   },
   "reasonForSelling": "Example only: a typical hands-off (absentee-owner) business for the Add flow, not a real listing.",
   "managerFee": {
-    "pctOfRevenue": 7.4,
-    "rule": "MF2 size rule: 10% of the first $250,000 a year of revenue, 6% to $1M, 4.5% to $3M, 3% to $10M, 1% above (src/engine/67-managerfee.js)"
+    "pctOfRevenue": 4.3,
+    "rule": "MF2 size rule: 3% of the first $250,000 a year of revenue, 5% to $1M, 7% to $3M, 9% to $10M, 10% above (src/engine/67-managerfee.js)"
   },
   "appModel": {
     "type": "business",
@@ -31,7 +31,7 @@
     "revenueMonthly": 59034,
     "marginPct": 26.5,
     "ownerProfitMonthly": 15647,
-    "managerPct": 7.4,
+    "managerPct": 4.3,
     "status": "planned",
     "handsOff": true
   },

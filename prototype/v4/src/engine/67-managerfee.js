@@ -62,16 +62,15 @@
     });
     return out;
   };
-  /* MF2 size-aware default manager fee for a business. Real general-manager / management pay: the DOLLARS rise with the size of the business, the PERCENT of revenue usually falls (a tiny shop pays 10% for a part-time manager; a $10M company pays about 3.7% for a full-time GM).
-     The rule is marginal (like tax brackets) so pay never drops when revenue grows: per YEAR of revenue 10% of the first $250k, 6% of $250k-$1M, 4.5% of $1M-$3M, 3% of $3M-$10M, 1% above $10M. Effective percent: $250k 10%, $1M 7.0%, $3M 5.3%, $10M 3.7%, $50M 1.5%.
-     Evidence (indicative trade sources, not surveys): GM salary by revenue band under $5M $120-140k, $5-10M $140-170k, $10M+ $150-220k (LinkedIn post, linkedin.com/in/willsmithsf); owners/GMs take about 5% of revenue under $5M, about 3% at $10-15M, 2-3% above $15M (PCT Online "Pay Day", pctonline.com/article/pct1010-cover-payday); a management fee of 4-8% of revenue falling as the firm grows (Insurance Journal 2024-10, insurancejournal.com/magazines/mag-features/2024/10/07/795708.htm); a pizza operator pays GMs about 4% of store sales (searchfunder / pizzatoday). The size basis is revenue because a manager runs the revenue; price tracks revenue, so a bigger purchase price lands in a bigger band.
-     Used for a business with no typed percent only when the Settings switch p.gmAuto is on (off by default, so no saved or sample plan changes; the 36-asset sample plan is calibrated on the flat pay). The asset page always shows what the rule says and offers it as that business's own percent (Use). Pure arithmetic, no randomness. */
+  /* MF2 size-aware default manager fee for a business. Austin's rule (Dec 4, confirmed Dec 11): the PERCENT of revenue rises as the business gets bigger (a bigger business needs a more senior manager), and so do the dollars.
+     The rule is marginal (like tax brackets) so pay never drops when revenue grows: per YEAR of revenue 3% of the first $250k, 5% of $250k-$1M, 7% of $1M-$3M, 9% of $3M-$10M, 10% above $10M. Effective percent rises from 3% toward 10%.
+     Used for a business with no typed percent only when the Settings switch p.gmAuto is on (off by default, so no saved or sample plan changes; the 36-asset sample plan is calibrated on the flat pay). The asset page always shows what the rule says and offers "Use X%". */
   const MF_TIERS = [
-    [250000, 0.1],
-    [1000000, 0.06],
-    [3000000, 0.045],
-    [10000000, 0.03],
-    [Infinity, 0.01],
+    [250000, 0.03],
+    [1000000, 0.05],
+    [3000000, 0.07],
+    [10000000, 0.09],
+    [Infinity, 0.1],
   ];
   const managerFeeSizeFee = (revMonthly) => {
     const y = Math.max(0, +revMonthly || 0) * 12;
