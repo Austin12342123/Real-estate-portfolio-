@@ -1035,6 +1035,15 @@
     if (go) goto(go.dataset.go);
   });
 
+  /* SP1b: Escape in a confirm dialog = Cancel (nothing changes) */
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const c = app.querySelector('.confirm[role=alertdialog] [data-ask-cancel]');
+    if (c) {
+      e.preventDefault();
+      c.click();
+    }
+  });
   app.addEventListener('keydown', (e) => {
     const el = e.target && e.target.closest && e.target.closest('[data-snap]');
     if (el && el === e.target && (e.key === 'Enter' || e.key === ' ')) {

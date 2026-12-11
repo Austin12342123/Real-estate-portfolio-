@@ -33,7 +33,7 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
     const S = state(legacy), tag = 'legacy=' + legacy + ': ';
     await page.goto(base + '/manifest.webmanifest?x=' + Math.random());
     await page.evaluate(() => new Promise((r) => { try { const q = indexedDB.deleteDatabase('rep-v4-store'); q.onsuccess = q.onerror = q.onblocked = () => r(); } catch (e) { r(); } }));
-    await page.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, ['rep-v4', S]);
+    await page.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); localStorage.setItem('rep-nw-year', '{"rule":"now","n":5}'); /* NW1: pin the Home card to This year (month 0), like grade.js */ }, ['rep-v4', S]);
     await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random());
     await page.waitForSelector('[data-testid=summary]');
     const st = await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.state)));

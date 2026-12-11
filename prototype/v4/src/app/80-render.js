@@ -1,16 +1,37 @@
   /* ---------- router + render ---------- */
   let prev = {};
   let inRender = false; /* a box removed by a re-render fires focusout: that is not the user leaving it */
+  let cfTrig = null; /* SP1b: selector of the control that opened the confirm dialog */
   let keepScrollY = null; /* D3: set by Duplicate on an asset page: the copy opens at the same scroll position */
   function render() {
     /* D3: a redraw of the same page never moves the scroll position (the page shrinks for a moment while it is rebuilt, and a click-away commit or Duplicate used to land somewhere else) */
     const y = window.scrollY,
       k0 = routeOf() + '|' + page;
+    /* SP1b: confirm dialogs (confirmBox): remember what had the focus before a dialog opens, move focus into it when it opens, give it back when it closes */
+    const hadDlg = !!app.querySelector('.confirm[role=alertdialog]');
+    if (!hadDlg) {
+      const ae = document.activeElement;
+      cfTrig = null;
+      if (ae && ae !== document.body && ae.closest && app.contains(ae)) {
+        const a = [...ae.attributes].find((q) => /^data-(?!ask-cancel)/.test(q.name));
+        cfTrig = a ? ae.tagName.toLowerCase() + '[' + a.name + (a.value ? '="' + a.value.replace(/["\\]/g, '\\$&') + '"' : '') + ']' : null;
+      }
+    }
     inRender = true;
     try {
       render0();
     } finally {
       inRender = false;
+    }
+    const dlg = app.querySelector('.confirm[role=alertdialog]');
+    if (dlg && !hadDlg) {
+      const f = dlg.querySelector('[data-ask-cancel]') || dlg.querySelector('button');
+      if (f) f.focus({ preventScroll: true });
+    } else if (!dlg && hadDlg && cfTrig) {
+      try {
+        const n = app.querySelector(cfTrig);
+        if (n) n.focus({ preventScroll: true });
+      } catch (e) {}
     }
     if (y > 0 && k0 === routeOf() + '|' + page && Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   }

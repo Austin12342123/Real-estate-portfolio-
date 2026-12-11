@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"941f0ee5"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"c77886d1"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -908,4 +908,5 @@ details[data-testid=plan-math-details]:not([open])>.note{display:none} /* WA2/A7
 .axl{position:absolute;inset:0;pointer-events:none}.axl span{position:absolute;font-size:12px;line-height:14px;color:var(--mut);white-space:nowrap}
 .axl .axt{bottom:2px;transform:translateX(-50%)}.axl .axt.l{transform:none}.axl .axt.r{transform:translateX(-100%)}.axl .axm{top:0}
 .tip .tipcf{font-size:12px}
+.confirm .btn{min-height:44px} /* SP1b: both buttons of every confirm dialog are 44px tall */
 /* end design system v10 */
