@@ -67,6 +67,38 @@
     clearTimeout(t._t);
     t._t = setTimeout(() => t.remove(), 4500);
   }
+  /* D4-12: where every box sits now (by asset), so the boxes can glide from there to their new place after a drop re-flows the plan around the dropped one */
+  const tlBoxPos = () => {
+    const o = {};
+    document.querySelectorAll('.tlp .box[data-tl-sel]').forEach((b) => {
+      o[b.dataset.tlSel] = { l: parseFloat(b.style.left) || 0, t: parseFloat(b.style.top) || 0 };
+    });
+    return o;
+  };
+  function tlGlide(was) {
+    let calm = false;
+    try {
+      calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (e) {}
+    if (calm) return;
+    const mv = [];
+    document.querySelectorAll('.tlp .box[data-tl-sel]').forEach((b) => {
+      const o = was[b.dataset.tlSel],
+        dx = o ? o.l - (parseFloat(b.style.left) || 0) : 0,
+        dy = o ? o.t - (parseFloat(b.style.top) || 0) : 0;
+      if (dx || dy) mv.push([b, dx, dy]);
+    });
+    if (!mv.length) return;
+    mv.forEach(([b, dx, dy]) => {
+      b.classList.add('flip0');
+      b.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    });
+    void document.body.offsetHeight; /* the start position is painted without a glide, then the glide to the real place */
+    mv.forEach(([b]) => {
+      b.classList.remove('flip0');
+      b.style.transform = '';
+    });
+  }
   function tlMove(id, y) {
     const h = H(id),
       M = tlBase(),
@@ -79,7 +111,9 @@
     h.buyIn = v.n;
     save();
     TLS.sel = id;
+    const was = tlBoxPos();
     render();
+    tlGlide(was);
     tlToast((h.addr || 'Asset') + ' moved to ' + y + ' (not before month ' + v.n + ').');
   }
   /* labels: placed on the picked box's lines, dropped when they would cover a box or another label */

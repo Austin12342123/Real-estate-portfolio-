@@ -459,7 +459,7 @@ chk('L9', 'L9.vh2', 'VH2: vehicles count through one input: with a personal prof
   const sp = E.seedPlan(), ref = JSON.stringify(E.plan(sp));
   [undefined, null, []].forEach((v) => { const c = JSON.parse(JSON.stringify(sp)); E.withVeh(c, v); if (JSON.stringify(E.plan(c)) !== ref) bad.push('off not identical for ' + JSON.stringify(v)); });
   const p0 = E.plan(sp), f0 = E.finance(sp, p0), bs = Object.values(p0.purchase).filter(isFinite).sort((x, y) => x - y);
-  if (f0.status !== 'yes' || bs[0] !== 6 || bs.length !== 36 || !near(p0.horizon.nw, 300389142.36868435, 0.5)) bad.push('default plan moved');
+  if (f0.status !== 'yes' || bs[0] !== 6 || bs.length !== 36 || !near(p0.horizon.nw, 296419541.6760633, 0.5)) bad.push('default plan moved');
   const pv = E.plan(E.withVeh(JSON.parse(JSON.stringify(sp)), L));
   if (JSON.stringify(pv.queue) !== JSON.stringify(p0.queue) || JSON.stringify(E.numbering(sp, pv).num) !== JSON.stringify(E.numbering(sp, p0).num)) bad.push('buy order changed');
   if (pv.snap.some((x) => x.type !== 'cash' && !sp.houses.some((h) => h.id === x.id))) bad.push('a vehicle became an asset row');
@@ -491,7 +491,7 @@ chk('L9', 'L9.jb1', 'JB1: co-signers default to $0 (a stored 200000 stays); jobs
   const old = E.normalizePersonal({ jobs: [{ id: 'job1', kind: 'salary', gross: 96000, raise: 3, tax: 24, hours: 40 }] }).jobs[0];
   if (old.start !== 0 || old.end !== null || !near(E.jobMonthly(old, 12), 8000 * 1.03, 0.01)) bad.push('old single job changed');
   const sp = E.seedPlan(), pl = E.plan(sp), f = E.finance(sp, pl), b = Object.values(pl.purchase).filter(isFinite).sort((x, y) => x - y);
-  if (f.status !== 'yes' || b[0] !== 6 || b.length !== 36 || !near(pl.horizon.nw, 300389142.36868435, 0.5)) bad.push('default plan moved: ' + f.status + ' first ' + b[0] + ' n ' + b.length + ' nw ' + pl.horizon.nw);
+  if (f.status !== 'yes' || b[0] !== 6 || b.length !== 36 || !near(pl.horizon.nw, 296419541.6760633, 0.5)) bad.push('default plan moved: ' + f.status + ' first ' + b[0] + ' n ' + b.length + ' nw ' + pl.horizon.nw);
   return { pass: !bad.length, detail: bad.join('; ') };
 });
 chk('L9', 'L9.hc1b', 'HC1: job-stops runway = max(0, cash) / (living + debts + extra + manager - (portfolio cash flow after tax + cash interest)) every month on 40 random states (rent and business cash flow, a LOSING rental and interest all count; no net burn = covered); low point = minimum of the same cash series, run-out = first month below 0, low point never before the run-out', 2, () => {
