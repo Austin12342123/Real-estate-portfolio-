@@ -26,14 +26,30 @@
     } catch (e) {}
     return o;
   };
+  /* D4-13: the Timeline and its net worth chart run ten years past the end of the plan, on the engine's own longer plan (E.planWide: same months, same figures, ten more years). Kept for the last two inputs so a redraw does not recompute it. */
+  const TLX = { k: [], v: [] };
+  const tlWide = (Sx, pl) => {
+    const key = UI.unit + '|' + FY(Sx) + '|' + JSON.stringify([Sx.houses, Sx.g, Sx.p, Sx.veh]),
+      i = TLX.k.indexOf(key);
+    if (i >= 0) return TLX.v[i];
+    const w = E.planWide(Sx, UI.unit, FY(S) * 12, pl);
+    TLX.k.push(key);
+    TLX.v.push(w);
+    if (TLX.k.length > 2) {
+      TLX.k.shift();
+      TLX.v.shift();
+    }
+    return w;
+  };
   const tlModel = () => {
     const C = tlWhatIf() ? tlClone(TLS.wi) : S,
       pl = tlWhatIf() ? E.planIn(C, UI.unit, FY(S) * 12) : PLAN(S);
-    const M = RepTimeline.model(C, pl, TODAY0, tlBlocked(C, pl));
+    const M = RepTimeline.model(C, pl, TODAY0, tlBlocked(C, pl), tlWide(C, pl));
     M.pl = pl; /* the plan behind these figures (what-ifs included): the pane's loan payment comes from it */
+    M.wide = tlWide(C, pl); /* the longer plan behind the net worth chart and the last ten years */
     return M;
   };
-  const tlBase = () => RepTimeline.model(S, PLAN(S), TODAY0, tlBlocked(S, PLAN(S)));
+  const tlBase = () => RepTimeline.model(S, PLAN(S), TODAY0, tlBlocked(S, PLAN(S)), tlWide(S, PLAN(S)));
   const tlName = (r) => esc(r.name);
   const tlWhen = (r) => (r.owned ? 'Owned' : r.buyMo === null ? '' : MON[r.buyMo] + ' ' + r.buyYear);
   const tlTip = (t, x) => {
@@ -237,7 +253,7 @@
     let h = `<div class="tlp" data-testid="timeline-page" data-pane="${TLS.pane}"><div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="tl-back">‹</button><h2>Timeline</h2></div>${hero}${sub}`;
     h += `<details class="tlkey" data-testid="tl-key"><summary class="chip">Show key</summary><div class="legend c-leg" data-testid="tl-legend"><span><i class="sw2 l1"></i>Loan, until paid off ${infoBtn('tllines')}</span><span><i class="sw2 l2"></i>Until you can buy the next one</span><span><i class="sw2 l3"></i>Cash flow a month, by year</span><span><i class="ptl"></i>Pull out (borrowing room) ${infoBtn('tlpull')}</span><span>⠿ Hold a box and drag up or down to move its buy year ${infoBtn('tldrag')}</span><span><button type="button" class="chip" data-tl-coach-show data-testid="tl-coach-show">Show the quick tour</button></span></div></details>`;
     if (compact) h += '<p class="note c-note" data-testid="tl-compact-note">To fit the screen, only the box you pick shows its loan and cash flow lines.</p>';
-    h += `<section class="card" data-testid="tl-networth"><b>Net worth</b>${nwChart(tlWhatIf() ? E.planIn(tlClone(TLS.wi), UI.unit, FY(S) * 12) : PLAN(S))}</section>`; /* TT1: the net worth chart sits on the Timeline page too, from the same plan as the boxes (what-ifs included) */
+    h += `<section class="card" data-testid="tl-networth"><b>Net worth</b>${nwChart(M.wide)}</section>`; /* TT1: the net worth chart sits on the Timeline page too, from the same plan as the boxes (what-ifs included) */
     h += `<div class="tlseg" role="group" aria-label="Show"><button type="button" class="chip${TLS.pane ? '' : ' on'}" data-tl-pane="0" aria-pressed="${!TLS.pane}" data-testid="tl-seg-lines">Lines</button><button type="button" class="chip${TLS.pane ? ' on' : ''}" data-tl-pane="1" aria-pressed="${!!TLS.pane}" data-testid="tl-seg-details">Details</button></div>${M.none ? unSec : ''}<div class="tlsplit"><div class="tlbd">`;
     h += `<div class="board" id="tl-board" data-testid="tl-board"><div class="cgrid" style="grid-template-columns:minmax(0,1fr) ${yw}px"><div class="canvas" style="height:${tops[tops.length - 1]}px">`;
     if (TLS.year !== null && TLS.year >= M.Y0 && TLS.year <= M.show) h += `<div class="rsel" style="top:${top(TLS.year)}px;height:${rhY(TLS.year)}px"></div>`;
@@ -327,7 +343,7 @@
   function tlYearPane(M) {
     if (TLS.year === null || TLS.year < M.Y0 || TLS.year > M.show) return '';
     const Y = M.years[TLS.year - M.Y0],
-      rows = RepTimeline.debtRows(S, PLAN(S), M, TLS.year, TODAY0);
+      rows = RepTimeline.debtRows(S, M.wide || PLAN(S), M, TLS.year, TODAY0);
     const tb = rows.length
       ? `<table class="tlt" data-testid="tl-debt"><thead><tr><th>Asset</th><th>Loan left</th><th>Rate</th><th>Due</th></tr></thead><tbody>${rows.map((q) => `<tr><td>${esc(q.name)}</td><td class="num">${q.paid ? 'Paid off' : $f(q.left)}</td><td class="num">${r1(q.rate)}%</td><td class="num">${q.matYear === null ? '–' : MON[q.matMo] + ' ' + q.matYear}</td></tr>`).join('')}</tbody></table>`
       : '<p class="note">No loans yet.</p>';

@@ -61,13 +61,13 @@ Counts of 21: LIVE 3 | PARTIAL 10 | NOT DONE 2 | UNCLEAR / needs user 5 | NOT-IN
 | 10 | Duplicate 40% warning | UNCLEAR (no 40% warning in code) | D4-10 needs screenshot |
 | 11 | "Your month" step graph | PARTIAL: card with picture, not inspected | D4-11 |
 | 12 | Drag re-flow + auto-place | PARTIAL: drop pins asset, others re-flow, no animation | D4-12 |
-| 13 | Timeline 10 yrs past longest line; blue-line hover cash flow | NOT DONE | D4-13 |
+| 13 | Timeline 10 yrs past longest line; blue-line hover cash flow | DONE (agent/d413, pending full grader) | D4-13 |
 | 14 | Months to next buy | PARTIAL: "Next buy: X in Y", unit unchecked | D4-14 |
 | 15 | Scroll jump on drop | PARTIAL: no test that scroll is kept after a Timeline drop | D4-15 |
 | 16 | Next down payment detail | PARTIAL: exists (need, pool, room, cash, month), match unclear | D4-16 |
 | 17 | Back button keeps state | PARTIAL: no test that sections/scroll survive Back | D4-17 |
 | 18 | Full-card dropdown tap area | UNCLEAR (hit area unverified) | D4-18 |
-| 19 | Cash flow in net worth tooltip | NOT DONE | D4-13 (with the hover) |
+| 19 | Cash flow in net worth tooltip | DONE (agent/d413, pending full grader) | D4-13 (with the hover) |
 | 20 | Wider hands-off examples + manager fee | PARTIAL: manager fee MF1 live; hands-off example set not found | D4-20 |
 | 21 | Typed % allowed in fields | LIVE for percent boxes; a % typed in a $ box is rejected (may be wanted) | D4-21 question |
 Queue order: BUY2 (changes numbers), SP1, D4-2, then D4-13/19, D4-15/17/12 (test-first), the rest, then two accounts, Best available.

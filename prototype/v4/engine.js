@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'9ef2b1a1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'941f0ee5'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -2713,6 +2713,18 @@ fund[N.id] = {
   const planR = (S) => realPlan(S, plan(S));
   /* the same plan in future dollars or today's dollars: u = 'today' (default) | 'future' */
   const planIn = (S, u, baseM) => (u === 'future' ? realPlan(S, plan(S), baseM > 0 ? baseM : plan(S).planM) : planR(S));
+  /* D4-13: the same plan, computed ten years further than its end, for the Timeline and its net worth chart ONLY (nothing else reads it: the Plan checks, the cards and the KPIs keep the plan above, so none of their numbers move). It is the same plan on a longer clock: every month the two share has the same figures. */
+  const EXT_M = 120;
+  const planWide = (S, u, baseM, pl0) => {
+    const base = pl0 ? pl0.raw || pl0 : plan(S),
+      want = base.planM + EXT_M,
+      C = cloneS(S);
+    C.g.planYears = Math.ceil(want / 12);
+    C.g.horizon = Math.max(+C.g.horizon || 0, want);
+    const w = plan(C),
+      fb = baseM > 0 ? baseM : base.planM;
+    return u === 'future' ? realPlan(C, w, fb) : realPlan(C, w);
+  };
 
   /* "Lasts" stress test for one category (rows = plan-end snapshot rows of that category): if about 45% of the assets (the biggest earners) stop earning, rent/profit is gone but the
      fixed costs (tax, insurance, HOA) and the loan payments are still due. Everything is at plan-end values: the fixed costs grow with the asset exactly as its income does (income / today's NOI). */
@@ -9394,6 +9406,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     realPlan,
     planR,
     planIn,
+    planWide,
     realOnly,
     depCum,
     costBasis,

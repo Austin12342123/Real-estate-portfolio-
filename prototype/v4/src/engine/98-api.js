@@ -132,6 +132,7 @@
     realPlan,
     planR,
     planIn,
+    planWide,
     realOnly,
     depCum,
     costBasis,

@@ -65,7 +65,7 @@
     if (!steps.length)
       return '<p class="note">No planned assets yet.</p>';
     const fin = steps.filter((x) => x.ok).map((x) => x.end),
-      max = Math.max(12, ...fin) * 1.06,
+      max = (Math.max(12, ...fin) + 120) * 1.06 /* D4-13: the axis runs ten years past the longest line, so there is room to see what happens after the last buy */,
       pc = (m) => (m / max) * 100;
     const ys = max <= 60 ? 1 : max <= 120 ? 2 : 5,
       tk = [];
@@ -83,6 +83,13 @@
       .join('');
     return `<div class="tlw" data-testid="timeline">${rows}</div><p class="note">● = when it is funded. Assets are bought in list order. Tap a row to edit.</p>`;
   }
+  /* D4-13 (text size): the chart's words (year ticks, top and low amounts) are page text laid over the drawing, not SVG text, because SVG text scales with the drawing (9 units became about 7px on a phone). They are always 12px. Positions are percentages of the drawing, so they stay on their ticks at any width; labels near the right edge grow leftwards so none is cut off. */
+  function axLabels(W, Hh, pad, ticks, max, min, yMin) {
+    const pc = (v, tot) => ((v / tot) * 100).toFixed(2) + '%';
+    return `<div class="axl" aria-hidden="true">${ticks
+      .map(([xx, txt], i) => `<span class="axt${i === 0 ? ' l' : xx / W > 0.9 ? ' r' : ''}" style="left:${pc(xx, W)}">${txt}</span>`)
+      .join('')}<span class="axm" style="left:${pc(pad, W)}">${$f(max)}</span>${min < 0 ? `<span class="axm" style="left:${pc(pad, W)};top:calc(${pc(yMin, Hh)} - 16px)">${$f(min)}</span>` : ''}</div>`;
+  }
   function nwChart(pl) {
     const T = Math.max(12, Math.min(pl.T, pl.planM)),
       s = pl.series.nw.slice(0, T + 1);
@@ -93,6 +100,9 @@
           .assetsAt(t)
           .filter((x) => S.houses.some((q) => q.id === x.id && q.status === 'owned'))
           .reduce((a, x) => a + x.equity, 0);
+    /* D4-13: the cash flow a month at every month of the line: the engine's own figure (E.nwAtMonth, the same one the Planned net worth card shows for a chosen year: rent cash flow plus the job pay left after living costs), in the chart's own dollars */
+    const cf = [];
+    for (let t = 0; t <= T; t++) cf.push(Math.round(E.nwAtMonth(S, pl, t).cf));
     const W = 340,
       Hh = 170,
       pad = 10,
@@ -105,9 +115,8 @@
     for (let t = 0; t <= T; t += step) d += (d ? 'L' : 'M') + x(t).toFixed(1) + ' ' + y(s[t]).toFixed(1);
     d += 'L' + x(T).toFixed(1) + ' ' + y(s[T]).toFixed(1);
     const ys = T <= 60 ? 1 : T <= 120 ? 2 : T <= 240 ? 5 : 10;
-    let ticks = '';
-    for (let yr = 0; yr * 12 <= T; yr += ys)
-      ticks += `<text x="${x(yr * 12)}" y="${Hh - 8}" text-anchor="${yr === 0 ? 'start' : 'middle'}">${yr ? yr + 'y' : 'Now'}</text>`;
+    const ticks = [];
+    for (let yr = 0; yr * 12 <= T; yr += ys) ticks.push([x(yr * 12), yr ? yr + 'y' : 'Now']);
     const buyList = S.houses.filter(
       (h) => isFinite(pl.purchase[h.id]) && pl.purchase[h.id] > 0 && pl.purchase[h.id] <= T,
     );
@@ -118,11 +127,10 @@
       )
       .join('');
     const ev = buyList.map((h) => pl.purchase[h.id] + ':' + h.addr.replace(/[|:]/g, ' ')).join('|');
-    return `<div class="chartwrap"><svg class="nw" data-testid="networth-chart" viewBox="0 0 ${W} ${Hh}" data-w="${W}" data-h="${Hh}" data-pad="${pad}" data-t="${T}" data-min="${min}" data-max="${max}" data-nw="${s.map((v) => Math.round(v)).join(',')}" data-ev="${esc(ev)}" role="img" aria-label="Net worth over time in ${UNIT()}, ${$f(s[0])} now to ${$f(s[T])} in ${mo(T)}. Hover or drag to read values.">
-      <line class="ax" x1="${pad}" x2="${W - pad}" y1="${y(0)}" y2="${y(0)}"/><path class="ar" d="${d}L${x(T)} ${y(0)}L${x(0)} ${y(0)}Z"/><path class="ln" d="${d}"/>${buys}${ticks}
-      <text x="${pad}" y="12">${$f(max)}</text>${min < 0 ? `<text x="${pad}" y="${y(min) - 4}">${$f(min)}</text>` : ''}
+    return `<div class="chartwrap"><svg class="nw" data-testid="networth-chart" viewBox="0 0 ${W} ${Hh}" data-w="${W}" data-h="${Hh}" data-pad="${pad}" data-t="${T}" data-min="${min}" data-max="${max}" data-nw="${s.map((v) => Math.round(v)).join(',')}" data-cf="${cf.join(',')}" data-ev="${esc(ev)}" role="img" aria-label="Net worth over time in ${UNIT()}, ${$f(s[0])} now to ${$f(s[T])} in ${mo(T)}. Hover or drag to read values.">
+      <line class="ax" x1="${pad}" x2="${W - pad}" y1="${y(0)}" y2="${y(0)}"/><path class="ar" d="${d}L${x(T)} ${y(0)}L${x(0)} ${y(0)}Z"/><path class="ln" d="${d}"/>${buys}
       <line class="xh" id="nwx" y1="14" y2="${Hh - 24}" x1="0" x2="0" visibility="hidden"/><circle class="hv" id="nwd" r="5.5" cx="0" cy="0" visibility="hidden"/><rect class="hit" x="0" y="0" width="${W}" height="${Hh}"/></svg>
-      <div class="tip" id="nwtip" hidden></div></div><p class="note">Hover or drag across the line to read a year. ● = a buy.</p>`;
+      ${axLabels(W, Hh, pad, ticks, max, min, y(min))}<div class="tip" id="nwtip" hidden></div></div><p class="note">Hover or drag across the line to read a year: its net worth and its cash flow a month${infoBtn('cashflow')}. ● = a buy.</p>`;
   }
   function nwHover(e) {
     const svg = e.target.closest && e.target.closest('svg.nw');
@@ -154,7 +162,8 @@
       .map((q) => q.split(':'))
       .filter((q) => q[0] && +q[0] === t)
       .map((q) => q[1]);
-    tip.innerHTML = `<b>${$f(v)}</b><span>${t === 0 ? 'today' : 'in ' + mm(t) + (t >= 24 ? ' (' + mo(t) + ')' : '')}${hit.length ? ' · funded: ' + esc(hit.join(', ')) : ''}</span>`;
+    const cfv = d.cf ? +d.cf.split(',')[t] : null;
+    tip.innerHTML = `<b>${$f(v)}</b>${cfv === null || !isFinite(cfv) ? '' : `<span class="tipcf" data-testid="nw-tip-cf">Cash flow ${$s(cfv)}/mo</span>`}<span>${t === 0 ? 'today' : 'in ' + mm(t) + (t >= 24 ? ' (' + mo(t) + ')' : '')}${hit.length ? ' · funded: ' + esc(hit.join(', ')) : ''}</span>`;
     tip.hidden = false;
     const w = tip.offsetWidth,
       left = Math.min(Math.max(cx * sc - w / 2, 0), r0.width - w);

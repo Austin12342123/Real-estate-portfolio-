@@ -58,16 +58,17 @@
       years,
     };
   }
-  function model(S, pl, today, blocked) {
+  function model(S, pl, today, blocked, ex) {
     const c = clock(today),
       hs = S.houses || [],
-      last = Math.max(0, Math.min(pl.T, pl.planM)),
+      wide = ex || pl /* D4-13: ex = the same plan computed ten years longer (E.planWide); years, lines and cash flows run to its end, every other figure still comes from pl */,
+      last = Math.max(0, Math.min(wide.T, wide.planM)),
       Y0 = c.ty,
       show = Math.max(Y0, c.yearOf(last));
     const years = [];
     for (let y = Y0; y <= show; y++) {
-      const t = Math.min(pl.T, Math.max(0, c.endOf(y))),
-        a = pl.at(t);
+      const t = Math.min(wide.T, Math.max(0, c.endOf(y))),
+        a = wide.at(t);
       years.push({ year: y, t, cfM: a.cf - (a.vcost || 0), nw: a.nw, cash: a.cash });
     }
     const assets = {},
@@ -105,7 +106,7 @@
       if (ok) bought.push(r);
     });
     years.forEach((yr) => {
-      pl.assetsAt(yr.t).forEach((a) => {
+      wide.assetsAt(yr.t).forEach((a) => {
         if (assets[a.id]) assets[a.id].cfM[yr.year] = a.cf;
       });
     });

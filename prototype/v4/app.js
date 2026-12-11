@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'9ef2b1a1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'941f0ee5'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -580,16 +580,17 @@
       years,
     };
   }
-  function model(S, pl, today, blocked) {
+  function model(S, pl, today, blocked, ex) {
     const c = clock(today),
       hs = S.houses || [],
-      last = Math.max(0, Math.min(pl.T, pl.planM)),
+      wide = ex || pl /* D4-13: ex = the same plan computed ten years longer (E.planWide); years, lines and cash flows run to its end, every other figure still comes from pl */,
+      last = Math.max(0, Math.min(wide.T, wide.planM)),
       Y0 = c.ty,
       show = Math.max(Y0, c.yearOf(last));
     const years = [];
     for (let y = Y0; y <= show; y++) {
-      const t = Math.min(pl.T, Math.max(0, c.endOf(y))),
-        a = pl.at(t);
+      const t = Math.min(wide.T, Math.max(0, c.endOf(y))),
+        a = wide.at(t);
       years.push({ year: y, t, cfM: a.cf - (a.vcost || 0), nw: a.nw, cash: a.cash });
     }
     const assets = {},
@@ -627,7 +628,7 @@
       if (ok) bought.push(r);
     });
     years.forEach((yr) => {
-      pl.assetsAt(yr.t).forEach((a) => {
+      wide.assetsAt(yr.t).forEach((a) => {
         if (assets[a.id]) assets[a.id].cfM[yr.year] = a.cf;
       });
     });
@@ -2399,7 +2400,7 @@
     if (!steps.length)
       return '<p class="note">No planned assets yet.</p>';
     const fin = steps.filter((x) => x.ok).map((x) => x.end),
-      max = Math.max(12, ...fin) * 1.06,
+      max = (Math.max(12, ...fin) + 120) * 1.06 /* D4-13: the axis runs ten years past the longest line, so there is room to see what happens after the last buy */,
       pc = (m) => (m / max) * 100;
     const ys = max <= 60 ? 1 : max <= 120 ? 2 : 5,
       tk = [];
@@ -2417,6 +2418,13 @@
       .join('');
     return `<div class="tlw" data-testid="timeline">${rows}</div><p class="note">● = when it is funded. Assets are bought in list order. Tap a row to edit.</p>`;
   }
+  /* D4-13 (text size): the chart's words (year ticks, top and low amounts) are page text laid over the drawing, not SVG text, because SVG text scales with the drawing (9 units became about 7px on a phone). They are always 12px. Positions are percentages of the drawing, so they stay on their ticks at any width; labels near the right edge grow leftwards so none is cut off. */
+  function axLabels(W, Hh, pad, ticks, max, min, yMin) {
+    const pc = (v, tot) => ((v / tot) * 100).toFixed(2) + '%';
+    return `<div class="axl" aria-hidden="true">${ticks
+      .map(([xx, txt], i) => `<span class="axt${i === 0 ? ' l' : xx / W > 0.9 ? ' r' : ''}" style="left:${pc(xx, W)}">${txt}</span>`)
+      .join('')}<span class="axm" style="left:${pc(pad, W)}">${$f(max)}</span>${min < 0 ? `<span class="axm" style="left:${pc(pad, W)};top:calc(${pc(yMin, Hh)} - 16px)">${$f(min)}</span>` : ''}</div>`;
+  }
   function nwChart(pl) {
     const T = Math.max(12, Math.min(pl.T, pl.planM)),
       s = pl.series.nw.slice(0, T + 1);
@@ -2427,6 +2435,9 @@
           .assetsAt(t)
           .filter((x) => S.houses.some((q) => q.id === x.id && q.status === 'owned'))
           .reduce((a, x) => a + x.equity, 0);
+    /* D4-13: the cash flow a month at every month of the line: the engine's own figure (E.nwAtMonth, the same one the Planned net worth card shows for a chosen year: rent cash flow plus the job pay left after living costs), in the chart's own dollars */
+    const cf = [];
+    for (let t = 0; t <= T; t++) cf.push(Math.round(E.nwAtMonth(S, pl, t).cf));
     const W = 340,
       Hh = 170,
       pad = 10,
@@ -2439,9 +2450,8 @@
     for (let t = 0; t <= T; t += step) d += (d ? 'L' : 'M') + x(t).toFixed(1) + ' ' + y(s[t]).toFixed(1);
     d += 'L' + x(T).toFixed(1) + ' ' + y(s[T]).toFixed(1);
     const ys = T <= 60 ? 1 : T <= 120 ? 2 : T <= 240 ? 5 : 10;
-    let ticks = '';
-    for (let yr = 0; yr * 12 <= T; yr += ys)
-      ticks += `<text x="${x(yr * 12)}" y="${Hh - 8}" text-anchor="${yr === 0 ? 'start' : 'middle'}">${yr ? yr + 'y' : 'Now'}</text>`;
+    const ticks = [];
+    for (let yr = 0; yr * 12 <= T; yr += ys) ticks.push([x(yr * 12), yr ? yr + 'y' : 'Now']);
     const buyList = S.houses.filter(
       (h) => isFinite(pl.purchase[h.id]) && pl.purchase[h.id] > 0 && pl.purchase[h.id] <= T,
     );
@@ -2452,11 +2462,10 @@
       )
       .join('');
     const ev = buyList.map((h) => pl.purchase[h.id] + ':' + h.addr.replace(/[|:]/g, ' ')).join('|');
-    return `<div class="chartwrap"><svg class="nw" data-testid="networth-chart" viewBox="0 0 ${W} ${Hh}" data-w="${W}" data-h="${Hh}" data-pad="${pad}" data-t="${T}" data-min="${min}" data-max="${max}" data-nw="${s.map((v) => Math.round(v)).join(',')}" data-ev="${esc(ev)}" role="img" aria-label="Net worth over time in ${UNIT()}, ${$f(s[0])} now to ${$f(s[T])} in ${mo(T)}. Hover or drag to read values.">
-      <line class="ax" x1="${pad}" x2="${W - pad}" y1="${y(0)}" y2="${y(0)}"/><path class="ar" d="${d}L${x(T)} ${y(0)}L${x(0)} ${y(0)}Z"/><path class="ln" d="${d}"/>${buys}${ticks}
-      <text x="${pad}" y="12">${$f(max)}</text>${min < 0 ? `<text x="${pad}" y="${y(min) - 4}">${$f(min)}</text>` : ''}
+    return `<div class="chartwrap"><svg class="nw" data-testid="networth-chart" viewBox="0 0 ${W} ${Hh}" data-w="${W}" data-h="${Hh}" data-pad="${pad}" data-t="${T}" data-min="${min}" data-max="${max}" data-nw="${s.map((v) => Math.round(v)).join(',')}" data-cf="${cf.join(',')}" data-ev="${esc(ev)}" role="img" aria-label="Net worth over time in ${UNIT()}, ${$f(s[0])} now to ${$f(s[T])} in ${mo(T)}. Hover or drag to read values.">
+      <line class="ax" x1="${pad}" x2="${W - pad}" y1="${y(0)}" y2="${y(0)}"/><path class="ar" d="${d}L${x(T)} ${y(0)}L${x(0)} ${y(0)}Z"/><path class="ln" d="${d}"/>${buys}
       <line class="xh" id="nwx" y1="14" y2="${Hh - 24}" x1="0" x2="0" visibility="hidden"/><circle class="hv" id="nwd" r="5.5" cx="0" cy="0" visibility="hidden"/><rect class="hit" x="0" y="0" width="${W}" height="${Hh}"/></svg>
-      <div class="tip" id="nwtip" hidden></div></div><p class="note">Hover or drag across the line to read a year. ● = a buy.</p>`;
+      ${axLabels(W, Hh, pad, ticks, max, min, y(min))}<div class="tip" id="nwtip" hidden></div></div><p class="note">Hover or drag across the line to read a year: its net worth and its cash flow a month${infoBtn('cashflow')}. ● = a buy.</p>`;
   }
   function nwHover(e) {
     const svg = e.target.closest && e.target.closest('svg.nw');
@@ -2488,7 +2497,8 @@
       .map((q) => q.split(':'))
       .filter((q) => q[0] && +q[0] === t)
       .map((q) => q[1]);
-    tip.innerHTML = `<b>${$f(v)}</b><span>${t === 0 ? 'today' : 'in ' + mm(t) + (t >= 24 ? ' (' + mo(t) + ')' : '')}${hit.length ? ' · funded: ' + esc(hit.join(', ')) : ''}</span>`;
+    const cfv = d.cf ? +d.cf.split(',')[t] : null;
+    tip.innerHTML = `<b>${$f(v)}</b>${cfv === null || !isFinite(cfv) ? '' : `<span class="tipcf" data-testid="nw-tip-cf">Cash flow ${$s(cfv)}/mo</span>`}<span>${t === 0 ? 'today' : 'in ' + mm(t) + (t >= 24 ? ' (' + mo(t) + ')' : '')}${hit.length ? ' · funded: ' + esc(hit.join(', ')) : ''}</span>`;
     tip.hidden = false;
     const w = tip.offsetWidth,
       left = Math.min(Math.max(cx * sc - w / 2, 0), r0.width - w);
@@ -4422,18 +4432,16 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       return d + 'L' + x(T).toFixed(1) + ' ' + y(arr[T]).toFixed(1);
     };
     const ys = T <= 60 ? 1 : T <= 120 ? 2 : 5;
-    let ticks = '';
-    for (let yr = 0; yr * 12 <= T; yr += ys)
-      ticks += `<text x="${x(yr * 12)}" y="${Hh - 8}" text-anchor="${yr === 0 ? 'start' : 'middle'}">${yr ? yr + 'y' : 'Now'}</text>`;
+    const ticks = [];
+    for (let yr = 0; yr * 12 <= T; yr += ys) ticks.push([x(yr * 12), yr ? yr + 'y' : 'Now']);
     const mm0 =
       f.kpis.minLiquidMonth <= T
         ? `<circle class="lowpt" cx="${x(f.kpis.minLiquidMonth)}" cy="${y(tot[f.kpis.minLiquidMonth])}" r="5"><title>Lowest cash: ${mond(f.kpis.minLiquidMonth)}</title></circle>`
         : '';
     return `<div class="chartwrap"><svg class="nw" data-testid="cash-chart" viewBox="0 0 ${W} ${Hh}" data-w="${W}" data-h="${Hh}" data-pad="${pad}" data-t="${T}" data-min="${min}" data-max="${max}" data-nw="${tot.map((v) => Math.round(v)).join(',')}" data-ev="" role="img" aria-label="Your cash over time. Lowest point ${$f(f.kpis.minLiquid)} ${f.kpis.minLiquidMonth <= 0 ? 'today' : 'in ' + mond(f.kpis.minLiquidMonth)}. Hover or drag to read values.">
-      <line class="ax" x1="${pad}" x2="${W - pad}" y1="${y(0)}" y2="${y(0)}"/><path class="rs" d="${path(rsv)}"/><path class="ln" d="${path(tot)}"/>${mm0}${ticks}
-      <text x="${pad}" y="12">${$f(max)}</text>${min < 0 ? `<text x="${pad}" y="${y(min) - 4}">${$f(min)}</text>` : ''}
+      <line class="ax" x1="${pad}" x2="${W - pad}" y1="${y(0)}" y2="${y(0)}"/><path class="rs" d="${path(rsv)}"/><path class="ln" d="${path(tot)}"/>${mm0}
       <line class="xh" id="nwx" y1="14" y2="${Hh - 24}" x1="0" x2="0" visibility="hidden"/><circle class="hv" id="nwd" r="5.5" cx="0" cy="0" visibility="hidden"/><rect class="hit" x="0" y="0" width="${W}" height="${Hh}"/></svg>
-      <div class="tip" id="nwtip" hidden></div></div><p class="note">Solid line: your cash. Dashed line: the reserve you want to keep.</p>`;
+      ${axLabels(W, Hh, pad, ticks, max, min, y(min))}<div class="tip" id="nwtip" hidden></div></div><p class="note">Solid line: your cash. Dashed line: the reserve you want to keep.</p>`;
   }
   function finances() {
     if (!S.p) S.p = E.samplePersonal();
@@ -5526,14 +5534,30 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     } catch (e) {}
     return o;
   };
+  /* D4-13: the Timeline and its net worth chart run ten years past the end of the plan, on the engine's own longer plan (E.planWide: same months, same figures, ten more years). Kept for the last two inputs so a redraw does not recompute it. */
+  const TLX = { k: [], v: [] };
+  const tlWide = (Sx, pl) => {
+    const key = UI.unit + '|' + FY(Sx) + '|' + JSON.stringify([Sx.houses, Sx.g, Sx.p, Sx.veh]),
+      i = TLX.k.indexOf(key);
+    if (i >= 0) return TLX.v[i];
+    const w = E.planWide(Sx, UI.unit, FY(S) * 12, pl);
+    TLX.k.push(key);
+    TLX.v.push(w);
+    if (TLX.k.length > 2) {
+      TLX.k.shift();
+      TLX.v.shift();
+    }
+    return w;
+  };
   const tlModel = () => {
     const C = tlWhatIf() ? tlClone(TLS.wi) : S,
       pl = tlWhatIf() ? E.planIn(C, UI.unit, FY(S) * 12) : PLAN(S);
-    const M = RepTimeline.model(C, pl, TODAY0, tlBlocked(C, pl));
+    const M = RepTimeline.model(C, pl, TODAY0, tlBlocked(C, pl), tlWide(C, pl));
     M.pl = pl; /* the plan behind these figures (what-ifs included): the pane's loan payment comes from it */
+    M.wide = tlWide(C, pl); /* the longer plan behind the net worth chart and the last ten years */
     return M;
   };
-  const tlBase = () => RepTimeline.model(S, PLAN(S), TODAY0, tlBlocked(S, PLAN(S)));
+  const tlBase = () => RepTimeline.model(S, PLAN(S), TODAY0, tlBlocked(S, PLAN(S)), tlWide(S, PLAN(S)));
   const tlName = (r) => esc(r.name);
   const tlWhen = (r) => (r.owned ? 'Owned' : r.buyMo === null ? '' : MON[r.buyMo] + ' ' + r.buyYear);
   const tlTip = (t, x) => {
@@ -5737,7 +5761,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     let h = `<div class="tlp" data-testid="timeline-page" data-pane="${TLS.pane}"><div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="tl-back">‹</button><h2>Timeline</h2></div>${hero}${sub}`;
     h += `<details class="tlkey" data-testid="tl-key"><summary class="chip">Show key</summary><div class="legend c-leg" data-testid="tl-legend"><span><i class="sw2 l1"></i>Loan, until paid off ${infoBtn('tllines')}</span><span><i class="sw2 l2"></i>Until you can buy the next one</span><span><i class="sw2 l3"></i>Cash flow a month, by year</span><span><i class="ptl"></i>Pull out (borrowing room) ${infoBtn('tlpull')}</span><span>⠿ Hold a box and drag up or down to move its buy year ${infoBtn('tldrag')}</span><span><button type="button" class="chip" data-tl-coach-show data-testid="tl-coach-show">Show the quick tour</button></span></div></details>`;
     if (compact) h += '<p class="note c-note" data-testid="tl-compact-note">To fit the screen, only the box you pick shows its loan and cash flow lines.</p>';
-    h += `<section class="card" data-testid="tl-networth"><b>Net worth</b>${nwChart(tlWhatIf() ? E.planIn(tlClone(TLS.wi), UI.unit, FY(S) * 12) : PLAN(S))}</section>`; /* TT1: the net worth chart sits on the Timeline page too, from the same plan as the boxes (what-ifs included) */
+    h += `<section class="card" data-testid="tl-networth"><b>Net worth</b>${nwChart(M.wide)}</section>`; /* TT1: the net worth chart sits on the Timeline page too, from the same plan as the boxes (what-ifs included) */
     h += `<div class="tlseg" role="group" aria-label="Show"><button type="button" class="chip${TLS.pane ? '' : ' on'}" data-tl-pane="0" aria-pressed="${!TLS.pane}" data-testid="tl-seg-lines">Lines</button><button type="button" class="chip${TLS.pane ? ' on' : ''}" data-tl-pane="1" aria-pressed="${!!TLS.pane}" data-testid="tl-seg-details">Details</button></div>${M.none ? unSec : ''}<div class="tlsplit"><div class="tlbd">`;
     h += `<div class="board" id="tl-board" data-testid="tl-board"><div class="cgrid" style="grid-template-columns:minmax(0,1fr) ${yw}px"><div class="canvas" style="height:${tops[tops.length - 1]}px">`;
     if (TLS.year !== null && TLS.year >= M.Y0 && TLS.year <= M.show) h += `<div class="rsel" style="top:${top(TLS.year)}px;height:${rhY(TLS.year)}px"></div>`;
@@ -5827,7 +5851,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   function tlYearPane(M) {
     if (TLS.year === null || TLS.year < M.Y0 || TLS.year > M.show) return '';
     const Y = M.years[TLS.year - M.Y0],
-      rows = RepTimeline.debtRows(S, PLAN(S), M, TLS.year, TODAY0);
+      rows = RepTimeline.debtRows(S, M.wide || PLAN(S), M, TLS.year, TODAY0);
     const tb = rows.length
       ? `<table class="tlt" data-testid="tl-debt"><thead><tr><th>Asset</th><th>Loan left</th><th>Rate</th><th>Due</th></tr></thead><tbody>${rows.map((q) => `<tr><td>${esc(q.name)}</td><td class="num">${q.paid ? 'Paid off' : $f(q.left)}</td><td class="num">${r1(q.rate)}%</td><td class="num">${q.matYear === null ? '–' : MON[q.matMo] + ' ' + q.matYear}</td></tr>`).join('')}</tbody></table>`
       : '<p class="note">No loans yet.</p>';

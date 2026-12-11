@@ -77,6 +77,18 @@
   const planR = (S) => realPlan(S, plan(S));
   /* the same plan in future dollars or today's dollars: u = 'today' (default) | 'future' */
   const planIn = (S, u, baseM) => (u === 'future' ? realPlan(S, plan(S), baseM > 0 ? baseM : plan(S).planM) : planR(S));
+  /* D4-13: the same plan, computed ten years further than its end, for the Timeline and its net worth chart ONLY (nothing else reads it: the Plan checks, the cards and the KPIs keep the plan above, so none of their numbers move). It is the same plan on a longer clock: every month the two share has the same figures. */
+  const EXT_M = 120;
+  const planWide = (S, u, baseM, pl0) => {
+    const base = pl0 ? pl0.raw || pl0 : plan(S),
+      want = base.planM + EXT_M,
+      C = cloneS(S);
+    C.g.planYears = Math.ceil(want / 12);
+    C.g.horizon = Math.max(+C.g.horizon || 0, want);
+    const w = plan(C),
+      fb = baseM > 0 ? baseM : base.planM;
+    return u === 'future' ? realPlan(C, w, fb) : realPlan(C, w);
+  };
 
   /* "Lasts" stress test for one category (rows = plan-end snapshot rows of that category): if about 45% of the assets (the biggest earners) stop earning, rent/profit is gone but the
      fixed costs (tax, insurance, HOA) and the loan payments are still due. Everything is at plan-end values: the fixed costs grow with the asset exactly as its income does (income / today's NOI). */
