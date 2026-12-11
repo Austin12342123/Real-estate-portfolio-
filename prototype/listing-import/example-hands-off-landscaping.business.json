@@ -1,0 +1,42 @@
+{
+  "schema": "business-listing/1",
+  "listingUrl": "https://www.bizbuysell.com/learning-center/valuation-benchmarks/landscaping-yard-service/",
+  "capturedOn": "2026-12-11",
+  "source": "BizBuySell landscaping and yard service benchmarks (five-year median revenue $708,412, owner earnings $187,761, 26.5% margin, earnings multiple 2.3 to 2.6): https://www.bizbuysell.com/learning-center/valuation-benchmarks/landscaping-yard-service/ (search snippet).",
+  "name": "Hands-off landscaping company (example)",
+  "address": "United States (national medians)",
+  "description": "A landscaping and yard-service company with a crew lead who runs the day-to-day, owned absentee.",
+  "price": {
+    "value": 488000,
+    "source": "benchmark",
+    "note": "2.6 x $187,761 owner earnings = $488,000."
+  },
+  "revenueAnnual": {
+    "value": 708412,
+    "source": "benchmark"
+  },
+  "ebitdaAnnual": {
+    "value": 187761,
+    "source": "benchmark",
+    "note": "Owner earnings (SDE) before any pay to a manager who replaces the owner."
+  },
+  "reasonForSelling": "Example only: a typical hands-off (absentee-owner) business for the Add flow, not a real listing.",
+  "managerFee": {
+    "pctOfRevenue": 7.4,
+    "rule": "MF2 size rule: 10% of the first $250,000 a year of revenue, 6% to $1M, 4.5% to $3M, 3% to $10M, 1% above (src/engine/67-managerfee.js)"
+  },
+  "appModel": {
+    "type": "business",
+    "price": 488000,
+    "revenueMonthly": 59034,
+    "marginPct": 26.5,
+    "ownerProfitMonthly": 15647,
+    "managerPct": 7.4,
+    "status": "planned",
+    "handsOff": true
+  },
+  "notes": [
+    "Not added to the catalog: the Add examples table is fixed at 4 tiers per category (grader L11.1). Orchestrator/Austin decide whether to widen it.",
+    "Figures are national medians, not one listing: median revenue $708,412, owner earnings $187,761"
+  ]
+}

@@ -411,8 +411,14 @@
       }
       return;
     }
-    const mfa = t.closest('[data-mf-accept],[data-mf-usebiz],[data-mf-dismiss],[data-mf-reset],[data-mf-acceptall]');
+    const mfa = t.closest('[data-mf-accept],[data-mf-usebiz],[data-mf-dismiss],[data-mf-reset],[data-mf-acceptall],[data-mf-gmauto]');
     if (mfa) {
+      if (mfa.dataset.mfGmauto) {
+        S.p.gmAuto = mfa.dataset.mfGmauto === '1'; /* MF2 Settings switch: size-based manager pay on/off */
+        save();
+        render();
+        return;
+      }
       const d = mfa.dataset,
         use = (h) => {
           const sg = E.managerFeeSuggest(h);

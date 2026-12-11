@@ -1,0 +1,42 @@
+{
+  "schema": "business-listing/1",
+  "listingUrl": "https://www.bizbuysell.com/learning-center/valuation-benchmarks/car-washes/",
+  "capturedOn": "2026-12-11",
+  "source": "BizBuySell car wash benchmarks (median revenue $710,000, median owner earnings $200,000, five-year average about 5.0x earnings / 2.0x revenue): https://www.bizbuysell.com/learning-center/valuation-benchmarks/car-washes/ (search snippet; page not opened by the agent, 403 to fetch).",
+  "name": "Hands-off car wash (example)",
+  "address": "United States (national medians)",
+  "description": "A car wash run by a general manager and a small crew, owned absentee.",
+  "price": {
+    "value": 1000000,
+    "source": "benchmark",
+    "note": "5.0 x $200,000 owner earnings."
+  },
+  "revenueAnnual": {
+    "value": 710000,
+    "source": "benchmark"
+  },
+  "ebitdaAnnual": {
+    "value": 200000,
+    "source": "benchmark",
+    "note": "Owner earnings (SDE) before any pay to a manager who replaces the owner."
+  },
+  "reasonForSelling": "Example only: a typical hands-off (absentee-owner) business for the Add flow, not a real listing.",
+  "managerFee": {
+    "pctOfRevenue": 7.4,
+    "rule": "MF2 size rule: 10% of the first $250,000 a year of revenue, 6% to $1M, 4.5% to $3M, 3% to $10M, 1% above (src/engine/67-managerfee.js)"
+  },
+  "appModel": {
+    "type": "business",
+    "price": 1000000,
+    "revenueMonthly": 59167,
+    "marginPct": 28.2,
+    "ownerProfitMonthly": 16667,
+    "managerPct": 7.4,
+    "status": "planned",
+    "handsOff": true
+  },
+  "notes": [
+    "Not added to the catalog: the Add examples table is fixed at 4 tiers per category (grader L11.1). Orchestrator/Austin decide whether to widen it.",
+    "Figures are national medians, not one listing: median revenue $710,000, owner earnings $200,000"
+  ]
+}
