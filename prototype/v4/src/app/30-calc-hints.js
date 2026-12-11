@@ -71,7 +71,7 @@
     editGood =
       null; /* calcHint = { p, text, bad }: the small '= 1,950' / 'Check the math' / 'Kept $3,600' callout above the field being typed in; it floats over the page (position:absolute), so a field never moves while you type. editGood = the last valid text of the box being edited. */
   const hintHtml = (c) =>
-    `<small class="chint${c.bad ? ' bad' : ''}" role="status" aria-live="polite" data-testid="calc-hint">${esc(c.text)}</small>`;
+    `<small class="chint${c.bad ? ' bad' : ''}${c.long || String(c.text).length > 30 ? ' long' : ''}" role="status" aria-live="polite" data-testid="calc-hint">${esc(c.text)}</small>`;
   const placeHint = () => {
     document.querySelectorAll('#app .chint').forEach((n) => n.remove());
     if (!calcHint) return;
@@ -79,14 +79,14 @@
       iw = el && el.closest('.iw');
     if (iw) iw.insertAdjacentHTML('beforeend', hintHtml(calcHint));
   };
-  const showNote = (p, text) => {
+  const showNote = (p, text, long) => {
     clearTimeout(hintTimer);
-    calcHint = { p, text };
+    calcHint = { p, text, long: !!long };
     placeHint();
     hintTimer = setTimeout(() => {
       calcHint = null;
       document.querySelectorAll('#app .chint').forEach((n) => n.remove());
-    }, 2800);
+    }, long ? 7000 : 2800);
   };
   /* a revenue box: an amount (plain, math, or with k / m) and an optional period, per month or per year ('1,200,000/yr', '$1.2M per year', '100k/month', '90000 mo', '15000*12/yr'). Always answers in dollars PER MONTH. A bare trailing m is a million ('1.2m'); '/m' or 'per m' is a month. No period = per month. */
   const PER_M = '(?:\\/\\s*(?:months?|mo|m)|per\\s*(?:months?|mo|m)|a\\s*month|monthly|months?|mo)',

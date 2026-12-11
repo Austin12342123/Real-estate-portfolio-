@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"de6ba887"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"ff745a8e"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -948,4 +948,6 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .bkv{display:grid;grid-template-columns:1fr 1fr;gap:var(--gs) var(--gm);margin:var(--gs) 0}.bkv div{min-width:0}.bkv dt{font-size:var(--fxs);color:var(--mut)}.bkv dd{margin:0;font-size:var(--fm);font-weight:700;overflow-wrap:anywhere}
 .bestcard .bwhy{font-size:var(--fs);line-height:1.35;margin:0 0 var(--gs);overflow-wrap:anywhere}.bestcard .btn{width:100%}.bcount{margin:var(--gs) var(--gxs) 0}
 .bestflt .chip{min-width:44px;justify-content:center}
+/* D4-21: the note that says what a typed percent was converted from wraps (two or three short lines) instead of running off a 320 px screen */
+.chint.long{white-space:normal;max-width:min(260px,80vw);width:max-content;text-align:left;font-size:var(--fs);line-height:1.3}
 /* end design system v10 */

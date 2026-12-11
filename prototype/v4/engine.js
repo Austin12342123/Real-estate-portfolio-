@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'de6ba887'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'ff745a8e'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -8959,6 +8959,64 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       none,
     };
   }
+  /* ---------- D4-21: A PERCENT TYPED IN A DOLLAR BOX. E.pctToDollars(path, text, ctx) -> { ok, v, live, note } | { ok:false, reason, live, end }
+     Pure (no DOM, no storage). Austin's decision: "Yes accept it". The percent is turned into dollars with that field's NATURAL BASE, at the moment of typing:
+     a SNAPSHOT, never a live link (the dollars are stored; nothing remembers the percent). ctx = { price, rent, units, wage } = what the form holds right now.
+     PCT_RULES is the data-driven map: field path -> base. A path with no rule has no meaningful base (default: nothing to take a percent of, so it is explained, not guessed).
+       price   the purchase price: down payment, closing, rehab / improvement budget, new appraised value, comp value, other liens, a vehicle's down payment
+       price/yr  a yearly rate of the price, shown as dollars a MONTH (property tax, insurance: 1.2% of the price a year = price x 1.2% / 12)  [CONVENTION: tax and insurance are quoted a year]
+       rent    the asset's rent (revenue for a business) a month: other owner-paid costs
+       priceUnit  the price of ONE unit, a year: the multifamily replacement reserve per unit per year  [CONVENTION]
+       wage    the hourly wage on the same form: tips per hour */
+  const PCT_BASES = {
+    price: { word: 'the price', get: (c) => +c.price },
+    rent: { word: 'the rent', get: (c) => +c.rent },
+    priceUnit: { word: 'the price per unit', get: (c) => (+c.price || 0) / Math.max(1, +c.units || 1) },
+    wage: { word: 'the hourly wage', get: (c) => +c.wage },
+  };
+  const PCT_RULES = [
+    [/^h\.[^.]+\.(down|capex|arv|comp|liens)$/, 'price', 1, ''],
+    [/^h\.[^.]+\.(tax|ins)$/, 'price', 12, 'a year'],
+    [/^h\.[^.]+\.mfOther$/, 'rent', 1, ''],
+    [/^h\.[^.]+\.mfRes$/, 'priceUnit', 1, 'a year'],
+    [/^a\.add\.(closing|rehab)$/, 'price', 1, ''],
+    [/^a\.add\.mgr$/, 'rent', 1, ''],
+    [/^x\.(capex|arv)$/, 'price', 1, ''],
+    [/^x\.(tax|ins)$/, 'price', 12, 'a year'],
+    [/^v\.[^.]+\.down$/, 'price', 1, ''],
+    [/^j\.[^.]+\.tips$/, 'wage', 1, ''],
+  ];
+  const pctRule = (p) => {
+    for (const r of PCT_RULES) if (r[0].test(p || '')) return { base: r[1], div: r[2], per: r[3] };
+    return null;
+  };
+  const pctUsd = (x) => '$' + (Math.round(x * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const pctToDollars = (p, text, ctx) => {
+    const m = /^\s*\$?\s*(\d[\d,]*\.?\d*|\.\d+)\s*%\s*$/.exec(String(text == null ? '' : text)),
+      rule = pctRule(p);
+    if (!rule)
+      return { ok: false, reason: 'nobase', live: 'There is nothing to take a percent of here, type dollars', end: 'Nothing to take a percent of here, kept' };
+    if (!m)
+      return { ok: false, reason: 'form', live: 'Type one percent, like 20%', end: 'Type one percent like 20%, kept' };
+    const B = PCT_BASES[rule.base],
+      b = B.get(ctx || {}),
+      pct = parseFloat(m[1].replace(/,/g, ''));
+    if (!isFinite(pct)) return { ok: false, reason: 'form', live: 'Type one percent, like 20%', end: 'Type one percent like 20%, kept' };
+    if (!(b > 0))
+      return { ok: false, reason: 'nobase', live: 'Set ' + B.word + ' first, then a percent can use it', end: 'Set ' + B.word + ' first, kept' };
+    const v = Math.round(((b * pct) / 100 / rule.div) * 100) / 100,
+      ps = pct.toLocaleString('en-US', { maximumFractionDigits: 4 }) + '%',
+      per = rule.div === 12 ? ' a month' : '';
+    return {
+      ok: true,
+      v,
+      pct,
+      base: b,
+      live: ps + ' of ' + B.word + (rule.per ? ' ' + rule.per : '') + ' = ' + pctUsd(v) + per,
+      note:
+        'Converted from ' + ps + ' of ' + B.word + (rule.per ? ' ' + rule.per : '') + ' (' + pctUsd(b) + "), fixed at today's " + B.word.replace(/^the /, '') + '; it does not follow later ' + B.word.replace(/^the /, '') + ' changes.',
+    };
+  };
   /* ---------- AFF1a: WHAT PRICE CAN I REACH? E.priceRange(S, { type, multi, units, pack, loanId, saved, monthly, months }) ----------
      Pure (no DOM, no storage). Cash at the buy month C = saved + monthly x months (no interest, no planned purchases). A trial asset is built with newAsset (so the down payment, closing %, MIP, a financed 203(k) rehab and the loan
      defaults all come from the engine) at price P with rent / tax / insurance as a share of the price (the median of YOUR planned assets of that type, else of the catalog examples). high = the lender's maximum (largest P where
@@ -10299,6 +10357,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     view,
     plan,
     afford,
+    pctToDollars,
+    pctRule,
     priceRange,
     without,
     extraFor,
