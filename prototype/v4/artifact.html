@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"fc2b9908"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"b8d1d557"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -935,12 +935,13 @@ input,select,textarea,pre,code,[contenteditable]{-webkit-user-select:text;user-s
 .nwcv{margin-left:2px;color:var(--mut);font-size:var(--fs)}
 .nwysel{position:absolute;left:calc(-1*var(--gxs));top:50%;height:44px;transform:translateY(-50%);width:calc(100% + 2*var(--gxs));appearance:none;-webkit-appearance:none;background:transparent;color:transparent;border:0;border-radius:var(--rm);cursor:pointer;font-size:var(--fm)}.nwysel option{color:var(--ink);background:var(--card)} /* transparent (not opacity:0) so the one rounded focus ring shows (K51) */
 .wa{color:var(--bad);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px} html[data-wa="off"] .wa{color:inherit;text-decoration:none} /* WA0: wording audit marker: every text changed by the Dec 11 audit is wrapped in .wa (red + underline); Settings > "Mark changed wording" sets html[data-wa=off] to hide it */
+.seg button.on .wa{color:inherit} /* WA3: on a selected (dark) segment button the tag keeps the button text colour and stays underlined */
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'fc2b9908'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'b8d1d557'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -10442,7 +10443,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'fc2b9908'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'b8d1d557'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -10505,13 +10506,13 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     cosigner: { t: 'Co-signer', b: 'A person, like a parent, who promises to repay the loan if you cannot. Lenders count their income and credit too, which can help you qualify. Leave at $0 if no one co-signs.' },
     rentcount: { t: 'Rent counted', b: 'Lenders count only part of rent as income, often 75%, to allow for empty months and costs.' },
     haircut: { t: 'Appraisal cut', b: 'Lenders sometimes lend against a bit less than the appraised value. A 5% haircut means they count only 95% of it.' },
-    vacancy: { t: 'Vacancy', b: "The share of the year a rental sits empty. The Census Bureau's U.S. rental vacancy rate was 7.1% in 2025, about 6% for single-family rentals, and 7% is about 26 empty days a year. The default is 7%, about the U.S. rental vacancy rate." },
+    vacancy: { t: 'Vacancy', b: "The share of the year a rental sits empty. The Census Bureau's U.S. rental vacancy rate was 7.1% in 2025, about 6% for single-family rentals, and 7% is about 26 empty days a year." },
     mgmt: { t: 'Management fee', b: 'What a property manager charges, as a percent of the rent collected (often 8% to 10% for homes). Every home, building and commercial property starts at the Settings rate and you can set it for one asset. Enter it even if you plan to manage it yourself, to stay safe.', e: '8% of $2,000 of rent is $160 a month.' },
-    repairs: { t: 'Repairs reserve', b: "Money set aside each year for repairs. Set as a percent of the value; 1% a year is a common rule of thumb. A yearly percent of the asset's value, not of rent." },
+    repairs: { t: 'Repairs reserve', b: "Money set aside each year for repairs. A yearly percent of the asset's value, not of rent; 1% is a common rule of thumb." },
     ownerocc: { t: 'Owner-occupied', b: 'You must live in the home yourself, usually for at least a year. FHA and 203(k) loans require it, so they do not work for a pure rental.' },
     fha: { t: 'FHA loan', b: 'A government-backed loan with a small down payment (3.5%) and mortgage insurance. For a home you will live in.' },
     k203: { t: 'FHA 203(k) loan', b: 'One loan that covers the purchase and the repairs. You put down 3.5% of the price plus repairs, and the repair money is paid out as the work is done. The Limited version covers repairs up to $75,000. Bigger jobs need a Standard 203(k) with a consultant approved by the U.S. housing agency (HUD). You must live in the home.' },
-    mip: { t: 'Mortgage insurance (MIP)', b: "Mortgage insurance (MIP) is a fee on a Federal Housing Administration loan that protects the lender. The app uses 1.75% of the loan up front, added to the loan, and 0.55% a year, paid monthly." },
+    mip: { t: 'Mortgage insurance (MIP)', b: "A fee on an FHA loan that protects the lender. The app uses 1.75% of the loan up front, added to the loan, and 0.55% a year, paid monthly." },
     interestonly: { t: 'Interest-only', b: 'You pay only the interest each month, so the balance does not go down. Extra payments still reduce it. When the loan comes due, the balance left is refinanced into a normal loan at the refinance rate and term, so the payment goes up after that month.' },
     bridge: { t: 'Bridge loan', b: 'A short, higher-rate loan that covers the gap until you refinance or sell. Usually interest-only. When it comes due the balance is refinanced at the refinance rate and term set in Settings.' },
     sba: { t: 'SBA loan', b: 'A bank loan partly guaranteed by the U.S. Small Business Administration. The 7(a) loan is common for buying a business (up to $5 million). The 504 loan is for real estate and big equipment (up to $5.5 million) and usually needs you to operate in the building.' },
@@ -10526,21 +10527,21 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     conv: { t: 'Conventional loan', b: 'A standard mortgage that is not government-backed. For investment homes it usually needs 15% to 25% down.' },
     cashbuy: { t: 'Cash purchase', b: 'You pay the full price yourself with no loan. No monthly loan payment, but it uses a lot of cash.' },
     bankloan: { t: 'Bank loan', b: 'A regular loan from a bank, with a set rate and term. Banks usually want a strong income cushion (a DSCR of 1.25 or more) and 25% or more down.' },
-    buyin: { t: 'Not before (months)', b: "The earliest month the app may buy this asset. The earliest month to buy. The trust still waits until the pool can pay; 0 means no limit." },
+    buyin: { t: 'Not before (months)', b: "The earliest month the app may buy this asset. The trust still waits until the pool can pay; 0 means no limit." },
     paid: { t: 'Months already paid', b: 'How many monthly payments you have already made on a loan you own now. It sets today’s balance.' },
-    networth: { t: 'Net worth', b: 'The big number is what you are worth today: bought assets at estimated market value (before selling costs and taxes) minus loans, liens and credit lines drawn, plus your savings, plus the cash the trust holds today. Planned assets add nothing until bought. The small line is the plan-end figure (year 28, future dollars): assets and trust cash only, without your savings.', e: 'A $300,000 home with a $200,000 loan, $50,000 savings and $10,000 trust cash: net worth today is $160,000.' },
+    networth: { t: 'Net worth', b: 'The big number is your net worth at the end of the year you pick: assets at market value (before selling costs and taxes) minus loans, liens and credit drawn, plus your savings and the trust\'s cash. Planned assets count from the month they are bought. For a later year, assets you already own are left out; they are on the Real page, which shows net worth today.', e: 'A $300,000 home with a $200,000 loan, $50,000 savings and $10,000 trust cash: net worth is $160,000.' },
     equity: { t: 'Equity', b: 'What an asset is worth minus what you owe on it. It is the part you really own.' },
     cashflow: { t: 'Cash flow', b: 'The money left each month after the loan payment and costs. Positive means the asset pays for itself. For a whole portfolio it is the net profit per month: the cash gained by all the assets in the trust.' },
     impact: { t: 'Impact on your plan', b: 'Each line starts with the portfolio without this asset, adds this asset on its own, then the knock-on changes to the other assets (they can be bought earlier or later), and ends with the portfolio with it. Cash flow and payments are per month in today\'s terms, like the main page.', e: '$1,000 + $300 + $20 = $1,320 a month.' },
     boughton: { t: 'Bought on', b: "The day you bought this asset. A record only. No number in the app depends on this date." },
     outsidecash: { t: 'Paid from your own pocket', b: "Money for purchases that comes from your own pocket, not from the portfolio. Not a warning. Amber when it exceeds all your savings, red if your cash would run short.", e: 'The first purchase needs $38,800 of your own cash and you hold $45,000 in savings: plain.' },
     cashfromselling: { t: 'Trust cash', b: "Cash the trust holds after a sale and from pooled cash flow not yet spent. Trust cash pays for later purchases first, before your savings or outside money." },
-    projection: { t: 'Years until your target', b: 'How many years ahead the plan looks. Portfolio totals show where you stand at the end. A longer period means more inflation, so the same dollars buy less: figures are shown in today\'s dollars by default (see Show figures in), with the future-dollar amount beside them.' },
+    projection: { t: 'Years until your target', b: 'How many years ahead the plan looks. Portfolio totals show where you stand at the end. A longer period means more inflation, so the same dollars buy less: figures are shown in today\'s dollars by default (see Money view in Settings), with the future-dollar amount beside them.' },
     emergency: { t: 'Cash cushion (optional)', b: 'Cash you choose to keep aside, counted as months of living costs plus debts. It is optional and starts at 0: nothing is required, and a home is never called not affordable only because you have no cushion. If you type a number, the plan keeps that cash back before buying.' },
     liquid: { t: 'Savings you have now', b: 'Money you can use right away, like savings and checking. Not retirement accounts or the value of a home.' },
     cashapy: { t: 'Cash interest', b: 'The yearly percent your savings earn. High-yield savings accounts pay a few percent. Enter 0 if unsure.' },
     living: { t: 'Living costs', b: 'What you spend each month on your own life: rent, food, car, phone, insurance, fun.' },
-    inflation: { t: 'Cost increases per year', b: 'How much your living costs go up each year. 3% is a common planning number. It is also the rate used to convert future dollars to today\'s dollars (see Show figures in).' },
+    inflation: { t: 'Cost increases per year', b: 'How much your living costs go up each year. 3% is a common planning number. It is also the rate used to convert future dollars to today\'s dollars (see Money view in Settings).' },
     otherdebts: { t: 'Other monthly debts', b: 'Payments like a car loan, student loans or credit cards. Lenders count them when approving loans.' },
     portfoliotax: { t: 'Tax on portfolio income', b: "The tax rate on your portfolio profit. Profit is operating income minus loan interest minus depreciation, the yearly write-off of the building (27.5 years for homes, 39 for commercial, 15 years or 7 years for business assets), plus 3.8% extra on rental profit above $200,000 of income. Left blank, the app estimates federal, state and 3.8% tax on profit after interest and depreciation." },
     salestax: { t: 'Tax on gains when you sell', b: "The tax rate on the gain when you sell an asset. Held longer than a year, gains are taxed at 0%, 15% or 20% by income; depreciation on a building is taxed back at up to 25%, and 3.8% extra applies above $200,000 of income. Left blank, the app works it out, including tax on the depreciation you took. Type a rate to override." },
@@ -10559,11 +10560,11 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     jobstart: { t: 'When the job starts', b: "The month this job starts paying you. Months from today. 0 means you already have the job." },
     jobstartym: { t: 'Job start date', b: "The year and month this job starts paying you. This month or earlier means you already have the job. Pay before this month does not count toward savings, cash flow or what lenders count as your income." },
     checks: { t: 'Checks and safe ranges', b: "Tests that compare your plan with safe limits. Plain is safe, amber is past the caution line, red is over the limit everywhere, including Can I afford this." },
-    runway: { t: 'If your job income stops', b: "How long your cash lasts if every job stopped paying. Rent, business income and interest on your cash still come in against your living costs and debts. Months your cash lasts with no job pay, counting portfolio income. Amber under 3, red under 1.", e: '$60,000 of cash and $10,000 a month of costs, with $4,000 of rent still coming in, lasts 10 months.' },
-    hours: { t: 'Hours in a week', b: "Your weekly hours across your job and any business you run. Your job plus businesses you run, at the plan's busiest month. Amber above 70 hours.", e: 'A 50-hour job plus two businesses at 10 hours each is 70 hours.' },
+    runway: { t: 'If your job income stops', b: "How long your cash lasts if every job stopped paying. Rent, business income and interest on your cash still come in against your living costs and debts. Amber under 3, red under 1.", e: '$60,000 of cash and $10,000 a month of costs, with $4,000 of rent still coming in, lasts 10 months.' },
+    hours: { t: 'Hours in a week', b: "Your weekly hours across your job and any businesses you run, at the plan's busiest month. Amber above 70 hours.", e: 'A 50-hour job plus two businesses at 10 hours each is 70 hours.' },
     cltv: { t: 'Debt vs value', b: "Combined loan to value is all your debt as a share of what your assets are worth. Measured at the month the last asset is bought, against the debt cap in Settings.", e: '$63 of debt on every $100 of value is 63%, under an 85% cap.' },
     concentration: { t: 'Concentration', b: "How much of your portfolio sits in one asset. Price share of the biggest asset. Amber above 35%, red above 60%, once there are at least 3 assets.", e: 'A $2M business in a $5M portfolio is 40%.' },
-    cushion: { t: 'Cash on hand', b: "Whether your cash ever runs out. No cash cushion is required: only a balance below $0 fails, and a reserve you typed yourself in Finances shows a caution. Shows the lowest your cash gets over the plan. It only fails if cash runs out." },
+    cushion: { t: 'Cash on hand', b: "Whether your cash ever runs out. No cash cushion is required: only a balance below $0 fails, and a reserve you typed yourself in Finances shows a caution. Shows the lowest your cash gets over the plan." },
     lasts: { t: 'If big earners stop', b: "A stress test of what happens if your biggest earners stop paying. Assumes the biggest earners, about 45% of a group's assets, stop paying. Months your cash and trust cash cover bills.", e: 'Cash of $300,000 and a $50,000 monthly shortfall lasts 6 months.' },
     buyscore: { t: 'Can I buy this?', b: "The answer to whether you can afford this purchase. If a cash or lender test fails, the answer is Not possible. Near a limit, it is Tight.", e: 'A $10M business needs $2.5M down. If the plan can pull out only $1M, the cash test fails and you are $1.5M short.' },
     buypos: { t: 'Buy position', b: 'Where this asset sits in the buy order, counted across homes, commercial properties and businesses together: 1 is bought first. Type a number and the asset moves there, even past other types; the others shift and every number is worked out again. An asset is never bought before the ones above it.', e: 'With 5 planned, type 1 on the third asset and it is bought first; the old first and second become second and third.' },
@@ -10636,7 +10637,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'fc2b9908'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'b8d1d557'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -12238,6 +12239,12 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   const themeNow = () =>
     UI.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'technoir' : 'oxford');
   applyTheme();
+  const applyWa = () => {
+    const el = document.documentElement;
+    if (UI.waOff) el.setAttribute('data-wa', 'off');
+    else el.removeAttribute('data-wa');
+  }; /* WA: Settings > Mark changed wording (default on): data-wa=off hides the red marking of the Dec 11 wording changes; saved per device in the UI prefs */
+  applyWa();
   const isSub = () => UI.moneyView === 'todaySub';
   let VEH_SYNC = () => {}; /* set by the Vehicles module: puts the vehicle list on S as the plan's one extra input */
   const PLAN = (s) => {
@@ -13434,9 +13441,9 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     ]
       .map(
         ([k, l]) =>
-          `<button type="button" role="radio" data-vehon="${k}" class="${VEH.on === (k === 'on') ? 'on' : ''}" aria-checked="${VEH.on === (k === 'on')}" data-testid="veh-${k}">${l}</button>`,
+          `<button type="button" role="radio" data-vehon="${k}" class="${VEH.on === (k === 'on') ? 'on' : ''}" aria-checked="${VEH.on === (k === 'on')}" data-testid="veh-${k}">${l}${k === 'off' ? ' <span class="wa">(default)</span>' : ''}</button>`,
       )
-      .join('')}</div><p class="note">Hidden is the default. Shown adds a Vehicles card to the Planned page and counts your vehicles in net worth, cash flow, cash on hand and debt-to-income (never as rent). Each loses value on its own by kind and price${infoBtn('vehdep')}. ${VEH.items.length ? VEH.items.length + (VEH.items.length === 1 ? ' vehicle is' : ' vehicles are') + ' saved' : 'Nothing is saved yet'} for this account; hiding the card keeps them.</p></section>`;
+      .join('')}</div><p class="note">Shown adds a Vehicles card to the Planned page and counts your vehicles in net worth, cash flow, cash on hand and debt-to-income (never as rent). Each loses value on its own by kind and price${infoBtn('vehdep')}. <span class="wa">Hiding the card keeps your vehicles.</span></p></section>`;
   /* ---------- Calculator (RN1): a small panel on <body> (fixed, never re-rendered with the pages, so a half-typed sum survives navigation). Two modes: Math (the same parser as the number boxes, so "650*3" gives the same answer there and here) and Loan (monthly payment from amount, rate and years, the engine's own level-payment formula). The panel touches no portfolio data. ---------- */
   const calcPay = (amount, ratePct, years) => {
     const L = Number(amount),
@@ -15562,7 +15569,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       : tp === 'house'
         ? multi
           ? 'Add a multi-family'
-          : 'Add a house'
+          : '<span class="wa">Add an asset</span>'
         : tp === 'commercial'
           ? 'Add a commercial property'
           : 'Add a business';
@@ -15807,8 +15814,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const g = S.g,
       F = (l, k, o) => field(l, 'g.' + k, o && o.pre === '$' ? grp(g[k]) : g[k], o);
     return `<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2>Settings</h2></div>
-    <p class="note" style="margin:0 4px 6px">Defaults work for most people. Change them when you know your lender. You can type simple math in any number box, like 650*3.${infoBtn('calc')} Keyboard shortcuts${infoBtn('shortcuts')}</p>${issuesBox()}
-    <div class="sec">Borrowing</div><section class="card">${F('Max loan vs value', 'cap', { suf: '%' })}${F('Max loan vs value (business)', 'capBiz', { suf: '%' })}${F('Appraisal cut', 'haircut', { suf: '%' })}${F('Closing costs', 'closing', { suf: '%' })}<p class="note" data-testid="closing-g-note">Used by homes with no loan picked (${S.houses.filter((x) => x.closingPct == null).length} use it). A home with a loan uses that loan's own closing %.</p>${F('Line of credit rate', 'hrate', { suf: '%' })}${F('Refinance rate', 'refiRate', { suf: '%' })}${field('Refinance term (years)', 'g.refiTermY', r(g.refiTerm / 12, 1), { info: 'refi' })}<p class="note">Appraisal cut: what lenders subtract from a home's value. Rent counted: the share of rent lenders accept as income.</p></section>
+    <p class="note" style="margin:0 4px 6px">Defaults work for most people. Change them when you know your lender. ${infoBtn('calc')} Keyboard shortcuts${infoBtn('shortcuts')}</p>${issuesBox()}
+    <div class="sec">Borrowing</div><section class="card">${F('Max loan vs value', 'cap', { suf: '%' })}${F('Max loan vs value (business)', 'capBiz', { suf: '%' })}${F('Appraisal cut', 'haircut', { suf: '%' })}${F('Closing costs', 'closing', { suf: '%' })}<p class="note" data-testid="closing-g-note"><span class="wa">Used for homes with no loan picked. Homes with a loan use that loan's closing %.</span></p>${F('Line of credit rate', 'hrate', { suf: '%' })}${F('Refinance rate', 'refiRate', { suf: '%' })}${field('Refinance term (years)', 'g.refiTermY', r(g.refiTerm / 12, 1), { info: 'refi' })}</section>
     ${colSec('set-pay', 'Paying loans down', g.autoPay === false ? 'off' : 'on', `<section class="card" data-testid="autopay-card"><div class="subh"><h3>Paying loans down</h3>${infoBtn('autopay')}</div><div class="f" style="border-top:0;min-height:36px"><span class="lb">Send profit and job money to loans</span></div><div class="seg" style="margin-top:0" role="tablist" aria-label="Send profit and job money to loans"><button data-autopay="on" class="${g.autoPay !== false ? 'on' : ''}" data-testid="autopay-on">On</button><button data-autopay="off" class="${g.autoPay === false ? 'on' : ''}" data-testid="autopay-off">Off</button></div>${jobAllocUI(g)}</section>`, true)}
     ${colSec('set-qual', 'Who helps you qualify', 'DTI limit ' + g.dti + '%', `<section class="card"><div class="subh"><h3>Who helps you qualify</h3>${infoBtn('qualifying')}</div>${F('Co-signer 1 / yr', 'p1', { pre: '$' })}${F('Co-signer 2 / yr', 'p2', { pre: '$' })}${F('Debt-to-income limit', 'dti', { suf: '%' })}${F('Rent counted', 'rentCount', { suf: '%' })}${F('Other monthly debts', 'otherDebt', { pre: '$' })}</section>`, true)}
     ${colSec('set-ops', 'Operating costs', 'vacancy ' + g.vac + '%', `<section class="card">${F('Vacancy', 'vac', { suf: '%' })}${F('Management (of rent)', 'mgmt', { suf: '%' })}${F('Repairs / yr', 'maint', { suf: '%' })}${F('Growth / yr', 'appr', { suf: '%' })}${F('Projection length (years)', 'planYears', {})}${F('Months between purchases', 'gap', {})}<p class="note" data-testid="gap-help" style="margin:2px 0 6px">Applies only to homes you did not date. Two homes can still buy in the same month when, after buying, your cash (savings plus the trust's cash) covers this many months of everything the whole portfolio costs to carry: loan payments, tax, insurance, HOA, upkeep and management, before any rent. Otherwise the next home waits this many months after the one above it. Homes you gave a date never move.</p><div class="f stack"><span class="lb">DSCR basis${infoBtn('dscr')}</span><select class="loansel" data-dscrbasis aria-label="DSCR basis" data-testid="dscr-basis-sel"><option value="lender"${E.dscrBasisOf(S) === 'lender' ? ' selected' : ''}>Lender: rent / full payment (homes)</option><option value="noi"${E.dscrBasisOf(S) === 'noi' ? ' selected' : ''}>Income after costs / loan payment</option></select></div></section>`, true)}
@@ -15825,11 +15832,20 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         '',
       )}</div><div class="f stack"><span class="lb">Future year</span><select class="loansel" data-fyear aria-label="Future year" data-testid="future-year">${Array.from({ length: Math.max(1, Math.round(g.planYears || 20)) }, (_, i) => i + 1)
       .map((n) => `<option value="${n}"${n === FY(S) ? ' selected' : ''}>${new Date().getFullYear() + n} (year ${n})</option>`)
-      .join('')}</select></div><p class="note" data-testid="unit-help">Today's money: every figure at the end of the plan is divided by the cost increase of those years, so it reads in what money buys today. Future money: the same figures in the dollars of the year you pick, using the Cost increase per year you typed. Changing this changes no saved number. Prices of planned assets are today's prices; nothing is inflated.</p></section>
+      .join('')}</select></div><p class="note" data-testid="unit-help"><span class="wa">Changes how figures read, not your numbers.</span></p></section>
     <div class="sec">Display</div><section class="card" data-testid="theme-card"><div class="swgrid" role="radiogroup" aria-label="Theme">${THEMES.map(
       ([k, l, m]) =>
-        `<button type="button" role="radio" class="sw thp-${k}${themeNow() === k ? ' on' : ''}" data-theme-pick="${k}" aria-checked="${themeNow() === k}" data-testid="theme-${k}"><b>${l}</b><span class="n">$12,345</span><span class="dots"><i></i><i></i><i></i><i></i></span><small>${m === 'dark' ? 'Dark' : 'Light'}</small></button>`,
-    ).join('')}</div><p class="note">Looks only; no figure changes. Oxford is the default in light mode, Tech Noir in dark mode.</p></section>
+        `<button type="button" role="radio" class="sw thp-${k}${themeNow() === k ? ' on' : ''}" data-theme-pick="${k}" aria-checked="${themeNow() === k}" data-testid="theme-${k}"><b>${l}</b><span class="n">$12,345</span><span class="dots"><i></i><i></i><i></i><i></i></span><small>${m === 'dark' ? 'Dark' : 'Light'}${k === 'oxford' || k === 'technoir' ? ' <span class="wa">(default)</span>' : ''}</small></button>`,
+    ).join('')}</div><p class="note">Looks only; no figure changes.</p></section>
+    <div class="sec">Mark changed wording</div><section class="card" data-testid="wa-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Mark changed wording in red">${[
+      ['on', 'On'],
+      ['off', 'Off'],
+    ]
+      .map(
+        ([k, l]) =>
+          `<button type="button" role="radio" data-wamark="${k}" class="${(k === 'off') === !!UI.waOff ? 'on' : ''}" aria-checked="${(k === 'off') === !!UI.waOff}" data-testid="wamark-${k}">${l}</button>`,
+      )
+      .join('')}</div><p class="note"><b>Mark changed wording in red</b><br>Shows the Dec 11 wording changes in red until you have checked them.</p></section>
     <div class="sec">Open the app on${infoBtn('openon')}</div><section class="card" data-testid="openon-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Open the app on">${[
       ['planned', 'Planned'],
       ['real', 'Real'],
@@ -15837,28 +15853,25 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     ]
       .map(
         ([k, l]) =>
-          `<button type="button" role="radio" data-openon="${k}" class="${UI.openOn === k ? 'on' : ''}" aria-checked="${UI.openOn === k}" data-testid="openon-${k}">${l}</button>`,
+          `<button type="button" role="radio" data-openon="${k}" class="${UI.openOn === k ? 'on' : ''}" aria-checked="${UI.openOn === k}" data-testid="openon-${k}">${l}${k === 'planned' ? ' <span class="wa">(default)</span>' : ''}</button>`,
       )
       .join(
         '',
-      )}</div><p class="note">Planned is the default.</p></section>
+      )}</div></section>
     <div class="sec">Planned page opens with${infoBtn('startview')}</div><section class="card" data-testid="startview-card"><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Planned page opens with">${[
       ['both', 'Timeline and net worth'],
       ['hide', 'Hidden'],
     ]
       .map(
         ([k, l]) =>
-          `<button type="button" role="radio" data-startview="${k}" class="${UI.startView === k ? 'on' : ''}" aria-checked="${UI.startView === k}" data-testid="startview-${k}">${l}</button>`,
+          `<button type="button" role="radio" data-startview="${k}" class="${UI.startView === k ? 'on' : ''}" aria-checked="${UI.startView === k}" data-testid="startview-${k}">${l}${k === 'both' ? ' <span class="wa">(default)</span>' : ''}</button>`,
       )
       .join(
         '',
-      )}</div><p class="note">Timeline and net worth together is the default.</p></section>
+      )}</div></section>
     ${nwSettingsHtml()}
     ${vehSettings()}
     <details class="card" data-testid="model-notes" style="margin:0 0 8px;padding:10px 12px"><summary style="cursor:pointer;font-weight:600">How the numbers are built</summary><ul class="note" style="margin:8px 0 0 16px;padding:0">
-      <li>The main screen has three pages. Planned is the plan and its math (net worth and cash flow at the end of the plan, every planned asset). Real is only what you have already bought: its totals are the sum of its rows. Saved holds copies of whole portfolios (assets, assumptions and finances) that you can open later; they are kept on this device and are part of the backup. Choose which page opens first at the top of this screen.</li>
-      <li>Any number box accepts simple math: type 650*3 or (2000-300)/2 and the box shows the answer when you leave it. Every month number is counted from today (month 0), and the date it falls on is shown beside it.</li>
-      <li>Figures for a future month are shown in today's dollars by default (choose Future dollars at the top of this screen): each is divided by the cost increase of those years (3% a year by default), so $1 reads as what $1 buys today. Prices of planned assets are today's prices; nothing is inflated. Inside the math, rents and values grow at each asset's growth rate, living costs and manager pay rise by the cost-increase rate, and loan payments stay fixed.</li>
       <li>Rent, profit and costs of each asset grow at that asset's growth rate, the same rate as its value. Property taxes are assumed to rise with value (some states cap this).</li>
       <li>Every asset sits in one trust and the trust borrows against all of it. Walking down the list, each planned asset is bought the first month the pool of everything before it (what you own today plus the planned assets above it) can pay its down payment, closing costs and improvements: the pool's borrowing room plus the cash it holds. Each asset adds room up to the max loan vs value (85% is the regulators' ceiling for real estate) less the appraisal cut, its own loan balance and other liens; a business is not backed by real estate, so it uses a separate, lower cap (50% by default, a conservative choice you can change). What the trust has already drawn on its line is subtracted. The pool's whole cash flow (income minus costs, loan payments and line interest, after the managers and taxes) goes first to paying the line down, which raises the room, then is held for the next purchase. Each asset's cash flow grows with its income, and extra payments still shorten loans and raise room. Move an asset up or down the list and the funding order changes with it. Savings are not counted; sale proceeds are held as cash. Planned assets are always funded in list order, so none is bought before one above it. Every time on screen is one clock: months from today.</li>
       <li>Where the money goes, in order: (1) the trust's pooled cash flow pays the line of credit down; (2) while a planned asset is waiting, the rest is held as cash for it; (3) once nothing is left to buy, each asset's profit pays down its own loan as an automatic extra payment (in proportion to the profit it earned), so its payoff comes sooner. Your job's take-home pay minus living costs, other debts and your extra payments is split the same way (equally across the loans at the end), and it never takes your cash below the cushion you set (none unless you type one under Finances). Both can be switched off under Paying loans down.</li>
@@ -19122,6 +19135,14 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       render();
       return;
     }
+    const wam = t.closest('[data-wamark]');
+    if (wam) {
+      UI.waOff = wam.dataset.wamark === 'off';
+      applyWa();
+      save();
+      render();
+      return;
+    }
     const un = t.closest('[data-mv]');
     if (un) {
       UI.moneyView = ['future', 'todaySub'].indexOf(un.dataset.mv) >= 0 ? un.dataset.mv : 'today';
@@ -20370,7 +20391,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       sm = RepLearn.progress.summary(meta, ids),
       tags = RepLearn.board.tags(d.board);
     return `<div class="top"><button class="ic" data-go="settings" aria-label="Back">‹</button><h2>Learn</h2></div>
-    <p class="note" data-testid="learn-progress">${sm.done} of ${sm.total} lessons done. Short lessons on how rentals make money, with the key words and a few good places to learn more. Nothing here changes your plan.</p>
+    <p class="note" data-testid="learn-progress">${sm.done} of ${sm.total} lessons done. <span class="wa">Short lessons on how rentals make money.</span></p>
     <div class="sec">Lessons</div>${d.modules.map((m) => learnModule(m, RepLearn.progress.isDone(meta, m.id))).join('') || '<p class="note">No lessons are available.</p>'}
     <div class="sec">More to explore</div>
     ${colSec('lrn-res', 'Resources', d.board.length + ' links', `<section class="card">${['all'].concat(tags).map((t) => `<button type="button" class="chip${LRN.tag === t ? ' on' : ''}" data-lrn-tag="${esc(t)}" aria-pressed="${LRN.tag === t}">${esc(t)}</button>`).join('')}<div id="lrn-board">${learnBoard()}</div></section>`)}

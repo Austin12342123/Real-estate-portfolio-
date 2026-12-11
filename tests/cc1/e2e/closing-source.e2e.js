@@ -39,7 +39,7 @@ const mk = () => {
     t(/^From the loan: 3%/.test(st), w + ' Reset to auto on a loan home goes back to the loan preset 3 (got ' + st + ')');
     await page.evaluate(() => { location.hash = '#assumptions'; }); await page.waitForTimeout(300);
     const g = await page.locator('[data-testid=closing-g-note]').first().textContent({ timeout: 3000 }).catch(() => '');
-    t(/^Used by homes with no loan picked \(1 use it\)/.test(g), w + ' Assumptions note: ' + g.slice(0, 70));
+    t(/^Used for homes with no loan picked\. Homes with a loan use that loan's closing %\./.test(g), w + ' Assumptions note: ' + g.slice(0, 70));
     await page.screenshot({ path: path.join(shots, `assumptions-${w}.png`) });
     await page.close();
   }
