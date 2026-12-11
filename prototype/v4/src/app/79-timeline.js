@@ -210,7 +210,7 @@
     const hero = M.none
       ? `<h1 class="hero c-hero" data-testid="tl-hero">Nothing on your plan is affordable yet.</h1>`
       : `<h1 class="hero c-hero" data-testid="tl-hero">Cash flow grows from ${$s(first.cfM)}/mo in ${M.Y0} to ${$s(lastY.cfM)}/mo by ${M.show}.</h1>`;
-    const sub = `<p class="sub" data-testid="tl-sub">${next ? 'Next buy: ' + tlName(next) + ' in ' + tlWhen(next) + '.' : 'No planned buys.'}${M.unfunded.length ? ' ' + M.unfunded.length + (M.unfunded.length === 1 ? ' asset is' : ' assets are') + ' not funded within the plan.' : ''}${wi ? ' <b>What-if on:</b> your portfolio is not changed. <button type="button" class="chip link" data-tl-reset data-testid="tl-reset">Reset what-ifs</button>' : ''}</p>${tlCoachHtml()}`;
+    const sub = `<p class="sub" data-testid="tl-sub">${next ? 'Next buy: ' + tlName(next) + ', ' + mond(next.buyMonth) + '.' : 'No planned buys.'}${M.unfunded.length ? ' ' + M.unfunded.length + (M.unfunded.length === 1 ? ' asset is' : ' assets are') + ' not funded within the plan.' : ''}${wi ? ' <b>What-if on:</b> your portfolio is not changed. <button type="button" class="chip link" data-tl-reset data-testid="tl-reset">Reset what-ifs</button>' : ''}</p>${tlCoachHtml()}`;
     /* ONE scroll only (the page): the board is as wide as its column, never a scroller of its own. Lanes and boxes shrink to fit; many assets share a box per year. */
     const appEl = document.getElementById('app'),
       acs = appEl ? getComputedStyle(appEl) : null,
@@ -356,8 +356,15 @@
       m = mo !== null ? mo : r.buyMo === null ? 0 : r.buyMo;
     h.buyIn = Math.max(0, c.indexOf(y, m));
     h.buyPart = RepTimeline.PARTS.indexOf(part || h.buyPart) >= 0 ? part || h.buyPart : 'early';
+    const wasOpen = !!(document.querySelector('[data-testid=tl-when]') || {}).open; /* D4-4: the panel stays open (and the tapped day keeps focus) after a pick */
     save();
     render();
+    if (wasOpen) {
+      const dt = document.querySelector('[data-testid=tl-when]');
+      if (dt) dt.open = true;
+      const fd = TLS.calDay && document.querySelector('[data-tl-day="' + TLS.calDay + '"]');
+      if (fd) fd.focus({ preventScroll: true });
+    }
     const r2 = tlBase().assets[id],
       pr = RepTimeline.partRange(h.buyPart, y, m);
     tlToast((h.addr || 'Asset') + ': ' + MON[m] + ' ' + y + ', ' + h.buyPart + ' (' + pr[0] + 'th to ' + pr[1] + 'th). The plan buys it ' + (r2 ? tlWhen(r2) : '') + '.');
@@ -371,7 +378,7 @@
     for (let y = c.ty; y <= c.ty + 40; y++) yrs.push(y);
     const rg = RepTimeline.partRange(part, r.buyYear, r.buyMo || 0),
       nm = { early: 'Early', mid: 'Mid', late: 'Late' };
-    return `<details class="tlwhen" data-testid="tl-when"><summary class="chip">Buy date: ${tlWhen(r)}, ${part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div><div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note" data-testid="tl-when-note">${nm[part]} means the ${ordn(rg[0])} to ${part === 'late' ? 'the end of the month' : 'the ' + ordn(rg[1])}. The plan can still buy it later if the money is not there yet.</p></details>`;
+    return `<details class="tlwhen" data-testid="tl-when"><summary class="chip">Buy date: ${tlWhen(r)}, ${part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div>${tlCalHtml(r, part)}<div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note" data-testid="tl-when-note">${nm[part]} means the ${ordn(rg[0])} to ${part === 'late' ? 'the end of the month' : 'the ' + ordn(rg[1])}. The plan can still buy it later if the money is not there yet.</p></details>`;
   }
   /* the picked year: cash flow, cash and net worth from the plan, and the debt at the end of that year with each loan's due month */
   function tlYearPane(M) {
@@ -517,6 +524,7 @@
       tlRfRefresh();
       return true;
     }
+    if (tlCalClick(t)) return true;
     const mp = t.closest('[data-tl-part]');
     if (mp) {
       tlPick(null, null, mp.dataset.tlPart);

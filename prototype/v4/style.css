@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"696475bf"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"9e16ccf7"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -911,4 +911,12 @@ details[data-testid=plan-math-details]:not([open])>.note{display:none} /* WA2/A7
 .confirm .btn{min-height:44px} /* SP1b: both buttons of every confirm dialog are 44px tall */
 .tlp .box{transition:top .28s ease,left .28s ease,transform .28s ease}.tlp .box.drag,.tlp .box.flip0{transition:none} /* D4-12: boxes glide to their new place when the others re-flow around a dropped asset; no glide while held (or for people who ask for less motion) */
 @media(prefers-reduced-motion:reduce){.tlp .box{transition:none}}
+/* D4-4: buy-date calendar (month grid inside the Buy date panel; day cells are 44px tap targets) */
+.tlcal{margin:var(--gs) 0}.tlcal-h{display:flex;align-items:center;justify-content:space-between;gap:var(--gs)}.tlcal-h b{font-size:var(--fm)}
+.tlcal-n{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:var(--rs);background:var(--field);color:var(--ink);font-size:var(--fl);cursor:pointer}.tlcal-n:disabled{opacity:.4;cursor:default}
+.tlcal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;margin-top:var(--gxs)}.tlcal-w{text-align:center;font-size:var(--fs);color:var(--mut);padding:var(--gxs) 0}
+.tlcal-d{min-width:0;min-height:44px;padding:0;border:2px solid var(--card);border-radius:var(--rs);background:transparent;color:var(--ink);font-size:var(--fs);font-variant-numeric:tabular-nums;cursor:pointer}.tlcal-d.on{background:var(--acc);color:var(--card)}.tlcal-d:focus-visible,.tlcal-n:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+@media(max-width:369px){.tlcal-g{margin-inline:calc(-1*(var(--gm) + var(--gpage) + 1px))}} /* narrow phones: seven 44px columns need the full screen width, so the grid runs edge to edge inside the page */
+.chkh,.tlbrh,.scard .sname{cursor:pointer} /* D4-18: the whole header row is the dropdown's tap area */
+.scard .sname{min-height:44px;display:flex;align-items:center}
 /* end design system v10 */
