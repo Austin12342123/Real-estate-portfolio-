@@ -61,7 +61,7 @@
           loan = +h.dp >= 100 ? 'Cash purchase' : 'Loan: ' + (100 - (+h.dp || 0)) + '% financed, ' + (+h.rate || 0) + '%, ' + Math.round((+h.term || 0) / 12) + ' yr';
         return `<li data-testid="snap-asset"><b>${i + 1}. ${esc(h.addr || 'Untitled asset')}</b><small class="smeta" style="display:block">${esc(kind)} · price ${$f(+h.price || 0)} · ${when}<br>${loan} · ${h.type === 'business' ? 'owner profit' : 'rent'} ${$f(+h.rent || 0)}/mo</small></li>`;
       });
-    const rows = [['Vacancy', g.vac, '%'], ['Management', g.mgmt, '%'], ['Repairs', g.maint, '%'], ['Appreciation', g.appr, '%/yr'], ['Plan length', g.planYears, ' yr'], ['Months between purchases', g.gap, ''], ['Other debt payments', g.otherDebt, '/mo']]
+    const rows = [['Vacancy', g.vac, '%'], ['Management', g.mgmt, '%'], ['Repairs', g.maint, '%'], ['Value growth', g.appr, '%/yr'], ['Plan length', g.planYears, ' yr'], ['Months between purchases', g.gap, ''], ['Other debt payments', g.otherDebt, '/mo']]
       .filter((r) => r[1] !== undefined && r[1] !== null && r[1] !== '')
       .map((r) => esc(r[0]) + ' ' + esc(String(r[1])) + r[2]);
     return `<div class="snapbox" data-testid="saved-snapshot"><p class="note" style="margin:6px 0">Read-only. Looking here changes nothing in your portfolio.</p><ol style="margin:0;padding:0;list-style:none">${hs.join('') || '<li>No assets</li>'}</ol><p class="note" data-testid="snap-settings">Finance settings saved with it: ${rows.join(' · ') || 'none'}</p></div>`;

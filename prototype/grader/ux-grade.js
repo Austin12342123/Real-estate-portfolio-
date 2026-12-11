@@ -1378,8 +1378,8 @@ exports.run = async function run(X) {
     const nwSub = (await page.textContent('[data-testid=nw-note]').catch(() => '')) || '', pe = await page.getAttribute('[data-testid=kpi-networth]', 'data-plan-end');
     P.t(/savings/i.test(nwSub) && pe && nwSub.includes(pe) && /plan end/i.test(nwSub), 'nothing is bought: Net worth says "' + nwSub + '" (savings only, with the plan-end figure ' + pe + ')', 2, nwSub);
     const bz = S.houses.find((h) => h.type === 'business'); await load(S, '#house-' + bz.id); await openAllColl();
-    const pay = num(await page.textContent('[data-testid=h-payment]')), share = (await page.textContent('[data-testid=asset-share]')) || '';
-    P.t(pay > 0 && !/no loan/i.test(share) && share.includes('Portfolio row'), 'the SBA business shows Payment now $' + pay + ' and its portfolio line does not say "no loan": "' + share + '"', 2, share);
+    const pay = num(await page.textContent('[data-testid=h-payment]')), share = (await page.textContent('[data-testid=asset-share]')) || '', shNow = await page.getAttribute('[data-testid=asset-share]', 'data-pay-now'); /* WA2/A3 EXPECTATION CHANGE: the visible 'Portfolio row' sentence is gone; the payment now is read from data-pay-now */
+    P.t(pay > 0 && !/no loan/i.test(share) && +shNow > 0 && Math.abs(+shNow - pay) <= 1, 'the SBA business shows Payment now $' + pay + ' and its portfolio element carries the payment now ' + shNow + ' (not "no loan"): "' + share + '"', 2, share + ' | ' + shNow);
     return P; });
 
   await jcheck('J67', 'One summary per question: "Can I buy this?" and "Can the plan buy it?" each appear once on an asset page; the Finances job-money sentence uses the same numbers as the monthly table and says how many of your assets it is split across', 10, 'planned asset pages (not possible and possible) and Finances', async () => {

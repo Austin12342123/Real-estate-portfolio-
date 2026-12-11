@@ -24,7 +24,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.locator('#tlrf-ltv').fill('80'); await page.locator('#tlrf-season').fill('12'); await page.waitForTimeout(400);
     ok((await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'tlrf-season', t + 'the typed box keeps focus while the result updates');
     const before = await stored(); ok(cash(before).length === 0, t + 'what-if is read-only: nothing stored after typing in the boxes');
-    ok(/Apply writes this refinance/.test(await page.locator('[data-testid=tl-refi-honest]').innerText()), t + 'the note says what Apply changes');
+    ok(/Apply replaces this loan/.test(await page.locator('[data-testid=tl-refi-honest]').innerText()), t + 'the note says what Apply changes');
     await page.locator('[data-testid=tl-refi-apply]').click(); await page.waitForTimeout(500);
     const after = await stored(); ok(cash(after).length === 1, t + 'Apply writes exactly one refinance record');
     const rec = after.houses.find((x) => x.cashOut).cashOut; ok(rec.ltv === 80 && rec.after >= 12, t + 'the record has the typed numbers ' + JSON.stringify(rec));

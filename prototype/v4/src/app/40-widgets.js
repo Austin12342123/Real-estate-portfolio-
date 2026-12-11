@@ -1,10 +1,11 @@
   /* ---------- reusable bits ---------- */
-  const lblOf = (label, info) => {
+  const lblOf = (label, info, wa) => {
     const ib = infoBtn(info),
-      m = /^([\s\S]*\S)\s+(\S+)$/.exec(label);
+      m = /^([\s\S]*\S)\s+(\S+)$/.exec(label),
+      W = (t) => (wa ? '<span class="wa">' + t + '</span>' : t); /* WA2: wa = the label text was changed by the wording audit: mark it red */
     return m
-      ? m[1] + ' <span class="nw">' + m[2] + ib + '</span>'
-      : '<span class="nw">' + label + ib + '</span>';
+      ? W(m[1]) + ' <span class="nw">' + W(m[2]) + ib + '</span>'
+      : '<span class="nw">' + W(label) + ib + '</span>';
   }; /* the last word and its (i) never split across lines */
   /* the keyboard a number box asks for. Dollar boxes (and boxes that can go below zero) keep the text keyboard: the number pad has no * / + - for math like 650*3 and no minus on iOS. Every other box (months, buy position, counts, percents, rates, years, hours, ratios) never needs math, so it opens the number pad: numeric (no point) for whole numbers, decimal for the rest. */
   const imFor = (p, pre) =>
@@ -16,7 +17,7 @@
         ? 'numeric'
         : 'decimal';
   const field = (label, p, val, o = {}) =>
-    `<label class="f ${o.calc ? 'calc' : ''}"><span class="lb">${lblOf(label, o.info || GL.LABEL[label])}${o.calc ? ' <i class="auto">auto</i>' : ''}${o.date ? `<small class="dh" data-testid="date-hint" data-dh="${p}" data-m="${isFinite(+val) && String(val) !== '' ? Math.round(+val) : ''}">${isFinite(+val) && String(val) !== '' ? (+val <= 0 ? 'today (' + dt(0) + ')' : 'on ' + dt(+val)) : 'no date yet'}</small>` : ''}</span><span class="iw">${o.pre ? `<em>${o.pre}</em>` : ''}<input inputmode="${o.ro ? 'decimal' : imFor(p, o.pre)}" ${o.ro ? '' : `data-num="1" data-pre="${esc(o.pre || '')}" data-suf="${esc(o.suf || '')}" ${o.per ? 'data-per="1"' : ''} enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false"`} data-p="${p}" data-k="${p}" aria-label="${esc(label)}" ${o.ro ? 'readonly tabindex="-1"' : ''} ${o.ph ? 'placeholder="' + esc(o.ph) + '"' : ''} value="${val}">${o.suf ? `<em>${o.suf}</em>` : ''}</span></label>`;
+    `<label class="f ${o.calc ? 'calc' : ''}"><span class="lb">${lblOf(label, o.info || GL.LABEL[label], o.wa)}${o.calc ? ' <i class="auto">auto</i>' : ''}${o.date ? `<small class="dh" data-testid="date-hint" data-dh="${p}" data-m="${isFinite(+val) && String(val) !== '' ? Math.round(+val) : ''}">${isFinite(+val) && String(val) !== '' ? (+val <= 0 ? 'today (' + dt(0) + ')' : 'on ' + dt(+val)) : 'no date yet'}</small>` : ''}</span><span class="iw">${o.pre ? `<em>${o.pre}</em>` : ''}<input inputmode="${o.ro ? 'decimal' : imFor(p, o.pre)}" ${o.ro ? '' : `data-num="1" data-pre="${esc(o.pre || '')}" data-suf="${esc(o.suf || '')}" ${o.per ? 'data-per="1"' : ''} enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false"`} data-p="${p}" data-k="${p}" aria-label="${esc(label)}" ${o.ro ? 'readonly tabindex="-1"' : ''} ${o.ph ? 'placeholder="' + esc(o.ph) + '"' : ''} value="${val}">${o.suf ? `<em>${o.suf}</em>` : ''}</span></label>`;
   /* a date as two boxes in one row, year and month (1-12); off = months from today, null/'' = blank (no date) */
   const ymField = (label, p, off, o = {}) => {
     const has = off !== null && off !== undefined && off !== '',
