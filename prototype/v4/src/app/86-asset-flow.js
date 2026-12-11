@@ -412,7 +412,7 @@
     const cf = own.length ? E.todayTotals(S, pl, own.map((h) => h.id)).cf : 0,
       val = own.reduce((a, h) => a + afValue(pl, h), 0),
       bm = nxt ? pl.purchase[nxt.id] : NaN;
-    return `<p class="note" data-testid="cat-sum-${tp}">Owned cash flow <b class="${cf < -0.5 ? 'bad' : 'ok'}" data-testid="cat-cf-${tp}">${own.length ? $s(cf) + '/mo' : '-'}</b> · Owned value <b>${own.length ? $k(val) : '-'}</b> · Next buy ${infoBtn('nextbuy')} <b data-testid="cat-next-${tp}">${nxt ? (isFinite(bm) ? (bm <= 0 ? 'now' : 'in ' + bm + ' mo') : 'not soon') : '-'}</b></p>${btns}`;
+    return `<p class="note" data-testid="cat-sum-${tp}">Owned cash flow <b class="${cf < -0.5 ? 'bad' : 'ok'}" data-testid="cat-cf-${tp}">${own.length ? $s(cf) + '/mo' : '-'}</b> · Owned value <b>${own.length ? $k(val) : '-'}</b> · Next buy ${infoBtn('nextbuy')} <b data-testid="cat-next-${tp}">${nxt ? (isFinite(bm) ? mond(bm) : 'not soon') : '-'}</b></p>${btns}`;
   }
   const AFCAT = { house: ['Homes', 'homes'], commercial: ['Commercial', 'commercial properties'], business: ['Businesses', 'businesses'] };
   let afSort = 'order';

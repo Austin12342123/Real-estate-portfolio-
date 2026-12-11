@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"9ef2b1a1"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"d90ac4ca"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -936,12 +936,20 @@ input,select,textarea,pre,code,[contenteditable]{-webkit-user-select:text;user-s
 .nwysel{position:absolute;left:calc(-1*var(--gxs));top:50%;height:44px;transform:translateY(-50%);width:calc(100% + 2*var(--gxs));appearance:none;-webkit-appearance:none;background:transparent;color:transparent;border:0;border-radius:var(--rm);cursor:pointer;font-size:var(--fm)}.nwysel option{color:var(--ink);background:var(--card)} /* transparent (not opacity:0) so the one rounded focus ring shows (K51) */
 details[data-testid=plan-math-details]:not([open])>.note{display:none} /* WA2/A7: the closed Details keeps its text out of the layout, so the cash-cushion row below never has text drawn over it */
 .tlp .tlbrh{display:flex;align-items:center;gap:var(--gxs);flex-wrap:wrap} /* WA2/T6: BRRRR section header: the toggle chip and its (i) side by side */
+/* D4-4: buy-date calendar (month grid inside the Buy date panel; day cells are 44px tap targets) */
+.tlcal{margin:var(--gs) 0}.tlcal-h{display:flex;align-items:center;justify-content:space-between;gap:var(--gs)}.tlcal-h b{font-size:var(--fm)}
+.tlcal-n{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:var(--rs);background:var(--field);color:var(--ink);font-size:var(--fl);cursor:pointer}.tlcal-n:disabled{opacity:.4;cursor:default}
+.tlcal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;margin-top:var(--gxs)}.tlcal-w{text-align:center;font-size:var(--fs);color:var(--mut);padding:var(--gxs) 0}
+.tlcal-d{min-width:0;min-height:44px;padding:0;border:2px solid var(--card);border-radius:var(--rs);background:transparent;color:var(--ink);font-size:var(--fs);font-variant-numeric:tabular-nums;cursor:pointer}.tlcal-d.on{background:var(--acc);color:var(--card)}.tlcal-d:focus-visible,.tlcal-n:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+@media(max-width:369px){.tlcal-g{margin-inline:calc(-1*(var(--gm) + var(--gpage) + 1px))}} /* narrow phones: seven 44px columns need the full screen width, so the grid runs edge to edge inside the page */
+.chkh,.tlbrh,.scard .sname{cursor:pointer} /* D4-18: the whole header row is the dropdown's tap area */
+.scard .sname{min-height:44px;display:flex;align-items:center}
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'9ef2b1a1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'d90ac4ca'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -10443,7 +10451,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'9ef2b1a1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'d90ac4ca'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -10639,7 +10647,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'9ef2b1a1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'d90ac4ca'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -13264,7 +13272,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       return S.p
         ? `needs ${$f(need)} · ${tr.rsv > 0.5 ? 'your savings above the cushion you set' : 'your savings'} + job money reach ${$f(tr.have)} by ${mondH(tr.month)}`
         : `needs ${$f(need)} · paid from your own cash`;
-    return `needs ${$f(need)} · pool of ${tr.n} has ${$f(tr.have)} (room ${$f(tr.room)} + cash ${$f(tr.heldCash)}) · by ${mondH(tr.ready)}${tr.held ? ', held to ' + mondH(tr.buyIn) : ''}${tr.gated ? ', ' + tr.gap + '-mo gap' : ''}${tr.gapWaived ? ', gap waived (cash covers ' + tr.gapWaived.months.toFixed(1) + ' mo of costs)' : ''}`;
+    return `needs ${$f(need)} · pool of ${tr.n} asset${tr.n === 1 ? '' : 's'} has ${$f(tr.have)} (room ${$f(tr.room)} + cash ${$f(tr.heldCash)}) · by ${mondH(tr.ready)}${tr.held ? ', held to ' + mondH(tr.buyIn) : ''}${tr.gated ? ', ' + tr.gap + '-mo gap' : ''}${tr.gapWaived ? ', gap waived (cash covers ' + tr.gapWaived.months.toFixed(1) + ' mo of costs)' : ''}`;
   }
   /* BUY1: how many months of your outflow (living costs, other debts, vehicles) this purchase must leave in cash after closing; empty = the Finances cushion. The plan buys on the earliest month that leaves it, assuming your job continues and this asset earns nothing. */
   function cushionRow(h) {
@@ -13290,7 +13298,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       return S.p
         ? `needs ${$f(need)} cash · ${tr.rsv > 0.5 ? 'savings above the cushion you set' : 'your savings'} ${$f(tr.savings)} + job pay saved by then ${$f(Math.max(0, tr.have - tr.savings))} = ${$f(tr.have)} · ready ${inm(tr.month)}${tr.rsv > 0.5 ? ` (the ${$f(tr.rsv)} cushion at that month grows with inflation)` : ''}`
         : `needs ${$f(need)} cash · nothing above it to borrow against, so it is paid from your own cash`;
-    return `needs ${$f(need)} cash · pool of ${tr.n}: borrowing room ${$f(tr.room)} + cash ${$f(tr.heldCash)} = ${$f(tr.have)} · +${$f(tr.cf)}/mo reinvested · funded by the trust ${at(tr.ready)}${tr.held ? ', held until your date (' + mond(tr.buyIn) + ')' : ''}${tr.gated ? ' · waits for the ' + tr.gap + '-month gap after the asset above (Settings; cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs)' : ''}${tr.gapWaived ? ' · the ' + tr.gap + '-month gap is waived: after buying, cash still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs (Settings)' : ''}`;
+    return `needs ${$f(need)} cash · pool of ${tr.n} asset${tr.n === 1 ? '' : 's'}: borrowing room ${$f(tr.room)} + cash ${$f(tr.heldCash)} = ${$f(tr.have)} · +${$f(tr.cf)}/mo reinvested · funded by the trust ${at(tr.ready)}${tr.held ? ', held until your date (' + mond(tr.buyIn) + ')' : ''}${tr.gated ? ' · waits for the ' + tr.gap + '-month gap after the asset above (Settings; cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs)' : ''}${tr.gapWaived ? ' · the ' + tr.gap + '-month gap is waived: after buying, cash still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs (Settings)' : ''}`;
   }
 
   /* MF1 manager fee: inline cards (never a modal). A card shows while an asset has no chosen manager percent and was not dismissed. Nothing changes until the user taps Use. */
@@ -16301,7 +16309,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     const hero = M.none
       ? `<h1 class="hero c-hero" data-testid="tl-hero">Nothing on your plan is affordable yet.</h1>`
       : `<h1 class="hero c-hero" data-testid="tl-hero">Cash flow grows from ${$s(first.cfM)}/mo in ${M.Y0} to ${$s(lastY.cfM)}/mo by ${M.show}.</h1>`;
-    const sub = `<p class="sub" data-testid="tl-sub">${next ? 'Next buy: ' + tlName(next) + ' in ' + tlWhen(next) + '.' : 'No planned buys.'}${M.unfunded.length ? ' ' + M.unfunded.length + (M.unfunded.length === 1 ? ' asset is' : ' assets are') + ' not funded within the plan.' : ''}${wi ? ' <b>What-if on:</b> your portfolio is not changed. <button type="button" class="chip link" data-tl-reset data-testid="tl-reset">Reset what-ifs</button>' : ''}</p>${tlCoachHtml()}`;
+    const sub = `<p class="sub" data-testid="tl-sub">${next ? 'Next buy: ' + tlName(next) + ', ' + mond(next.buyMonth) + '.' : 'No planned buys.'}${M.unfunded.length ? ' ' + M.unfunded.length + (M.unfunded.length === 1 ? ' asset is' : ' assets are') + ' not funded within the plan.' : ''}${wi ? ' <b>What-if on:</b> your portfolio is not changed. <button type="button" class="chip link" data-tl-reset data-testid="tl-reset">Reset what-ifs</button>' : ''}</p>${tlCoachHtml()}`;
     /* ONE scroll only (the page): the board is as wide as its column, never a scroller of its own. Lanes and boxes shrink to fit; many assets share a box per year. */
     const appEl = document.getElementById('app'),
       acs = appEl ? getComputedStyle(appEl) : null,
@@ -16447,8 +16455,15 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       m = mo !== null ? mo : r.buyMo === null ? 0 : r.buyMo;
     h.buyIn = Math.max(0, c.indexOf(y, m));
     h.buyPart = RepTimeline.PARTS.indexOf(part || h.buyPart) >= 0 ? part || h.buyPart : 'early';
+    const wasOpen = !!(document.querySelector('[data-testid=tl-when]') || {}).open; /* D4-4: the panel stays open (and the tapped day keeps focus) after a pick */
     save();
     render();
+    if (wasOpen) {
+      const dt = document.querySelector('[data-testid=tl-when]');
+      if (dt) dt.open = true;
+      const fd = TLS.calDay && document.querySelector('[data-tl-day="' + TLS.calDay + '"]');
+      if (fd) fd.focus({ preventScroll: true });
+    }
     const r2 = tlBase().assets[id],
       pr = RepTimeline.partRange(h.buyPart, y, m);
     tlToast((h.addr || 'Asset') + ': ' + MON[m] + ' ' + y + ', ' + h.buyPart + ' (' + pr[0] + 'th to ' + pr[1] + 'th). The plan buys it ' + (r2 ? tlWhen(r2) : '') + '.');
@@ -16462,7 +16477,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     for (let y = c.ty; y <= c.ty + 40; y++) yrs.push(y);
     const rg = RepTimeline.partRange(part, r.buyYear, r.buyMo || 0),
       nm = { early: 'Early', mid: 'Mid', late: 'Late' };
-    return `<details class="tlwhen" data-testid="tl-when"><summary class="chip">Buy date: ${tlWhen(r)}, ${part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div><div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note" data-testid="tl-when-note">${nm[part]} means the ${ordn(rg[0])} to ${part === 'late' ? 'the end of the month' : 'the ' + ordn(rg[1])}. The plan can still buy it later if the money is not there yet.</p></details>`;
+    return `<details class="tlwhen" data-testid="tl-when"><summary class="chip">Buy date: ${tlWhen(r)}, ${part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div>${tlCalHtml(r, part)}<div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note" data-testid="tl-when-note">${nm[part]} means the ${ordn(rg[0])} to ${part === 'late' ? 'the end of the month' : 'the ' + ordn(rg[1])}. The plan can still buy it later if the money is not there yet.</p></details>`;
   }
   /* the picked year: cash flow, cash and net worth from the plan, and the debt at the end of that year with each loan's due month */
   function tlYearPane(M) {
@@ -16608,6 +16623,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       tlRfRefresh();
       return true;
     }
+    if (tlCalClick(t)) return true;
     const mp = t.closest('[data-tl-part]');
     if (mp) {
       tlPick(null, null, mp.dataset.tlPart);
@@ -16833,6 +16849,69 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     const id = b.dataset.tlSel,
       r = tlBase().assets[id];
     if (r && r.buyYear) tlMove(id, r.buyYear + (e.key === 'ArrowDown' ? 1 : -1));
+  });
+  /* D4-4: the buy-date calendar. A real month grid inside the Buy date panel. It writes exactly what the Month/Year boxes and the Early/Mid/Late buttons write (h.buyIn whole months from today, h.buyPart); the calendar only offers a day to tap: 1st-10th early, 11th-20th mid, 21st-end late. No data model change. */
+  const TL_DOW = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  function tlCalHtml(r, part) {
+    const y = r.buyYear,
+      m = r.buyMo || 0,
+      c = RepTimeline.clock(TODAY0),
+      last = new Date(y, m + 1, 0).getDate(),
+      lead = new Date(y, m, 1).getDay(),
+      rg = RepTimeline.partRange(part, y, m),
+      pm = m === 0 ? 11 : m - 1,
+      py = m === 0 ? y - 1 : y,
+      nm = m === 11 ? 0 : m + 1,
+      ny = m === 11 ? y + 1 : y,
+      canPrev = c.indexOf(py, pm) >= 0,
+      canNext = ny <= c.ty + 40,
+      keep = TLS.calDay || null,
+      tabDay = keep && keep >= rg[0] && keep <= rg[1] ? keep : rg[0];
+    let cells = '';
+    for (let i = 0; i < lead; i++) cells += '<span class="tlcal-b" aria-hidden="true"></span>';
+    for (let d = 1; d <= last; d++) {
+      const p = RepTimeline.partOf(d),
+        on = d >= rg[0] && d <= rg[1];
+      cells += `<button type="button" class="tlcal-d${on ? ' on' : ''}" data-tl-day="${d}" tabindex="${d === tabDay ? 0 : -1}" aria-pressed="${on}" aria-label="${MON[m]} ${d}, ${y}, ${p}" data-testid="tl-day-${d}">${d}</button>`;
+    }
+    return `<div class="tlcal" data-testid="tl-cal" role="group" aria-label="Pick the buy day in ${MON[m]} ${y}"><div class="tlcal-h"><button type="button" class="tlcal-n" data-tl-cal-nav="-1" aria-label="Previous month"${canPrev ? '' : ' disabled'} data-testid="tl-cal-prev"><span aria-hidden="true">‹</span></button><b data-testid="tl-cal-title">${MON[m]} ${y}</b><button type="button" class="tlcal-n" data-tl-cal-nav="1" aria-label="Next month"${canNext ? '' : ' disabled'} data-testid="tl-cal-next"><span aria-hidden="true">›</span></button></div><div class="tlcal-g">${TL_DOW.map((x) => `<span class="tlcal-w" aria-hidden="true">${x}</span>`).join('')}${cells}</div></div>`;
+  }
+  /* a tap on a day or on the month arrows; true when it was ours */
+  function tlCalClick(t) {
+    const d = t.closest('[data-tl-day]');
+    if (d) {
+      TLS.calDay = +d.dataset.tlDay;
+      tlPick(null, null, RepTimeline.partOf(TLS.calDay));
+      return true;
+    }
+    const n = t.closest('[data-tl-cal-nav]');
+    if (n && !n.disabled) {
+      const id = TLS.sel,
+        r = id && tlBase().assets[id];
+      if (!r) return true;
+      const k = +n.dataset.tlCalNav,
+        mm = (r.buyMo || 0) + k;
+      TLS.calDay = null;
+      tlPick(((mm % 12) + 12) % 12, r.buyYear + Math.floor(mm / 12), null);
+      return true;
+    }
+    return false;
+  }
+  /* keyboard: arrows move between days (left/right a day, up/down a week), Home/End the first/last day; Enter or Space (a native button press) picks */
+  document.addEventListener('keydown', (e) => {
+    const b = e.target && e.target.closest && e.target.closest('[data-tl-day]');
+    if (!b) return;
+    const all = [...b.parentElement.querySelectorAll('[data-tl-day]')],
+      cur = +b.dataset.tlDay,
+      step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    let to = step ? cur + step : e.key === 'Home' ? 1 : e.key === 'End' ? all.length : 0;
+    if (!to) return;
+    e.preventDefault();
+    to = Math.max(1, Math.min(all.length, to));
+    all.forEach((x) => (x.tabIndex = -1));
+    const nb = all[to - 1];
+    nb.tabIndex = 0;
+    nb.focus();
   });
   /* ---------- router + render ---------- */
   let prev = {};
@@ -18483,7 +18562,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     const cf = own.length ? E.todayTotals(S, pl, own.map((h) => h.id)).cf : 0,
       val = own.reduce((a, h) => a + afValue(pl, h), 0),
       bm = nxt ? pl.purchase[nxt.id] : NaN;
-    return `<p class="note" data-testid="cat-sum-${tp}">Owned cash flow <b class="${cf < -0.5 ? 'bad' : 'ok'}" data-testid="cat-cf-${tp}">${own.length ? $s(cf) + '/mo' : '-'}</b> · Owned value <b>${own.length ? $k(val) : '-'}</b> · Next buy ${infoBtn('nextbuy')} <b data-testid="cat-next-${tp}">${nxt ? (isFinite(bm) ? (bm <= 0 ? 'now' : 'in ' + bm + ' mo') : 'not soon') : '-'}</b></p>${btns}`;
+    return `<p class="note" data-testid="cat-sum-${tp}">Owned cash flow <b class="${cf < -0.5 ? 'bad' : 'ok'}" data-testid="cat-cf-${tp}">${own.length ? $s(cf) + '/mo' : '-'}</b> · Owned value <b>${own.length ? $k(val) : '-'}</b> · Next buy ${infoBtn('nextbuy')} <b data-testid="cat-next-${tp}">${nxt ? (isFinite(bm) ? mond(bm) : 'not soon') : '-'}</b></p>${btns}`;
   }
   const AFCAT = { house: ['Homes', 'homes'], commercial: ['Commercial', 'commercial properties'], business: ['Businesses', 'businesses'] };
   let afSort = 'order';
@@ -18514,6 +18593,17 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if ((n = t.closest('[data-vsort]'))) { afSort = n.dataset.vsort; render(); return; }
     if ((n = t.closest('[data-vmore]'))) { const o = n.getAttribute('aria-expanded') !== 'true', box = document.getElementById('more-' + n.dataset.vmore); n.setAttribute('aria-expanded', String(o)); if (box) box.hidden = !o; return; }
     if ((n = t.closest('[data-viewassets]'))) { afSort = 'order'; goto('assets/' + n.dataset.viewassets); }
+  });
+  /* D4-18: a card's header row is one big tap target for its dropdown. The real toggle (chip, arrow button, Saved details) stays the accessible control; a tap on blank space or the title in the row presses it. Inputs, buttons, links, (i) and the toggles themselves keep their own behaviour. Header rows: Health / Can I buy this (.chkh), Best returns (.tlbrh), the name line of a Saved card. */
+  app.addEventListener('click', (e) => {
+    const t = e.target;
+    if (!t || !t.closest || t.closest('input,select,textarea,button,a,summary,label,[data-info],[data-coll],[data-snap],[data-tl-br]')) return;
+    const row = t.closest('.chkh,.tlbrh,[data-testid=saved-name]');
+    if (!row) return;
+    const tg = row.matches('[data-testid=saved-name]') ? (row.closest('.scard') || document).querySelector('[data-snap]') : row.querySelector('[data-coll],[data-tl-br]');
+    if (!tg) return;
+    e.stopImmediatePropagation();
+    tg.click();
   });
   /* what a number box cannot hold: a percent in a box that is not a percent box, and a negative number where the value cannot be below zero. Returns null when the text is fine. */
   const UNITSBOX = (p) => p === 'a.add.units' || p === 'x.units' || /^h\.[^.]+\.units$/.test(p);
