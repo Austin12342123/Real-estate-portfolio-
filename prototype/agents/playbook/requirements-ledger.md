@@ -40,7 +40,8 @@ Status: LIVE = on main/published; DONE-UNMERGED = built+pushed on its branch, wa
 | - | Timeline per-year collapse + no text selecting | TLY1+NS1 (agent/tly1) | DONE-UNMERGED |
 | - | Settings rename, header Planned/Real/Saved tabs, calculator | RN1 (agent/rn1) | IN-PROGRESS (slices clean) |
 | - | Salary allocation by asset | SAL1 | QUEUED (partly BUY2) |
-| - | Two accounts; Best available (200+ cards, scan workflow) | ACC2, BA0-BA7 | QUEUED |
+| - | Two accounts on one login (switch from the header; each its own portfolio, Saved list, settings; all on the device, no server): Austin chose "Switch between portfolios under one login" (12-11) | ACC2 (agent/acc2) | IN-REVIEW (DONE-UNMERGED): data/profiles.js + src/app/06-profiles.js; Account 1 storage untouched, Account 2 under prefix rep-acct2: and IndexedDB rep-v4-store-acct2; no DATA_V bump; waiting for a clean FULL run |
+| - | Best available (200+ cards, scan workflow) | BA0-BA7 | QUEUED |
 | - | Vehicle depreciation | VH3 | LIVE v87 |
 | - | Multi-job date ranges | - | already exists in app (Finances job Starts/Ends); no card |
 | - | Dec 4 items: ~$30K/mo drain bug root cause + shortfall auto-place rule; AF1 4th run; buy-date calendar; furthest-purchase year label; red cash flow jumps; trust-funds label; percent changes; months without paycheck; duplicate 40% warning; Your month step graph; drag re-flow + auto-place; timeline 10 yrs past longest line + blue-line hover cash flow; months to next buy; scroll jump on drop; next down payment detail; back button keeps state; full-card dropdown tap area; cash flow in net worth tooltip; wider hands-off examples + manager fee; typed % allowed | - | NOT-IN-MY-RECORDS: needs the sending session's queue.md (some may be live in v80-v87); orchestrator cannot confirm each |
