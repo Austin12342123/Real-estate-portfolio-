@@ -1,0 +1,42 @@
+{
+  "schema": "business-listing/1",
+  "listingUrl": "https://www.bizbuysell.com/learning-center/valuation-benchmarks/convenience-stores/",
+  "capturedOn": "2026-12-11",
+  "source": "BizBuySell convenience store benchmarks, 692 sales 2021-2025 (median revenue $660,500, median owner earnings $119,495, average 2.39x earnings): https://www.bizbuysell.com/learning-center/valuation-benchmarks/convenience-stores/ (search snippet).",
+  "name": "Hands-off convenience store (example)",
+  "address": "United States (national medians)",
+  "description": "A neighbourhood convenience store with a store manager, owned absentee.",
+  "price": {
+    "value": 285600,
+    "source": "benchmark",
+    "note": "2.39 x $119,495 owner earnings = $285,600 (the page also lists a median sale price of $210,000)."
+  },
+  "revenueAnnual": {
+    "value": 660500,
+    "source": "benchmark"
+  },
+  "ebitdaAnnual": {
+    "value": 119495,
+    "source": "benchmark",
+    "note": "Owner earnings (SDE) before any pay to a manager who replaces the owner."
+  },
+  "reasonForSelling": "Example only: a typical hands-off (absentee-owner) business for the Add flow, not a real listing.",
+  "managerFee": {
+    "pctOfRevenue": 4.2,
+    "rule": "MF2 size rule: 3% of the first $250,000 a year of revenue, 5% to $1M, 7% to $3M, 9% to $10M, 10% above (src/engine/67-managerfee.js)"
+  },
+  "appModel": {
+    "type": "business",
+    "price": 285600,
+    "revenueMonthly": 55042,
+    "marginPct": 18.1,
+    "ownerProfitMonthly": 9958,
+    "managerPct": 4.2,
+    "status": "planned",
+    "handsOff": true
+  },
+  "notes": [
+    "Not added to the catalog: the Add examples table is fixed at 4 tiers per category (grader L11.1). Orchestrator/Austin decide whether to widen it.",
+    "Figures are national medians, not one listing: median revenue $660,500, owner earnings $119,495"
+  ]
+}

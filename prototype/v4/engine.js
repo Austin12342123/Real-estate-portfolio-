@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'d023a4b2'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'c5ed1312'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -1356,6 +1356,7 @@
     housing: 1400,
     operating: 1,
     gmMonthly: 8000,
+    gmAuto: false /* MF2: true = a business with no typed manager percent pays the size-based percent of its revenue (managerFeeSizePct) instead of the flat gmMonthly */,
     bizHours: 20,
     jobs: [
       {
@@ -1447,6 +1448,7 @@
     ].forEach((k) => {
       p[k] = Math.max(0, num0(p[k], d[k]));
     });
+    p.gmAuto = p.gmAuto === true;
     ['portfolioTaxPct', 'salesTaxPct'].forEach((k) => {
       p[k] =
         p[k] === null || p[k] === '' || p[k] === undefined || !isFinite(+p[k])
@@ -4931,11 +4933,43 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     });
     return out;
   };
-  /* monthly manager pay for the businesses you do not run: the first p.operating live businesses (buy order) are run by you; every other one costs its own percent of revenue when set, else the flat p.gmMonthly. Same inflation factor as before. */
+  /* MF2 size-aware default manager fee for a business. Austin's rule (Dec 4, confirmed Dec 11): the PERCENT of revenue rises as the business gets bigger (a bigger business needs a more senior manager), and so do the dollars.
+     The rule is marginal (like tax brackets) so pay never drops when revenue grows: per YEAR of revenue 3% of the first $250k, 5% of $250k-$1M, 7% of $1M-$3M, 9% of $3M-$10M, 10% above $10M. Effective percent rises from 3% toward 10%.
+     Used for a business with no typed percent only when the Settings switch p.gmAuto is on (off by default, so no saved or sample plan changes; the 36-asset sample plan is calibrated on the flat pay). The asset page always shows what the rule says and offers "Use X%". */
+  const MF_TIERS = [
+    [250000, 0.03],
+    [1000000, 0.05],
+    [3000000, 0.07],
+    [10000000, 0.09],
+    [Infinity, 0.1],
+  ];
+  const managerFeeSizeFee = (revMonthly) => {
+    const y = Math.max(0, +revMonthly || 0) * 12;
+    let lo = 0,
+      fee = 0;
+    for (const [hi, r] of MF_TIERS) {
+      if (y > lo) fee += (Math.min(y, hi) - lo) * r;
+      lo = hi;
+    }
+    return fee / 12;
+  };
+  const managerFeeSizePct = (revMonthly) =>
+    revMonthly > 0 ? Math.round((managerFeeSizeFee(revMonthly) / revMonthly) * 1000) / 10 : MF_TIERS[0][1] * 100;
+  /* the manager percent a business pays: { pct, kind } where kind is 'typed' (h.managerPct), 'size' (the rule above) or 'flat' (pct null: the Settings flat pay) */
+  const managerFeeBiz = (pp, h) => {
+    if (h.managerPct != null) return { pct: +h.managerPct, kind: 'typed' };
+    if (pp && pp.gmAuto === true && revOf(h) > 0)
+      return { pct: managerFeeSizePct(revOf(h)), kind: 'size' };
+    return { pct: null, kind: 'flat' };
+  };
+  /* monthly manager pay for the businesses you do not run: the first p.operating live businesses (buy order) are run by you; every other one costs its own percent of revenue (typed, else the size rule above), else the flat p.gmMonthly the user set. Same inflation factor as before. */
   const bizManagerPay = (pp, liveBiz, infl) =>
     liveBiz
       .slice(Math.max(0, pp.operating || 0))
-      .reduce((a, h) => a + (h.managerPct != null ? (+h.managerPct / 100) * revOf(h) : pp.gmMonthly || 0) * infl, 0);
+      .reduce((a, h) => {
+      const m = managerFeeBiz(pp, h);
+      return a + (m.pct != null ? (m.pct / 100) * revOf(h) : pp.gmMonthly || 0) * infl;
+    }, 0);
   /* ---------- VH1: the Vehicles category (cars, trucks, boats ...). Pure maths on a vehicle list kept OUTSIDE the plan: the plan, its verdict, lender and DTI numbers never see a vehicle. ---------- */
   /* VH3: dep0 = the old flat default (%/yr) of VH1/VH2 saves: a saved vehicle whose number equals it never had a typed value and now follows the automatic rate; kinds = the small sub-choice a type needs (first = default). */
   const VEH_TYPES = [
@@ -5617,7 +5651,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         h.type === 'business' && h.managerPct !== null && h.managerPct !== '' && isFinite(+h.managerPct)
           ? Math.min(100, Math.max(0, +h.managerPct))
           : null; /* MF1: a business's manager pay as a % of its revenue; null = the flat Finances manager pay (unchanged until the user accepts a percent) */
-      h.mgmtSrc = h.mgmtSrc === 'area' || h.mgmtSrc === 'typed' || h.mgmtSrc === 'blank' ? h.mgmtSrc : null; /* where the chosen manager % came from */
+      h.mgmtSrc = h.mgmtSrc === 'area' || h.mgmtSrc === 'typed' || h.mgmtSrc === 'blank' || h.mgmtSrc === 'size' ? h.mgmtSrc : null; /* where the chosen manager % came from */
       h.mgmtDismissed = !!h.mgmtDismissed; /* the inline manager-fee card was dismissed for this asset */
       ['mipUp', 'mipAnn'].forEach((k) => {
         h[k] = isFinite(+h[k]) ? Math.max(0, +h[k]) : 0;
@@ -7883,7 +7917,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       type: 'business',
       loanId: 'sellerb',
       multRange: [2, 3],
-      f: { price: 58000, rent: 2000, revenue: 4000, margin: 50, dp: 50 },
+      f: { price: 58000, rent: 2000, revenue: 4000, margin: 50, dp: 50, managerPct: 3, mgmtSrc: 'size' },
       why: (m, x) => [
         TYP +
           "A small route of vending machines, mostly run by one owner. Small vending businesses sell for about 1.2 times yearly revenue and 2.3-2.5 times the owner's earnings (the median sale is about $47,500). The owner profit here is before any pay to yourself, as in broker listings (SDE). The seller carries half the price on a note, which is common for a business this size (sellers usually carry 10-50%).",
@@ -7929,7 +7963,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       type: 'business',
       loanId: 'sba7a',
       multRange: [3, 5],
-      f: { price: 335000, rent: 7000, revenue: 20000, margin: 35 },
+      f: { price: 335000, rent: 7000, revenue: 20000, margin: 35, managerPct: 3, mgmtSrc: 'size' },
       why: (m, x) => [
         TYP +
           'A single-store laundromat with newer machines and a long lease. Laundromats usually sell for 3-5 times yearly owner profit (2-3 times when the machines are old or the lease is short). Buyers often use an SBA 7(a) loan: 10% down, about 10 years. SBA lenders also look at what you pay yourself, so treat the DSCR below as a rough check.',
@@ -7971,7 +8005,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       type: 'business',
       loanId: 'sba7a',
       multRange: [2.5, 5],
-      f: { price: 1075000, rent: 27930, revenue: 133000, margin: 21 },
+      f: { price: 1075000, rent: 27930, revenue: 133000, margin: 21, managerPct: 5.4, mgmtSrc: 'size' },
       why: (m, x) => [
         TYP +
           'A home-services company (heating and air) with a crew of technicians, a customer list and a service-agreement base. Home-services businesses with under $1 million of owner profit sell for about 2.5-5 times that profit. Buyers often use an SBA 7(a) loan. The seller usually stays a few months to hand over the customers. SBA lenders also look at what you pay yourself, so treat the DSCR below as a rough check.',
@@ -8013,7 +8047,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       type: 'business',
       loanId: 'sba7a',
       multRange: [4, 7],
-      f: { price: 5250000, rent: 105000, revenue: 750000, margin: 14 },
+      f: { price: 5250000, rent: 105000, revenue: 750000, margin: 14, managerPct: 8.1, mgmtSrc: 'size' },
       why: (m, x) => [
         TYP +
           'A larger established company (about $9 million of yearly revenue, a management team under the owner) bought with an SBA 7(a) loan. Businesses above $1 million of owner profit sell for about 4-7 times that profit (EBITDA). The SBA 7(a) loan caps at $5 million, so the price is set so the loan stays under it. SBA lenders also look at what you pay yourself, so treat the DSCR below as a rough check.',
@@ -9797,6 +9831,9 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     managerFeePrompts,
     setManagerFeeData,
     bizManagerPay,
+    managerFeeSizeFee,
+    managerFeeSizePct,
+    managerFeeBiz,
     applyAdditions,
     dfac,
     realPlan,

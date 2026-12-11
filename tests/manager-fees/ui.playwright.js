@@ -66,6 +66,21 @@ const t = (ok, msg) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + 
   await page.waitForTimeout(400);
   await expand(page);
   t((await page.locator('[data-testid=mf-card]').count()) === 0, 'dismissed card does not return on a plain reopen');
+  /* MF2: the size note on the business page (100,000/mo = $1.2M a year -> 6.6%), Use sets the asset's own percent, the Finances switch turns size pay on */
+  await page.evaluate(() => (location.hash = '#house-bz1'));
+  await page.waitForTimeout(1200);
+  await expand(page);
+  const sz = await page.locator('[data-testid=mf-size]').innerText();
+  t(/Manager fee 6\.6% of revenue: businesses with \$1,200,000 a year/.test(sz), 'MF2 size note states percent and revenue: ' + sz.slice(0, 80));
+  await page.click("[data-testid=mf-use-size]");
+  await page.waitForTimeout(1200);
+  t(/This is the percent you use/.test(await page.locator('[data-testid=mf-size]').innerText()), 'MF2 Use stores 6.6 as the asset percent (the note says so)');
+  await page.evaluate(() => (location.hash = '#finances'));
+  await page.waitForTimeout(1200);
+  await expand(page);
+  await page.click('[data-testid=gm-auto-toggle]');
+  await page.waitForTimeout(1200);
+  t(/pay by business size[^:]*: on\./i.test(await page.locator('[data-testid=gm-auto-note]').innerText()), 'MF2 Finances switch turns size-based manager pay on');
   await b.close();
   srv.close();
   process.exit(bad ? 1 : 0);

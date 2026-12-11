@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'d023a4b2'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c5ed1312'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2672,12 +2672,12 @@
       return `<div class="note" data-testid="mf-blank"><p>Manager fee is 0% because you left it blank. Please fill in what you pay your manager (percent of rent)${sg0.pct != null ? `, or use the area average of <b>${r(sg0.pct, 2)}%</b> (${esc(sg0.label)})` : ''}.</p>${sg0.pct != null ? `<button type="button" class="btn" data-mf-accept="${id}" data-testid="mf-accept">Use ${r(sg0.pct, 2)}%</button>` : ''}</div>`;
     }
     if (chosen != null) {
-      return `<p class="note" data-testid="mf-src" data-src="${h.mgmtSrc || 'typed'}">Manager pay: ${r(chosen, 2)}% of ${biz ? 'revenue' : 'rent'} (${h.mgmtSrc === 'area' ? 'area average, accepted by you' : 'set by you'}). <button type="button" class="btn plain" data-mf-reset="${id}" data-testid="mf-reset">Reset to auto</button></p>`;
+      return `<p class="note" data-testid="mf-src" data-src="${h.mgmtSrc || 'typed'}">Manager pay: ${r(chosen, 2)}% of ${biz ? 'revenue' : 'rent'} (${h.mgmtSrc === 'area' ? 'area average, accepted by you' : h.mgmtSrc === 'size' ? 'the usual share for this size of business, from the example' : 'set by you'}). <button type="button" class="btn plain" data-mf-reset="${id}" data-testid="mf-reset">Reset to auto</button></p>`;
     }
     if (h.mgmtDismissed) return '';
     if (biz && (S.p || {}).gmMonthly > 0 && E.revOf(h) > 0) {
       const eq = Math.round(((S.p || {}).gmMonthly / E.revOf(h)) * 10000) / 100;
-      return `<div class="note" data-testid="mf-card" data-mfkind="legacy"><p>${$f((S.p || {}).gmMonthly)} a month is about <b>${r(eq, 2)}%</b> of this business's revenue. Your money stays exactly as it is until you use it.</p><button type="button" class="btn" data-mf-usebiz="${id}" data-pct="${eq}" data-testid="mf-use-legacy">Use ${r(eq, 2)}%</button> <button type="button" class="btn plain" data-mf-dismiss="${id}" data-testid="mf-dismiss">Keep as is</button></div>`;
+      return `<div class="note" data-testid="mf-card" data-mfkind="legacy"><p>${$f((S.p || {}).gmMonthly)} a month is about <b>${r(eq, 2)}%</b> of this business's revenue. Your money stays exactly as it is until you use it.</p><button type="button" class="btn plain" data-mf-usebiz="${id}" data-pct="${eq}" data-testid="mf-use-legacy">Use ${r(eq, 2)}%</button> <button type="button" class="btn plain" data-mf-dismiss="${id}" data-testid="mf-dismiss">Keep as is</button></div>`;
     }
     const sg = E.managerFeeSuggest(h);
     const ask = biz
@@ -2686,6 +2686,16 @@
         ? 'No published manager fee for this kind of asset yet. Type the percent you pay.'
         : `Suggested manager fee: <b>${r(sg.pct, 2)}%</b> of rent (${esc(sg.label)}). Until you accept it the plan uses the Settings rate (${r(S.g.mgmt, 1)}%).`;
     return `<div class="note" data-testid="mf-card" data-mfkind="${sg.kind}"><p>${ask}</p>${!biz && sg.pct != null ? `<button type="button" class="btn" data-mf-accept="${id}" data-testid="mf-accept">Use ${r(sg.pct, 2)}%</button> ` : ''}<button type="button" class="btn plain" data-mf-dismiss="${id}" data-testid="mf-dismiss">Not now</button></div>`;
+  };
+  /* MF2: how the manager fee of a business is sized, shown on its page: the size rule in plain words and the percent it gives for this revenue */
+  const mfSizeNote = (h) => {
+    const rev = E.revOf(h);
+    if (!(rev > 0)) return '';
+    const pct = E.managerFeeSizePct(rev),
+      yr = Math.round((rev * 12) / 1000) * 1000,
+      cur = h.managerPct != null ? +h.managerPct : null,
+      on = (S.p || {}).gmAuto === true;
+    return `<div class="note" data-testid="mf-size" data-pct="${pct}"><p>Manager fee ${r(pct, 1)}% of revenue: businesses with ${$f(yr)} a year in revenue usually pay about this.${infoBtn('mgrsize')} ${cur != null && Math.abs(cur - pct) < 0.005 ? 'This is the percent you use.' : cur != null ? `You use ${r(cur, 2)}%.` : on ? 'The plan uses it, because Finances has size-based manager pay on.' : `The plan uses the flat Finances pay until you use this.`}</p>${cur != null && Math.abs(cur - pct) < 0.005 ? '' : `<button type="button" class="btn plain" data-mf-usebiz="${h.id}" data-pct="${pct}" data-testid="mf-use-size">Use ${r(pct, 1)}%</button>`}</div>`;
   };
   /* the dismissed cards come back only at named moments: once per device after this update, and whenever an asset is added */
   const mfRearm = () => S.houses.forEach((h) => (h.mgmtDismissed = false));
@@ -4455,7 +4465,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         : `${field('Property manager $ / mo', P + 'mgmtAmt', grp(v.mgmtAmt), { pre: '$', calc: 1, ro: 1, info: 'mgmt' })}<p class="note" data-testid="mgmt-note" data-own="${h.mgmtPct != null ? 1 : 0}">${h.mgmtPct != null ? 'Set for this asset only.' : 'Starts at the Settings rate (' + r(g.mgmt, 1) + '%); type a number to set it for this asset only.'} It comes out of the rent collected and counts in the cash flow, the plan and the cost breakdown on the main page.</p>`;
     const income =
       type === 'business'
-        ? `${field('Total revenue', P + 'revenue', grp(Math.round(E.revOf(h) * 100) / 100), { pre: '$', suf: '/mo', per: 1 })}${field('Profit margin', P + 'margin', r(E.marginOf(h), 2), { suf: '%' })}${field(LB.rent, P + 'profit', grp(h.rent), { pre: '$', calc: 1, ro: 1, info: 'ownerprofit' })}${field('Owner profit / year', P + 'profityr', grp(h.rent * 12), { pre: '$', calc: 1, ro: 1, info: 'ownerprofit' })}<p class="note" data-testid="rev-note">Revenue is what the business takes in each month. You keep the margin of it as owner profit, before this loan. Price ÷ yearly profit is ${r(v.multiple, 1)}×. Type revenue per month or per year, like 1,200,000/yr or 100k/mo.${infoBtn('calc')}</p><p class="note" data-testid="mgmt-note-biz">No property manager: the profit above is already after the people who run it. A manager you pay when you do not run it is a percent of this business's revenue, set below; until you set it, the flat Finances pay (${$f(pp0.gmMonthly)}/mo) is used.</p>${field('Manager pay (of revenue)', P + 'managerPct', h.managerPct == null ? '' : r(h.managerPct, 2), { suf: '%' })}${mfCard(h)}`
+        ? `${field('Total revenue', P + 'revenue', grp(Math.round(E.revOf(h) * 100) / 100), { pre: '$', suf: '/mo', per: 1 })}${field('Profit margin', P + 'margin', r(E.marginOf(h), 2), { suf: '%' })}${field(LB.rent, P + 'profit', grp(h.rent), { pre: '$', calc: 1, ro: 1, info: 'ownerprofit' })}${field('Owner profit / year', P + 'profityr', grp(h.rent * 12), { pre: '$', calc: 1, ro: 1, info: 'ownerprofit' })}<p class="note" data-testid="rev-note">Revenue is what the business takes in each month. You keep the margin of it as owner profit, before this loan. Price ÷ yearly profit is ${r(v.multiple, 1)}×. Type revenue per month or per year, like 1,200,000/yr or 100k/mo.${infoBtn('calc')}</p><p class="note" data-testid="mgmt-note-biz">No property manager: the profit above is already after the people who run it. A manager you pay when you do not run it is a percent of this business's revenue, set below; until you set it, the flat Finances pay (${$f(pp0.gmMonthly)}/mo) is used.</p>${field('Manager pay (of revenue)', P + 'managerPct', h.managerPct == null ? '' : r(h.managerPct, 2), { suf: '%' })}${mfCard(h)}${mfSizeNote(h)}`
         : `${multi ? '' : field(LB.rent, P + 'rent', grp(h.rent), { pre: '$' })}${type === 'house' ? stateSel : ''}${field('Property tax / mo', P + 'tax', grp(h.tax), { pre: '$' })}${field('Insurance / mo', P + 'ins', grp(h.ins), { pre: '$' })}${field(type === 'commercial' ? 'CAM & operating / mo' : 'HOA / mo', P + 'hoa', grp(h.hoa), { pre: '$' })}${type === 'commercial' ? field('Tenants pay costs (NNN)', P + 'nnn', r(h.nnn, 0), { suf: '%' }) + `<p class="note" data-testid="nnn-note">Tenants repay ${r(h.nnn, 0)}% of tax, insurance and CAM (${$f(v.reimb)}/mo) on top of rent. Homes use 0%.</p>` : ''}
       ${multi ? mfCosts + mfCard(h) : `${field('Property manager (of rent)', P + 'mgmtPct', r(E.mgmtOf(S, h), 2), { suf: '%', info: 'mgmt' })}${mgrAmt}${mfCard(h)}<button class="chip link" data-go="settings">Vacancy ${g.vac}%</button><button class="chip link" data-go="settings">Mgmt ${r(E.mgmtOf(S, h), 2)}%</button><button class="chip link" data-go="settings">Repairs ${g.maint}%/yr</button>`}
       <p class="note">Net operating income ${$f(v.noi)}/mo: rent${v.reimb > 0 ? ' plus tenant repayments' : ''} minus operating costs, before the loan.${infoBtn('noi')}</p>
@@ -4996,7 +5006,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       <p class="note">Worked out: profit = net operating income - loan interest - depreciation. Homes are written off over 27.5 years and commercial buildings over 39 (land excluded); a business price is split into goodwill (15 years) and equipment (7 years). Tax is the extra federal tax your wages plus this profit owe (2026 single brackets), plus 3.8% on rental profit above $200,000 of income. A loss pays no tax. Sales: long-term gains 0/15/20%, depreciation on buildings taxed up to 25%, business depreciation as ordinary income, 3.8% on property gains above $200,000. Short holds are ordinary income. Type a rate to use your own flat rate instead.</p></section>`,
       true,
     )}
-    ${colSec('fin-time', 'Time and managers', p.operating + ' run by you', `<section class="card">${field('Businesses you run yourself', 'p.operating', p.operating)}${field('Hours / week each takes', 'p.bizHours', r(p.bizHours, 0))}${field('Manager pay per other business / mo', 'p.gmMonthly', grp(p.gmMonthly), { pre: '$' })}<p class="note">A business profit figure assumes the owner does the work. Businesses beyond the ones you run need a paid manager.</p>${mfFinCard()}</section>`, true)}
+    ${colSec('fin-time', 'Time and managers', p.operating + ' run by you', `<section class="card">${field('Businesses you run yourself', 'p.operating', p.operating)}${field('Hours / week each takes', 'p.bizHours', r(p.bizHours, 0))}${field('Manager pay per other business / mo', 'p.gmMonthly', grp(p.gmMonthly), { pre: '$' })}<p class="note">A business profit figure assumes the owner does the work. Businesses beyond the ones you run need a paid manager.</p><p class="note" data-testid="gm-auto-note">Manager pay by business size${infoBtn('mgrsize')}: ${(p.gmAuto === true) ? 'on. A business with no percent of its own pays a share of its revenue that is larger for small businesses and smaller for big ones.' : 'off. Each business with no percent of its own pays the flat amount above.'}</p><button type="button" class="btn plain" data-mf-gmauto="${p.gmAuto === true ? 0 : 1}" data-testid="gm-auto-toggle">${p.gmAuto === true ? 'Use the flat amount' : 'Pay by business size'}</button>${mfFinCard()}</section>`, true)}
     ${colSec('fin-planned', 'Money going out', p.planned.length ? p.planned.length + ' planned' : 'none planned', `<section class="card"><div class="subh"><h3>Planned one-time expenses</h3>${infoBtn('planned')}</div>${p.planned.length ? p.planned.map((it) => listRow('pl', it, 'Expense')).join('') : ''}<button class="addrow" data-addplanned data-testid="add-planned">+ Add an expense</button></section>`, true)}
     ${colSec('fin-capital', 'Money coming in', p.capital.length ? p.capital.length + ' lined up' : 'none lined up', `<section class="card"><div class="subh"><h3>Outside capital you have lined up</h3>${infoBtn('capital')}</div>${p.capital.length ? p.capital.map((it) => listRow('cap', it, 'Capital')).join('') : ''}<button class="addrow" data-addcap data-testid="add-capital">+ Add capital</button></section>`, true)}`;
   }
@@ -9392,8 +9402,14 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       }
       return;
     }
-    const mfa = t.closest('[data-mf-accept],[data-mf-usebiz],[data-mf-dismiss],[data-mf-reset],[data-mf-acceptall]');
+    const mfa = t.closest('[data-mf-accept],[data-mf-usebiz],[data-mf-dismiss],[data-mf-reset],[data-mf-acceptall],[data-mf-gmauto]');
     if (mfa) {
+      if (mfa.dataset.mfGmauto) {
+        S.p.gmAuto = mfa.dataset.mfGmauto === '1'; /* MF2 Settings switch: size-based manager pay on/off */
+        save();
+        render();
+        return;
+      }
       const d = mfa.dataset,
         use = (h) => {
           const sg = E.managerFeeSuggest(h);

@@ -14,6 +14,7 @@
     housing: 1400,
     operating: 1,
     gmMonthly: 8000,
+    gmAuto: false /* MF2: true = a business with no typed manager percent pays the size-based percent of its revenue (managerFeeSizePct) instead of the flat gmMonthly */,
     bizHours: 20,
     jobs: [
       {
@@ -105,6 +106,7 @@
     ].forEach((k) => {
       p[k] = Math.max(0, num0(p[k], d[k]));
     });
+    p.gmAuto = p.gmAuto === true;
     ['portfolioTaxPct', 'salesTaxPct'].forEach((k) => {
       p[k] =
         p[k] === null || p[k] === '' || p[k] === undefined || !isFinite(+p[k])

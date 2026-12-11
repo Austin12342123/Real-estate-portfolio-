@@ -583,7 +583,7 @@
       type: 'business',
       loanId: 'sellerb',
       multRange: [2, 3],
-      f: { price: 58000, rent: 2000, revenue: 4000, margin: 50, dp: 50 },
+      f: { price: 58000, rent: 2000, revenue: 4000, margin: 50, dp: 50, managerPct: 3, mgmtSrc: 'size' },
       why: (m, x) => [
         TYP +
           "A small route of vending machines, mostly run by one owner. Small vending businesses sell for about 1.2 times yearly revenue and 2.3-2.5 times the owner's earnings (the median sale is about $47,500). The owner profit here is before any pay to yourself, as in broker listings (SDE). The seller carries half the price on a note, which is common for a business this size (sellers usually carry 10-50%).",
@@ -629,7 +629,7 @@
       type: 'business',
       loanId: 'sba7a',
       multRange: [3, 5],
-      f: { price: 335000, rent: 7000, revenue: 20000, margin: 35 },
+      f: { price: 335000, rent: 7000, revenue: 20000, margin: 35, managerPct: 3, mgmtSrc: 'size' },
       why: (m, x) => [
         TYP +
           'A single-store laundromat with newer machines and a long lease. Laundromats usually sell for 3-5 times yearly owner profit (2-3 times when the machines are old or the lease is short). Buyers often use an SBA 7(a) loan: 10% down, about 10 years. SBA lenders also look at what you pay yourself, so treat the DSCR below as a rough check.',
@@ -671,7 +671,7 @@
       type: 'business',
       loanId: 'sba7a',
       multRange: [2.5, 5],
-      f: { price: 1075000, rent: 27930, revenue: 133000, margin: 21 },
+      f: { price: 1075000, rent: 27930, revenue: 133000, margin: 21, managerPct: 5.4, mgmtSrc: 'size' },
       why: (m, x) => [
         TYP +
           'A home-services company (heating and air) with a crew of technicians, a customer list and a service-agreement base. Home-services businesses with under $1 million of owner profit sell for about 2.5-5 times that profit. Buyers often use an SBA 7(a) loan. The seller usually stays a few months to hand over the customers. SBA lenders also look at what you pay yourself, so treat the DSCR below as a rough check.',
@@ -713,7 +713,7 @@
       type: 'business',
       loanId: 'sba7a',
       multRange: [4, 7],
-      f: { price: 5250000, rent: 105000, revenue: 750000, margin: 14 },
+      f: { price: 5250000, rent: 105000, revenue: 750000, margin: 14, managerPct: 8.1, mgmtSrc: 'size' },
       why: (m, x) => [
         TYP +
           'A larger established company (about $9 million of yearly revenue, a management team under the owner) bought with an SBA 7(a) loan. Businesses above $1 million of owner profit sell for about 4-7 times that profit (EBITDA). The SBA 7(a) loan caps at $5 million, so the price is set so the loan stays under it. SBA lenders also look at what you pay yourself, so treat the DSCR below as a rough check.',

@@ -62,8 +62,40 @@
     });
     return out;
   };
-  /* monthly manager pay for the businesses you do not run: the first p.operating live businesses (buy order) are run by you; every other one costs its own percent of revenue when set, else the flat p.gmMonthly. Same inflation factor as before. */
+  /* MF2 size-aware default manager fee for a business. Austin's rule (Dec 4, confirmed Dec 11): the PERCENT of revenue rises as the business gets bigger (a bigger business needs a more senior manager), and so do the dollars.
+     The rule is marginal (like tax brackets) so pay never drops when revenue grows: per YEAR of revenue 3% of the first $250k, 5% of $250k-$1M, 7% of $1M-$3M, 9% of $3M-$10M, 10% above $10M. Effective percent rises from 3% toward 10%.
+     Used for a business with no typed percent only when the Settings switch p.gmAuto is on (off by default, so no saved or sample plan changes; the 36-asset sample plan is calibrated on the flat pay). The asset page always shows what the rule says and offers "Use X%". */
+  const MF_TIERS = [
+    [250000, 0.03],
+    [1000000, 0.05],
+    [3000000, 0.07],
+    [10000000, 0.09],
+    [Infinity, 0.1],
+  ];
+  const managerFeeSizeFee = (revMonthly) => {
+    const y = Math.max(0, +revMonthly || 0) * 12;
+    let lo = 0,
+      fee = 0;
+    for (const [hi, r] of MF_TIERS) {
+      if (y > lo) fee += (Math.min(y, hi) - lo) * r;
+      lo = hi;
+    }
+    return fee / 12;
+  };
+  const managerFeeSizePct = (revMonthly) =>
+    revMonthly > 0 ? Math.round((managerFeeSizeFee(revMonthly) / revMonthly) * 1000) / 10 : MF_TIERS[0][1] * 100;
+  /* the manager percent a business pays: { pct, kind } where kind is 'typed' (h.managerPct), 'size' (the rule above) or 'flat' (pct null: the Settings flat pay) */
+  const managerFeeBiz = (pp, h) => {
+    if (h.managerPct != null) return { pct: +h.managerPct, kind: 'typed' };
+    if (pp && pp.gmAuto === true && revOf(h) > 0)
+      return { pct: managerFeeSizePct(revOf(h)), kind: 'size' };
+    return { pct: null, kind: 'flat' };
+  };
+  /* monthly manager pay for the businesses you do not run: the first p.operating live businesses (buy order) are run by you; every other one costs its own percent of revenue (typed, else the size rule above), else the flat p.gmMonthly the user set. Same inflation factor as before. */
   const bizManagerPay = (pp, liveBiz, infl) =>
     liveBiz
       .slice(Math.max(0, pp.operating || 0))
-      .reduce((a, h) => a + (h.managerPct != null ? (+h.managerPct / 100) * revOf(h) : pp.gmMonthly || 0) * infl, 0);
+      .reduce((a, h) => {
+      const m = managerFeeBiz(pp, h);
+      return a + (m.pct != null ? (m.pct / 100) * revOf(h) : pp.gmMonthly || 0) * infl;
+    }, 0);

@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'d023a4b2'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'c5ed1312'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -132,6 +132,7 @@
     revenue: { t: 'Total revenue', b: "All the money a business takes in before its costs. Type per month or per year, like 100k/month or $1.2M per year. No period means per month.", e: '1,200,000/yr becomes 100,000 a month.' },
     margin: { t: 'Profit margin', b: 'The share of revenue you keep as owner profit after the business pays its own costs (staff, supplies, rent). Typical small businesses keep 10% to 25%. Owner profit = revenue x margin.', e: '$90,000 a month of revenue at 20% is $18,000 a month of owner profit.' },
     ownerprofit: { t: 'Owner profit', b: 'What the business pays you each month before any loan payment: total revenue times the profit margin. It is calculated, so change the revenue or the margin to change it.', e: '$90,000 revenue x 20% = $18,000 a month ($216,000 a year).' },
+    mgrsize: { t: 'Manager fee by size', b: 'A manager is paid a share of the money the business brings in. A bigger business needs a more senior manager, so the pay and the share both go up. The share is 3% of the first $250,000 a year, 5% to $1M, 7% to $3M, 9% to $10M, then 10%. You can type your own percent on the asset.', e: '$1,000,000 a year in revenue: about 4.5%, or $45,000 a year.' },
     calc: { t: 'Math in a number box', b: "You can type a sum into any number box. Type math like 650*3 or (2000-300)/2. Incomplete math keeps the last good number and shows Check the math.", e: 'Rent of $650 for each of 3 people: type 650*3 and it becomes 1,950.' },
     grosspay: { t: 'Gross pay', b: 'Your pay for the year before any taxes are taken out.' },
     hometype: { t: "Single or multi-family", b: "Single family is one home with one rent. Multi-family means two or more units under one price, such as a duplex, an apartment building or a pack of houses. You enter the number of units. Loans, costs and checks change with the size.", e: "2 to 4 units are financed like homes. 5 or more units are financed on the income of the building." },
