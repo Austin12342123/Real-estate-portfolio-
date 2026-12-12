@@ -148,7 +148,7 @@
     }
     return bestPoolWs;
   }
-  async function bestPoolAttach(sc, tok) {
+  async function bestPoolAttach(sc, tok, own) {
     let ws = null;
     try {
       ws = await bestPoolGet();
@@ -160,7 +160,7 @@
       bestPoolEnd();
     };
     BEST.mode = 'workers';
-    const par = (BEST.par = E.bestParallel(sc, ws, S, { chunk: 3, onFail: off }));
+    const par = (own.par = BEST.par = E.bestParallel(sc, ws, S, { chunk: 3, onFail: off }));
     setTimeout(() => {
       if (tok === BEST.tok && !par.failed() && !par.ready()) par.abort('no worker answered in 4 s');
     }, 4000);
@@ -193,11 +193,12 @@
     if (BEST.scan) BEST.scan.cancel();
     const tok = ++BEST.tok,
       sc = (BEST.scan = E.bestScan(S, Object.assign(bestOpts(), { limit: 10 })));
-    bestPoolAttach(sc, tok);
+    const own = { par: null }; /* this scan's own pool driver: a stale step loop must cancel only its own, never the newer scan's (BEST.par) */
+    bestPoolAttach(sc, tok, own);
     const step = () => {
       if (tok !== BEST.tok || routeOf() !== 'best') {
         sc.cancel();
-        if (BEST.par) BEST.par.cancel();
+        if (own.par) own.par.cancel();
         clearTimeout(bestPoolTimer);
         bestPoolTimer = setTimeout(bestPoolEnd, 20000);
         if (tok === BEST.tok) {

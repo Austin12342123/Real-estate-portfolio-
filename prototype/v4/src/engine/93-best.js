@@ -469,7 +469,7 @@
       limit = Math.max(1, Math.round(+opts.limit) || 10);
     let none = '';
     if (!sc.list.length) none = 'No example matches these filters. Clear a filter, try another type, or a wider price range.';
-    else if (!ok.length) {
+    else if (!ok.length && bad.length) {
       const why = {};
       bad.forEach((r) => (why[r.short] = (why[r.short] || 0) + 1));
       const top = Object.keys(why).sort((a, b) => why[b] - why[a] || (a < b ? -1 : 1))[0];

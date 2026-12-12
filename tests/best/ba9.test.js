@@ -103,3 +103,12 @@ describe('BA9 fallback', () => {
     expect(sc.progress().checked).toBe(sc.progress().scanned);
   });
 });
+describe('BA9+BA5 partial() before any example is evaluated', () => {
+  it('does not throw while workers still hold every candidate', () => {
+    E.bestClearMemo();
+    const sc = E.bestScan(E.seedPlan(), { limit: 10, type: 'homes', price: 'u250', region: 'Atlanta GA' });
+    sc.next(3); /* handed to workers, nothing accepted yet */
+    expect(() => sc.partial()).not.toThrow();
+    sc.release(); sc.cancel();
+  });
+});
