@@ -98,7 +98,7 @@ const T = (id) => '[data-testid=' + id + ']';
     await reload(page); ok((await headerKind(page)) === 'photo', 'the photo persists after reload');
     /* Account 2 is separate */
     await go(page); await page.click(T('acct-opt-add')); await page.waitForSelector(T('acct-add-box'));
-    await Promise.all([page.waitForNavigation({ timeout: 8000 }), page.click(T('acct-add-empty'))]); await page.waitForSelector(T('acct-page'));
+    await Promise.all([page.waitForNavigation({ timeout: 3000 }), page.click(T('acct-add-empty'))]); await page.waitForSelector(T('acct-page'));
     await page.click(T('acct-back')); await page.waitForSelector(T('page-tabs'));
     ok((await headerKind(page)) === 'initial', 'Account 2 starts with its own default avatar (not Account 1\'s photo)');
     await go(page); await page.click(T('acct-change-photo')); await page.click(T('acct-av-a2'));
@@ -127,9 +127,11 @@ const T = (id) => '[data-testid=' + id + ']';
     const ring = await page.evaluate(() => { const l = document.querySelector('[data-testid=acct-photo-btn]'), cs = getComputedStyle(l), r = l.getBoundingClientRect(); return { st: cs.outlineStyle, wd: parseFloat(cs.outlineWidth), r: r.width }; });
     ok(ring.st !== 'none' && ring.wd >= 2 && ring.r > 100, w + ': the focused photo control shows a visible outline (' + ring.st + ' ' + ring.wd + 'px)');
     const fc = page.waitForEvent('filechooser', { timeout: 8000 }).then(() => true, () => false);
-    const pre = (await ae()).id; await page.keyboard.press('Enter');
-    const okfc = await fc; if (!okfc) console.log('DBG pre-Enter focus=' + pre + ' now=' + (await ae()).id);
-    ok(okfc, w + ': Enter on the focused photo control opens the file picker');
+    /* wait until focus has really settled on the input (the page's own follow-up focus pass can land a task later), then assert it, then press Enter */
+    await page.waitForFunction(() => document.activeElement && document.activeElement.dataset.testid === 'acct-file', null, { timeout: 3000 }).catch(() => {});
+    const pre = (await ae()).id; ok(pre === 'acct-file', w + ': focus is on the photo control before Enter (' + pre + ')');
+    await page.keyboard.press('Enter');
+    ok(await fc, w + ': Enter on the focused photo control opens the file picker');
     await page.keyboard.press('Escape');
     await page.waitForSelector(T('acct-picker'), { state: 'detached' });
     ok((await ae()).id === 'acct-change-photo', w + ': Escape closes the picker and returns focus to the opener (' + (await ae()).id + ')');
