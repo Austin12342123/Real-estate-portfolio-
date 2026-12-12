@@ -40,7 +40,7 @@ Status: LIVE = on main/published; DONE-UNMERGED = built+pushed on its branch, wa
 | - | Timeline per-year collapse + no text selecting | TLY1+NS1 (agent/tly1) | DONE-UNMERGED |
 | - | Settings rename, header Planned/Real/Saved tabs, calculator | RN1 (agent/rn1) | IN-PROGRESS (slices clean) |
 | - | Salary allocation by asset | SAL1 | QUEUED (partly BUY2) |
-| - | Two accounts; Best available (200+ cards, scan workflow) | ACC2, BA0-BA7 | ACC2 QUEUED; BA0 DONE-UNMERGED (agent/ba0: spec playbook/best-available.md, E.bestAvailable, #best page, 12 catalog entries; no full grader run yet); BA1-BA7 QUEUED (catalog growth, see spec s5) |
+| - | Two accounts; Best available (200+ cards, scan workflow) | ACC2, BA0-BA7 | ACC2 QUEUED; BA0 DONE-UNMERGED (agent/ba0: spec playbook/best-available.md, E.bestAvailable, #best page, 12 catalog entries; no full grader run yet); BA1 DONE-UNMERGED (agent/ba12: 48 curated homes in src/engine/91b-best-homes.js, 55 house candidates with the existing ones; 18 regions, 4 price bands, 5 loan types; none scanned); BA2 DONE-UNMERGED (agent/ba12: 47 curated multi-family entries in 91c-best-multi.js, 54 candidates; 2 to 48 units, 19 regions); BA3-BA7 QUEUED (catalog growth, see spec s5) |
 | - | Two accounts on one login (switch from the header; each its own portfolio, Saved list, settings; all on the device, no server): Austin chose "Switch between portfolios under one login" (12-11) | ACC2 (agent/acc2) | IN-REVIEW (DONE-UNMERGED): data/profiles.js + src/app/06-profiles.js; Account 1 storage untouched, Account 2 under prefix rep-acct2: and IndexedDB rep-v4-store-acct2; no DATA_V bump; waiting for a clean FULL run |
 | - | Best available (200+ cards, scan workflow) | BA0-BA7 | QUEUED |
 | - | Vehicle depreciation | VH3 | LIVE v87 |
