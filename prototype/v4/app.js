@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'5be85a54'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'058dff63'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -1520,7 +1520,7 @@
   });
   /* "Picture saved" and the other notes belong to the Accounts page: leaving it clears them (and any open panel) */
   addEventListener('hashchange', () => {
-    if (PF.on && routeOf() !== 'account') {
+    if (PF.on && !/^#account\b/.test(location.hash)) {
       PF.msg = '';
       PF.ui = null;
     }

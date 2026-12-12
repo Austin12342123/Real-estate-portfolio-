@@ -295,7 +295,7 @@
   });
   /* "Picture saved" and the other notes belong to the Accounts page: leaving it clears them (and any open panel) */
   addEventListener('hashchange', () => {
-    if (PF.on && routeOf() !== 'account') {
+    if (PF.on && !/^#account\b/.test(location.hash)) {
       PF.msg = '';
       PF.ui = null;
     }

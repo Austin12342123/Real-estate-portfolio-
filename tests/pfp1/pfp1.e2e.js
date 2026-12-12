@@ -24,6 +24,16 @@ const T = (id) => '[data-testid=' + id + ']';
     await page.waitForSelector(T('page-tabs'));
     return { ctx, page };
   };
+  /* E07 regression (full grader run 20261212T213835-17674): hash changes while the app is still starting must never throw (the Accounts-page hashchange handler used routeOf before it existed) */
+  for (const w of [390]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: 900 } }), page = await ctx.newPage(), early = [];
+    page.on('pageerror', (e) => early.push(e.message));
+    await page.addInitScript(() => { let n = 0; const t = setInterval(() => { try { location.hash = '#h' + (n++ % 3); } catch (e) {} if (n > 60) clearInterval(t); }, 1); });
+    await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random(), { waitUntil: 'commit' });
+    await page.waitForTimeout(1500);
+    ok(early.length === 0, w + ': hash changes during start-up throw nothing (' + early.slice(0, 1).join('') + ')');
+    await ctx.close();
+  }
   /* a generated 600 x 300 PNG: left half one colour, right half another (so the centred crop is checkable) */
   const png = await (async () => {
     const p = await browser.newPage(); await p.goto('about:blank');
@@ -117,8 +127,9 @@ const T = (id) => '[data-testid=' + id + ']';
     const ring = await page.evaluate(() => { const l = document.querySelector('[data-testid=acct-photo-btn]'), cs = getComputedStyle(l), r = l.getBoundingClientRect(); return { st: cs.outlineStyle, wd: parseFloat(cs.outlineWidth), r: r.width }; });
     ok(ring.st !== 'none' && ring.wd >= 2 && ring.r > 100, w + ': the focused photo control shows a visible outline (' + ring.st + ' ' + ring.wd + 'px)');
     const fc = page.waitForEvent('filechooser', { timeout: 8000 }).then(() => true, () => false);
-    await page.keyboard.press('Enter');
-    ok(await fc, w + ': Enter on the focused photo control opens the file picker');
+    const pre = (await ae()).id; await page.keyboard.press('Enter');
+    const okfc = await fc; if (!okfc) console.log('DBG pre-Enter focus=' + pre + ' now=' + (await ae()).id);
+    ok(okfc, w + ': Enter on the focused photo control opens the file picker');
     await page.keyboard.press('Escape');
     await page.waitForSelector(T('acct-picker'), { state: 'detached' });
     ok((await ae()).id === 'acct-change-photo', w + ': Escape closes the picker and returns focus to the opener (' + (await ae()).id + ')');
