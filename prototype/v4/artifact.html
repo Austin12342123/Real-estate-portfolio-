@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"270804ba"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"5be85a54"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -973,7 +973,6 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .calc-fin .calc-out{text-align:left;margin-top:var(--gm);padding:var(--gm);border-radius:var(--rs);background:var(--field);color:var(--ink)}.calc-fin .calc-out.err{color:var(--bad)}.calc-fin .calc-out:empty{display:none}
 @media(prefers-reduced-motion:reduce){.calc-k{transition:none}}
 /* ACC2: the account switcher under the page tabs (tokens only) */
-.pfbar{margin:0 0 var(--gs)}.pfsw{display:inline-flex;align-items:center;gap:var(--gxs);min-height:44px;min-width:44px;max-width:100%;padding:0 var(--gm);border:1px solid var(--line);border-radius:var(--rp);background:var(--field);color:var(--ink);font-size:var(--fs);font-weight:600}.pfsw .pfn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pfsw .pfc{color:var(--mut)}
 .pfpanel{margin-top:var(--gs);padding:var(--gm);border:1px solid var(--line);border-radius:var(--rm);background:var(--card);display:flex;flex-direction:column;align-items:stretch;gap:var(--gxs)}.pfpanel.confirm{background:color-mix(in srgb,var(--acc) 8%,var(--card))}.pfpanel .btn{min-height:44px;justify-content:flex-start;text-align:left}.pfpanel p{margin:0;font-size:var(--fs);color:var(--ink)}.pfpanel .pfhead{font-weight:600;display:flex;align-items:center;gap:var(--gxs);min-height:44px}.pfpanel .note,.pfmsg{color:var(--mut);font-size:var(--fs)}.pfpanel input{width:100%;min-height:44px;font-size:var(--fm)}
 /* BA0 Best available: cards, tokens only */
 .bestcard{margin-top:var(--gm)}.bestcard .bchead{display:flex;align-items:center;justify-content:space-between;gap:var(--gs)}.bestcard .bchead b{font-size:var(--fm);min-width:0;overflow-wrap:anywhere}.bestcard .bcsub{margin:var(--gxs) 0 0}
@@ -1016,15 +1015,15 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .pfwho{flex:1 1 140px;min-width:0}.pfnm{margin:0;font-size:var(--fl);overflow-wrap:anywhere}.pfwho .note{margin:var(--gxs) 0 0}.pfhero>.btn{flex:1 1 100%}
 .pfgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:var(--gs)}
 .pfopt{box-sizing:border-box;width:100%;aspect-ratio:1;min-width:44px;min-height:44px;padding:0;border:2px solid var(--line);border-radius:var(--rp);background:var(--field);overflow:hidden;cursor:pointer;transition:transform .08s}.pfopt:active{transform:scale(.92);border-color:var(--acc)}
-.pfpick{position:relative}.pfpick .pffile{position:absolute;left:0;bottom:0;width:1px;height:1px;min-width:0;min-height:0;max-width:1px;padding:0;margin:0;border:0;opacity:0;overflow:hidden;pointer-events:none}label.btn[for=pf-file]{display:flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer}
-.pffile:focus-visible+*,label.btn[for=pf-file]:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.pfpick{position:relative}.pfpick .pffile{position:absolute;left:0;bottom:0;width:1px;height:1px;min-width:0;min-height:0;padding:0;margin:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}label.btn[for=pf-file]{display:flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer}
+.pffile:focus-visible+label.btn[for=pf-file]{outline:2px solid var(--acc);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.mast .ic.pfav,.pfbig,.pfopt{transition:none}}
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'270804ba'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'5be85a54'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -16121,7 +16120,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'270804ba'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'5be85a54'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -16321,7 +16320,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'270804ba'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'5be85a54'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -17552,7 +17551,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
      writes the one-line index (data/profiles.js) and reloads the page onto the other account, so the two can never mix. No server, no sign-in. It is off while the
      sign-in gate (ACC1a) is on: that has its own per-person storage. ---------- */
   const PFD = RepData.profiles;
-  const PF = { on: !ACCT.on && !!rawLS, idx: { active: 1, has2: false, names: ['Account 1', 'Account 2'], pendingDelete: false }, ui: null, msg: '', busy: false };
+  const PF = { on: !ACCT.on && !!rawLS, idx: { active: 1, has2: false, names: ['Account 1', 'Account 2'], pendingDelete: false }, ui: null, msg: '', busy: false, opener: '' };
   const PF_IDB = RepData.DB_NAME + '-' + PFD.IDB_SUFFIX;
   /* remove Account 2 from this device: its keys, then its IndexedDB database (waits a moment for a closing page to let go) */
   const pfPurge = () =>
@@ -17590,6 +17589,30 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       RepData.setAccount(PFD.IDB_SUFFIX);
     }
   }
+  /* focus: opening a panel moves focus into it; closing it (Cancel, Done, Save, Escape, a pick) returns focus to the control that opened it, so a redraw never drops focus on the page body */
+  const pfFocus = (sel) => {
+    const n = sel && document.querySelector('#app ' + sel);
+    if (n && n.focus) {
+      n.focus({ preventScroll: true });
+      return document.activeElement === n;
+    }
+    return false;
+  };
+  function pfRender(open) {
+    render();
+    pfSettle(open);
+    setTimeout(() => pfSettle(open, true), 0); /* the page's own Cancel handler redraws once more after this one: put focus back again if that dropped it */
+  }
+  function pfSettle(open, again) {
+    if (!PF.on || routeOf() !== 'account') return;
+    const ae = document.activeElement,
+      lost = !ae || ae === document.body || !document.getElementById('app').contains(ae);
+    if (again && !lost) return;
+    const first = open && PF.ui ? { photo: '.pfpick .pfopt', rename: '#pf-name', add: '.pfpanel [data-ask-cancel]', del: '.pfpanel [data-ask-cancel]' }[PF.ui] : '';
+    if (first && pfFocus(first)) return;
+    if (!open && !PF.ui && PF.opener && pfFocus('[data-testid="' + PF.opener + '"]')) return;
+    if (lost) pfFocus(PF.ui ? '.pfpanel button, .pfpanel input' : '[data-testid="acct-avatar-big"]') || pfFocus('[data-testid="acct-back"]');
+  }
   const pfName = (n) => PF.idx.names[(n || PF.idx.active) - 1];
   /* save the open account and say whether it landed: '' = saved, otherwise the reason */
   async function pfFlush() {
@@ -17625,14 +17648,14 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     if (bad) {
       PF.busy = false;
       PF.msg = 'Did not switch: ' + bad;
-      return render();
+      return pfRender();
     }
     /* a second tab may have changed the accounts since this page loaded: never write from a stale view */
     if (JSON.stringify(PFD.readIndex(rawLS)) !== JSON.stringify(PF.idx)) {
       PF.busy = false;
       PF.ui = null;
       PF.msg = 'Did not switch: the accounts were changed in another tab. Reload this page and try again. Nothing was changed.';
-      return render();
+      return pfRender();
     }
     const next = mut({ active: PF.idx.active, has2: PF.idx.has2, names: PF.idx.names.slice(), pendingDelete: PF.idx.pendingDelete });
     let wrote = true;
@@ -17641,7 +17664,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       if (pre && !PF.idx.has2) PFD.removeAccount2(rawLS);
       PF.busy = false;
       PF.msg = 'Did not switch: this device could not store the account setting (storage may be full). Nothing was changed.';
-      return render();
+      return pfRender();
     }
     PF.idx = PFD.readIndex(rawLS);
     location.reload();
@@ -17661,12 +17684,12 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       /* another tab already made Account 2: adding again would write over its portfolio */
       PF.ui = null;
       PF.msg = 'Did not add: a second account already exists (it was made in another tab). Nothing was changed.';
-      return render();
+      return pfRender();
     }
     if (PF.idx.pendingDelete && !(await pfPurge())) {
       PF.msg = 'Did not switch: the old Account 2 is still being removed. Close other tabs of this app and try again.';
       PF.busy = false;
-      return render();
+      return pfRender();
     }
     return pfCommit(
       (i) => Object.assign(i, { has2: true, active: 2, pendingDelete: false }),
@@ -17696,7 +17719,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   const pfPicker = () =>
     `<div class="pfpanel pfpick" role="group" aria-label="Choose a picture" data-testid="acct-picker"><p class="pfhead">Choose a picture</p>
       <div class="pfgrid" data-testid="acct-base">${PFD.BASE.map((b) => `<button type="button" class="pfopt" data-pf="pick" data-av="${b.id}" data-testid="acct-av-${b.id}" aria-label="${esc(b.name)}">${PFD.avatarSvg(b.id)}</button>`).join('')}</div>
-      <label class="btn" for="pf-file" data-testid="acct-photo-btn">Choose from photos</label><input type="file" id="pf-file" class="pffile" accept="image/*" data-testid="acct-file" aria-label="Choose a photo from your library">
+      <input type="file" id="pf-file" class="pffile" accept="image/*" data-testid="acct-file"><label class="btn" for="pf-file" data-testid="acct-photo-btn">Choose from photos</label>
       ${PFD.getAvatar(localStorage) ? '<button type="button" class="btn plain" data-pf="av-reset" data-testid="acct-av-reset">Remove picture (use my initial)</button>' : ''}
       <p class="note">Your picture is saved only on this device, for this account. It is never uploaded and is not part of backups. Photos are cropped to a square and made small.</p>
       <button type="button" class="btn plain" data-pf="cancel" data-ask-cancel data-testid="acct-cancel">Done</button></div>`;
@@ -17735,17 +17758,17 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     const bad = PFD.checkUpload(file);
     if (bad) {
       PF.msg = bad;
-      return render();
+      return pfRender();
     }
+    let url = '';
     try {
-      const url = URL.createObjectURL(file);
+      url = URL.createObjectURL(file);
       const img = await new Promise((res, rej) => {
         const im = new Image();
         im.onload = () => res(im);
         im.onerror = () => rej(new Error('decode'));
         im.src = url;
       });
-      URL.revokeObjectURL(url);
       const w = img.naturalWidth || img.width,
         h = img.naturalHeight || img.height,
         c = PFD.cropSquare(w, h),
@@ -17762,8 +17785,10 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       } else PF.msg = 'Could not save that picture on this device (storage may be full). Nothing was changed.';
     } catch (e) {
       PF.msg = 'Could not read that picture. Try a JPEG, PNG or WebP photo.';
+    } finally {
+      if (url) URL.revokeObjectURL(url);
     }
-    render();
+    pfRender();
   }
   document.getElementById('app').addEventListener('change', (e) => {
     const t = e.target;
@@ -17776,6 +17801,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     const b = e.target.closest && e.target.closest('[data-pf]');
     if (!b || !PF.on) return;
     const a = b.dataset.pf;
+    const opens = a === 'photo' || a === 'rename' || a === 'add' || a === 'del';
+    if (opens && b.dataset.testid) PF.opener = b.dataset.testid;
     PF.msg = a === 'cancel' ? '' : PF.msg;
     if (a === 'cancel') PF.ui = null;
     else if (a === 'photo') PF.ui = PF.ui === 'photo' ? null : 'photo';
@@ -17804,13 +17831,20 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         PF.msg = '';
       } else PF.msg = 'Did not rename: this device could not store it (storage may be full).';
     }
-    render();
+    pfRender(opens);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && PF.on && PF.ui && !PF.busy) {
       PF.ui = null;
       PF.msg = '';
-      render();
+      pfRender();
+    }
+  });
+  /* "Picture saved" and the other notes belong to the Accounts page: leaving it clears them (and any open panel) */
+  addEventListener('hashchange', () => {
+    if (PF.on && routeOf() !== 'account') {
+      PF.msg = '';
+      PF.ui = null;
     }
   });
   const E = window.Engine,

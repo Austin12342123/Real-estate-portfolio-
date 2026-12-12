@@ -105,6 +105,50 @@ const T = (id) => '[data-testid=' + id + ']';
     /* the page keeps working when sign-in is touched: no network calls were made by it */
     await ctx.close(); }
 
+  /* PFP2: keyboard focus. The photo control is reachable by Tab with a visible ring, Enter opens the picker, Escape/Done give focus back, focus never drops to the body */
+  for (const w of [320, 390, 1280]) {
+    const { ctx, page } = await open(w);
+    const ae = async () => { await page.waitForTimeout(60); return page.evaluate(() => { const a = document.activeElement; return { body: a === document.body, id: a.dataset && a.dataset.testid || a.id || a.tagName }; }); };
+    await go(page);
+    await page.focus(T('acct-change-photo')); await page.keyboard.press('Enter'); await page.waitForSelector(T('acct-picker'));
+    ok(/^acct-av-/.test((await ae()).id), w + ': opening the picker moves focus to its first control (' + (await ae()).id + ')');
+    let n = 0; while ((await ae()).id !== 'acct-file' && n++ < 30) await page.keyboard.press('Tab');
+    ok((await ae()).id === 'acct-file', w + ': Tab reaches the Choose from photos control (' + n + ' tabs)');
+    const ring = await page.evaluate(() => { const l = document.querySelector('[data-testid=acct-photo-btn]'), cs = getComputedStyle(l), r = l.getBoundingClientRect(); return { st: cs.outlineStyle, wd: parseFloat(cs.outlineWidth), r: r.width }; });
+    ok(ring.st !== 'none' && ring.wd >= 2 && ring.r > 100, w + ': the focused photo control shows a visible outline (' + ring.st + ' ' + ring.wd + 'px)');
+    const fc = page.waitForEvent('filechooser', { timeout: 8000 }).then(() => true, () => false);
+    await page.keyboard.press('Enter');
+    ok(await fc, w + ': Enter on the focused photo control opens the file picker');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(T('acct-picker'), { state: 'detached' });
+    ok((await ae()).id === 'acct-change-photo', w + ': Escape closes the picker and returns focus to the opener (' + (await ae()).id + ')');
+    await page.focus(T('acct-avatar-big')); await page.keyboard.press('Enter'); await page.waitForSelector(T('acct-picker'));
+    await page.click(T('acct-cancel'));
+    ok((await ae()).id === 'acct-avatar-big', w + ': Done returns focus to the avatar that opened the picker');
+    await page.focus(T('acct-opt-rename')); await page.keyboard.press('Enter'); await page.waitForSelector(T('acct-rename'));
+    ok((await ae()).id === 'acct-name-input', w + ': rename moves focus into the name box');
+    await page.keyboard.press('Escape');
+    ok((await ae()).id === 'acct-opt-rename', w + ': Escape from rename returns focus to the Rename button');
+    await page.focus(T('acct-opt-add')); await page.keyboard.press('Enter'); await page.waitForSelector(T('acct-add-box'));
+    ok(!(await ae()).body, w + ': add panel holds focus');
+    await page.click(T('acct-cancel'));
+    ok((await ae()).id === 'acct-opt-add', w + ': Cancel from add returns focus to Add a second account');
+    await ctx.close();
+  }
+
+  /* PFP2: a file that is not an image (named .png) shows the plain message, no page error; "Picture saved" clears when leaving #account */
+  { const { ctx, page } = await open(390);
+    await go(page); await page.click(T('acct-change-photo'));
+    await page.setInputFiles(T('acct-file'), { name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('this is not an image') });
+    await page.waitForSelector(T('acct-msg'));
+    ok(/Could not read that picture\. Try a JPEG, PNG or WebP photo\./.test(await page.locator(T('acct-msg')).innerText()), 'a non-image .png shows the plain "Could not read that picture" message');
+    ok(await page.evaluate(() => localStorage.getItem('rep-v4-avatar') === null), 'the non-image file did not change the stored picture');
+    ok(!(await page.evaluate(() => document.activeElement === document.body)), 'focus is not on the body after the failed upload');
+    await page.click(T('acct-av-a5')); await page.waitForSelector(T('acct-msg'));
+    await page.click(T('acct-back')); await page.waitForSelector(T('page-tabs')); await go(page);
+    ok((await page.locator(T('acct-msg')).count()) === 0, 'the "Picture saved" message is gone after leaving and returning to #account');
+    await ctx.close(); }
+
   /* no network calls from the accounts page */
   { const { ctx, page } = await open(390); const reqs = [];
     page.on('request', (r) => { if (!r.url().startsWith(base) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) reqs.push(r.url()); });

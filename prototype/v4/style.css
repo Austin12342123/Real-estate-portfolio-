@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"270804ba"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"5be85a54"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -941,7 +941,6 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .calc-fin .calc-out{text-align:left;margin-top:var(--gm);padding:var(--gm);border-radius:var(--rs);background:var(--field);color:var(--ink)}.calc-fin .calc-out.err{color:var(--bad)}.calc-fin .calc-out:empty{display:none}
 @media(prefers-reduced-motion:reduce){.calc-k{transition:none}}
 /* ACC2: the account switcher under the page tabs (tokens only) */
-.pfbar{margin:0 0 var(--gs)}.pfsw{display:inline-flex;align-items:center;gap:var(--gxs);min-height:44px;min-width:44px;max-width:100%;padding:0 var(--gm);border:1px solid var(--line);border-radius:var(--rp);background:var(--field);color:var(--ink);font-size:var(--fs);font-weight:600}.pfsw .pfn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pfsw .pfc{color:var(--mut)}
 .pfpanel{margin-top:var(--gs);padding:var(--gm);border:1px solid var(--line);border-radius:var(--rm);background:var(--card);display:flex;flex-direction:column;align-items:stretch;gap:var(--gxs)}.pfpanel.confirm{background:color-mix(in srgb,var(--acc) 8%,var(--card))}.pfpanel .btn{min-height:44px;justify-content:flex-start;text-align:left}.pfpanel p{margin:0;font-size:var(--fs);color:var(--ink)}.pfpanel .pfhead{font-weight:600;display:flex;align-items:center;gap:var(--gxs);min-height:44px}.pfpanel .note,.pfmsg{color:var(--mut);font-size:var(--fs)}.pfpanel input{width:100%;min-height:44px;font-size:var(--fm)}
 /* BA0 Best available: cards, tokens only */
 .bestcard{margin-top:var(--gm)}.bestcard .bchead{display:flex;align-items:center;justify-content:space-between;gap:var(--gs)}.bestcard .bchead b{font-size:var(--fm);min-width:0;overflow-wrap:anywhere}.bestcard .bcsub{margin:var(--gxs) 0 0}
@@ -984,7 +983,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .pfwho{flex:1 1 140px;min-width:0}.pfnm{margin:0;font-size:var(--fl);overflow-wrap:anywhere}.pfwho .note{margin:var(--gxs) 0 0}.pfhero>.btn{flex:1 1 100%}
 .pfgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:var(--gs)}
 .pfopt{box-sizing:border-box;width:100%;aspect-ratio:1;min-width:44px;min-height:44px;padding:0;border:2px solid var(--line);border-radius:var(--rp);background:var(--field);overflow:hidden;cursor:pointer;transition:transform .08s}.pfopt:active{transform:scale(.92);border-color:var(--acc)}
-.pfpick{position:relative}.pfpick .pffile{position:absolute;left:0;bottom:0;width:1px;height:1px;min-width:0;min-height:0;max-width:1px;padding:0;margin:0;border:0;opacity:0;overflow:hidden;pointer-events:none}label.btn[for=pf-file]{display:flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer}
-.pffile:focus-visible+*,label.btn[for=pf-file]:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.pfpick{position:relative}.pfpick .pffile{position:absolute;left:0;bottom:0;width:1px;height:1px;min-width:0;min-height:0;padding:0;margin:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}label.btn[for=pf-file]{display:flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer}
+.pffile:focus-visible+label.btn[for=pf-file]{outline:2px solid var(--acc);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.mast .ic.pfav,.pfbig,.pfopt{transition:none}}
 /* end design system v10 */

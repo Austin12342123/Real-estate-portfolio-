@@ -4,7 +4,7 @@
      writes the one-line index (data/profiles.js) and reloads the page onto the other account, so the two can never mix. No server, no sign-in. It is off while the
      sign-in gate (ACC1a) is on: that has its own per-person storage. ---------- */
   const PFD = RepData.profiles;
-  const PF = { on: !ACCT.on && !!rawLS, idx: { active: 1, has2: false, names: ['Account 1', 'Account 2'], pendingDelete: false }, ui: null, msg: '', busy: false };
+  const PF = { on: !ACCT.on && !!rawLS, idx: { active: 1, has2: false, names: ['Account 1', 'Account 2'], pendingDelete: false }, ui: null, msg: '', busy: false, opener: '' };
   const PF_IDB = RepData.DB_NAME + '-' + PFD.IDB_SUFFIX;
   /* remove Account 2 from this device: its keys, then its IndexedDB database (waits a moment for a closing page to let go) */
   const pfPurge = () =>
@@ -42,6 +42,30 @@
       RepData.setAccount(PFD.IDB_SUFFIX);
     }
   }
+  /* focus: opening a panel moves focus into it; closing it (Cancel, Done, Save, Escape, a pick) returns focus to the control that opened it, so a redraw never drops focus on the page body */
+  const pfFocus = (sel) => {
+    const n = sel && document.querySelector('#app ' + sel);
+    if (n && n.focus) {
+      n.focus({ preventScroll: true });
+      return document.activeElement === n;
+    }
+    return false;
+  };
+  function pfRender(open) {
+    render();
+    pfSettle(open);
+    setTimeout(() => pfSettle(open, true), 0); /* the page's own Cancel handler redraws once more after this one: put focus back again if that dropped it */
+  }
+  function pfSettle(open, again) {
+    if (!PF.on || routeOf() !== 'account') return;
+    const ae = document.activeElement,
+      lost = !ae || ae === document.body || !document.getElementById('app').contains(ae);
+    if (again && !lost) return;
+    const first = open && PF.ui ? { photo: '.pfpick .pfopt', rename: '#pf-name', add: '.pfpanel [data-ask-cancel]', del: '.pfpanel [data-ask-cancel]' }[PF.ui] : '';
+    if (first && pfFocus(first)) return;
+    if (!open && !PF.ui && PF.opener && pfFocus('[data-testid="' + PF.opener + '"]')) return;
+    if (lost) pfFocus(PF.ui ? '.pfpanel button, .pfpanel input' : '[data-testid="acct-avatar-big"]') || pfFocus('[data-testid="acct-back"]');
+  }
   const pfName = (n) => PF.idx.names[(n || PF.idx.active) - 1];
   /* save the open account and say whether it landed: '' = saved, otherwise the reason */
   async function pfFlush() {
@@ -77,14 +101,14 @@
     if (bad) {
       PF.busy = false;
       PF.msg = 'Did not switch: ' + bad;
-      return render();
+      return pfRender();
     }
     /* a second tab may have changed the accounts since this page loaded: never write from a stale view */
     if (JSON.stringify(PFD.readIndex(rawLS)) !== JSON.stringify(PF.idx)) {
       PF.busy = false;
       PF.ui = null;
       PF.msg = 'Did not switch: the accounts were changed in another tab. Reload this page and try again. Nothing was changed.';
-      return render();
+      return pfRender();
     }
     const next = mut({ active: PF.idx.active, has2: PF.idx.has2, names: PF.idx.names.slice(), pendingDelete: PF.idx.pendingDelete });
     let wrote = true;
@@ -93,7 +117,7 @@
       if (pre && !PF.idx.has2) PFD.removeAccount2(rawLS);
       PF.busy = false;
       PF.msg = 'Did not switch: this device could not store the account setting (storage may be full). Nothing was changed.';
-      return render();
+      return pfRender();
     }
     PF.idx = PFD.readIndex(rawLS);
     location.reload();
@@ -113,12 +137,12 @@
       /* another tab already made Account 2: adding again would write over its portfolio */
       PF.ui = null;
       PF.msg = 'Did not add: a second account already exists (it was made in another tab). Nothing was changed.';
-      return render();
+      return pfRender();
     }
     if (PF.idx.pendingDelete && !(await pfPurge())) {
       PF.msg = 'Did not switch: the old Account 2 is still being removed. Close other tabs of this app and try again.';
       PF.busy = false;
-      return render();
+      return pfRender();
     }
     return pfCommit(
       (i) => Object.assign(i, { has2: true, active: 2, pendingDelete: false }),
@@ -148,7 +172,7 @@
   const pfPicker = () =>
     `<div class="pfpanel pfpick" role="group" aria-label="Choose a picture" data-testid="acct-picker"><p class="pfhead">Choose a picture</p>
       <div class="pfgrid" data-testid="acct-base">${PFD.BASE.map((b) => `<button type="button" class="pfopt" data-pf="pick" data-av="${b.id}" data-testid="acct-av-${b.id}" aria-label="${esc(b.name)}">${PFD.avatarSvg(b.id)}</button>`).join('')}</div>
-      <label class="btn" for="pf-file" data-testid="acct-photo-btn">Choose from photos</label><input type="file" id="pf-file" class="pffile" accept="image/*" data-testid="acct-file" aria-label="Choose a photo from your library">
+      <input type="file" id="pf-file" class="pffile" accept="image/*" data-testid="acct-file"><label class="btn" for="pf-file" data-testid="acct-photo-btn">Choose from photos</label>
       ${PFD.getAvatar(localStorage) ? '<button type="button" class="btn plain" data-pf="av-reset" data-testid="acct-av-reset">Remove picture (use my initial)</button>' : ''}
       <p class="note">Your picture is saved only on this device, for this account. It is never uploaded and is not part of backups. Photos are cropped to a square and made small.</p>
       <button type="button" class="btn plain" data-pf="cancel" data-ask-cancel data-testid="acct-cancel">Done</button></div>`;
@@ -187,17 +211,17 @@
     const bad = PFD.checkUpload(file);
     if (bad) {
       PF.msg = bad;
-      return render();
+      return pfRender();
     }
+    let url = '';
     try {
-      const url = URL.createObjectURL(file);
+      url = URL.createObjectURL(file);
       const img = await new Promise((res, rej) => {
         const im = new Image();
         im.onload = () => res(im);
         im.onerror = () => rej(new Error('decode'));
         im.src = url;
       });
-      URL.revokeObjectURL(url);
       const w = img.naturalWidth || img.width,
         h = img.naturalHeight || img.height,
         c = PFD.cropSquare(w, h),
@@ -214,8 +238,10 @@
       } else PF.msg = 'Could not save that picture on this device (storage may be full). Nothing was changed.';
     } catch (e) {
       PF.msg = 'Could not read that picture. Try a JPEG, PNG or WebP photo.';
+    } finally {
+      if (url) URL.revokeObjectURL(url);
     }
-    render();
+    pfRender();
   }
   document.getElementById('app').addEventListener('change', (e) => {
     const t = e.target;
@@ -228,6 +254,8 @@
     const b = e.target.closest && e.target.closest('[data-pf]');
     if (!b || !PF.on) return;
     const a = b.dataset.pf;
+    const opens = a === 'photo' || a === 'rename' || a === 'add' || a === 'del';
+    if (opens && b.dataset.testid) PF.opener = b.dataset.testid;
     PF.msg = a === 'cancel' ? '' : PF.msg;
     if (a === 'cancel') PF.ui = null;
     else if (a === 'photo') PF.ui = PF.ui === 'photo' ? null : 'photo';
@@ -256,12 +284,19 @@
         PF.msg = '';
       } else PF.msg = 'Did not rename: this device could not store it (storage may be full).';
     }
-    render();
+    pfRender(opens);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && PF.on && PF.ui && !PF.busy) {
       PF.ui = null;
       PF.msg = '';
-      render();
+      pfRender();
+    }
+  });
+  /* "Picture saved" and the other notes belong to the Accounts page: leaving it clears them (and any open panel) */
+  addEventListener('hashchange', () => {
+    if (PF.on && routeOf() !== 'account') {
+      PF.msg = '';
+      PF.ui = null;
     }
   });
