@@ -13,6 +13,8 @@ const srv = http.createServer((q, r) => {
 });
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const state = () => { const S = E.seedPlan(); S.houses = S.houses.slice(0, 6); S.v = DATA_V; return S; };
+/* BA8: the list now shows while the scan runs; every wait below means the FINISHED scan (progress line gone, list or empty state present) */
+const SETTLED = (page) => page.waitForFunction(() => !document.querySelector('[data-testid=best-progress]') && document.querySelector('[data-testid=best-list],[data-testid=best-none]'), null, { timeout: 60000 });
 const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
 (async () => {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
@@ -31,7 +33,7 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
       const link = page.locator('[data-testid=best-link]'); await link.scrollIntoViewIfNeeded();
       ok(await link.count() === 1, tag + 'Planned page has a Best available entry');
       await link.click();
-      await page.waitForSelector('[data-testid=best-list],[data-testid=best-none]', { timeout: 60000 });
+      await SETTLED(page);
       ok(await page.locator('[data-testid=best-card]').count() >= 3, tag + 'cards listed');
       const first = async () => (await page.locator('[data-testid=best-card]').first().getAttribute('data-bestid'));
       const want = E.bestAvailable(S, {}).list;
@@ -52,7 +54,7 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
       /* BA7 filters: loan (always there), region (only when the catalog has regions), active-filters line, clear all, saved across reload, plain empty state */
       ok(await page.locator('[data-testid=best-active]').count() === 0, tag + 'no active-filter line while nothing is filtered');
       const F = E.bestFacets(), loan = F.loans.find((l) => l.id === 'dscr') || F.loans[0];
-      await page.selectOption('[data-testid=best-loan]', loan.id); await page.waitForSelector('[data-testid=best-list],[data-testid=best-none]', { timeout: 60000 });
+      await page.selectOption('[data-testid=best-loan]', loan.id); await SETTLED(page);
       const wantL = E.bestAvailable(S, { loanId: loan.id, limit: 10 }).list.map((r) => r.id);
       const gotL = await page.locator('[data-testid=best-card]').evaluateAll((n) => n.map((x) => x.dataset.bestid));
       ok(JSON.stringify(gotL) === JSON.stringify(wantL) && wantL.length > 0, tag + 'loan filter = engine ' + wantL.join());
@@ -62,33 +64,33 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
       await page.reload(); await page.waitForSelector('[data-testid=best-loan]', { timeout: 60000 });
       ok((await page.locator('[data-testid=best-loan]').inputValue()) === loan.id, tag + 'filter choice is saved (key rep-v4-best-filters) and restored after reload');
       if (F.regions.length) {
-        await page.selectOption('[data-testid=best-region]', F.regions[0].id); await page.waitForSelector('[data-testid=best-list],[data-testid=best-none]', { timeout: 60000 });
+        await page.selectOption('[data-testid=best-region]', F.regions[0].id); await SETTLED(page);
         const wantR = E.bestAvailable(S, { loanId: loan.id, region: F.regions[0].id, limit: 10 }).list.map((r) => r.id);
         ok(JSON.stringify(await page.locator('[data-testid=best-card]').evaluateAll((n) => n.map((x) => x.dataset.bestid))) === JSON.stringify(wantR), tag + 'region + loan filter = engine');
         if (wantR.length) ok(/\S/.test(await page.locator('[data-testid=best-facts]').first().innerText()), tag + 'card shows its region');
       } else ok(await page.locator('[data-testid=best-region]').count() === 0, tag + 'no region select while no entry has a region');
       await page.click('[data-testid=best-type-business]'); await page.selectOption('[data-testid=best-loan]', 'cashh');
-      await page.waitForSelector('[data-testid=best-list],[data-testid=best-none]', { timeout: 60000 });
-      await page.click('[data-testid=best-clear]'); await page.waitForSelector('[data-testid=best-list]', { timeout: 60000 });
+      await SETTLED(page);
+      await page.click('[data-testid=best-clear]'); await SETTLED(page);
       ok((await page.locator('[data-testid=best-loan]').inputValue()) === 'all' && (await page.locator('[data-testid=best-active]').count()) === 0 && (await page.locator('[data-testid=best-type-all]').getAttribute('aria-pressed')) === 'true', tag + 'Clear all resets every filter');
       ok(JSON.parse(await page.evaluate(() => { const k = Object.keys(localStorage).find((x) => /rep-v4-best-filters$/.test(x)); return localStorage.getItem(k) || 'null'; })).loan === 'all', tag + 'cleared choice is saved too');
       /* sort chips */
       for (const s of ['cashflow', 'cash', 'coc', 'dscr']) {
-        await page.click('[data-testid=best-sort-' + s + ']'); await page.waitForSelector('[data-testid=best-list]');
+        await page.click('[data-testid=best-sort-' + s + ']'); await SETTLED(page);
         const exp = E.bestAvailable(S, { sort: s }).list[0].id;
         ok((await first()) === exp, tag + 'sort ' + s + ' top = engine (' + exp + ')');
         ok((await page.locator('[data-testid=best-sort-' + s + ']').getAttribute('aria-pressed')) === 'true', tag + 'sort ' + s + ' chip pressed');
       }
       await page.click('[data-testid=best-sort-networth]');
       /* type filter */
-      await page.click('[data-testid=best-type-business]'); await page.waitForSelector('[data-testid=best-list],[data-testid=best-none]', { timeout: 60000 });
+      await page.click('[data-testid=best-type-business]'); await SETTLED(page);
       const ids = await page.locator('[data-testid=best-card]').evaluateAll((n) => n.map((x) => x.dataset.bestid));
       ok(ids.length > 0 && ids.every((i) => /biz/.test(i)), tag + 'type Business shows only businesses ' + ids.join());
       /* price filter with nothing: empty state */
       await page.click('[data-testid=best-type-house]'); await page.click('[data-testid=best-price-hi]');
       await page.waitForSelector('[data-testid=best-none]', { timeout: 60000 });
       ok(/No example matches/.test(await page.locator('[data-testid=best-none-why]').innerText()), tag + 'empty state explains');
-      await page.click('[data-testid=best-type-all]'); await page.click('[data-testid=best-price-any]'); await page.waitForSelector('[data-testid=best-list]', { timeout: 60000 });
+      await page.click('[data-testid=best-type-all]'); await page.click('[data-testid=best-price-any]'); await SETTLED(page);
       /* add the top pick: appended LAST in the planned list, same numbers as the engine */
       const topId = await first(), nBefore = (await page.evaluate(() => window.__app.state.houses.length));
       const prev = await page.evaluate(() => JSON.stringify(window.__app.state.houses.map((x) => x.id + ':' + x.price)));
@@ -108,7 +110,7 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
     await page.goto(base + '/manifest.webmanifest?x=' + Math.random());
     await page.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, ['rep-v4', S]);
     await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random() + '#add'); await page.waitForSelector('[data-testid=best-from-add]');
-    await page.click('[data-testid=best-from-add]'); await page.waitForSelector('[data-testid=best-list],[data-testid=best-none]', { timeout: 60000 });
+    await page.click('[data-testid=best-from-add]'); await SETTLED(page);
     ok(await page.locator('[data-testid=best-card]').count() > 0, 'reachable from the Add screen'); await ctx.close(); }
   await browser.close(); srv.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

@@ -196,7 +196,19 @@
       if (usePre && bestPre(S, c, base)) pf++;
       else if (!bestMemoFor(S).has((usePre ? '' : 'F|') + bestCandFp(c))) todo.push(c);
     });
-    const progress = () => ({ done: i, total: todo.length, prefiltered: pf, scanned: sc.list.length, pool: sc.pool, finished: i >= todo.length && !cancelled, cancelled });
+    /* BA8: the planner runs the most promising candidates first (a cheap proxy of the chosen sort, from exampleMetrics only), so the best-so-far list the page shows while scanning fills with likely winners early.
+       Order only: every candidate is still run, results are memoised per candidate, so the finished scan is exactly E.bestAvailable(S, opts). Stable on the catalog order. */
+    const sortId = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
+      prox = (c) => {
+        const m = exampleMetrics(S, c.ex),
+          y = m.cash > 0 ? (m.cf * 12) / m.cash : m.cf > 0 ? 1e9 : -1e9;
+        return sortId === 'cash' ? -m.cash : sortId === 'dscr' ? (m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : 1e9) : sortId === 'cashflow' ? m.cf : sortId === 'coc' ? y : y + m.cf / 1e4;
+      };
+    if (opts.order !== false && todo.length > 1) {
+      const kk = new Map(todo.map((c, j) => [c, [prox(c), j]]));
+      todo.sort((a, b) => kk.get(b)[0] - kk.get(a)[0] || kk.get(a)[1] - kk.get(b)[1]);
+    }
+    const progress = () => ({ done: i, total: todo.length, prefiltered: pf, scanned: sc.list.length, checked: sc.list.length - todo.length + i, pool: sc.pool, finished: i >= todo.length && !cancelled, cancelled });
     return {
       step(ms) {
         const t0 = now();
@@ -207,6 +219,16 @@
         cancelled = true;
       },
       progress,
+      /* BA8: the ranked list of everything checked so far (same fields as E.bestAvailable, same ranking code, but only over the candidates already evaluated; the memo is read, nothing is run) */
+      partial(o) {
+        const memo = bestMemoFor(S),
+          got = [];
+        sc.list.forEach((c) => {
+          const r = memo.get((usePre ? '' : 'F|') + bestCandFp(c));
+          if (r) got.push(r);
+        });
+        return bestAssemble(Object.assign({}, opts, o || {}), sc, base, got);
+      },
     };
   }
   const bestWhen = (m) => (m <= 0 ? 'now' : m < 12 ? 'in ' + m + ' mo' : 'in ' + Math.round((m / 12) * 10) / 10 + ' yr');
@@ -267,10 +289,18 @@
   }
   function bestAvailable(S, opts) {
     opts = opts || {};
-    const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
-      sc = bestCandidates(S, opts),
-      base = bestBase(S),
-      all = sc.list.map((c) => bestEvaluate(S, c, base, opts.prefilter !== false));
+    const sc = bestCandidates(S, opts),
+      base = bestBase(S);
+    return bestAssemble(
+      opts,
+      sc,
+      base,
+      sc.list.map((c) => bestEvaluate(S, c, base, opts.prefilter !== false)),
+    );
+  }
+  /* the ranked answer over the evaluated results in 'all' (the whole scan list for bestAvailable, the part done so far for a scan's partial()) */
+  function bestAssemble(opts, sc, base, all) {
+    const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth';
     const ok = all.filter((r) => r.feasible),
       bad = all.filter((r) => !r.feasible);
     const ranked = bestRank(opts.includeInfeasible ? all : ok, Object.assign({}, opts, { sort })),

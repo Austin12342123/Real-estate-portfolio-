@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'80611b5d'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c1cbc94f'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -9276,7 +9276,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   /* ---------- BA0: BEST AVAILABLE (route #best). Ranks the example catalog for the user's plan with E.bestAvailable (pure engine, see src/engine/93-best.js) and lists the top picks as cards.
      Every number on a card comes from the engine result; 'Add to plan' appends the example as the LAST planned asset through the same call the Add screen makes for an example (E.bestAsset = E.exampleAsset + its name,
      then E.register + S.houses.push). It never replaces or reorders anything. The scan runs in small steps so the page stays responsive; results are memoised by the engine. ---------- */
-  const BEST = { sort: 'networth', type: 'all', price: 'any', region: 'all', loan: 'all', scanning: false, done: false, tok: 0, key: '', scan: null };
+  const BEST = { sort: 'networth', type: 'all', price: 'any', region: 'all', loan: 'all', scanning: false, done: false, tok: 0, key: '', scan: null, live: '', liveAt: 0 };
   const BEST_SORT_LBL = [
     ['networth', 'Net worth at plan end'],
     ['cashflow', 'Cash flow'],
@@ -9330,6 +9330,17 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   /* BA6: the scan restarts when the filters OR the user's state change: assets, Finances (S.p), Settings (S.g), vehicles (E.bestFp covers all of them) */
   const bestKeyNow = () => (VEH_SYNC(), JSON.stringify([BEST.type, BEST.price, BEST.region, BEST.loan, E.bestFp(S)]));
   const bestTypeName = (c) => (BEST_TYPE_LBL.find((x) => x[0] === c) || [0, c])[1];
+  /* BA8: while the scan runs the page shows the best-so-far list (E.bestScan partial()), refreshed in place at most every 450 ms (first one after about 0.6 s), under a progress line; the finished scan renders as before */
+  const bestProgText = (p) => 'Scanned ' + p.checked + ' of ' + p.scanned + (p.prefiltered ? ' (' + p.prefiltered + ' ruled out quickly)' : '') + '. Best so far shown below; it can still change.';
+  function bestLive(sc, p) {
+    const R = sc.partial({ sort: BEST.sort, limit: 10 });
+    BEST.res = R;
+    BEST.live = R.list.length
+      ? `<p class="note bcount" data-testid="best-count" role="status">Best ${R.list.length} so far, of ${R.feasibleCount} that fit among ${p.checked} checked</p><div data-testid="best-list">${R.list.map((r, i) => bestCard(r, i, S.houses.filter((h) => h.status !== 'owned').length)).join('')}</div>`
+      : '';
+    const n = app.querySelector('[data-testid=best-live]');
+    if (n) n.innerHTML = BEST.live;
+  }
   function bestStart() {
     const k = bestKeyNow();
     if (BEST.key === k && (BEST.scanning || BEST.done)) return;
@@ -9337,24 +9348,36 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     BEST.done = false;
     BEST.scanning = true;
     BEST.res = null;
+    BEST.live = '';
+    BEST.prog = null;
+    BEST.liveAt = Date.now() + 150; /* the first list appears after about 0.6 s */
     if (BEST.scan) BEST.scan.cancel();
     const tok = ++BEST.tok,
-      sc = (BEST.scan = E.bestScan(S, bestOpts()));
+      sc = (BEST.scan = E.bestScan(S, Object.assign(bestOpts(), { limit: 10 })));
     const step = () => {
       if (tok !== BEST.tok || routeOf() !== 'best') {
         sc.cancel();
-        if (tok === BEST.tok) BEST.key = ''; /* left the page mid-scan: start again next time */
+        if (tok === BEST.tok) {
+          BEST.key = ''; /* left the page mid-scan: start again next time */
+          BEST.scanning = false;
+        }
         return;
       }
       const p = sc.step(40);
       if (!p.finished) {
         const n = app.querySelector('[data-testid=best-progress]');
-        if (n) n.textContent = 'Trying example ' + p.done + ' of ' + p.total + ' as your next purchase' + (p.prefiltered ? ' (' + p.prefiltered + ' ruled out quickly)' : '') + '...';
+        if (n) n.textContent = bestProgText(p);
+        BEST.prog = p;
+        if (Date.now() - BEST.liveAt >= 450) {
+          BEST.liveAt = Date.now();
+          bestLive(sc, p);
+        }
         setTimeout(step, 0);
         return;
       }
       BEST.scanning = false;
       BEST.done = true;
+      BEST.live = '';
       render();
     };
     setTimeout(step, 0);
@@ -9408,7 +9431,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     bestStart();
     const nPlan = S.houses.filter((h) => h.status !== 'owned').length;
     let body;
-    if (!BEST.done) body = `<section class="card" data-testid="best-scan"><p class="note" role="status" data-testid="best-progress" style="margin:0">Trying the examples as your next purchase...</p></section>`;
+    if (!BEST.done) body = `<section class="card" data-testid="best-scan"><p class="note" role="status" data-testid="best-progress" style="margin:0">${BEST.prog ? esc(bestProgText(BEST.prog)) : 'Trying the examples as your next purchase...'}</p></section><div data-testid="best-live">${BEST.live}</div>`;
     else {
       const R = E.bestAvailable(S, bestOpts());
       BEST.res = R;

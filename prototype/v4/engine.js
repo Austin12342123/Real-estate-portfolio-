@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'80611b5d'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'c1cbc94f'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -8239,7 +8239,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       type: 'business',
       loanId: 'sba7a',
       multRange: [2.5, 5],
-      f: { price: 240000, rent: 4200, revenue: 14000, margin: 30, managerPct: 4, mgmtSrc: 'size' },
+      f: { price: 240000, rent: 4200, revenue: 14000, margin: 30, managerPct: 3, mgmtSrc: 'size' },
       note: 'A route of about 120 weekly pool customers run by a crew. Typical, not a quote.',
       prov: BEST_PROV_CURATED('hand-entered typical route-business figures; not a listing'),
     },
@@ -8261,7 +8261,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       type: 'business',
       loanId: 'sba7a',
       multRange: [2.5, 5.5],
-      f: { price: 620000, rent: 10250, revenue: 41000, margin: 25, managerPct: 4.5, mgmtSrc: 'size' },
+      f: { price: 620000, rent: 10250, revenue: 41000, margin: 25, managerPct: 4, mgmtSrc: 'size' },
       note: 'A landscaping company run by a general manager and crews. Typical, not a quote.',
       prov: BEST_PROV_CURATED('hand-entered typical landscaping-company figures; not a listing'),
     },
@@ -8506,7 +8506,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     {
       id: 'bc-house-mid-atl-ranch',
       cat: 'house',
-      name: '3 bed / 2 bath ranch, Atlanta GA',
+      name: '3 bed / 2 bath ranch, Atlanta, 30-yr loan',
       type: 'house',
       loanId: 'conv30',
       region: 'GA-Atlanta',
@@ -8521,7 +8521,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     {
       id: 'bc-house-mid-atl-fha',
       cat: 'house',
-      name: '3 bed / 2 bath ranch, Atlanta GA',
+      name: '3 bed / 2 bath ranch, Atlanta, FHA loan',
       type: 'house',
       loanId: 'fha',
       region: 'GA-Atlanta',
@@ -13093,7 +13093,19 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       if (usePre && bestPre(S, c, base)) pf++;
       else if (!bestMemoFor(S).has((usePre ? '' : 'F|') + bestCandFp(c))) todo.push(c);
     });
-    const progress = () => ({ done: i, total: todo.length, prefiltered: pf, scanned: sc.list.length, pool: sc.pool, finished: i >= todo.length && !cancelled, cancelled });
+    /* BA8: the planner runs the most promising candidates first (a cheap proxy of the chosen sort, from exampleMetrics only), so the best-so-far list the page shows while scanning fills with likely winners early.
+       Order only: every candidate is still run, results are memoised per candidate, so the finished scan is exactly E.bestAvailable(S, opts). Stable on the catalog order. */
+    const sortId = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
+      prox = (c) => {
+        const m = exampleMetrics(S, c.ex),
+          y = m.cash > 0 ? (m.cf * 12) / m.cash : m.cf > 0 ? 1e9 : -1e9;
+        return sortId === 'cash' ? -m.cash : sortId === 'dscr' ? (m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : 1e9) : sortId === 'cashflow' ? m.cf : sortId === 'coc' ? y : y + m.cf / 1e4;
+      };
+    if (opts.order !== false && todo.length > 1) {
+      const kk = new Map(todo.map((c, j) => [c, [prox(c), j]]));
+      todo.sort((a, b) => kk.get(b)[0] - kk.get(a)[0] || kk.get(a)[1] - kk.get(b)[1]);
+    }
+    const progress = () => ({ done: i, total: todo.length, prefiltered: pf, scanned: sc.list.length, checked: sc.list.length - todo.length + i, pool: sc.pool, finished: i >= todo.length && !cancelled, cancelled });
     return {
       step(ms) {
         const t0 = now();
@@ -13104,6 +13116,16 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         cancelled = true;
       },
       progress,
+      /* BA8: the ranked list of everything checked so far (same fields as E.bestAvailable, same ranking code, but only over the candidates already evaluated; the memo is read, nothing is run) */
+      partial(o) {
+        const memo = bestMemoFor(S),
+          got = [];
+        sc.list.forEach((c) => {
+          const r = memo.get((usePre ? '' : 'F|') + bestCandFp(c));
+          if (r) got.push(r);
+        });
+        return bestAssemble(Object.assign({}, opts, o || {}), sc, base, got);
+      },
     };
   }
   const bestWhen = (m) => (m <= 0 ? 'now' : m < 12 ? 'in ' + m + ' mo' : 'in ' + Math.round((m / 12) * 10) / 10 + ' yr');
@@ -13164,10 +13186,18 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   }
   function bestAvailable(S, opts) {
     opts = opts || {};
-    const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
-      sc = bestCandidates(S, opts),
-      base = bestBase(S),
-      all = sc.list.map((c) => bestEvaluate(S, c, base, opts.prefilter !== false));
+    const sc = bestCandidates(S, opts),
+      base = bestBase(S);
+    return bestAssemble(
+      opts,
+      sc,
+      base,
+      sc.list.map((c) => bestEvaluate(S, c, base, opts.prefilter !== false)),
+    );
+  }
+  /* the ranked answer over the evaluated results in 'all' (the whole scan list for bestAvailable, the part done so far for a scan's partial()) */
+  function bestAssemble(opts, sc, base, all) {
+    const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth';
     const ok = all.filter((r) => r.feasible),
       bad = all.filter((r) => !r.feasible);
     const ranked = bestRank(opts.includeInfeasible ? all : ok, Object.assign({}, opts, { sort })),

@@ -231,7 +231,7 @@
     {
       id: 'bc-house-mid-atl-ranch',
       cat: 'house',
-      name: '3 bed / 2 bath ranch, Atlanta GA',
+      name: '3 bed / 2 bath ranch, Atlanta, 30-yr loan',
       type: 'house',
       loanId: 'conv30',
       region: 'GA-Atlanta',
@@ -246,7 +246,7 @@
     {
       id: 'bc-house-mid-atl-fha',
       cat: 'house',
-      name: '3 bed / 2 bath ranch, Atlanta GA',
+      name: '3 bed / 2 bath ranch, Atlanta, FHA loan',
       type: 'house',
       loanId: 'fha',
       region: 'GA-Atlanta',

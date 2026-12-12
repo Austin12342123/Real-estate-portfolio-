@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"80611b5d"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"c1cbc94f"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -988,7 +988,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'80611b5d'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'c1cbc94f'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -9229,7 +9229,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       type: 'business',
       loanId: 'sba7a',
       multRange: [2.5, 5],
-      f: { price: 240000, rent: 4200, revenue: 14000, margin: 30, managerPct: 4, mgmtSrc: 'size' },
+      f: { price: 240000, rent: 4200, revenue: 14000, margin: 30, managerPct: 3, mgmtSrc: 'size' },
       note: 'A route of about 120 weekly pool customers run by a crew. Typical, not a quote.',
       prov: BEST_PROV_CURATED('hand-entered typical route-business figures; not a listing'),
     },
@@ -9251,7 +9251,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       type: 'business',
       loanId: 'sba7a',
       multRange: [2.5, 5.5],
-      f: { price: 620000, rent: 10250, revenue: 41000, margin: 25, managerPct: 4.5, mgmtSrc: 'size' },
+      f: { price: 620000, rent: 10250, revenue: 41000, margin: 25, managerPct: 4, mgmtSrc: 'size' },
       note: 'A landscaping company run by a general manager and crews. Typical, not a quote.',
       prov: BEST_PROV_CURATED('hand-entered typical landscaping-company figures; not a listing'),
     },
@@ -9496,7 +9496,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     {
       id: 'bc-house-mid-atl-ranch',
       cat: 'house',
-      name: '3 bed / 2 bath ranch, Atlanta GA',
+      name: '3 bed / 2 bath ranch, Atlanta, 30-yr loan',
       type: 'house',
       loanId: 'conv30',
       region: 'GA-Atlanta',
@@ -9511,7 +9511,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     {
       id: 'bc-house-mid-atl-fha',
       cat: 'house',
-      name: '3 bed / 2 bath ranch, Atlanta GA',
+      name: '3 bed / 2 bath ranch, Atlanta, FHA loan',
       type: 'house',
       loanId: 'fha',
       region: 'GA-Atlanta',
@@ -14083,7 +14083,19 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       if (usePre && bestPre(S, c, base)) pf++;
       else if (!bestMemoFor(S).has((usePre ? '' : 'F|') + bestCandFp(c))) todo.push(c);
     });
-    const progress = () => ({ done: i, total: todo.length, prefiltered: pf, scanned: sc.list.length, pool: sc.pool, finished: i >= todo.length && !cancelled, cancelled });
+    /* BA8: the planner runs the most promising candidates first (a cheap proxy of the chosen sort, from exampleMetrics only), so the best-so-far list the page shows while scanning fills with likely winners early.
+       Order only: every candidate is still run, results are memoised per candidate, so the finished scan is exactly E.bestAvailable(S, opts). Stable on the catalog order. */
+    const sortId = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
+      prox = (c) => {
+        const m = exampleMetrics(S, c.ex),
+          y = m.cash > 0 ? (m.cf * 12) / m.cash : m.cf > 0 ? 1e9 : -1e9;
+        return sortId === 'cash' ? -m.cash : sortId === 'dscr' ? (m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : 1e9) : sortId === 'cashflow' ? m.cf : sortId === 'coc' ? y : y + m.cf / 1e4;
+      };
+    if (opts.order !== false && todo.length > 1) {
+      const kk = new Map(todo.map((c, j) => [c, [prox(c), j]]));
+      todo.sort((a, b) => kk.get(b)[0] - kk.get(a)[0] || kk.get(a)[1] - kk.get(b)[1]);
+    }
+    const progress = () => ({ done: i, total: todo.length, prefiltered: pf, scanned: sc.list.length, checked: sc.list.length - todo.length + i, pool: sc.pool, finished: i >= todo.length && !cancelled, cancelled });
     return {
       step(ms) {
         const t0 = now();
@@ -14094,6 +14106,16 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         cancelled = true;
       },
       progress,
+      /* BA8: the ranked list of everything checked so far (same fields as E.bestAvailable, same ranking code, but only over the candidates already evaluated; the memo is read, nothing is run) */
+      partial(o) {
+        const memo = bestMemoFor(S),
+          got = [];
+        sc.list.forEach((c) => {
+          const r = memo.get((usePre ? '' : 'F|') + bestCandFp(c));
+          if (r) got.push(r);
+        });
+        return bestAssemble(Object.assign({}, opts, o || {}), sc, base, got);
+      },
     };
   }
   const bestWhen = (m) => (m <= 0 ? 'now' : m < 12 ? 'in ' + m + ' mo' : 'in ' + Math.round((m / 12) * 10) / 10 + ' yr');
@@ -14154,10 +14176,18 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   }
   function bestAvailable(S, opts) {
     opts = opts || {};
-    const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
-      sc = bestCandidates(S, opts),
-      base = bestBase(S),
-      all = sc.list.map((c) => bestEvaluate(S, c, base, opts.prefilter !== false));
+    const sc = bestCandidates(S, opts),
+      base = bestBase(S);
+    return bestAssemble(
+      opts,
+      sc,
+      base,
+      sc.list.map((c) => bestEvaluate(S, c, base, opts.prefilter !== false)),
+    );
+  }
+  /* the ranked answer over the evaluated results in 'all' (the whole scan list for bestAvailable, the part done so far for a scan's partial()) */
+  function bestAssemble(opts, sc, base, all) {
+    const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth';
     const ok = all.filter((r) => r.feasible),
       bad = all.filter((r) => !r.feasible);
     const ranked = bestRank(opts.includeInfeasible ? all : ok, Object.assign({}, opts, { sort })),
@@ -15621,7 +15651,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'80611b5d'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'c1cbc94f'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -15821,7 +15851,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'80611b5d'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c1cbc94f'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -25099,7 +25129,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   /* ---------- BA0: BEST AVAILABLE (route #best). Ranks the example catalog for the user's plan with E.bestAvailable (pure engine, see src/engine/93-best.js) and lists the top picks as cards.
      Every number on a card comes from the engine result; 'Add to plan' appends the example as the LAST planned asset through the same call the Add screen makes for an example (E.bestAsset = E.exampleAsset + its name,
      then E.register + S.houses.push). It never replaces or reorders anything. The scan runs in small steps so the page stays responsive; results are memoised by the engine. ---------- */
-  const BEST = { sort: 'networth', type: 'all', price: 'any', region: 'all', loan: 'all', scanning: false, done: false, tok: 0, key: '', scan: null };
+  const BEST = { sort: 'networth', type: 'all', price: 'any', region: 'all', loan: 'all', scanning: false, done: false, tok: 0, key: '', scan: null, live: '', liveAt: 0 };
   const BEST_SORT_LBL = [
     ['networth', 'Net worth at plan end'],
     ['cashflow', 'Cash flow'],
@@ -25153,6 +25183,17 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   /* BA6: the scan restarts when the filters OR the user's state change: assets, Finances (S.p), Settings (S.g), vehicles (E.bestFp covers all of them) */
   const bestKeyNow = () => (VEH_SYNC(), JSON.stringify([BEST.type, BEST.price, BEST.region, BEST.loan, E.bestFp(S)]));
   const bestTypeName = (c) => (BEST_TYPE_LBL.find((x) => x[0] === c) || [0, c])[1];
+  /* BA8: while the scan runs the page shows the best-so-far list (E.bestScan partial()), refreshed in place at most every 450 ms (first one after about 0.6 s), under a progress line; the finished scan renders as before */
+  const bestProgText = (p) => 'Scanned ' + p.checked + ' of ' + p.scanned + (p.prefiltered ? ' (' + p.prefiltered + ' ruled out quickly)' : '') + '. Best so far shown below; it can still change.';
+  function bestLive(sc, p) {
+    const R = sc.partial({ sort: BEST.sort, limit: 10 });
+    BEST.res = R;
+    BEST.live = R.list.length
+      ? `<p class="note bcount" data-testid="best-count" role="status">Best ${R.list.length} so far, of ${R.feasibleCount} that fit among ${p.checked} checked</p><div data-testid="best-list">${R.list.map((r, i) => bestCard(r, i, S.houses.filter((h) => h.status !== 'owned').length)).join('')}</div>`
+      : '';
+    const n = app.querySelector('[data-testid=best-live]');
+    if (n) n.innerHTML = BEST.live;
+  }
   function bestStart() {
     const k = bestKeyNow();
     if (BEST.key === k && (BEST.scanning || BEST.done)) return;
@@ -25160,24 +25201,36 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     BEST.done = false;
     BEST.scanning = true;
     BEST.res = null;
+    BEST.live = '';
+    BEST.prog = null;
+    BEST.liveAt = Date.now() + 150; /* the first list appears after about 0.6 s */
     if (BEST.scan) BEST.scan.cancel();
     const tok = ++BEST.tok,
-      sc = (BEST.scan = E.bestScan(S, bestOpts()));
+      sc = (BEST.scan = E.bestScan(S, Object.assign(bestOpts(), { limit: 10 })));
     const step = () => {
       if (tok !== BEST.tok || routeOf() !== 'best') {
         sc.cancel();
-        if (tok === BEST.tok) BEST.key = ''; /* left the page mid-scan: start again next time */
+        if (tok === BEST.tok) {
+          BEST.key = ''; /* left the page mid-scan: start again next time */
+          BEST.scanning = false;
+        }
         return;
       }
       const p = sc.step(40);
       if (!p.finished) {
         const n = app.querySelector('[data-testid=best-progress]');
-        if (n) n.textContent = 'Trying example ' + p.done + ' of ' + p.total + ' as your next purchase' + (p.prefiltered ? ' (' + p.prefiltered + ' ruled out quickly)' : '') + '...';
+        if (n) n.textContent = bestProgText(p);
+        BEST.prog = p;
+        if (Date.now() - BEST.liveAt >= 450) {
+          BEST.liveAt = Date.now();
+          bestLive(sc, p);
+        }
         setTimeout(step, 0);
         return;
       }
       BEST.scanning = false;
       BEST.done = true;
+      BEST.live = '';
       render();
     };
     setTimeout(step, 0);
@@ -25231,7 +25284,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     bestStart();
     const nPlan = S.houses.filter((h) => h.status !== 'owned').length;
     let body;
-    if (!BEST.done) body = `<section class="card" data-testid="best-scan"><p class="note" role="status" data-testid="best-progress" style="margin:0">Trying the examples as your next purchase...</p></section>`;
+    if (!BEST.done) body = `<section class="card" data-testid="best-scan"><p class="note" role="status" data-testid="best-progress" style="margin:0">${BEST.prog ? esc(bestProgText(BEST.prog)) : 'Trying the examples as your next purchase...'}</p></section><div data-testid="best-live">${BEST.live}</div>`;
     else {
       const R = E.bestAvailable(S, bestOpts());
       BEST.res = R;
