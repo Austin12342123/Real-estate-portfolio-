@@ -8,6 +8,13 @@ const fi = process.argv.indexOf('--file'), FSEL = fi > 0 ? process.argv[fi + 1] 
 if (FSEL && !DATA[FSEL]) { console.error('--file must be one of ' + Object.keys(DATA)); process.exit(2); }
 const FILE = path.join(DIR, FSEL ? DATA[FSEL] : '91-best-catalog.js'), MARK = FSEL ? '    /* BEST-CATALOG-APPEND-MARKER-' + FSEL : '    /* BEST-CATALOG-APPEND-MARKER:';
 const ALL = [path.join(DIR, '91-best-catalog.js')].concat(Object.values(DATA).map((n) => path.join(DIR, n))).filter((f) => fs.existsSync(f));
+   Usage: node prototype/best-catalog/add-entry.js entry.json [--dry] [--file commercial|business]     |     node prototype/best-catalog/add-entry.js --check   (validates the whole catalog)
+   It does NOT fetch anything: the JSON is typed by a person (or by an agent from a page the user allowed). Then run: cd prototype/v4 && python3 build.py. Procedure: prototype/agents/playbook/best-available.md */
+const fs = require('fs'), path = require('path');
+const ENG = path.resolve(__dirname, '../v4/src/engine');
+/* data files: default 91-best-catalog.js; --file commercial|business appends to 91d-best-commercial.js / 91e-best-business.js instead (ids are checked against ALL of them) */
+const NAMED = { commercial: '91d-best-commercial.js', business: '91e-best-business.js' }, fi = process.argv.indexOf('--file');
+const FILE = path.join(ENG, fi > 0 ? NAMED[process.argv[fi + 1]] || process.argv[fi + 1] : '91-best-catalog.js'), ALLF = ['91-best-catalog.js'].concat(Object.values(NAMED)).map((n) => path.join(ENG, n)), MARK = '    /* BEST-CATALOG-APPEND-MARKER';
 const CATS = ['house', 'multi', 'commercial', 'business'], KINDS = ['curated', 'scanned'];
 const F = { house: ['price', 'rent', 'tax', 'ins'], multi: ['price', 'rent'], commercial: ['price', 'rent', 'tax', 'ins', 'nnn'], business: ['price', 'rent', 'revenue', 'margin'] };
 function validate(x, ids) {
@@ -33,6 +40,7 @@ function validate(x, ids) {
 }
 const src = fs.readFileSync(FILE, 'utf8');
 const allSrc = ALL.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+const src = fs.readFileSync(FILE, 'utf8'), allSrc = ALLF.filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
 const ids = new Set([...allSrc.matchAll(/^\s{6}id: '(bc-[^']+)'/gm)].map((m) => m[1]));
 if (process.argv.includes('--check')) { const n = allSrc.match(/^\s{6}id: 'bc-/gm).length; console.log(ids.size + ' catalog entries, ids ' + (ids.size === n ? 'unique' : 'DUPLICATED')); process.exit(ids.size === n ? 0 : 1); }
 const arg = process.argv.slice(2).find((a, i, v) => !a.startsWith('--') && v[i - 1] !== '--file'); if (!arg) { console.error('usage: add-entry.js entry.json [--dry] | --check'); process.exit(2); }
