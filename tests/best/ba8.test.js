@@ -3,6 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import fx from '../fixtures/money.js';
 const { E } = fx;
+E.bestGenEnable(false); /* BA5: this file tests the scan mechanics on the hand-curated pool it was written for; the generated catalog is tested in ba5-gen.test.js */
 const ALL = E.EXAMPLES.concat(E.BEST_CATALOG);
 describe('BA8 catalog data', () => {
   it('every hands-off (size rule) business manager percent is within 0.15 of E.managerFeeSizePct(revenue)', () => {

@@ -3,6 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import fx from '../fixtures/money.js';
 const { E } = fx;
+E.bestGenEnable(false); /* BA5: this file tests the scan mechanics on the hand-curated pool it was written for; the generated catalog is tested in ba5-gen.test.js */
 const small = () => { const S = E.seedPlan(); S.houses = S.houses.slice(0, 6); return S; };
 const KEY = { networth: (r) => r.nwEnd, cashflow: (r) => r.cf, coc: (r) => (r.coc == null ? -Infinity : r.coc), dscr: (r) => (r.dscr == null ? Infinity : r.dscr), cash: (r) => -r.cash };
 describe('BA0 engine: bestAvailable', () => {
