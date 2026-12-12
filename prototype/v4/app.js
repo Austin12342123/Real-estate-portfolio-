@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'95e72864'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'7817518e'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -3175,7 +3175,7 @@
         ? `<div class="calc-pads"><div class="calc-keys five" style="--rows:5">${SCI.map(keyBtn).join('')}</div><div class="calc-keys" style="--rows:5">${PAD.map(keyBtn).join('')}</div></div>`
         : `<div class="calc-pads"><div class="calc-keys" style="--rows:5">${PAD.map(keyBtn).join('')}</div></div>`;
   const calcShell = () =>
-    `<div class="calc-wrap ${CALC.mode}"><div class="calc-head"><div class="calc-top"><div class="seg calc-mode" role="tablist" aria-label="Calculator mode">${[['simple', 'Simple'], ['sci', 'Scientific'], ['fin', 'Financial']].map(([k, l]) => `<button type="button" role="tab" data-calc-mode="${k}" class="${CALC.mode === k ? 'on' : ''}" aria-selected="${CALC.mode === k}" data-testid="calc-mode-${k}">${l}</button>`).join('')}</div><button type="button" class="ic calc-x" data-calc-close aria-label="Close the calculator" data-testid="calc-close">✕</button></div>${CALC.mode === 'fin' ? '' : dispBody()}</div><div class="calc-main" id="calcbody">${calcBody()}</div></div>`;
+    `<div class="calc-wrap ${CALC.mode}"><div class="calc-head"><div class="calc-top"><div class="seg calc-mode" data-i="${MODES.indexOf(CALC.mode)}" role="tablist" aria-label="Calculator mode"><span class="calc-slide" aria-hidden="true"></span>${[['simple', 'Simple'], ['sci', 'Scientific'], ['fin', 'Financial']].map(([k, l]) => `<button type="button" role="tab" data-calc-mode="${k}" class="${CALC.mode === k ? 'on' : ''}" aria-selected="${CALC.mode === k}" data-testid="calc-mode-${k}">${l}</button>`).join('')}</div><button type="button" class="ic calc-x" data-calc-close aria-label="Close the calculator" data-testid="calc-close">✕</button></div>${CALC.mode === 'fin' ? '' : dispBody()}</div><div class="calc-main" id="calcbody">${calcBody()}</div></div>`;
   /* live results: each [data-calc-res] box is worked out from the state; lines are plain text */
   const RES = {
     expr: () => {
@@ -3340,11 +3340,12 @@
   const calcEl = () => document.getElementById('calcpanel');
   let calcFinish = null;
   const calcPlace = () => {
-    const el = calcEl(),
-      h = document.querySelector('.mast,.top');
-    if (el) el.style.setProperty('--calc-top', Math.max(0, Math.round(h ? h.getBoundingClientRect().bottom : 0)) + 'px');
+    const el = calcEl();
+    if (el) el.style.setProperty('--calc-top', '0px'); /* CAL3: the calculator's own header covers the app header (it fills the screen from the very top) */
     if (CALC.open) document.querySelectorAll('[data-calc-open]').forEach((b) => b.setAttribute('aria-expanded', 'true'));
   };
+  const MODES = ['simple', 'sci', 'fin'];
+  let calcPrevMode = -1;
   const calcRender = (focusSel) => {
     let el = calcEl();
     if (!el) {
@@ -3358,6 +3359,10 @@
       document.body.appendChild(el);
     }
     el.innerHTML = calcShell();
+    const mi = MODES.indexOf(CALC.mode),
+      sl = el.querySelector('.calc-slide');
+    if (sl && sl.animate && calcPrevMode >= 0 && calcPrevMode !== mi && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) sl.animate([{ transform: `translateX(${(calcPrevMode - mi) * 100}%)` }, { transform: 'translateX(0)' }], { duration: 220, easing: 'cubic-bezier(.16,1,.3,1)' });
+    calcPrevMode = mi;
     calcPlace();
     calcSync();
     if (focusSel) {
@@ -3405,6 +3410,7 @@
     if (open) {
       if (calcFinish) calcFinish();
       CALC.open = true;
+      calcPrevMode = -1;
       const el = calcRender();
       document.documentElement.classList.add('calc-lock');
       document.querySelectorAll('[data-calc-open]').forEach((b) => b.setAttribute('aria-expanded', 'true'));
@@ -3492,6 +3498,35 @@
     else if ('calcIi' in d) CALC.ii[d.calcIi] = t.value;
     calcLive();
   });
+  /* CAL3: a swipe anywhere on the calculator closes it (any direction). Touch events, passive; a tap, a text selection, a scroll of the panel itself, or a swipe that starts in a box never closes it. */
+  (() => {
+    let g = null;
+    const SKIP = 'input,select,textarea,[contenteditable]';
+    document.addEventListener('touchstart', (e) => {
+      const p = calcEl();
+      g = null;
+      if (!CALC.open || !p || !e.target.closest || !e.target.closest('#calcpanel') || e.touches.length !== 1 || e.target.closest(SKIP)) return;
+      const t = e.touches[0];
+      g = { x: t.clientX, y: t.clientY, t: Date.now(), st: p.scrollTop };
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => { if (g && e.touches.length > 1) g = null; }, { passive: true });
+    document.addEventListener('touchcancel', () => (g = null), { passive: true });
+    document.addEventListener('touchend', (e) => {
+      const s = g, p = calcEl();
+      g = null;
+      if (!s || !CALC.open || !p) return;
+      const t = e.changedTouches[0],
+        dx = t.clientX - s.x,
+        dy = t.clientY - s.y,
+        ax = Math.abs(dx),
+        ay = Math.abs(dy),
+        d = Math.max(ax, ay),
+        ms = Math.max(1, Date.now() - s.t),
+        sel = window.getSelection && String(window.getSelection()).length > 0;
+      if (d < 60 || d < 1.5 * Math.min(ax, ay) || ms > 900 || d / ms < 0.1 || sel || p.scrollTop !== s.st) return;
+      calcSet(false);
+    }, { passive: true });
+  })();
   const KEYMAP = { Enter: '=', '=': '=', Backspace: 'B', Delete: 'C', '*': '*', '/': '/', '-': '-', '+': '+', '.': '.', ',': '.', '(': '(', ')': ')', '^': '^', '%': '%', '!': '!' };
   let calcTabbed = false;
   document.addEventListener('pointerdown', () => (calcTabbed = false), true);

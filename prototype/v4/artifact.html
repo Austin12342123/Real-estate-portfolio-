@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"95e72864"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"7817518e"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -985,12 +985,33 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .bselrow{display:grid;grid-template-columns:1fr 1fr;gap:var(--gs) var(--gm);margin-top:var(--gm)}.bsel{display:flex;flex-direction:column;gap:var(--gxs);min-width:0}.bsel .lb{font-size:var(--fs)}.bsel select{max-width:100%;width:100%;min-height:44px;font-size:var(--fs);background:var(--field);border-radius:var(--rm);padding:0 var(--gs)}.bestcard .bcfacts{margin:var(--gxs) 0 0;font-size:var(--fs)}.bactive{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gs);margin-top:var(--gm)}.bactive .note{flex:1 1 12em;margin:0;min-width:0;overflow-wrap:anywhere;font-size:var(--fs)}.bactive .btn.ghost{color:var(--acc);width:auto;min-height:44px;margin:0;flex:0 0 auto}.bkv dt{overflow-wrap:anywhere}@media(max-width:380px){.bselrow{grid-template-columns:1fr}}.bsr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 .bselrow{display:grid;grid-template-columns:1fr 1fr;gap:var(--gs) var(--gm);margin-top:var(--gm)}.bsel{display:flex;flex-direction:column;gap:var(--gxs);min-width:0}.bsel .lb{font-size:var(--fs)}.bsel select{max-width:100%;width:100%;min-height:44px;font-size:var(--fs);background:var(--field);border-radius:var(--rm);padding:0 var(--gs)}.bestcard .bcfacts{margin:var(--gxs) 0 0;font-size:var(--fs)}.bactive{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gs);margin-top:var(--gm)}.bactive .note{flex:1 1 12em;margin:0;min-width:0;overflow-wrap:anywhere;font-size:var(--fs)}.bactive .btn.ghost{color:var(--acc);width:auto;min-height:44px;margin:0;flex:0 0 auto}.bkv dt{overflow-wrap:anywhere}@media(max-width:380px){.bselrow{grid-template-columns:1fr}}
 .bsec{font-size:var(--fm);margin:var(--gm) var(--gxs) 0}
+/* CAL3: the calculator covers the app header; bolder keys with press depth, colour roles, a soft display panel, a sliding mode switch. Tokens only. */
+.calcpanel{background:linear-gradient(180deg,var(--bg),color-mix(in srgb,var(--acc) 7%,var(--bg)));padding-top:0}
+.calc-head{padding-top:calc(var(--gm) + env(safe-area-inset-top,0px));background:var(--bg)}
+.calc-mode{position:relative;display:grid;grid-template-columns:repeat(3,1fr);background:var(--field)}
+.calc-mode .calc-slide{position:absolute;top:var(--gxs);bottom:var(--gxs);left:var(--gxs);width:calc((100% - 2*var(--gxs))/3);border-radius:var(--rp);background:var(--ink);box-shadow:var(--shd);pointer-events:none}
+.calc-mode[data-i="1"] .calc-slide{transform:translateX(100%)}.calc-mode[data-i="2"] .calc-slide{transform:translateX(200%)}
+.calc-mode button{position:relative;z-index:1;background:none}.calc-mode button.on{background:none;color:var(--card);box-shadow:none}
+.calc-disp{background:linear-gradient(150deg,var(--card),color-mix(in srgb,var(--acc) 14%,var(--card)));border:1px solid var(--out);border-radius:var(--rl);padding:var(--gm) var(--gl) var(--gs);box-shadow:var(--shd)}
+.calc-hist{align-items:center;padding:var(--gxs) var(--gs);margin-bottom:var(--gxs);border-radius:var(--rp);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.calc-in{font-size:calc(var(--fxl) * 1.4);font-weight:700;letter-spacing:-.01em}
+.calc-out{font-size:var(--fl);color:var(--ink);font-weight:600}.calc-out.err{color:var(--bad)}
+.calc-keys{gap:var(--gm)}
+.calc-k{position:relative;overflow:hidden;border:0;border-radius:var(--rm);background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 3px 0 color-mix(in srgb,var(--ink) 22%,transparent),0 6px 12px color-mix(in srgb,var(--ink) 8%,transparent);transition:transform .08s,box-shadow .08s,background-color .15s;touch-action:manipulation}
+.calc-k::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--acc) 40%,transparent),transparent 70%);opacity:0;transform:scale(.3);transition:opacity .45s,transform .45s}
+.calc-k:active{transform:translateY(3px);box-shadow:0 0 0 color-mix(in srgb,var(--ink) 22%,transparent);background:var(--flash)}.calc-k:active::after{opacity:1;transform:scale(1.5);transition:none}
+.calc-k.fn,.calc-k.mem{background:var(--field)}.calc-k.mem{font-size:var(--fs)}
+.calc-k.op{background:color-mix(in srgb,var(--acc) 18%,var(--card));border:0;color:var(--ink)}
+.calc-k.eq{background:var(--acc);color:var(--onacc);box-shadow:0 3px 0 color-mix(in srgb,var(--ink) 35%,var(--acc)),0 6px 14px color-mix(in srgb,var(--acc) 35%,transparent)}.calc-k.eq:active{background:var(--acc);box-shadow:none}
+.calc-x{box-shadow:var(--shd);font-weight:700}
+.calc-card{border-radius:var(--rl);box-shadow:var(--shd)}
+@media(prefers-reduced-motion:reduce){.calc-k,.calc-k::after{transition:none}.calc-k:active{transform:none}}
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'95e72864'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'7817518e'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -16087,7 +16108,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'95e72864'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'7817518e'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -16287,7 +16308,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'95e72864'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'7817518e'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -19464,7 +19485,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         ? `<div class="calc-pads"><div class="calc-keys five" style="--rows:5">${SCI.map(keyBtn).join('')}</div><div class="calc-keys" style="--rows:5">${PAD.map(keyBtn).join('')}</div></div>`
         : `<div class="calc-pads"><div class="calc-keys" style="--rows:5">${PAD.map(keyBtn).join('')}</div></div>`;
   const calcShell = () =>
-    `<div class="calc-wrap ${CALC.mode}"><div class="calc-head"><div class="calc-top"><div class="seg calc-mode" role="tablist" aria-label="Calculator mode">${[['simple', 'Simple'], ['sci', 'Scientific'], ['fin', 'Financial']].map(([k, l]) => `<button type="button" role="tab" data-calc-mode="${k}" class="${CALC.mode === k ? 'on' : ''}" aria-selected="${CALC.mode === k}" data-testid="calc-mode-${k}">${l}</button>`).join('')}</div><button type="button" class="ic calc-x" data-calc-close aria-label="Close the calculator" data-testid="calc-close">✕</button></div>${CALC.mode === 'fin' ? '' : dispBody()}</div><div class="calc-main" id="calcbody">${calcBody()}</div></div>`;
+    `<div class="calc-wrap ${CALC.mode}"><div class="calc-head"><div class="calc-top"><div class="seg calc-mode" data-i="${MODES.indexOf(CALC.mode)}" role="tablist" aria-label="Calculator mode"><span class="calc-slide" aria-hidden="true"></span>${[['simple', 'Simple'], ['sci', 'Scientific'], ['fin', 'Financial']].map(([k, l]) => `<button type="button" role="tab" data-calc-mode="${k}" class="${CALC.mode === k ? 'on' : ''}" aria-selected="${CALC.mode === k}" data-testid="calc-mode-${k}">${l}</button>`).join('')}</div><button type="button" class="ic calc-x" data-calc-close aria-label="Close the calculator" data-testid="calc-close">✕</button></div>${CALC.mode === 'fin' ? '' : dispBody()}</div><div class="calc-main" id="calcbody">${calcBody()}</div></div>`;
   /* live results: each [data-calc-res] box is worked out from the state; lines are plain text */
   const RES = {
     expr: () => {
@@ -19629,11 +19650,12 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   const calcEl = () => document.getElementById('calcpanel');
   let calcFinish = null;
   const calcPlace = () => {
-    const el = calcEl(),
-      h = document.querySelector('.mast,.top');
-    if (el) el.style.setProperty('--calc-top', Math.max(0, Math.round(h ? h.getBoundingClientRect().bottom : 0)) + 'px');
+    const el = calcEl();
+    if (el) el.style.setProperty('--calc-top', '0px'); /* CAL3: the calculator's own header covers the app header (it fills the screen from the very top) */
     if (CALC.open) document.querySelectorAll('[data-calc-open]').forEach((b) => b.setAttribute('aria-expanded', 'true'));
   };
+  const MODES = ['simple', 'sci', 'fin'];
+  let calcPrevMode = -1;
   const calcRender = (focusSel) => {
     let el = calcEl();
     if (!el) {
@@ -19647,6 +19669,10 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       document.body.appendChild(el);
     }
     el.innerHTML = calcShell();
+    const mi = MODES.indexOf(CALC.mode),
+      sl = el.querySelector('.calc-slide');
+    if (sl && sl.animate && calcPrevMode >= 0 && calcPrevMode !== mi && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) sl.animate([{ transform: `translateX(${(calcPrevMode - mi) * 100}%)` }, { transform: 'translateX(0)' }], { duration: 220, easing: 'cubic-bezier(.16,1,.3,1)' });
+    calcPrevMode = mi;
     calcPlace();
     calcSync();
     if (focusSel) {
@@ -19694,6 +19720,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     if (open) {
       if (calcFinish) calcFinish();
       CALC.open = true;
+      calcPrevMode = -1;
       const el = calcRender();
       document.documentElement.classList.add('calc-lock');
       document.querySelectorAll('[data-calc-open]').forEach((b) => b.setAttribute('aria-expanded', 'true'));
@@ -19781,6 +19808,35 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     else if ('calcIi' in d) CALC.ii[d.calcIi] = t.value;
     calcLive();
   });
+  /* CAL3: a swipe anywhere on the calculator closes it (any direction). Touch events, passive; a tap, a text selection, a scroll of the panel itself, or a swipe that starts in a box never closes it. */
+  (() => {
+    let g = null;
+    const SKIP = 'input,select,textarea,[contenteditable]';
+    document.addEventListener('touchstart', (e) => {
+      const p = calcEl();
+      g = null;
+      if (!CALC.open || !p || !e.target.closest || !e.target.closest('#calcpanel') || e.touches.length !== 1 || e.target.closest(SKIP)) return;
+      const t = e.touches[0];
+      g = { x: t.clientX, y: t.clientY, t: Date.now(), st: p.scrollTop };
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => { if (g && e.touches.length > 1) g = null; }, { passive: true });
+    document.addEventListener('touchcancel', () => (g = null), { passive: true });
+    document.addEventListener('touchend', (e) => {
+      const s = g, p = calcEl();
+      g = null;
+      if (!s || !CALC.open || !p) return;
+      const t = e.changedTouches[0],
+        dx = t.clientX - s.x,
+        dy = t.clientY - s.y,
+        ax = Math.abs(dx),
+        ay = Math.abs(dy),
+        d = Math.max(ax, ay),
+        ms = Math.max(1, Date.now() - s.t),
+        sel = window.getSelection && String(window.getSelection()).length > 0;
+      if (d < 60 || d < 1.5 * Math.min(ax, ay) || ms > 900 || d / ms < 0.1 || sel || p.scrollTop !== s.st) return;
+      calcSet(false);
+    }, { passive: true });
+  })();
   const KEYMAP = { Enter: '=', '=': '=', Backspace: 'B', Delete: 'C', '*': '*', '/': '/', '-': '-', '+': '+', '.': '.', ',': '.', '(': '(', ')': ')', '^': '^', '%': '%', '!': '!' };
   let calcTabbed = false;
   document.addEventListener('pointerdown', () => (calcTabbed = false), true);

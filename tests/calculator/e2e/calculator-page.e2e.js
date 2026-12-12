@@ -19,7 +19,7 @@ const srv = http.createServer((q, r) => { const p = path.join(dir, q.url.split('
     t(await pg.evaluate(() => document.getElementById('calcpanel').getAnimations().length > 0), w + ': opening animates (clip-path/transform)');
     await settled(pg);
     const g = await pg.evaluate(() => { const p = document.getElementById('calcpanel').getBoundingClientRect(), h = document.querySelector('.mast').getBoundingClientRect(), cs = getComputedStyle(document.getElementById('calcpanel')); return { top: p.top, hb: h.bottom, left: p.left, right: p.right, bottom: p.bottom, iw: innerWidth, ih: innerHeight, clip: cs.clipPath, op: cs.opacity, tr: cs.transform, lock: getComputedStyle(document.body).overflow, exp: document.querySelector('[data-testid=calc-btn]').getAttribute('aria-expanded') }; });
-    t(Math.abs(g.top - g.hb) <= 1 && g.left === 0 && g.right === g.iw && g.bottom === g.ih, w + ': after opening it covers the whole screen under the header (top ' + g.top + ' = header bottom ' + g.hb + ')');
+    t(g.top === 0 && g.left === 0 && g.right === g.iw && g.bottom === g.ih, w + ': after opening it covers the whole screen including the app header (top ' + g.top + ', CAL3)');
     t(g.clip === 'none' && g.op === '1' && (g.tr === 'none' || g.tr === 'matrix(1, 0, 0, 1, 0, 0)'), w + ': animation end state is clean (no clip, opacity 1, no transform)');
     t(g.lock === 'hidden' && g.exp === 'true', w + ': background scroll locked, button aria-expanded=true');
     t(await pg.evaluate(() => document.activeElement && document.activeElement.closest('#calcpanel') !== null), w + ': focus moved into the calculator');

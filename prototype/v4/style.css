@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"95e72864"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"7817518e"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -953,4 +953,25 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .bselrow{display:grid;grid-template-columns:1fr 1fr;gap:var(--gs) var(--gm);margin-top:var(--gm)}.bsel{display:flex;flex-direction:column;gap:var(--gxs);min-width:0}.bsel .lb{font-size:var(--fs)}.bsel select{max-width:100%;width:100%;min-height:44px;font-size:var(--fs);background:var(--field);border-radius:var(--rm);padding:0 var(--gs)}.bestcard .bcfacts{margin:var(--gxs) 0 0;font-size:var(--fs)}.bactive{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gs);margin-top:var(--gm)}.bactive .note{flex:1 1 12em;margin:0;min-width:0;overflow-wrap:anywhere;font-size:var(--fs)}.bactive .btn.ghost{color:var(--acc);width:auto;min-height:44px;margin:0;flex:0 0 auto}.bkv dt{overflow-wrap:anywhere}@media(max-width:380px){.bselrow{grid-template-columns:1fr}}.bsr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 .bselrow{display:grid;grid-template-columns:1fr 1fr;gap:var(--gs) var(--gm);margin-top:var(--gm)}.bsel{display:flex;flex-direction:column;gap:var(--gxs);min-width:0}.bsel .lb{font-size:var(--fs)}.bsel select{max-width:100%;width:100%;min-height:44px;font-size:var(--fs);background:var(--field);border-radius:var(--rm);padding:0 var(--gs)}.bestcard .bcfacts{margin:var(--gxs) 0 0;font-size:var(--fs)}.bactive{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gs);margin-top:var(--gm)}.bactive .note{flex:1 1 12em;margin:0;min-width:0;overflow-wrap:anywhere;font-size:var(--fs)}.bactive .btn.ghost{color:var(--acc);width:auto;min-height:44px;margin:0;flex:0 0 auto}.bkv dt{overflow-wrap:anywhere}@media(max-width:380px){.bselrow{grid-template-columns:1fr}}
 .bsec{font-size:var(--fm);margin:var(--gm) var(--gxs) 0}
+/* CAL3: the calculator covers the app header; bolder keys with press depth, colour roles, a soft display panel, a sliding mode switch. Tokens only. */
+.calcpanel{background:linear-gradient(180deg,var(--bg),color-mix(in srgb,var(--acc) 7%,var(--bg)));padding-top:0}
+.calc-head{padding-top:calc(var(--gm) + env(safe-area-inset-top,0px));background:var(--bg)}
+.calc-mode{position:relative;display:grid;grid-template-columns:repeat(3,1fr);background:var(--field)}
+.calc-mode .calc-slide{position:absolute;top:var(--gxs);bottom:var(--gxs);left:var(--gxs);width:calc((100% - 2*var(--gxs))/3);border-radius:var(--rp);background:var(--ink);box-shadow:var(--shd);pointer-events:none}
+.calc-mode[data-i="1"] .calc-slide{transform:translateX(100%)}.calc-mode[data-i="2"] .calc-slide{transform:translateX(200%)}
+.calc-mode button{position:relative;z-index:1;background:none}.calc-mode button.on{background:none;color:var(--card);box-shadow:none}
+.calc-disp{background:linear-gradient(150deg,var(--card),color-mix(in srgb,var(--acc) 14%,var(--card)));border:1px solid var(--out);border-radius:var(--rl);padding:var(--gm) var(--gl) var(--gs);box-shadow:var(--shd)}
+.calc-hist{align-items:center;padding:var(--gxs) var(--gs);margin-bottom:var(--gxs);border-radius:var(--rp);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.calc-in{font-size:calc(var(--fxl) * 1.4);font-weight:700;letter-spacing:-.01em}
+.calc-out{font-size:var(--fl);color:var(--ink);font-weight:600}.calc-out.err{color:var(--bad)}
+.calc-keys{gap:var(--gm)}
+.calc-k{position:relative;overflow:hidden;border:0;border-radius:var(--rm);background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 3px 0 color-mix(in srgb,var(--ink) 22%,transparent),0 6px 12px color-mix(in srgb,var(--ink) 8%,transparent);transition:transform .08s,box-shadow .08s,background-color .15s;touch-action:manipulation}
+.calc-k::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--acc) 40%,transparent),transparent 70%);opacity:0;transform:scale(.3);transition:opacity .45s,transform .45s}
+.calc-k:active{transform:translateY(3px);box-shadow:0 0 0 color-mix(in srgb,var(--ink) 22%,transparent);background:var(--flash)}.calc-k:active::after{opacity:1;transform:scale(1.5);transition:none}
+.calc-k.fn,.calc-k.mem{background:var(--field)}.calc-k.mem{font-size:var(--fs)}
+.calc-k.op{background:color-mix(in srgb,var(--acc) 18%,var(--card));border:0;color:var(--ink)}
+.calc-k.eq{background:var(--acc);color:var(--onacc);box-shadow:0 3px 0 color-mix(in srgb,var(--ink) 35%,var(--acc)),0 6px 14px color-mix(in srgb,var(--acc) 35%,transparent)}.calc-k.eq:active{background:var(--acc);box-shadow:none}
+.calc-x{box-shadow:var(--shd);font-weight:700}
+.calc-card{border-radius:var(--rl);box-shadow:var(--shd)}
+@media(prefers-reduced-motion:reduce){.calc-k,.calc-k::after{transition:none}.calc-k:active{transform:none}}
 /* end design system v10 */
