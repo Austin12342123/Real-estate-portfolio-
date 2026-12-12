@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c1cbc94f'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'d871ff4d'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -9276,7 +9276,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   /* ---------- BA0: BEST AVAILABLE (route #best). Ranks the example catalog for the user's plan with E.bestAvailable (pure engine, see src/engine/93-best.js) and lists the top picks as cards.
      Every number on a card comes from the engine result; 'Add to plan' appends the example as the LAST planned asset through the same call the Add screen makes for an example (E.bestAsset = E.exampleAsset + its name,
      then E.register + S.houses.push). It never replaces or reorders anything. The scan runs in small steps so the page stays responsive; results are memoised by the engine. ---------- */
-  const BEST = { sort: 'networth', type: 'all', price: 'any', region: 'all', loan: 'all', scanning: false, done: false, tok: 0, key: '', scan: null, live: '', liveAt: 0 };
+  const BEST = { sort: 'networth', type: 'all', price: 'any', region: 'all', loan: 'all', scanning: false, done: false, tok: 0, key: '', scan: null, live: '', liveAt: 0, seen: {}, press: false, par: null, parOff: false, mode: 'thread' };
   const BEST_SORT_LBL = [
     ['networth', 'Net worth at plan end'],
     ['cashflow', 'Cash flow'],
@@ -9332,14 +9332,124 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   const bestTypeName = (c) => (BEST_TYPE_LBL.find((x) => x[0] === c) || [0, c])[1];
   /* BA8: while the scan runs the page shows the best-so-far list (E.bestScan partial()), refreshed in place at most every 450 ms (first one after about 0.6 s), under a progress line; the finished scan renders as before */
   const bestProgText = (p) => 'Scanned ' + p.checked + ' of ' + p.scanned + (p.prefiltered ? ' (' + p.prefiltered + ' ruled out quickly)' : '') + '. Best so far shown below; it can still change.';
+  const bestCountText = (R, p) => `Best ${R.list.length} so far, of ${R.feasibleCount} that fit among ${p.checked} checked`;
+  /* BA9: the best-so-far list is patched in place: only when the ranked ids or their order change, and by cards (keyed by result id), so a button that is focused or pressed is never replaced, a card the finger is on does not move, and hover stays.
+     While a button in the list has focus or is pressed the patch waits for the next tick. The scan region is aria-live off (nothing is announced while it changes); the finished scan announces once (bestAnnounce). */
+  const bestLiveHtml = (R, p) =>
+    R.list.length
+      ? `<p class="note bcount" data-testid="best-count">${esc(bestCountText(R, p))}</p><div data-testid="best-list">${R.list.map((r, i) => bestCard(r, i, S.houses.filter((h) => h.status !== 'owned').length)).join('')}</div>`
+      : '';
   function bestLive(sc, p) {
     const R = sc.partial({ sort: BEST.sort, limit: 10 });
+    R.list.forEach((r) => (BEST.seen[r.id] = r)); /* a card on screen can always be added, even if a deferred patch has not removed it yet */
+    const box = app.querySelector('[data-testid=best-live]');
+    const held = box && box.contains(document.activeElement) && /^(BUTTON|A|SELECT|INPUT)$/.test(document.activeElement.tagName);
+    if (held || BEST.press) return; /* keep BEST.res as the cards on screen; the next tick patches */
     BEST.res = R;
-    BEST.live = R.list.length
-      ? `<p class="note bcount" data-testid="best-count" role="status">Best ${R.list.length} so far, of ${R.feasibleCount} that fit among ${p.checked} checked</p><div data-testid="best-list">${R.list.map((r, i) => bestCard(r, i, S.houses.filter((h) => h.status !== 'owned').length)).join('')}</div>`
-      : '';
-    const n = app.querySelector('[data-testid=best-live]');
-    if (n) n.innerHTML = BEST.live;
+    BEST.live = bestLiveHtml(R, p);
+    if (!box) return;
+    const cnt = box.querySelector('[data-testid=best-count]'),
+      list = box.querySelector('[data-testid=best-list]');
+    if (!R.list.length) {
+      if (cnt || list) box.innerHTML = '';
+      return;
+    }
+    if (!cnt || !list) {
+      box.innerHTML = BEST.live;
+      return;
+    }
+    cnt.textContent = bestCountText(R, p);
+    const have = {};
+    [].forEach.call(list.children, (el) => (have[el.dataset.bestid] = el));
+    const nPlan = S.houses.filter((h) => h.status !== 'owned').length;
+    R.list.forEach((r, i) => {
+      let el = have[r.id];
+      if (!el) {
+        const t = document.createElement('div');
+        t.innerHTML = bestCard(r, i, nPlan);
+        el = t.firstElementChild;
+      }
+      if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
+      const pk = el.querySelector('[data-pick]');
+      if (pk && pk.textContent !== String(i + 1)) pk.textContent = String(i + 1);
+    });
+    const keep = {};
+    R.list.forEach((r) => (keep[r.id] = 1));
+    [].slice.call(list.children).forEach((el) => {
+      if (!keep[el.dataset.bestid]) el.remove();
+    });
+  }
+  /* BA9: the worker pool (see E.bestParallel). Workers are built from the engine source that is already in the page (the inline script of artifact.html, or engine.js from the cache for index.html) as a Blob URL; if anything about that fails (no Worker, sandbox/CSP,
+     file://, a state that cannot be cloned, no answer in 4 s, an error) the pool is dropped for the rest of the session and the in-thread scan finishes the work: same results, only slower. */
+  let bestEngSrc = null;
+  const bestEngineSource = () =>
+    bestEngSrc ||
+    (bestEngSrc = new Promise((res) => {
+      const inl = [].find.call(document.scripts, (x) => !x.src && x.textContent.indexOf('Portfolio finance engine v4') >= 0);
+      if (inl) return res(inl.textContent);
+      fetch('engine.js')
+        .then((r) => (r.ok ? r.text() : null))
+        .then(res, () => res(null));
+    }));
+  const bestWorkerCount = () => {
+    const hc = +navigator.hardwareConcurrency || 2;
+    return hc <= 1 ? 0 : Math.max(2, Math.min(4, hc - 1));
+  };
+  let bestPoolWs = null,
+    bestPoolTimer = 0;
+  const bestPoolEnd = () => {
+    (bestPoolWs || []).forEach((w) => {
+      try {
+        w.terminate();
+      } catch (e) {}
+    });
+    bestPoolWs = null;
+  };
+  async function bestPoolGet() {
+    clearTimeout(bestPoolTimer);
+    if (bestPoolWs) return bestPoolWs;
+    if (BEST.parOff || typeof Worker === 'undefined' || typeof Blob === 'undefined' || !window.URL || !URL.createObjectURL || bestWorkerCount() < 2) return null;
+    const src = await bestEngineSource();
+    if (!src) return null;
+    if (bestPoolWs) return bestPoolWs;
+    try {
+      const url = URL.createObjectURL(new Blob([src + '\n;(' + E.bestWorkerInit.toString() + ')(self);'], { type: 'text/javascript' }));
+      bestPoolWs = Array.from({ length: bestWorkerCount() }, () => new Worker(url));
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (e) {
+      bestPoolWs = null;
+      return null;
+    }
+    return bestPoolWs;
+  }
+  async function bestPoolAttach(sc, tok) {
+    let ws = null;
+    try {
+      ws = await bestPoolGet();
+    } catch (e) {}
+    if (!ws || tok !== BEST.tok || sc.progress().finished) return;
+    const off = (why) => {
+      BEST.parOff = true;
+      BEST.mode = 'thread';
+      bestPoolEnd();
+    };
+    BEST.mode = 'workers';
+    const par = (BEST.par = E.bestParallel(sc, ws, S, { chunk: 3, onFail: off }));
+    setTimeout(() => {
+      if (tok === BEST.tok && !par.failed() && !par.ready()) par.abort('no worker answered in 4 s');
+    }, 4000);
+  }
+  /* the one message a screen reader gets for a finished scan (a polite status node that exists on the page, filled after the page is drawn) */
+  function bestAnnounce(R) {
+    const n = R.feasibleCount,
+      msg = 'Scan finished: ' + (n ? n + (n === 1 ? ' asset fits' : ' assets fit') : 'no assets fit') + ' your plan.';
+    setTimeout(() => {
+      const el = app.querySelector('[data-testid=best-announce]');
+      if (el) {
+        el.dataset.mode = BEST.mode;
+        el.textContent = msg;
+      }
+    }, 150);
   }
   function bestStart() {
     const k = bestKeyNow();
@@ -9350,35 +9460,50 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     BEST.res = null;
     BEST.live = '';
     BEST.prog = null;
+    BEST.seen = {};
+    BEST.par = null;
+    BEST.mode = 'thread';
     BEST.liveAt = Date.now() + 150; /* the first list appears after about 0.6 s */
     if (BEST.scan) BEST.scan.cancel();
     const tok = ++BEST.tok,
       sc = (BEST.scan = E.bestScan(S, Object.assign(bestOpts(), { limit: 10 })));
+    bestPoolAttach(sc, tok);
     const step = () => {
       if (tok !== BEST.tok || routeOf() !== 'best') {
         sc.cancel();
+        if (BEST.par) BEST.par.cancel();
+        clearTimeout(bestPoolTimer);
+        bestPoolTimer = setTimeout(bestPoolEnd, 20000);
         if (tok === BEST.tok) {
           BEST.key = ''; /* left the page mid-scan: start again next time */
           BEST.scanning = false;
         }
         return;
       }
-      const p = sc.step(40);
+      /* with workers answering, this thread only reads progress (it stays free for taps); until then, or after a failure, it runs the planner itself */
+      const pooled = BEST.par && !BEST.par.failed() && BEST.par.ready() > 0,
+        p = pooled ? sc.progress() : sc.step(40);
       if (!p.finished) {
         const n = app.querySelector('[data-testid=best-progress]');
-        if (n) n.textContent = bestProgText(p);
+        if (n) {
+          n.textContent = bestProgText(p);
+          n.dataset.mode = BEST.mode; /* 'workers' or 'thread' (tests and bug reports) */
+        }
         BEST.prog = p;
         if (Date.now() - BEST.liveAt >= 450) {
           BEST.liveAt = Date.now();
           bestLive(sc, p);
         }
-        setTimeout(step, 0);
+        setTimeout(step, pooled ? 50 : 0);
         return;
       }
       BEST.scanning = false;
       BEST.done = true;
       BEST.live = '';
+      clearTimeout(bestPoolTimer);
+      bestPoolTimer = setTimeout(bestPoolEnd, 20000);
       render();
+      bestAnnounce(BEST.res || { feasibleCount: 0 });
     };
     setTimeout(step, 0);
   }
@@ -9398,7 +9523,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     const kv = (l, v, tid) => `<div><dt>${l}</dt><dd data-testid="${tid}">${v}</dd></div>`;
     return `<article class="card bestcard" data-testid="best-card" data-bestid="${esc(r.id)}">
       <div class="bchead"><b data-testid="best-name">${esc(r.name)}</b><span class="vchip ${r.verdict === 'tight' ? 'tight' : 'yes'}" data-testid="best-verdict">${r.verdict === 'tight' ? 'Tight' : 'Fits'}</span></div>
-      <p class="note bcsub">Pick ${i + 1} · ${esc(bestTypeName(r.cat))}${r.tierName && r.tierName !== 'Catalog' ? ' · ' + esc(r.tierName) : ''} · <span data-testid="best-price">${$k(r.price)}</span></p>
+      <p class="note bcsub">Pick <span data-pick>${i + 1}</span> · ${esc(bestTypeName(r.cat))}${r.tierName && r.tierName !== 'Catalog' ? ' · ' + esc(r.tierName) : ''} · <span data-testid="best-price">${$k(r.price)}</span></p>
       ${bestFacts(r.ex)}<dl class="bkv">${kv('Cash needed', $k(r.cash), 'best-cash')}${kv('Cash flow', $s(r.cf) + '/mo', 'best-cf')}${kv('DSCR', r.dscr == null ? 'No loan' : r.dscr.toFixed(2), 'best-dscr')}${kv('Net worth added', $s(r.nwGain), 'best-nw')}${kv('Cash on cash', r.coc == null ? 'n/a' : r2(r.coc, 1) + '%/yr', 'best-coc')}${kv('Bought', r.month <= 0 ? 'now' : r.month < 12 ? 'in ' + r.month + ' mo' : 'in ' + r2(r.month / 12, 1) + ' yr', 'best-when')}</dl>
       <p class="bwhy" data-testid="best-why">${esc(r.why)}</p>
       <button type="button" class="btn" data-bestadd="${esc(r.id)}" data-testid="best-add" aria-label="Add ${esc(r.name)} to your plan as asset ${nPlan + 1}">Add to plan</button>
@@ -9431,19 +9556,19 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     bestStart();
     const nPlan = S.houses.filter((h) => h.status !== 'owned').length;
     let body;
-    if (!BEST.done) body = `<section class="card" data-testid="best-scan"><p class="note" role="status" data-testid="best-progress" style="margin:0">${BEST.prog ? esc(bestProgText(BEST.prog)) : 'Trying the examples as your next purchase...'}</p></section><div data-testid="best-live">${BEST.live}</div>`;
+    if (!BEST.done) body = `<section class="card" data-testid="best-scan" aria-live="off"><p class="note" data-testid="best-progress" style="margin:0">${BEST.prog ? esc(bestProgText(BEST.prog)) : 'Trying the examples as your next purchase...'}</p></section><div data-testid="best-live" aria-live="off">${BEST.live}</div>`;
     else {
       const R = E.bestAvailable(S, bestOpts());
       BEST.res = R;
       body = R.none
         ? `<section class="card" data-testid="best-none"><b>Nothing fits right now</b><p class="note" data-testid="best-none-why" style="margin:4px 0 0">${esc(R.none)}</p></section>`
-        : `<p class="note bcount" data-testid="best-count" role="status">${R.list.length} of ${R.feasibleCount} that fit${R.rejected.length ? ' · ' + R.rejected.length + ' left out because your plan cannot buy them next' : ''}${R.capped ? ' · scanned the first ' + R.scanned + ' of ' + R.pool : ''}</p><div data-testid="best-list">${R.list.map((r, i) => bestCard(r, i, nPlan)).join('')}</div>`;
+        : `<p class="note bcount" data-testid="best-count">${R.list.length} of ${R.feasibleCount} that fit${R.rejected.length ? ' · ' + R.rejected.length + ' left out because your plan cannot buy them next' : ''}${R.capped ? ' · scanned the first ' + R.scanned + ' of ' + R.pool : ''}</p><div data-testid="best-list">${R.list.map((r, i) => bestCard(r, i, nPlan)).join('')}</div>`;
     }
     return `<div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="best-back">‹</button><h2>Best available</h2></div>
     <section class="card" data-testid="best-intro"><p class="note" style="margin:0 0 var(--gs)">Each example is tried as your next planned purchase (number ${nPlan + 1}) and ranked for your plan. Net worth is at your plan end, in today's dollars. These are typical examples, not live listings or quotes.</p>
     <div class="f head"><span class="lb">Rank by</span></div><div class="chips bestflt" role="group" aria-label="Rank by" data-testid="best-sorts">${bestChips(BEST_SORT_LBL, BEST.sort, 'data-bestsort', 'best-sort')}</div>
     <div class="f head"><span class="lb">Type</span></div><div class="chips bestflt" role="group" aria-label="Type" data-testid="best-types">${bestChips(BEST_TYPE_LBL, BEST.type, 'data-besttype', 'best-type')}</div>
-    <div class="f head"><span class="lb">Price</span></div><div class="chips bestflt" role="group" aria-label="Price" data-testid="best-prices">${bestChips(BEST_PRICE, BEST.price, 'data-bestprice', 'best-price')}</div>${bestSelects()}${bestActive()}</section>${body}`;
+    <div class="f head"><span class="lb">Price</span></div><div class="chips bestflt" role="group" aria-label="Price" data-testid="best-prices">${bestChips(BEST_PRICE, BEST.price, 'data-bestprice', 'best-price')}</div>${bestSelects()}${bestActive()}</section>${body}<p class="bsr" role="status" aria-live="polite" data-testid="best-announce"></p>`;
   }
   app.addEventListener('click', (e) => {
     const t = e.target;
@@ -9476,7 +9601,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       return;
     }
     if ((n = t.closest('[data-bestadd]'))) {
-      const r = BEST.res && BEST.res.list.find((x) => x.id === n.dataset.bestadd);
+      const r = (BEST.res && BEST.res.list.find((x) => x.id === n.dataset.bestadd)) || BEST.seen[n.dataset.bestadd];
       if (!r) return;
       const h = E.bestAsset(r.ex);
       E.register(S, h);
@@ -9489,6 +9614,11 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       goto('h/' + h.id);
     }
   });
+  /* BA9: a finger or mouse button held on a card pauses list patches until it is released */
+  app.addEventListener('pointerdown', (e) => {
+    if (e.target.closest && e.target.closest('[data-testid=best-live]')) BEST.press = true;
+  });
+  ['pointerup', 'pointercancel', 'click'].forEach((ev) => document.addEventListener(ev, () => setTimeout(() => (BEST.press = false), 0), true));
   app.addEventListener('change', (e) => {
     const t = e.target;
     if (t && t.matches && t.matches('[data-bestregion]')) BEST.region = t.value || 'all';

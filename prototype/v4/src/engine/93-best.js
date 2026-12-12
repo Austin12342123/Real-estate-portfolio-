@@ -53,6 +53,7 @@
     return { list: all.slice(0, cap), pool: all.length, capped: all.length > cap };
   }
   const BEST_MEMO = new Map(); /* fingerprint of the state -> { candidate fingerprint -> result }; at most 4 states are kept */
+  const bestClearMemo = () => BEST_MEMO.clear(); /* BA9: tests (and the page, if it ever needs a cold scan) */
   const bestFp = (S) => JSON.stringify([S.g, S.p, S.houses, S.veh || null, S.orderV || 0]); /* BA6: the whole user state the scan depends on (Finances = S.p, Settings = S.g, the assets, vehicles) */
   const bestCandFp = (c) => JSON.stringify([c.ex.id, c.ex.f, c.ex.loanId, c.ex.units || 0, !!c.ex.pack, c.ex.type]);
   function bestMemoFor(S) {
@@ -208,12 +209,51 @@
       const kk = new Map(todo.map((c, j) => [c, [prox(c), j]]));
       todo.sort((a, b) => kk.get(b)[0] - kk.get(a)[0] || kk.get(a)[1] - kk.get(b)[1]);
     }
-    const progress = () => ({ done: i, total: todo.length, prefiltered: pf, scanned: sc.list.length, checked: sc.list.length - todo.length + i, pool: sc.pool, finished: i >= todo.length && !cancelled, cancelled });
+    /* BA9: every survivor has a state: 0 waiting, 1 handed to a worker, 2 done. The in-thread step() runs the waiting ones; a worker pool (bestParallel) takes chunks with next(k) and returns them with accept(j, rec). Same evaluation, same memo, so the finished list is identical either way. */
+    const st = new Array(todo.length).fill(0),
+      keyOf = (c) => (usePre ? '' : 'F|') + bestCandFp(c);
+    let done = 0,
+      hand = 0;
+    const progress = () => ({ done, total: todo.length, prefiltered: pf, scanned: sc.list.length, checked: sc.list.length - todo.length + done, pool: sc.pool, finished: done >= todo.length && !cancelled, cancelled });
     return {
       step(ms) {
         const t0 = now();
-        while (!cancelled && i < todo.length && (i === 0 || now() - t0 < (ms == null ? 40 : ms))) bestEvaluate(S, todo[i++], base, usePre);
+        let ran = 0;
+        while (!cancelled && done < todo.length && i < todo.length && (ran === 0 || now() - t0 < (ms == null ? 40 : ms))) {
+          const j = i++;
+          if (st[j] !== 0) continue;
+          bestEvaluate(S, todo[j], base, usePre);
+          st[j] = 2;
+          done++;
+          ran++;
+        }
         return progress();
+      },
+      /* BA9: the next k waiting candidates, marked as handed out: [{ j, cand }] */
+      next(k) {
+        const out = [];
+        while (!cancelled && out.length < k && hand < todo.length) {
+          const j = hand++;
+          if (st[j] === 0) {
+            st[j] = 1;
+            out.push({ j, cand: todo[j] });
+          }
+        }
+        return out;
+      },
+      /* BA9: a worker's record for todo[j] (without ex: the page's own example object is attached) goes into the memo like an in-thread result */
+      accept(j, rec) {
+        if (st[j] === 2 || !rec) return;
+        const r = Object.assign({}, rec, { ex: todo[j].ex });
+        bestMemoFor(S).set(keyOf(todo[j]), r);
+        st[j] = 2;
+        done++;
+      },
+      /* BA9: take back what was handed out and not returned (a worker died): the in-thread step runs it */
+      release() {
+        for (let j = 0; j < st.length; j++) if (st[j] === 1) st[j] = 0;
+        hand = 0;
+        i = 0;
       },
       cancel() {
         cancelled = true;
@@ -229,6 +269,97 @@
         });
         return bestAssemble(Object.assign({}, opts, o || {}), sc, base, got);
       },
+    };
+  }
+  /* ---------- BA9: the worker pool. The scan's planner runs (about 35 ms each) are independent of each other, so they can run in Web Workers. Nothing here changes any number: a worker runs the same E.bestEvaluate on a copy of the state
+     and sends the record back; the page puts it into the same memo (scan.accept), so the finished list equals the in-thread one. bestWorkerInit(scope) is the worker's whole program (the page builds the worker from the engine source plus this function's text).
+     Protocol: page -> { t:'init', sid, S } -> worker answers { t:'ready', sid }; page -> { t:'run', id, sid, usePre, cands } -> worker answers { t:'res', id, sid, recs } (records without ex) or { t:'err', id, sid, msg }. */
+  function bestWorkerInit(scope) {
+    const En = scope.Engine;
+    let St = null,
+      sid = 0;
+    scope.onmessage = (e) => {
+      const m = e.data || {};
+      try {
+        if (m.t === 'init') {
+          St = m.S;
+          sid = m.sid;
+          scope.postMessage({ t: 'ready', sid });
+        } else if (m.t === 'run') {
+          const recs = m.cands.map((c) => {
+            const r = Object.assign({}, En.bestEvaluate(St, c, undefined, m.usePre));
+            delete r.ex;
+            return r;
+          });
+          scope.postMessage({ t: 'res', id: m.id, sid: m.sid, recs });
+        }
+      } catch (err) {
+        scope.postMessage({ t: 'err', id: m.id, sid: m.sid, msg: String((err && err.message) || err) });
+      }
+    };
+  }
+  let BEST_JOB = 0;
+  /* a candidate as plain data for postMessage: the purchase examples carry display functions (note, shipped.why, at any depth) that the planner never calls; they are left out (the page keeps its own ex object for the card) */
+  const bestStrip = (v) => (Array.isArray(v) ? v.map(bestStrip) : v && typeof v === 'object' ? Object.keys(v).reduce((o, k) => (typeof v[k] === 'function' ? o : ((o[k] = bestStrip(v[k])), o)), {}) : v);
+  const bestPlain = (c) => ({ src: c.src, key: c.key, ex: bestStrip(c.ex) });
+  /* drives a scan with workers (objects with postMessage, terminate and settable onmessage / onerror, like Web Workers). o: { chunk (default 3), usePre, onTick(), onFail(why) }. Returns { cancel(), failed(), ready() }.
+     Any worker error, or a message the page cannot clone, takes the handed-out candidates back (scan.release) and calls onFail once: the caller then finishes the scan in-thread. */
+  function bestParallel(sc, workers, S, o) {
+    o = o || {};
+    const sid = ++BEST_JOB,
+      chunk = Math.max(1, Math.round(+o.chunk) || 3),
+      inflight = new Map();
+    let dead = false,
+      nReady = 0;
+    const fail = (why) => {
+      if (dead) return;
+      dead = true;
+      sc.release();
+      if (o.onFail) o.onFail(String(why || 'worker failed'));
+    };
+    const feed = (w) => {
+      if (dead) return;
+      const items = sc.next(chunk);
+      if (!items.length) return;
+      const id = ++BEST_JOB;
+      inflight.set(id, items);
+      try {
+        w.postMessage({ t: 'run', id, sid, usePre: o.usePre !== false, cands: items.map((x) => bestPlain(x.cand)) });
+      } catch (e) {
+        fail(e);
+      }
+    };
+    workers.forEach((w) => {
+      w.onmessage = (e) => {
+        const m = e.data || {};
+        if (dead || m.sid !== sid) return;
+        if (m.t === 'ready') {
+          nReady++;
+          feed(w);
+        } else if (m.t === 'res') {
+          const items = inflight.get(m.id);
+          if (!items) return;
+          inflight.delete(m.id);
+          items.forEach((it, k) => sc.accept(it.j, m.recs[k]));
+          if (o.onTick) o.onTick();
+          feed(w);
+        } else if (m.t === 'err') fail(m.msg);
+      };
+      w.onerror = (e) => fail((e && e.message) || 'worker error');
+      try {
+        w.postMessage({ t: 'init', sid, S });
+      } catch (e) {
+        fail(e);
+      }
+    });
+    return {
+      cancel() {
+        dead = true;
+        sc.cancel();
+      },
+      abort: fail /* the page gives up on the pool (no worker answered in time): the in-thread step finishes the scan */,
+      failed: () => dead,
+      ready: () => nReady,
     };
   }
   const bestWhen = (m) => (m <= 0 ? 'now' : m < 12 ? 'in ' + m + ' mo' : 'in ' + Math.round((m / 12) * 10) / 10 + ' yr');
