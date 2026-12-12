@@ -6,7 +6,9 @@
      Spec and growth plan: agents/playbook/best-available.md. */
   const BEST_TYPES = ['house', 'multi', 'commercial', 'business'],
     BEST_SORTS = ['networth', 'cashflow', 'coc', 'dscr', 'cash'],
-    BEST_MAX_SCAN = 60;
+    BEST_MAX_SCAN = 400 /* BA6: with the prefilter in, a catalog of 200+ per type is scanned (the cap was 60 before the prefilter) */,
+    BEST_MAX_SCAN_NOPRE = 60 /* the cap when the prefilter is switched off (opts.prefilter === false): the full scan costs 25-60 ms per candidate */,
+    BEST_CEIL_SLACK = 1.25; /* the cash ceiling of the prefilter is the most money the base plan ever has (cash + savings + borrowing room) times this slack */
   const bestMoney = (n) => {
     const a = Math.abs(+n || 0),
       s = n < -0.5 ? '-' : '';
@@ -34,12 +36,24 @@
     const types = Array.isArray(opts.types) && opts.types.length ? opts.types : BEST_TYPES,
       lo = +opts.minPrice > 0 ? +opts.minPrice : 0,
       hi = +opts.maxPrice > 0 ? +opts.maxPrice : Infinity,
-      cap = Math.max(1, Math.min(500, Math.round(+opts.maxScan) || BEST_MAX_SCAN));
-    const all = bestPool().filter((c) => types.indexOf(c.ex.cat) >= 0 && c.ex.f.price >= lo && c.ex.f.price <= hi);
+      pre = opts.prefilter !== false,
+      cap = Math.max(1, Math.min(2000, Math.round(+opts.maxScan) || (pre ? BEST_MAX_SCAN : BEST_MAX_SCAN_NOPRE))),
+      want = (v) => (Array.isArray(v) ? v : v ? [v] : []).filter(Boolean),
+      rg = want(opts.regions || opts.region),
+      ln = want(opts.loanIds || opts.loanId);
+    /* BA7: region and loan filters; an entry without a region never matches a region filter (absent = unknown), every entry has a loan */
+    const all = bestPool().filter(
+      (c) =>
+        types.indexOf(c.ex.cat) >= 0 &&
+        c.ex.f.price >= lo &&
+        c.ex.f.price <= hi &&
+        (!rg.length || (c.ex.region && rg.indexOf(c.ex.region) >= 0)) &&
+        (!ln.length || ln.indexOf(c.ex.loanId) >= 0),
+    );
     return { list: all.slice(0, cap), pool: all.length, capped: all.length > cap };
   }
   const BEST_MEMO = new Map(); /* fingerprint of the state -> { candidate fingerprint -> result }; at most 4 states are kept */
-  const bestFp = (S) => JSON.stringify([S.g, S.p, S.houses, S.veh || null, S.orderV || 0]);
+  const bestFp = (S) => JSON.stringify([S.g, S.p, S.houses, S.veh || null, S.orderV || 0]); /* BA6: the whole user state the scan depends on (Finances = S.p, Settings = S.g, the assets, vehicles) */
   const bestCandFp = (c) => JSON.stringify([c.ex.id, c.ex.f, c.ex.loanId, c.ex.units || 0, !!c.ex.pack, c.ex.type]);
   function bestMemoFor(S) {
     const fp = bestFp(S);
@@ -52,25 +66,47 @@
     return m;
   }
   const bestStateWith = (S, h) => withVeh(Object.assign({}, S, { houses: (S.houses || []).concat([h]) }), S.veh);
-  /* the plan without any candidate: plan-end net worth to compare with */
+  /* the plan without any candidate: plan-end net worth to compare with, and the cash ceiling for the prefilter (memoised per state) */
   function bestBase(S) {
-    const pl = planR(withVeh(Object.assign({}, S), S.veh));
-    return { nw: pl.horizon.nw, planM: pl.planM, cf: pl.horizon.cf };
+    const memo = bestMemoFor(S);
+    if (memo.base) return memo.base;
+    const pl = planR(withVeh(Object.assign({}, S), S.veh)),
+      raw = pl.raw || pl;
+    /* BA6 cash ceiling: the candidate is the LAST planned asset, so before its own purchase the plan is the base plan; the most cash it can ever find = the most (cash + savings + borrowing room) the base plan holds in any month of the horizon. Slack 1.25 on top. */
+    let top = 0;
+    try {
+      for (let t = 0; t <= raw.T; t++) {
+        const a = raw.at(t),
+          p = raw.poolAt(t);
+        top = Math.max(top, (+a.cash || 0) + (+a.sav || 0) + (+p.room || 0) + (+p.cash || 0));
+      }
+    } catch (e) {
+      top = Infinity; /* never reject on a cash ceiling we could not compute */
+    }
+    /* the planner may buy later than the base plan's own horizon T (up to the simulation length TS, at least 600 months; the property test found a purchase at month 476 with T = 336), so the ceiling is scaled by TS / T: money builds up about in proportion to time */
+    const TS = Math.max(600, Math.min(2400, Math.round(isFinite(+S.g.horizon) ? +S.g.horizon : GDEF.horizon)));
+    return (memo.base = { nw: pl.horizon.nw, planM: pl.planM, cf: pl.horizon.cf, ceil: top * BEST_CEIL_SLACK * Math.max(1, TS / Math.max(1, raw.T)) });
   }
-  /* one candidate through the planner: { id, key, ex, src, name, cat, price, verdict: 'ok'|'tight'|'no'|'never'|'late', feasible, month, nwEnd, nwGain, cf, cash, dscr, coc, short } */
-  function bestEvaluate(S, cand, base) {
-    const memo = bestMemoFor(S),
-      ck = bestCandFp(cand),
-      hit = memo.get(ck);
-    if (hit) return hit;
-    base = base || bestBase(S);
-    const ex = cand.ex,
-      h = bestAsset(ex, 'ba-' + ex.id),
-      m = exampleMetrics(S, ex),
-      S2 = bestStateWith(S, h),
-      pl = planR(S2),
-      month = pl.purchase[h.id];
-    const r = {
+  /* BA6: the cheap rejects. Each rule below is a test the full run (E.feasible) ALSO applies and that depends only on the candidate (or on a ceiling the plan can never exceed), so a candidate rejected here would have been
+     not buyable anyway (verdict 'no', 'never' or 'late'): (1) the lender's DSCR rule, same condition as feasAsset (tested loan, DSCR under the minimum less FEAS.dscrNear); (2) the loan-to-value rule; (3) cash to close above the ceiling.
+     Returns '' (survives) or the plain reason. No new money semantics: m = exampleMetrics, dscrOf, FEAS, loanById are the existing ones. */
+  function bestPrefilter(S, ex, m, base) {
+    const h = m.h,
+      hasLoan = loan(h) > 0.5 && m.pay > 0.5;
+    if (hasLoan) {
+      const ds = dscrOf(S, h);
+      if (ds.tested && ds.value !== null && ds.value < ds.min - FEAS.dscrNear) return 'Lender rule - DSCR ' + ds.value.toFixed(2) + ' vs ' + ds.min;
+      const pre = loanById(h.loanId),
+        ltvMax = pre && pre.dp < 100 ? 100 - pre.dp : null;
+      if (ltvMax !== null && baseAmt(h) > 0 && (loan(h) / (1 + (h.mipUp || 0) / 100) / baseAmt(h)) * 100 > ltvMax + 0.01) return 'Lender rule - loan over ' + ltvMax + '% of the price';
+    }
+    if (base && isFinite(base.ceil) && m.cash > base.ceil) return 'Not possible - needs ' + bestMoney(m.cash) + ', more than your plan ever holds';
+    return '';
+  }
+  /* the base result record of a candidate (no plan run yet) */
+  function bestRec(S, cand, m) {
+    const ex = cand.ex;
+    return {
       id: ex.id,
       src: cand.src,
       ex,
@@ -80,7 +116,7 @@
       price: m.price,
       verdict: 'never',
       feasible: false,
-      month,
+      month: Infinity,
       nwEnd: 0,
       nwGain: 0,
       cf: m.cf,
@@ -88,7 +124,46 @@
       dscr: m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : null,
       coc: m.cash > 0 ? ((m.cf * 12) / m.cash) * 100 : null,
       short: '',
+      pre: false,
     };
+  }
+  /* BA6 step 1 (cheap, no planner): the record when the prefilter rejects the candidate, else null. Memoised like a full result. */
+  function bestPre(S, cand, base) {
+    const memo = bestMemoFor(S),
+      ck = bestCandFp(cand),
+      hit = memo.get(ck);
+    if (hit) return hit.pre ? hit : null;
+    base = base || bestBase(S);
+    const m = exampleMetrics(S, cand.ex),
+      why = bestPrefilter(S, cand.ex, m, base);
+    if (!why) return null;
+    const r = bestRec(S, cand, m);
+    r.verdict = 'no';
+    r.short = why;
+    r.pre = true;
+    memo.set(ck, r);
+    return r;
+  }
+  /* one candidate through the planner: { id, key, ex, src, name, cat, price, verdict: 'ok'|'tight'|'no'|'never'|'late', feasible, month, nwEnd, nwGain, cf, cash, dscr, coc, short, pre } ; pre = true when the prefilter rejected it without running the planner.
+     usePre = false runs the planner on everything (the full scan the property test compares with). */
+  function bestEvaluate(S, cand, base, usePre) {
+    usePre = usePre !== false;
+    const memo = bestMemoFor(S),
+      ck = (usePre ? '' : 'F|') + bestCandFp(cand),
+      hit = memo.get(ck);
+    if (hit) return hit;
+    base = base || bestBase(S);
+    if (usePre) {
+      const p = bestPre(S, cand, base);
+      if (p) return p;
+    }
+    const ex = cand.ex,
+      h = bestAsset(ex, 'ba-' + ex.id),
+      r = bestRec(S, cand, exampleMetrics(S, ex));
+    const S2 = bestStateWith(S, h),
+      pl = planR(S2),
+      month = pl.purchase[h.id];
+    r.month = month;
     if (!isFinite(month)) {
       r.short = 'Your plan never has enough cash and borrowing room to buy it';
     } else if (month > pl.planM) {
@@ -105,6 +180,35 @@
     memo.set(ck, r);
     return r;
   }
+  /* BA6: the scan in slices. s = bestScan(S, opts); s.step(ms) evaluates survivors until ms (wall clock, opts.now or Date.now) are used and returns progress; s.cancel() stops it; s.progress() is { done, total, prefiltered, scanned, finished, cancelled }.
+     The cheap prefilter runs on every candidate first (it is cheap); the planner runs only on the survivors. The result of a finished scan is exactly E.bestAvailable(S, opts) (served from the memo). */
+  function bestScan(S, opts) {
+    opts = opts || {};
+    const sc = bestCandidates(S, opts),
+      usePre = opts.prefilter !== false,
+      base = bestBase(S),
+      now = opts.now || Date.now,
+      todo = [];
+    let pf = 0,
+      i = 0,
+      cancelled = false;
+    sc.list.forEach((c) => {
+      if (usePre && bestPre(S, c, base)) pf++;
+      else if (!bestMemoFor(S).has((usePre ? '' : 'F|') + bestCandFp(c))) todo.push(c);
+    });
+    const progress = () => ({ done: i, total: todo.length, prefiltered: pf, scanned: sc.list.length, pool: sc.pool, finished: i >= todo.length && !cancelled, cancelled });
+    return {
+      step(ms) {
+        const t0 = now();
+        while (!cancelled && i < todo.length && (i === 0 || now() - t0 < (ms == null ? 40 : ms))) bestEvaluate(S, todo[i++], base, usePre);
+        return progress();
+      },
+      cancel() {
+        cancelled = true;
+      },
+      progress,
+    };
+  }
   const bestWhen = (m) => (m <= 0 ? 'now' : m < 12 ? 'in ' + m + ' mo' : 'in ' + Math.round((m / 12) * 10) / 10 + ' yr');
   const BEST_KEY = {
     networth: (r) => r.nwEnd,
@@ -115,7 +219,7 @@
   };
   /* the one plain-language line for a ranked result */
   function bestWhy(r, sort) {
-    if (!r.feasible) return r.short + '.';
+    if (!r.feasible) return r.short.replace(/\.$/, '') + ' (price ' + bestMoney(r.price) + ', ' + bestMoney(r.cash) + ' cash needed).';
     const nw = (r.nwGain >= 0 ? 'Adds ' : 'Costs ') + bestMoney(Math.abs(r.nwGain)) + ' of net worth by plan end',
       cf = 'cash flow ' + bestMoney(r.cf) + '/mo',
       cash = bestMoney(r.cash) + ' cash needed',
@@ -148,18 +252,31 @@
     });
     return sorted.map((r, i) => Object.assign({}, r, { rank: i + 1, why: bestWhy(r, sort) }));
   }
+  /* BA7: the filter choices that exist in the catalog: regions (from entries that carry one) and loans, each with a count over the whole pool (unfiltered, so the choices stay stable) */
+  function bestFacets() {
+    const rg = {},
+      ln = {};
+    bestPool().forEach((c) => {
+      if (c.ex.region) rg[c.ex.region] = (rg[c.ex.region] || 0) + 1;
+      if (c.ex.loanId) ln[c.ex.loanId] = (ln[c.ex.loanId] || 0) + 1;
+    });
+    return {
+      regions: Object.keys(rg).sort().map((id) => ({ id, n: rg[id] })),
+      loans: Object.keys(ln).sort().map((id) => ({ id, n: ln[id], name: (loanById(id) || {}).name || id })),
+    };
+  }
   function bestAvailable(S, opts) {
     opts = opts || {};
     const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
       sc = bestCandidates(S, opts),
       base = bestBase(S),
-      all = sc.list.map((c) => bestEvaluate(S, c, base));
+      all = sc.list.map((c) => bestEvaluate(S, c, base, opts.prefilter !== false));
     const ok = all.filter((r) => r.feasible),
       bad = all.filter((r) => !r.feasible);
     const ranked = bestRank(opts.includeInfeasible ? all : ok, Object.assign({}, opts, { sort })),
       limit = Math.max(1, Math.round(+opts.limit) || 10);
     let none = '';
-    if (!sc.list.length) none = 'No example matches this type and price range. Try another type or a wider price range.';
+    if (!sc.list.length) none = 'No example matches these filters. Clear a filter, try another type, or a wider price range.';
     else if (!ok.length) {
       const why = {};
       bad.forEach((r) => (why[r.short] = (why[r.short] || 0) + 1));

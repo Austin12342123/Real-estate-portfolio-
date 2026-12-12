@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"ff745a8e"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"0123939e"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -982,12 +982,13 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .bestflt .chip{min-width:44px;justify-content:center}
 /* D4-21: the note that says what a typed percent was converted from wraps (two or three short lines) instead of running off a 320 px screen */
 .chint.long{white-space:normal;max-width:min(260px,80vw);width:max-content;text-align:left;font-size:var(--fs);line-height:1.3}
+.bselrow{display:grid;grid-template-columns:1fr 1fr;gap:var(--gs) var(--gm);margin-top:var(--gm)}.bsel{display:flex;flex-direction:column;gap:var(--gxs);min-width:0}.bsel .lb{font-size:var(--fs)}.bsel select{max-width:100%;width:100%;min-height:44px;font-size:var(--fs);background:var(--field);border-radius:var(--rm);padding:0 var(--gs)}.bestcard .bcfacts{margin:var(--gxs) 0 0;font-size:var(--fs)}.bactive{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gs);margin-top:var(--gm)}.bactive .note{flex:1 1 12em;margin:0;min-width:0;overflow-wrap:anywhere;font-size:var(--fs)}.bactive .btn.ghost{color:var(--acc);width:auto;min-height:44px;margin:0;flex:0 0 auto}.bkv dt{overflow-wrap:anywhere}@media(max-width:380px){.bselrow{grid-template-columns:1fr}}
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'ff745a8e'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'0123939e'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -9775,7 +9776,9 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
      Spec and growth plan: agents/playbook/best-available.md. */
   const BEST_TYPES = ['house', 'multi', 'commercial', 'business'],
     BEST_SORTS = ['networth', 'cashflow', 'coc', 'dscr', 'cash'],
-    BEST_MAX_SCAN = 60;
+    BEST_MAX_SCAN = 400 /* BA6: with the prefilter in, a catalog of 200+ per type is scanned (the cap was 60 before the prefilter) */,
+    BEST_MAX_SCAN_NOPRE = 60 /* the cap when the prefilter is switched off (opts.prefilter === false): the full scan costs 25-60 ms per candidate */,
+    BEST_CEIL_SLACK = 1.25; /* the cash ceiling of the prefilter is the most money the base plan ever has (cash + savings + borrowing room) times this slack */
   const bestMoney = (n) => {
     const a = Math.abs(+n || 0),
       s = n < -0.5 ? '-' : '';
@@ -9803,12 +9806,24 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     const types = Array.isArray(opts.types) && opts.types.length ? opts.types : BEST_TYPES,
       lo = +opts.minPrice > 0 ? +opts.minPrice : 0,
       hi = +opts.maxPrice > 0 ? +opts.maxPrice : Infinity,
-      cap = Math.max(1, Math.min(500, Math.round(+opts.maxScan) || BEST_MAX_SCAN));
-    const all = bestPool().filter((c) => types.indexOf(c.ex.cat) >= 0 && c.ex.f.price >= lo && c.ex.f.price <= hi);
+      pre = opts.prefilter !== false,
+      cap = Math.max(1, Math.min(2000, Math.round(+opts.maxScan) || (pre ? BEST_MAX_SCAN : BEST_MAX_SCAN_NOPRE))),
+      want = (v) => (Array.isArray(v) ? v : v ? [v] : []).filter(Boolean),
+      rg = want(opts.regions || opts.region),
+      ln = want(opts.loanIds || opts.loanId);
+    /* BA7: region and loan filters; an entry without a region never matches a region filter (absent = unknown), every entry has a loan */
+    const all = bestPool().filter(
+      (c) =>
+        types.indexOf(c.ex.cat) >= 0 &&
+        c.ex.f.price >= lo &&
+        c.ex.f.price <= hi &&
+        (!rg.length || (c.ex.region && rg.indexOf(c.ex.region) >= 0)) &&
+        (!ln.length || ln.indexOf(c.ex.loanId) >= 0),
+    );
     return { list: all.slice(0, cap), pool: all.length, capped: all.length > cap };
   }
   const BEST_MEMO = new Map(); /* fingerprint of the state -> { candidate fingerprint -> result }; at most 4 states are kept */
-  const bestFp = (S) => JSON.stringify([S.g, S.p, S.houses, S.veh || null, S.orderV || 0]);
+  const bestFp = (S) => JSON.stringify([S.g, S.p, S.houses, S.veh || null, S.orderV || 0]); /* BA6: the whole user state the scan depends on (Finances = S.p, Settings = S.g, the assets, vehicles) */
   const bestCandFp = (c) => JSON.stringify([c.ex.id, c.ex.f, c.ex.loanId, c.ex.units || 0, !!c.ex.pack, c.ex.type]);
   function bestMemoFor(S) {
     const fp = bestFp(S);
@@ -9821,25 +9836,47 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     return m;
   }
   const bestStateWith = (S, h) => withVeh(Object.assign({}, S, { houses: (S.houses || []).concat([h]) }), S.veh);
-  /* the plan without any candidate: plan-end net worth to compare with */
+  /* the plan without any candidate: plan-end net worth to compare with, and the cash ceiling for the prefilter (memoised per state) */
   function bestBase(S) {
-    const pl = planR(withVeh(Object.assign({}, S), S.veh));
-    return { nw: pl.horizon.nw, planM: pl.planM, cf: pl.horizon.cf };
+    const memo = bestMemoFor(S);
+    if (memo.base) return memo.base;
+    const pl = planR(withVeh(Object.assign({}, S), S.veh)),
+      raw = pl.raw || pl;
+    /* BA6 cash ceiling: the candidate is the LAST planned asset, so before its own purchase the plan is the base plan; the most cash it can ever find = the most (cash + savings + borrowing room) the base plan holds in any month of the horizon. Slack 1.25 on top. */
+    let top = 0;
+    try {
+      for (let t = 0; t <= raw.T; t++) {
+        const a = raw.at(t),
+          p = raw.poolAt(t);
+        top = Math.max(top, (+a.cash || 0) + (+a.sav || 0) + (+p.room || 0) + (+p.cash || 0));
+      }
+    } catch (e) {
+      top = Infinity; /* never reject on a cash ceiling we could not compute */
+    }
+    /* the planner may buy later than the base plan's own horizon T (up to the simulation length TS, at least 600 months; the property test found a purchase at month 476 with T = 336), so the ceiling is scaled by TS / T: money builds up about in proportion to time */
+    const TS = Math.max(600, Math.min(2400, Math.round(isFinite(+S.g.horizon) ? +S.g.horizon : GDEF.horizon)));
+    return (memo.base = { nw: pl.horizon.nw, planM: pl.planM, cf: pl.horizon.cf, ceil: top * BEST_CEIL_SLACK * Math.max(1, TS / Math.max(1, raw.T)) });
   }
-  /* one candidate through the planner: { id, key, ex, src, name, cat, price, verdict: 'ok'|'tight'|'no'|'never'|'late', feasible, month, nwEnd, nwGain, cf, cash, dscr, coc, short } */
-  function bestEvaluate(S, cand, base) {
-    const memo = bestMemoFor(S),
-      ck = bestCandFp(cand),
-      hit = memo.get(ck);
-    if (hit) return hit;
-    base = base || bestBase(S);
-    const ex = cand.ex,
-      h = bestAsset(ex, 'ba-' + ex.id),
-      m = exampleMetrics(S, ex),
-      S2 = bestStateWith(S, h),
-      pl = planR(S2),
-      month = pl.purchase[h.id];
-    const r = {
+  /* BA6: the cheap rejects. Each rule below is a test the full run (E.feasible) ALSO applies and that depends only on the candidate (or on a ceiling the plan can never exceed), so a candidate rejected here would have been
+     not buyable anyway (verdict 'no', 'never' or 'late'): (1) the lender's DSCR rule, same condition as feasAsset (tested loan, DSCR under the minimum less FEAS.dscrNear); (2) the loan-to-value rule; (3) cash to close above the ceiling.
+     Returns '' (survives) or the plain reason. No new money semantics: m = exampleMetrics, dscrOf, FEAS, loanById are the existing ones. */
+  function bestPrefilter(S, ex, m, base) {
+    const h = m.h,
+      hasLoan = loan(h) > 0.5 && m.pay > 0.5;
+    if (hasLoan) {
+      const ds = dscrOf(S, h);
+      if (ds.tested && ds.value !== null && ds.value < ds.min - FEAS.dscrNear) return 'Lender rule - DSCR ' + ds.value.toFixed(2) + ' vs ' + ds.min;
+      const pre = loanById(h.loanId),
+        ltvMax = pre && pre.dp < 100 ? 100 - pre.dp : null;
+      if (ltvMax !== null && baseAmt(h) > 0 && (loan(h) / (1 + (h.mipUp || 0) / 100) / baseAmt(h)) * 100 > ltvMax + 0.01) return 'Lender rule - loan over ' + ltvMax + '% of the price';
+    }
+    if (base && isFinite(base.ceil) && m.cash > base.ceil) return 'Not possible - needs ' + bestMoney(m.cash) + ', more than your plan ever holds';
+    return '';
+  }
+  /* the base result record of a candidate (no plan run yet) */
+  function bestRec(S, cand, m) {
+    const ex = cand.ex;
+    return {
       id: ex.id,
       src: cand.src,
       ex,
@@ -9849,7 +9886,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       price: m.price,
       verdict: 'never',
       feasible: false,
-      month,
+      month: Infinity,
       nwEnd: 0,
       nwGain: 0,
       cf: m.cf,
@@ -9857,7 +9894,46 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       dscr: m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : null,
       coc: m.cash > 0 ? ((m.cf * 12) / m.cash) * 100 : null,
       short: '',
+      pre: false,
     };
+  }
+  /* BA6 step 1 (cheap, no planner): the record when the prefilter rejects the candidate, else null. Memoised like a full result. */
+  function bestPre(S, cand, base) {
+    const memo = bestMemoFor(S),
+      ck = bestCandFp(cand),
+      hit = memo.get(ck);
+    if (hit) return hit.pre ? hit : null;
+    base = base || bestBase(S);
+    const m = exampleMetrics(S, cand.ex),
+      why = bestPrefilter(S, cand.ex, m, base);
+    if (!why) return null;
+    const r = bestRec(S, cand, m);
+    r.verdict = 'no';
+    r.short = why;
+    r.pre = true;
+    memo.set(ck, r);
+    return r;
+  }
+  /* one candidate through the planner: { id, key, ex, src, name, cat, price, verdict: 'ok'|'tight'|'no'|'never'|'late', feasible, month, nwEnd, nwGain, cf, cash, dscr, coc, short, pre } ; pre = true when the prefilter rejected it without running the planner.
+     usePre = false runs the planner on everything (the full scan the property test compares with). */
+  function bestEvaluate(S, cand, base, usePre) {
+    usePre = usePre !== false;
+    const memo = bestMemoFor(S),
+      ck = (usePre ? '' : 'F|') + bestCandFp(cand),
+      hit = memo.get(ck);
+    if (hit) return hit;
+    base = base || bestBase(S);
+    if (usePre) {
+      const p = bestPre(S, cand, base);
+      if (p) return p;
+    }
+    const ex = cand.ex,
+      h = bestAsset(ex, 'ba-' + ex.id),
+      r = bestRec(S, cand, exampleMetrics(S, ex));
+    const S2 = bestStateWith(S, h),
+      pl = planR(S2),
+      month = pl.purchase[h.id];
+    r.month = month;
     if (!isFinite(month)) {
       r.short = 'Your plan never has enough cash and borrowing room to buy it';
     } else if (month > pl.planM) {
@@ -9874,6 +9950,35 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     memo.set(ck, r);
     return r;
   }
+  /* BA6: the scan in slices. s = bestScan(S, opts); s.step(ms) evaluates survivors until ms (wall clock, opts.now or Date.now) are used and returns progress; s.cancel() stops it; s.progress() is { done, total, prefiltered, scanned, finished, cancelled }.
+     The cheap prefilter runs on every candidate first (it is cheap); the planner runs only on the survivors. The result of a finished scan is exactly E.bestAvailable(S, opts) (served from the memo). */
+  function bestScan(S, opts) {
+    opts = opts || {};
+    const sc = bestCandidates(S, opts),
+      usePre = opts.prefilter !== false,
+      base = bestBase(S),
+      now = opts.now || Date.now,
+      todo = [];
+    let pf = 0,
+      i = 0,
+      cancelled = false;
+    sc.list.forEach((c) => {
+      if (usePre && bestPre(S, c, base)) pf++;
+      else if (!bestMemoFor(S).has((usePre ? '' : 'F|') + bestCandFp(c))) todo.push(c);
+    });
+    const progress = () => ({ done: i, total: todo.length, prefiltered: pf, scanned: sc.list.length, pool: sc.pool, finished: i >= todo.length && !cancelled, cancelled });
+    return {
+      step(ms) {
+        const t0 = now();
+        while (!cancelled && i < todo.length && (i === 0 || now() - t0 < (ms == null ? 40 : ms))) bestEvaluate(S, todo[i++], base, usePre);
+        return progress();
+      },
+      cancel() {
+        cancelled = true;
+      },
+      progress,
+    };
+  }
   const bestWhen = (m) => (m <= 0 ? 'now' : m < 12 ? 'in ' + m + ' mo' : 'in ' + Math.round((m / 12) * 10) / 10 + ' yr');
   const BEST_KEY = {
     networth: (r) => r.nwEnd,
@@ -9884,7 +9989,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   };
   /* the one plain-language line for a ranked result */
   function bestWhy(r, sort) {
-    if (!r.feasible) return r.short + '.';
+    if (!r.feasible) return r.short.replace(/\.$/, '') + ' (price ' + bestMoney(r.price) + ', ' + bestMoney(r.cash) + ' cash needed).';
     const nw = (r.nwGain >= 0 ? 'Adds ' : 'Costs ') + bestMoney(Math.abs(r.nwGain)) + ' of net worth by plan end',
       cf = 'cash flow ' + bestMoney(r.cf) + '/mo',
       cash = bestMoney(r.cash) + ' cash needed',
@@ -9917,18 +10022,31 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     });
     return sorted.map((r, i) => Object.assign({}, r, { rank: i + 1, why: bestWhy(r, sort) }));
   }
+  /* BA7: the filter choices that exist in the catalog: regions (from entries that carry one) and loans, each with a count over the whole pool (unfiltered, so the choices stay stable) */
+  function bestFacets() {
+    const rg = {},
+      ln = {};
+    bestPool().forEach((c) => {
+      if (c.ex.region) rg[c.ex.region] = (rg[c.ex.region] || 0) + 1;
+      if (c.ex.loanId) ln[c.ex.loanId] = (ln[c.ex.loanId] || 0) + 1;
+    });
+    return {
+      regions: Object.keys(rg).sort().map((id) => ({ id, n: rg[id] })),
+      loans: Object.keys(ln).sort().map((id) => ({ id, n: ln[id], name: (loanById(id) || {}).name || id })),
+    };
+  }
   function bestAvailable(S, opts) {
     opts = opts || {};
     const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
       sc = bestCandidates(S, opts),
       base = bestBase(S),
-      all = sc.list.map((c) => bestEvaluate(S, c, base));
+      all = sc.list.map((c) => bestEvaluate(S, c, base, opts.prefilter !== false));
     const ok = all.filter((r) => r.feasible),
       bad = all.filter((r) => !r.feasible);
     const ranked = bestRank(opts.includeInfeasible ? all : ok, Object.assign({}, opts, { sort })),
       limit = Math.max(1, Math.round(+opts.limit) || 10);
     let none = '';
-    if (!sc.list.length) none = 'No example matches this type and price range. Try another type or a wider price range.';
+    if (!sc.list.length) none = 'No example matches these filters. Clear a filter, try another type, or a wider price range.';
     else if (!ok.length) {
       const why = {};
       bad.forEach((r) => (why[r.short] = (why[r.short] || 0) + 1));
@@ -11252,6 +11370,11 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     bestCandidates,
     bestEvaluate,
     bestBase,
+    bestScan,
+    bestPre,
+    bestPrefilter,
+    bestFacets,
+    bestFp,
     bestRank,
     bestAsset,
     ADDITIONS,
@@ -11381,7 +11504,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'ff745a8e'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'0123939e'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -11581,7 +11704,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'ff745a8e'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'0123939e'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -20859,7 +20982,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   /* ---------- BA0: BEST AVAILABLE (route #best). Ranks the example catalog for the user's plan with E.bestAvailable (pure engine, see src/engine/93-best.js) and lists the top picks as cards.
      Every number on a card comes from the engine result; 'Add to plan' appends the example as the LAST planned asset through the same call the Add screen makes for an example (E.bestAsset = E.exampleAsset + its name,
      then E.register + S.houses.push). It never replaces or reorders anything. The scan runs in small steps so the page stays responsive; results are memoised by the engine. ---------- */
-  const BEST = { sort: 'networth', type: 'all', price: 'any', scanning: false, done: false, tok: 0, key: '' };
+  const BEST = { sort: 'networth', type: 'all', price: 'any', region: 'all', loan: 'all', scanning: false, done: false, tok: 0, key: '', scan: null };
   const BEST_SORT_LBL = [
     ['networth', 'Net worth at plan end'],
     ['cashflow', 'Cash flow'],
@@ -20880,11 +21003,38 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     ['mid', '$250K to $1M', 250000, 1000000],
     ['hi', 'Over $1M', 1000000, 0],
   ];
-  const bestOpts = () => {
-    const p = BEST_PRICE.find((x) => x[0] === BEST.price) || BEST_PRICE[0];
-    return { sort: BEST.sort, types: BEST.type === 'all' ? null : [BEST.type], minPrice: p[2], maxPrice: p[3], limit: 10 };
+  /* BA7: the user's filter choices are saved under 'rep-v4-best-filters' (the storage shim prefixes every rep-v4 key with the signed-in account, so each account keeps its own); every read and write is guarded */
+  const BEST_FKEY = 'rep-v4-best-filters';
+  (function bestLoadFilters() {
+    try {
+      const o = JSON.parse(localStorage.getItem(BEST_FKEY) || 'null');
+      if (!o || typeof o !== 'object') return;
+      if (BEST_SORT_LBL.some((x) => x[0] === o.sort)) BEST.sort = o.sort;
+      if (BEST_TYPE_LBL.some((x) => x[0] === o.type)) BEST.type = o.type;
+      if (BEST_PRICE.some((x) => x[0] === o.price)) BEST.price = o.price;
+      if (typeof o.region === 'string' && o.region.length < 60) BEST.region = o.region;
+      if (typeof o.loan === 'string' && o.loan.length < 60) BEST.loan = o.loan;
+    } catch (e) {}
+  })();
+  const bestSaveFilters = () => {
+    try {
+      localStorage.setItem(BEST_FKEY, JSON.stringify({ sort: BEST.sort, type: BEST.type, price: BEST.price, region: BEST.region, loan: BEST.loan }));
+    } catch (e) {}
   };
-  const bestKeyNow = () => JSON.stringify([BEST.type, BEST.price, S.houses.length, S.houses.map((h) => h.id + ':' + h.price).join()]);
+  /* a saved region or loan that the catalog no longer has counts as 'all' */
+  const bestFacets = () => {
+    const F = E.bestFacets();
+    if (BEST.region !== 'all' && !F.regions.some((r) => r.id === BEST.region)) BEST.region = 'all';
+    if (BEST.loan !== 'all' && !F.loans.some((r) => r.id === BEST.loan)) BEST.loan = 'all';
+    return F;
+  };
+  const bestOpts = () => {
+    bestFacets();
+    const p = BEST_PRICE.find((x) => x[0] === BEST.price) || BEST_PRICE[0];
+    return { sort: BEST.sort, types: BEST.type === 'all' ? null : [BEST.type], minPrice: p[2], maxPrice: p[3], region: BEST.region === 'all' ? null : BEST.region, loanId: BEST.loan === 'all' ? null : BEST.loan, limit: 10 };
+  };
+  /* BA6: the scan restarts when the filters OR the user's state change: assets, Finances (S.p), Settings (S.g), vehicles (E.bestFp covers all of them) */
+  const bestKeyNow = () => (VEH_SYNC(), JSON.stringify([BEST.type, BEST.price, BEST.region, BEST.loan, E.bestFp(S)]));
   const bestTypeName = (c) => (BEST_TYPE_LBL.find((x) => x[0] === c) || [0, c])[1];
   function bestStart() {
     const k = bestKeyNow();
@@ -20893,18 +21043,19 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     BEST.done = false;
     BEST.scanning = true;
     BEST.res = null;
-    const tok = ++BEST.tok;
-    VEH_SYNC();
-    const sc = E.bestCandidates(S, bestOpts()).list,
-      base = E.bestBase(S);
-    let i = 0;
+    if (BEST.scan) BEST.scan.cancel();
+    const tok = ++BEST.tok,
+      sc = (BEST.scan = E.bestScan(S, bestOpts()));
     const step = () => {
-      if (tok !== BEST.tok || routeOf() !== 'best') return;
-      const t0 = Date.now();
-      while (i < sc.length && Date.now() - t0 < 40) E.bestEvaluate(S, sc[i++], base);
-      if (i < sc.length) {
+      if (tok !== BEST.tok || routeOf() !== 'best') {
+        sc.cancel();
+        if (tok === BEST.tok) BEST.key = ''; /* left the page mid-scan: start again next time */
+        return;
+      }
+      const p = sc.step(40);
+      if (!p.finished) {
         const n = app.querySelector('[data-testid=best-progress]');
-        if (n) n.textContent = 'Trying example ' + i + ' of ' + sc.length + ' as your next purchase...';
+        if (n) n.textContent = 'Trying example ' + p.done + ' of ' + p.total + ' as your next purchase' + (p.prefiltered ? ' (' + p.prefiltered + ' ruled out quickly)' : '') + '...';
         setTimeout(step, 0);
         return;
       }
@@ -20916,17 +21067,49 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   }
   const bestChips = (list, cur, attr, tid) =>
     list.map((x) => `<button type="button" class="chip${x[0] === cur ? ' on' : ''}" ${attr}="${x[0]}" aria-pressed="${x[0] === cur}" data-testid="${tid}-${x[0]}">${esc(x[1])}</button>`).join('');
+  /* optional catalog fields (region, beds, baths, sqft): shown only when the entry has them */
+  function bestFacts(ex) {
+    const n = (v) => (Number.isFinite(+v) && +v > 0 ? +v : 0),
+      o = [];
+    if (ex.region) o.push(esc(ex.region));
+    if (n(ex.beds)) o.push(r2(n(ex.beds), 1) + ' bd');
+    if (n(ex.baths)) o.push(r2(n(ex.baths), 1) + ' ba');
+    if (n(ex.sqft)) o.push(Math.round(n(ex.sqft)).toLocaleString('en-US') + ' sqft');
+    return o.length ? `<p class="note bcfacts" data-testid="best-facts">${o.join(' · ')}</p>` : '';
+  }
   function bestCard(r, i, nPlan) {
     const kv = (l, v, tid) => `<div><dt>${l}</dt><dd data-testid="${tid}">${v}</dd></div>`;
     return `<article class="card bestcard" data-testid="best-card" data-bestid="${esc(r.id)}">
       <div class="bchead"><b data-testid="best-name">${esc(r.name)}</b><span class="vchip ${r.verdict === 'tight' ? 'tight' : 'yes'}" data-testid="best-verdict">${r.verdict === 'tight' ? 'Tight' : 'Fits'}</span></div>
       <p class="note bcsub">Pick ${i + 1} · ${esc(bestTypeName(r.cat))}${r.tierName && r.tierName !== 'Catalog' ? ' · ' + esc(r.tierName) : ''} · <span data-testid="best-price">${$k(r.price)}</span></p>
-      <dl class="bkv">${kv('Cash needed', $k(r.cash), 'best-cash')}${kv('Cash flow', $s(r.cf) + '/mo', 'best-cf')}${kv('DSCR', r.dscr == null ? 'No loan' : r.dscr.toFixed(2), 'best-dscr')}${kv('Net worth at plan end', $s(r.nwGain), 'best-nw')}${kv('Cash on cash', r.coc == null ? 'n/a' : r2(r.coc, 1) + '%/yr', 'best-coc')}${kv('Bought', r.month <= 0 ? 'now' : r.month < 12 ? 'in ' + r.month + ' mo' : 'in ' + r2(r.month / 12, 1) + ' yr', 'best-when')}</dl>
+      ${bestFacts(r.ex)}<dl class="bkv">${kv('Cash needed', $k(r.cash), 'best-cash')}${kv('Cash flow', $s(r.cf) + '/mo', 'best-cf')}${kv('DSCR', r.dscr == null ? 'No loan' : r.dscr.toFixed(2), 'best-dscr')}${kv('Net worth added', $s(r.nwGain), 'best-nw')}${kv('Cash on cash', r.coc == null ? 'n/a' : r2(r.coc, 1) + '%/yr', 'best-coc')}${kv('Bought', r.month <= 0 ? 'now' : r.month < 12 ? 'in ' + r.month + ' mo' : 'in ' + r2(r.month / 12, 1) + ' yr', 'best-when')}</dl>
       <p class="bwhy" data-testid="best-why">${esc(r.why)}</p>
       <button type="button" class="btn" data-bestadd="${esc(r.id)}" data-testid="best-add" aria-label="Add ${esc(r.name)} to your plan as asset ${nPlan + 1}">Add to plan</button>
     </article>`;
   }
   const r2 = (n, d) => String(+(+n).toFixed(d));
+  function bestSelects() {
+    const F = bestFacets(),
+      sel = (lbl, attr, tid, cur, opts) =>
+        `<label class="bsel"><span class="lb">${lbl}</span><select class="loansel" ${attr} aria-label="${lbl}" data-testid="${tid}">${opts.map((o) => `<option value="${esc(o[0])}"${o[0] === cur ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+    return (
+      '<div class="bselrow">' +
+      (F.regions.length ? sel('Region', 'data-bestregion', 'best-region', BEST.region, [['all', 'Any region']].concat(F.regions.map((r) => [r.id, r.id + ' (' + r.n + ')']))) : '') +
+      sel('Loan', 'data-bestloan', 'best-loan', BEST.loan, [['all', 'Any loan']].concat(F.loans.map((l) => [l.id, l.name + ' (' + l.n + ')']))) +
+      '</div>'
+    );
+  }
+  /* the filters in force, in words, with one tap to clear them all (sort is not a filter) */
+  function bestActive() {
+    const a = [];
+    if (BEST.type !== 'all') a.push(bestTypeName(BEST.type));
+    if (BEST.price !== 'any') a.push((BEST_PRICE.find((x) => x[0] === BEST.price) || [0, ''])[1]);
+    if (BEST.region !== 'all') a.push(BEST.region);
+    if (BEST.loan !== 'all') a.push((E.bestFacets().loans.find((l) => l.id === BEST.loan) || { name: BEST.loan }).name);
+    return a.length
+      ? `<div class="bactive" data-testid="best-active"><span class="note" data-testid="best-active-list">Showing only: ${a.map(esc).join(' · ')}</span><button type="button" class="btn ghost" data-bestclear data-testid="best-clear">Clear all filters</button></div>`
+      : '';
+  }
   function bestPage() {
     bestStart();
     const nPlan = S.houses.filter((h) => h.status !== 'owned').length;
@@ -20943,23 +21126,35 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     <section class="card" data-testid="best-intro"><p class="note" style="margin:0 0 var(--gs)">Each example is tried as your next planned purchase (number ${nPlan + 1}) and ranked for your plan. Net worth is at your plan end, in today's dollars. These are typical examples, not live listings or quotes.</p>
     <div class="f head"><span class="lb">Rank by</span></div><div class="chips bestflt" role="group" aria-label="Rank by" data-testid="best-sorts">${bestChips(BEST_SORT_LBL, BEST.sort, 'data-bestsort', 'best-sort')}</div>
     <div class="f head"><span class="lb">Type</span></div><div class="chips bestflt" role="group" aria-label="Type" data-testid="best-types">${bestChips(BEST_TYPE_LBL, BEST.type, 'data-besttype', 'best-type')}</div>
-    <div class="f head"><span class="lb">Price</span></div><div class="chips bestflt" role="group" aria-label="Price" data-testid="best-prices">${bestChips(BEST_PRICE, BEST.price, 'data-bestprice', 'best-price')}</div></section>${body}`;
+    <div class="f head"><span class="lb">Price</span></div><div class="chips bestflt" role="group" aria-label="Price" data-testid="best-prices">${bestChips(BEST_PRICE, BEST.price, 'data-bestprice', 'best-price')}</div>${bestSelects()}${bestActive()}</section>${body}`;
   }
   app.addEventListener('click', (e) => {
     const t = e.target;
     let n;
+    if ((n = t.closest('[data-bestclear]'))) {
+      BEST.type = 'all';
+      BEST.price = 'any';
+      BEST.region = 'all';
+      BEST.loan = 'all';
+      bestSaveFilters();
+      render();
+      return;
+    }
     if ((n = t.closest('[data-bestsort]'))) {
       BEST.sort = n.dataset.bestsort;
+      bestSaveFilters();
       render();
       return;
     }
     if ((n = t.closest('[data-besttype]'))) {
       BEST.type = n.dataset.besttype;
+      bestSaveFilters();
       render();
       return;
     }
     if ((n = t.closest('[data-bestprice]'))) {
       BEST.price = n.dataset.bestprice;
+      bestSaveFilters();
       render();
       return;
     }
@@ -20976,6 +21171,14 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       save();
       goto('h/' + h.id);
     }
+  });
+  app.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t && t.matches && t.matches('[data-bestregion]')) BEST.region = t.value || 'all';
+    else if (t && t.matches && t.matches('[data-bestloan]')) BEST.loan = t.value || 'all';
+    else return;
+    bestSaveFilters();
+    render();
   });
   app.addEventListener('click', (e) => {
     const t = e.target;

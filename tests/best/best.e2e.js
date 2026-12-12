@@ -43,12 +43,35 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
       const geo = await page.evaluate(() => {
         const d = document.documentElement, small = [], tap = [];
         document.querySelectorAll('#app *').forEach((n) => { const c = getComputedStyle(n); if (n.childNodes.length && [...n.childNodes].some((x) => x.nodeType === 3 && x.textContent.trim()) && parseFloat(c.fontSize) < 12 && c.display !== 'none') small.push(n.className + ':' + c.fontSize); });
-        document.querySelectorAll('[data-testid^=best-sort-],[data-testid^=best-type-],[data-testid^=best-price-],[data-testid=best-add],[data-testid=best-back]').forEach((n) => { const r = n.getBoundingClientRect(); if (r.height < 43.5 || r.width < 43.5) tap.push(n.dataset.testid + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); });
+        document.querySelectorAll('[data-testid^=best-sort-],[data-testid^=best-type-],[data-testid^=best-price-],[data-testid=best-add],[data-testid=best-back],[data-testid=best-loan],[data-testid=best-region],[data-testid=best-clear]').forEach((n) => { const r = n.getBoundingClientRect(); if (r.height < 43.5 || r.width < 43.5) tap.push(n.dataset.testid + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); });
         return { over: d.scrollWidth - d.clientWidth, small, tap };
       });
       ok(geo.over <= 0, tag + 'no horizontal overflow (' + geo.over + ')'); ok(!geo.small.length, tag + 'text >= 12px ' + geo.small.slice(0, 3)); ok(!geo.tap.length, tag + 'taps >= 44px ' + geo.tap.slice(0, 3));
       if (process.env.SHOTS && w === 390) await page.screenshot({ path: path.join(process.env.SHOTS, 'best-390-' + scheme + '.png'), fullPage: false });
       if (scheme === 'dark') { ok(errs.length === 0, tag + 'no page errors ' + errs.join('|')); await ctx.close(); continue; }
+      /* BA7 filters: loan (always there), region (only when the catalog has regions), active-filters line, clear all, saved across reload, plain empty state */
+      ok(await page.locator('[data-testid=best-active]').count() === 0, tag + 'no active-filter line while nothing is filtered');
+      const F = E.bestFacets(), loan = F.loans.find((l) => l.id === 'dscr') || F.loans[0];
+      await page.selectOption('[data-testid=best-loan]', loan.id); await page.waitForSelector('[data-testid=best-list],[data-testid=best-none]', { timeout: 60000 });
+      const wantL = E.bestAvailable(S, { loanId: loan.id, limit: 10 }).list.map((r) => r.id);
+      const gotL = await page.locator('[data-testid=best-card]').evaluateAll((n) => n.map((x) => x.dataset.bestid));
+      ok(JSON.stringify(gotL) === JSON.stringify(wantL) && wantL.length > 0, tag + 'loan filter = engine ' + wantL.join());
+      ok(/Showing only/.test(await page.locator('[data-testid=best-active-list]').innerText()) && (await page.locator('[data-testid=best-clear]').count()) === 1, tag + 'active filter shown with Clear all');
+      const geo2 = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - document.documentElement.clientWidth, tap: [...document.querySelectorAll('[data-testid=best-loan],[data-testid=best-region],[data-testid=best-clear]')].filter((n) => n.getBoundingClientRect().height < 43.5).map((n) => n.dataset.testid) }));
+      ok(geo2.over <= 0 && !geo2.tap.length, tag + 'filter row: no overflow, taps >= 44 ' + geo2.tap);
+      await page.reload(); await page.waitForSelector('[data-testid=best-loan]', { timeout: 60000 });
+      ok((await page.locator('[data-testid=best-loan]').inputValue()) === loan.id, tag + 'filter choice is saved (key rep-v4-best-filters) and restored after reload');
+      if (F.regions.length) {
+        await page.selectOption('[data-testid=best-region]', F.regions[0].id); await page.waitForSelector('[data-testid=best-list],[data-testid=best-none]', { timeout: 60000 });
+        const wantR = E.bestAvailable(S, { loanId: loan.id, region: F.regions[0].id, limit: 10 }).list.map((r) => r.id);
+        ok(JSON.stringify(await page.locator('[data-testid=best-card]').evaluateAll((n) => n.map((x) => x.dataset.bestid))) === JSON.stringify(wantR), tag + 'region + loan filter = engine');
+        if (wantR.length) ok(/\S/.test(await page.locator('[data-testid=best-facts]').first().innerText()), tag + 'card shows its region');
+      } else ok(await page.locator('[data-testid=best-region]').count() === 0, tag + 'no region select while no entry has a region');
+      await page.click('[data-testid=best-type-business]'); await page.selectOption('[data-testid=best-loan]', 'cashh');
+      await page.waitForSelector('[data-testid=best-list],[data-testid=best-none]', { timeout: 60000 });
+      await page.click('[data-testid=best-clear]'); await page.waitForSelector('[data-testid=best-list]', { timeout: 60000 });
+      ok((await page.locator('[data-testid=best-loan]').inputValue()) === 'all' && (await page.locator('[data-testid=best-active]').count()) === 0 && (await page.locator('[data-testid=best-type-all]').getAttribute('aria-pressed')) === 'true', tag + 'Clear all resets every filter');
+      ok(JSON.parse(await page.evaluate(() => { const k = Object.keys(localStorage).find((x) => /rep-v4-best-filters$/.test(x)); return localStorage.getItem(k) || 'null'; })).loan === 'all', tag + 'cleared choice is saved too');
       /* sort chips */
       for (const s of ['cashflow', 'cash', 'coc', 'dscr']) {
         await page.click('[data-testid=best-sort-' + s + ']'); await page.waitForSelector('[data-testid=best-list]');

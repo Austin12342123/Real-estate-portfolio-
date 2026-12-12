@@ -20,6 +20,9 @@ function validate(x, ids) {
   ((F[x.cat]) || []).forEach((k) => req(x.f && Number.isFinite(x.f[k]) && x.f[k] >= 0 && (k !== 'price' || x.f[k] > 0), 'f.' + k + ' must be a number' + (k === 'price' ? ' > 0' : ' >= 0')));
   req(typeof x.note === 'string' && /typical, not a quote/i.test(x.note), 'note required and must say "Typical, not a quote."');
   req(!JSON.stringify(x).includes("'"), "no apostrophes in any text (they break the generated file); rephrase");
+  /* BA5/BA7 optional display and filter fields: absent is fine, present must be sane */
+  if (x.region !== undefined) req(typeof x.region === 'string' && /^[A-Za-z][A-Za-z0-9 \/-]{2,30}$/.test(x.region), 'region (optional) = 3-31 plain characters, e.g. Midwest');
+  ['beds', 'baths', 'sqft'].forEach((k) => { if (x[k] !== undefined) req(Number.isFinite(x[k]) && x[k] > 0 && x[k] < (k === 'sqft' ? 1e6 : 100), k + ' (optional) must be a positive number'); });
   const p = x.prov;
   req(p && KINDS.includes(p.kind) && typeof p.source === 'string' && p.source.length >= 10 && /^\d{4}-\d\d-\d\d$/.test(p.date || '') && p.real === false, 'prov = { kind: curated|scanned, source: words (page / benchmark), date: YYYY-MM-DD, real: false } (these are examples, never live listings)');
   return e;

@@ -33,7 +33,8 @@ describe('BA0 engine: bestAvailable', () => {
   });
   it('an asset the plan cannot buy never ranks above one it can', () => {
     for (const s of E.BEST_SORTS) {
-      const r = E.bestAvailable(small(), { sort: s, limit: 50, includeInfeasible: true });
+      const r = E.bestAvailable(small(), { sort: s, limit: 9999, maxScan: 2000, includeInfeasible: true });
+      expect(r.list.some((x) => !x.feasible)).toBe(true);
       const firstBad = r.list.findIndex((x) => !x.feasible);
       expect(firstBad).toBeGreaterThan(0);
       r.list.slice(firstBad).forEach((x) => expect(x.feasible).toBe(false));
