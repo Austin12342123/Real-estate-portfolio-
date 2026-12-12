@@ -6,7 +6,7 @@
      Spec and growth plan: agents/playbook/best-available.md. */
   const BEST_TYPES = ['house', 'multi', 'commercial', 'business'],
     BEST_SORTS = ['networth', 'cashflow', 'coc', 'dscr', 'cash'],
-    BEST_MAX_SCAN = 400 /* BA6: with the prefilter in, a catalog of 200+ per type is scanned (the cap was 60 before the prefilter) */,
+    BEST_MAX_SCAN = 120 /* BA5: the most candidates one scan evaluates. With the generated catalog (15,000+ examples) a filter can match thousands; the best 120 by the cheap proxy are evaluated and the page says so (was 400 before BA5, 60 before the prefilter) */,
     BEST_MAX_SCAN_NOPRE = 60 /* the cap when the prefilter is switched off (opts.prefilter === false): the full scan costs 25-60 ms per candidate */,
     BEST_CEIL_SLACK = 1.25; /* the cash ceiling of the prefilter is the most money the base plan ever has (cash + savings + borrowing room) times this slack */
   const bestMoney = (n) => {
@@ -21,6 +21,7 @@
       examplesFor(c === 'multi' ? 'house' : c, c === 'multi').forEach((ex) => out.push({ ex, src: 'example', key: ex.id })),
     );
     BEST_CATALOG.forEach((ex) => out.push({ ex, src: 'catalog', key: ex.id }));
+    if (BEST_GEN_ON) bestGenAll().forEach((ex) => out.push({ ex, src: 'catalog', key: ex.id })); /* BA5: the generated examples (91g-best-gen.js) */
     return out;
   }
   /* the asset the candidate would become: the Add path (exampleAsset), named after the example. id = null gives the normal fresh id (what the app adds); evaluation uses a fixed id so results are repeatable. */
@@ -50,7 +51,25 @@
         (!rg.length || (c.ex.region && rg.indexOf(c.ex.region) >= 0)) &&
         (!ln.length || ln.indexOf(c.ex.loanId) >= 0),
     );
-    return { list: all.slice(0, cap), pool: all.length, capped: all.length > cap };
+    if (all.length <= cap) return { list: all, pool: all.length, capped: false };
+    /* BA5: more matches than the cap = evaluate the best 'cap' by the cheap proxy of the chosen sort (exampleMetrics only, no planner), ties by catalog order; the result is memoised per state and filter */
+    const memo = bestMemoFor(S),
+      ck = 'cap|' + JSON.stringify([opts.sort || 'networth', types, lo, hi, rg, ln, cap, BEST_GEN_ON]);
+    memo.caps = memo.caps || new Map();
+    let top = memo.caps.get(ck);
+    if (!top) {
+      const sortId = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
+        kk = new Map(
+          all.map((c, j) => {
+            const m = exampleMetrics(S, c.ex),
+              y = m.cash > 0 ? (m.cf * 12) / m.cash : m.cf > 0 ? 1e9 : -1e9;
+            return [c, [sortId === 'cash' ? -m.cash : sortId === 'dscr' ? (m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : 1e9) : sortId === 'cashflow' ? m.cf : sortId === 'coc' ? y : y + m.cf / 1e4, j]];
+          }),
+        );
+      top = all.slice().sort((a, b) => kk.get(b)[0] - kk.get(a)[0] || kk.get(a)[1] - kk.get(b)[1]).slice(0, cap);
+      memo.caps.set(ck, top);
+    }
+    return { list: top, pool: all.length, capped: true };
   }
   const BEST_MEMO = new Map(); /* fingerprint of the state -> { candidate fingerprint -> result }; at most 4 states are kept */
   const bestFp = (S) => JSON.stringify([S.g, S.p, S.houses, S.veh || null, S.orderV || 0]); /* BA6: the whole user state the scan depends on (Finances = S.p, Settings = S.g, the assets, vehicles) */
@@ -275,16 +294,28 @@
     return sorted.map((r, i) => Object.assign({}, r, { rank: i + 1, why: bestWhy(r, sort) }));
   }
   /* BA7: the filter choices that exist in the catalog: regions (from entries that carry one) and loans, each with a count over the whole pool (unfiltered, so the choices stay stable) */
-  function bestFacets() {
-    const rg = {},
+  /* BA5: opts { types, minPrice, maxPrice } = the Type and Price the user has chosen: the Region and Loan choices are then only the ones valid for that type and price band (a loan is a real option only for some types and bands: BEST_GEN_GRID),
+     with counts over the matching examples, and only those with at least BEST_MIN_SHOW (10) matches are offered, so every choice the page lists shows 10 or more examples. No opts = the whole pool (the older call). */
+  const BEST_MIN_SHOW = 10;
+  function bestFacets(o) {
+    o = o || {};
+    const types = Array.isArray(o.types) && o.types.length ? o.types : null,
+      lo = +o.minPrice > 0 ? +o.minPrice : 0,
+      hi = +o.maxPrice > 0 ? +o.maxPrice : Infinity,
+      narrow = !!(types || lo || hi < Infinity),
+      rg = {},
       ln = {};
     bestPool().forEach((c) => {
-      if (c.ex.region) rg[c.ex.region] = (rg[c.ex.region] || 0) + 1;
-      if (c.ex.loanId) ln[c.ex.loanId] = (ln[c.ex.loanId] || 0) + 1;
+      const ex = c.ex;
+      if (types && types.indexOf(ex.cat) < 0) return;
+      if (ex.f.price < lo || ex.f.price > hi) return;
+      if (ex.region) rg[ex.region] = (rg[ex.region] || 0) + 1;
+      if (ex.loanId) ln[ex.loanId] = (ln[ex.loanId] || 0) + 1;
     });
+    const keep = (n) => !narrow || n >= BEST_MIN_SHOW;
     return {
-      regions: Object.keys(rg).sort().map((id) => ({ id, n: rg[id] })),
-      loans: Object.keys(ln).sort().map((id) => ({ id, n: ln[id], name: (loanById(id) || {}).name || id })),
+      regions: Object.keys(rg).filter((id) => keep(rg[id])).sort().map((id) => ({ id, n: rg[id] })),
+      loans: Object.keys(ln).filter((id) => keep(ln[id])).sort().map((id) => ({ id, n: ln[id], name: (loanById(id) || {}).name || id })),
     };
   }
   function bestAvailable(S, opts) {

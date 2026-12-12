@@ -3,6 +3,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import fx from '../fixtures/money.js';
 const { E } = fx;
+E.bestGenEnable(false); /* BA5: this file tests the scan mechanics on the hand-curated pool it was written for; the generated catalog is tested in ba5-gen.test.js */
 const REGIONS = ['Midwest', 'Sun Belt', 'Northeast', 'West Coast', 'Mountain'];
 /* deterministic generator: scales the real entries' price / rent so many entries are poor buys, too big, or fine */
 function synth(n, withRegion) {
@@ -59,9 +60,9 @@ describe('BA6 prefilter: the scan with cheap rejects first equals the full scan'
     expect(s.progress().prefiltered).toBe(n);
     expect(s.progress().total).toBeLessThan(sc.length - n + 1);
   });
-  it('default maxScan is 400 with the prefilter and 60 without it', () => {
+  it('default maxScan is 120 with the prefilter and 60 without it', () => {
     addSynth(100, false);
-    expect(E.bestCandidates(smallPlan(), {}).list.length).toBe(Math.min(400, E.bestCandidates(smallPlan(), { maxScan: 2000 }).pool));
+    expect(E.bestCandidates(smallPlan(), {}).list.length).toBe(Math.min(120, E.bestCandidates(smallPlan(), { maxScan: 2000 }).pool));
     expect(E.bestCandidates(smallPlan(), { prefilter: false }).list.length).toBe(60);
   });
 });

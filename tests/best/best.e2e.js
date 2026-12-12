@@ -56,7 +56,7 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
       const F = E.bestFacets(), loan = F.loans.find((l) => l.id === 'dscr') || F.loans[0];
       await page.selectOption('[data-testid=best-loan]', loan.id); await SETTLED(page);
       const wantL = E.bestAvailable(S, { loanId: loan.id, limit: 10 }).list.map((r) => r.id);
-      const gotL = await page.locator('[data-testid=best-card]').evaluateAll((n) => n.map((x) => x.dataset.bestid));
+      const gotL = await page.locator('[data-testid=best-list] [data-testid=best-card]').evaluateAll((n) => n.map((x) => x.dataset.bestid));
       ok(JSON.stringify(gotL) === JSON.stringify(wantL) && wantL.length > 0, tag + 'loan filter = engine ' + wantL.join());
       ok(/Showing only/.test(await page.locator('[data-testid=best-active-list]').innerText()) && (await page.locator('[data-testid=best-clear]').count()) === 1, tag + 'active filter shown with Clear all');
       const geo2 = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - document.documentElement.clientWidth, tap: [...document.querySelectorAll('[data-testid=best-loan],[data-testid=best-region],[data-testid=best-clear]')].filter((n) => n.getBoundingClientRect().height < 43.5).map((n) => n.dataset.testid) }));
@@ -66,10 +66,10 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
       if (F.regions.length) {
         await page.selectOption('[data-testid=best-region]', F.regions[0].id); await SETTLED(page);
         const wantR = E.bestAvailable(S, { loanId: loan.id, region: F.regions[0].id, limit: 10 }).list.map((r) => r.id);
-        ok(JSON.stringify(await page.locator('[data-testid=best-card]').evaluateAll((n) => n.map((x) => x.dataset.bestid))) === JSON.stringify(wantR), tag + 'region + loan filter = engine');
+        ok(JSON.stringify(await page.locator('[data-testid=best-list] [data-testid=best-card]').evaluateAll((n) => n.map((x) => x.dataset.bestid))) === JSON.stringify(wantR), tag + 'region + loan filter = engine');
         if (wantR.length) ok(/\S/.test(await page.locator('[data-testid=best-facts]').first().innerText()), tag + 'card shows its region');
       } else ok(await page.locator('[data-testid=best-region]').count() === 0, tag + 'no region select while no entry has a region');
-      await page.click('[data-testid=best-type-business]'); await page.selectOption('[data-testid=best-loan]', 'cashh');
+      await page.click('[data-testid=best-type-business]'); await page.selectOption('[data-testid=best-loan]', 'sba7a'); /* BA5: the Loan list follows the Type (was 'cashh', not a business loan) */
       await SETTLED(page);
       await page.click('[data-testid=best-clear]'); await SETTLED(page);
       ok((await page.locator('[data-testid=best-loan]').inputValue()) === 'all' && (await page.locator('[data-testid=best-active]').count()) === 0 && (await page.locator('[data-testid=best-type-all]').getAttribute('aria-pressed')) === 'true', tag + 'Clear all resets every filter');
@@ -84,12 +84,12 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
       await page.click('[data-testid=best-sort-networth]');
       /* type filter */
       await page.click('[data-testid=best-type-business]'); await SETTLED(page);
-      const ids = await page.locator('[data-testid=best-card]').evaluateAll((n) => n.map((x) => x.dataset.bestid));
-      ok(ids.length > 0 && ids.every((i) => /biz/.test(i)), tag + 'type Business shows only businesses ' + ids.join());
+      const ids = await page.locator('[data-testid=best-list] [data-testid=best-card]').evaluateAll((n) => n.map((x) => x.dataset.bestid));
+      ok(ids.length > 0 && ids.every((i) => /biz|business/.test(i)), tag + 'type Business shows only businesses ' + ids.join());
       /* price filter with nothing: empty state */
       await page.click('[data-testid=best-type-house]'); await page.click('[data-testid=best-price-hi]');
-      await page.waitForSelector('[data-testid=best-none]', { timeout: 60000 });
-      ok(/No example matches/.test(await page.locator('[data-testid=best-none-why]').innerText()), tag + 'empty state explains');
+      await SETTLED(page); /* BA5: every Type x Price now has examples; the old empty state (Homes over $1M) is gone: at least 10 cards (affordable first, then the not-affordable section) */
+      ok(await page.locator('[data-testid=best-card]').count() >= 10, tag + 'Homes over $1M shows >= 10 examples (was: empty state)');
       await page.click('[data-testid=best-type-all]'); await page.click('[data-testid=best-price-any]'); await SETTLED(page);
       /* add the top pick: appended LAST in the planned list, same numbers as the engine */
       const topId = await first(), nBefore = (await page.evaluate(() => window.__app.state.houses.length));

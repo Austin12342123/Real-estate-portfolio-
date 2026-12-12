@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c1cbc94f'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'eb0799d7'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -9317,7 +9317,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   };
   /* a saved region or loan that the catalog no longer has counts as 'all' */
   const bestFacets = () => {
-    const F = E.bestFacets();
+    const p = BEST_PRICE.find((x) => x[0] === BEST.price) || BEST_PRICE[0],
+      F = E.bestFacets({ types: BEST.type === 'all' ? null : [BEST.type], minPrice: p[2], maxPrice: p[3] }); /* BA5: only the regions and loans valid for the chosen Type and Price, each with 10 or more examples */
     if (BEST.region !== 'all' && !F.regions.some((r) => r.id === BEST.region)) BEST.region = 'all';
     if (BEST.loan !== 'all' && !F.loans.some((r) => r.id === BEST.loan)) BEST.loan = 'all';
     return F;
@@ -9397,8 +9398,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   function bestCard(r, i, nPlan) {
     const kv = (l, v, tid) => `<div><dt>${l}</dt><dd data-testid="${tid}">${v}</dd></div>`;
     return `<article class="card bestcard" data-testid="best-card" data-bestid="${esc(r.id)}">
-      <div class="bchead"><b data-testid="best-name">${esc(r.name)}</b><span class="vchip ${r.verdict === 'tight' ? 'tight' : 'yes'}" data-testid="best-verdict">${r.verdict === 'tight' ? 'Tight' : 'Fits'}</span></div>
-      <p class="note bcsub">Pick ${i + 1} · ${esc(bestTypeName(r.cat))}${r.tierName && r.tierName !== 'Catalog' ? ' · ' + esc(r.tierName) : ''} · <span data-testid="best-price">${$k(r.price)}</span></p>
+      <div class="bchead"><b data-testid="best-name">${esc(r.name)}</b><span class="vchip ${r.feasible ? (r.verdict === 'tight' ? 'tight' : 'yes') : 'no'}" data-testid="best-verdict">${r.feasible ? (r.verdict === 'tight' ? 'Tight' : 'Fits') : 'Not yet'}</span></div>
+      <p class="note bcsub">${r.feasible ? 'Pick' : 'Example'} ${i + 1} · ${esc(bestTypeName(r.cat))}${r.tierName && r.tierName !== 'Catalog' ? ' · ' + esc(r.tierName) : ''} · <span data-testid="best-price">${$k(r.price)}</span></p>
       ${bestFacts(r.ex)}<dl class="bkv">${kv('Cash needed', $k(r.cash), 'best-cash')}${kv('Cash flow', $s(r.cf) + '/mo', 'best-cf')}${kv('DSCR', r.dscr == null ? 'No loan' : r.dscr.toFixed(2), 'best-dscr')}${kv('Net worth added', $s(r.nwGain), 'best-nw')}${kv('Cash on cash', r.coc == null ? 'n/a' : r2(r.coc, 1) + '%/yr', 'best-coc')}${kv('Bought', r.month <= 0 ? 'now' : r.month < 12 ? 'in ' + r.month + ' mo' : 'in ' + r2(r.month / 12, 1) + ' yr', 'best-when')}</dl>
       <p class="bwhy" data-testid="best-why">${esc(r.why)}</p>
       <button type="button" class="btn" data-bestadd="${esc(r.id)}" data-testid="best-add" aria-label="Add ${esc(r.name)} to your plan as asset ${nPlan + 1}">Add to plan</button>
@@ -9435,9 +9436,14 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     else {
       const R = E.bestAvailable(S, bestOpts());
       BEST.res = R;
-      body = R.none
+      /* BA5: when fewer than 10 matching examples are affordable, the ones the plan cannot afford yet fill the list up to 10 in their own section (each card says why) */
+      const X = R.list.length < 10 && R.scanned ? E.bestAvailable(S, Object.assign(bestOpts(), { includeInfeasible: true, limit: 10 })).list.filter((r) => !r.feasible) : [];
+      R.extra = X;
+      const cap = R.capped ? ` · Showing the best ${R.scanned} of ${R.pool} matching examples (the filters narrow it down)` : '';
+      body = R.none && !X.length
         ? `<section class="card" data-testid="best-none"><b>Nothing fits right now</b><p class="note" data-testid="best-none-why" style="margin:4px 0 0">${esc(R.none)}</p></section>`
-        : `<p class="note bcount" data-testid="best-count" role="status">${R.list.length} of ${R.feasibleCount} that fit${R.rejected.length ? ' · ' + R.rejected.length + ' left out because your plan cannot buy them next' : ''}${R.capped ? ' · scanned the first ' + R.scanned + ' of ' + R.pool : ''}</p><div data-testid="best-list">${R.list.map((r, i) => bestCard(r, i, nPlan)).join('')}</div>`;
+        : (R.list.length ? `<p class="note bcount" data-testid="best-count" role="status">${R.list.length} of ${R.feasibleCount} that fit${R.rejected.length ? ' · ' + R.rejected.length + ' left out because your plan cannot buy them next' : ''}${cap}</p><div data-testid="best-list">${R.list.map((r, i) => bestCard(r, i, nPlan)).join('')}</div>` : `<p class="note bcount" data-testid="best-count" role="status">None of the ${R.scanned} matching examples fit your plan right now${cap}</p><div data-testid="best-list"></div>`) +
+          (X.length ? `<section data-testid="best-unaff"><h3 class="bsec">Not affordable with your plan yet</h3><p class="note bcount" data-testid="best-unaff-note">${R.none ? esc(R.none) : 'Your plan cannot buy these next as it is. Each card says why.'}</p><div data-testid="best-unaff-list">${X.map((r, i) => bestCard(r, R.list.length + i, nPlan)).join('')}</div></section>` : '');
     }
     return `<div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="best-back">‹</button><h2>Best available</h2></div>
     <section class="card" data-testid="best-intro"><p class="note" style="margin:0 0 var(--gs)">Each example is tried as your next planned purchase (number ${nPlan + 1}) and ranked for your plan. Net worth is at your plan end, in today's dollars. These are typical examples, not live listings or quotes.</p>
@@ -9476,7 +9482,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       return;
     }
     if ((n = t.closest('[data-bestadd]'))) {
-      const r = BEST.res && BEST.res.list.find((x) => x.id === n.dataset.bestadd);
+      const r = BEST.res && BEST.res.list.concat(BEST.res.extra || []).find((x) => x.id === n.dataset.bestadd);
       if (!r) return;
       const h = E.bestAsset(r.ex);
       E.register(S, h);
