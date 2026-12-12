@@ -152,6 +152,8 @@
               ? importPage(route.slice(7))
               : ACCT.on && (route === 'account' || route === 'notices' || route === 'owner')
                 ? acctPage(route)
+              : PF.on && route === 'account'
+                ? pfPage()
               : route === 'settings'
                 ? settings()
                 : route === 'learn'
