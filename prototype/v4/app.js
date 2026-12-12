@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'95e72864'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'d7110677'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -1062,7 +1062,52 @@
   const keysOf = (ls) => { const o = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.indexOf(PREFIX) === 0) o.push(k); } return o; };
   /* removes Account 2's keys and nothing else */
   function removeAccount2(ls) { keysOf(ls).forEach((k) => ls.removeItem(k)); return keysOf(ls).length === 0; }
-  return { INDEX_KEY, PREFIX, IDB_SUFFIX, MAXNAME, isAppKey, cleanName, readIndex, writeIndex, shim, keysOf, removeAccount2 };
+
+  /* ---- PFP1: the account picture. One small key per account, 'rep-v4-avatar', so it is scoped by the same prefix rule as every other app key (Account 2 keeps its own
+     and deleting Account 2 removes it). Optional and backwards compatible: nothing is written until a picture is chosen, nothing else reads it. The picture never leaves the device. ---- */
+  const AVATAR_KEY = 'rep-v4-avatar', MAX_INPUT_BYTES = 8 * 1024 * 1024, MAX_STORED_CHARS = 160000, PHOTO_PX = 256;
+  const GLYPHS = [
+    ['House', 'M32 14 12 31h6v17h28V31h6z'],
+    ['Tower', 'M20 48V20l12-6 12 6v28zM27 26h4v4h-4zM33 26h4v4h-4zM27 34h4v4h-4zM33 34h4v4h-4z'],
+    ['Key', 'M24 40a9 9 0 1 1 8.5-12H50v6h-5v5h-6v-5h-6.5A9 9 0 0 1 24 40zm0-6a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
+    ['Leaf', 'M16 46C14 28 28 16 48 16c2 20-10 32-28 30l-4 4-2-2z'],
+    ['Wave', 'M12 36c5-8 10-8 14 0s9 8 14 0 7-6 12-2v10H12z'],
+    ['Star', 'M32 13l5.5 11.5 12.5 1.7-9.1 8.7 2.3 12.4L32 41.3 20.8 47.3l2.3-12.4L14 26.2l12.5-1.7z']
+  ];
+  const TONES = ['acc', 'ok', 'warn', 'ink'];
+  /* twelve built-in pictures: six simple shapes in two of four theme colours each; tones are CSS classes (tokens), so they follow every theme */
+  const BASE = GLYPHS.flatMap((g, i) => [0, 1].map((j) => ({ id: 'a' + (i * 2 + j + 1), name: g[0] + (j ? ' (alternate)' : ''), d: g[1], tone: TONES[(i + j * 2) % 4] })));
+  const baseById = (id) => BASE.find((b) => b.id === id) || null;
+  const avatarSvg = (id) => { const b = baseById(id); return b ? '<svg class="av-svg av-t-' + b.tone + '" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="av-bg" cx="32" cy="32" r="32"/><path class="av-fg" d="' + b.d + '"/></svg>' : ''; };
+  const PHOTO_RE = /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/;
+  /* what is stored, or null when nothing (or something unreadable) is stored: { t: 'b', id } or { t: 'p', u } */
+  function getAvatar(ls) {
+    let o = null;
+    try { o = JSON.parse(ls.getItem(AVATAR_KEY)); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object') return null;
+    if (o.t === 'b' && baseById(o.id)) return { t: 'b', id: o.id };
+    if (o.t === 'p' && typeof o.u === 'string' && o.u.length <= MAX_STORED_CHARS && PHOTO_RE.test(o.u)) return { t: 'p', u: o.u };
+    return null;
+  }
+  /* writes and reads back: false when the value is not allowed, the write failed or it did not stick */
+  function setAvatar(ls, v) {
+    if (!v || (v.t === 'b' ? !baseById(v.id) : !(v.t === 'p' && typeof v.u === 'string' && v.u.length <= MAX_STORED_CHARS && PHOTO_RE.test(v.u)))) return false;
+    const js = JSON.stringify(v.t === 'b' ? { t: 'b', id: v.id } : { t: 'p', u: v.u });
+    try { ls.setItem(AVATAR_KEY, js); return ls.getItem(AVATAR_KEY) === js; } catch (e) { return false; }
+  }
+  function clearAvatar(ls) { try { ls.removeItem(AVATAR_KEY); return ls.getItem(AVATAR_KEY) == null; } catch (e) { return false; } }
+  /* '' = fine, otherwise a plain sentence for the person */
+  function checkUpload(f) {
+    if (!f || typeof f.size !== 'number') return 'Could not read that file. Choose a picture from your photos.';
+    if (f.type && !/^image\//.test(f.type)) return 'That file is not a picture. Choose a photo (JPEG, PNG or WebP).';
+    if (f.size > MAX_INPUT_BYTES) return 'That picture is too big (over 8 MB). Choose a smaller one.';
+    if (f.size <= 0) return 'That file is empty. Choose another picture.';
+    return '';
+  }
+  /* the centred square of a w x h picture: { sx, sy, s } (source corner and side) */
+  function cropSquare(w, h) { const s = Math.max(1, Math.min(w, h)); return { sx: Math.floor((w - s) / 2), sy: Math.floor((h - s) / 2), s }; }
+  const initialOf = (name) => { const m = String(name || '').trim().match(/[A-Za-z0-9]/); return m ? m[0].toUpperCase() : '?'; };
+  return { AVATAR_KEY, MAX_INPUT_BYTES, MAX_STORED_CHARS, PHOTO_PX, BASE, avatarSvg, getAvatar, setAvatar, clearAvatar, checkUpload, cropSquare, initialOf, INDEX_KEY, PREFIX, IDB_SUFFIX, MAXNAME, isAppKey, cleanName, readIndex, writeIndex, shim, keysOf, removeAccount2 };
 });
   /* ---------- ACC1a: the sign-in gate (runs BEFORE any portfolio is read, so before the diagnostics, the state and the hash routing below).
      OFF by default: window.REP_ACCOUNTS.enabled must be true (a config switch; nothing sets it in a normal build), so with no account the app starts
@@ -1316,37 +1361,108 @@
       },
     );
   }
-  const pfBar = () => {
-    if (!PF.on) return '';
+  /* PFP1: the account picture (header button and Accounts page). The picture is stored per account by RepData.profiles (key rep-v4-avatar); it never leaves the device. */
+  const pfAvatarInner = () => {
+    const v = PFD.getAvatar(localStorage);
+    if (v && v.t === 'p') return `<img class="av-img" src="${v.u}" alt="" draggable="false">`;
+    if (v && v.t === 'b') return PFD.avatarSvg(v.id);
+    return `<span class="av-init" aria-hidden="true">${esc(PFD.initialOf(pfName()))}</span>`;
+  };
+  const pfAvatarBtn = () =>
+    PF.on ? `<button type="button" class="ic pfav" data-go="account" data-testid="acct-avatar" aria-label="Account: ${esc(pfName())}">${pfAvatarInner()}</button>` : '';
+  const pfPicker = () =>
+    `<div class="pfpanel pfpick" role="group" aria-label="Choose a picture" data-testid="acct-picker"><p class="pfhead">Choose a picture</p>
+      <div class="pfgrid" data-testid="acct-base">${PFD.BASE.map((b) => `<button type="button" class="pfopt" data-pf="pick" data-av="${b.id}" data-testid="acct-av-${b.id}" aria-label="${esc(b.name)}">${PFD.avatarSvg(b.id)}</button>`).join('')}</div>
+      <label class="btn" for="pf-file" data-testid="acct-photo-btn">Choose from photos</label><input type="file" id="pf-file" class="pffile" accept="image/*" data-testid="acct-file" aria-label="Choose a photo from your library">
+      ${PFD.getAvatar(localStorage) ? '<button type="button" class="btn plain" data-pf="av-reset" data-testid="acct-av-reset">Remove picture (use my initial)</button>' : ''}
+      <p class="note">Your picture is saved only on this device, for this account. It is never uploaded and is not part of backups. Photos are cropped to a square and made small.</p>
+      <button type="button" class="btn plain" data-pf="cancel" data-ask-cancel data-testid="acct-cancel">Done</button></div>`;
+  const pfPage = () => {
     const i = PF.idx,
-      other = i.active === 1 ? 2 : 1;
-    let panel = '';
+      other = i.active === 1 ? 2 : 1,
+      planned = S.houses.filter((h) => h.status !== 'owned').length,
+      owned = S.houses.length - planned;
     const msg = PF.msg ? `<p class="note pfmsg" role="status" data-testid="acct-msg">${esc(PF.msg)}</p>` : '';
     const cancel = '<button type="button" class="btn plain" data-pf="cancel" data-ask-cancel data-testid="acct-cancel">Cancel</button>';
-    if (PF.ui === 'menu')
-      panel = `<div class="pfpanel" data-testid="acct-menu" role="group" aria-label="Accounts"><p class="pfhead">Two accounts on this device${infoBtn('accounts')}</p>
+    let panel = '';
+    if (PF.ui === 'photo') panel = pfPicker();
+    else if (PF.ui === 'rename')
+      panel = `<div class="pfpanel" data-testid="acct-rename" role="group" aria-label="Rename this account"><label class="f"><span class="lb">Name (up to ${PFD.MAXNAME} characters)</span><span class="iw"><input type="text" id="pf-name" maxlength="${PFD.MAXNAME}" autocomplete="off" autocorrect="off" enterkeyhint="done" data-testid="acct-name-input" aria-label="Account name" value="${esc(pfName())}"></span></label><button type="button" class="btn" data-pf="rename-save" data-testid="acct-name-save">Save name</button>${cancel}</div>`;
+    else if (PF.ui === 'add')
+      panel = `<div class="confirm pfpanel" role="alertdialog" aria-label="Add a second account" data-testid="acct-add-box"><p>Add a second account with its own portfolio. Your current one stays exactly as it is. How should the new one start?</p><button type="button" class="btn" data-pf="add-example" data-testid="acct-add-example">Start from the example plan</button><button type="button" class="btn plain" data-pf="add-empty" data-testid="acct-add-empty">Start empty</button>${cancel}</div>`;
+    else if (PF.ui === 'del')
+      panel = `<div class="confirm pfpanel" role="alertdialog" aria-label="Delete this account" data-testid="acct-delete-box"><p>This will permanently delete ${esc(pfName(2))} and its whole portfolio from this device: its assets, settings, notes and Saved list. ${esc(pfName(1))} is not touched. This cannot be undone.</p><button type="button" class="btn plain" data-pf="backup" data-testid="acct-delete-backup">Save a backup file first</button><button type="button" class="btn danger" data-pf="del-yes" data-testid="acct-delete-yes">Yes, delete ${esc(pfName(2))}</button>${cancel}</div>`;
+    return `<div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="acct-back">‹</button><h2>Accounts</h2></div>
+      <section class="card pfhero" data-testid="acct-page"><button type="button" class="pfbig" data-pf="photo" data-testid="acct-avatar-big" aria-label="Change picture for ${esc(pfName())}">${pfAvatarInner()}</button>
+        <div class="pfwho"><h3 class="pfnm" data-testid="acct-cur-name">${esc(pfName())}</h3><p class="note" data-testid="acct-which">${i.has2 ? 'Account ' + i.active + ' of 2 is open' : 'Account 1 is open. It is your only account.'}</p></div>
+        <button type="button" class="btn plain" data-pf="photo" data-testid="acct-change-photo">Change picture</button></section>
+      ${msg}${panel}
+      <div class="sec">This account${infoBtn('accounts')}</div><section class="card pffacts" data-testid="acct-facts"><dl class="bkv"><div><dt>Planned assets</dt><dd>${planned}</dd></div><div><dt>Owned assets</dt><dd>${owned}</dd></div><div><dt>Saved plans</dt><dd>${SAVED.length}</dd></div></dl></section>
+      <section class="card pfpanel" data-testid="acct-menu" role="group" aria-label="Account actions">
         ${i.has2 ? `<button type="button" class="btn plain" data-pf="switch" data-testid="acct-opt-switch">Switch to ${esc(pfName(other))}</button>` : ''}
         <button type="button" class="btn plain" data-pf="rename" data-testid="acct-opt-rename">Rename ${esc(pfName())}</button>
         ${!i.has2 ? '<button type="button" class="btn plain" data-pf="add" data-testid="acct-opt-add">Add a second account</button>' : ''}
         ${i.has2 && i.active === 2 ? `<button type="button" class="btn plain dngrow" data-pf="del" data-testid="acct-opt-delete">Delete ${esc(pfName(2))}</button>` : ''}
-        ${i.has2 && i.active === 1 ? `<p class="note">To delete ${esc(pfName(2))}, switch to it first.</p>` : ''}${msg}</div>`;
-    else if (PF.ui === 'rename')
-      panel = `<div class="pfpanel" data-testid="acct-rename" role="group" aria-label="Rename this account"><label class="f"><span class="lb">Name (up to ${PFD.MAXNAME} characters)</span><span class="iw"><input type="text" id="pf-name" maxlength="${PFD.MAXNAME}" autocomplete="off" autocorrect="off" enterkeyhint="done" data-testid="acct-name-input" aria-label="Account name" value="${esc(pfName())}"></span></label><button type="button" class="btn" data-pf="rename-save" data-testid="acct-name-save">Save name</button>${cancel}${msg}</div>`;
-    else if (PF.ui === 'add')
-      panel = `<div class="confirm pfpanel" role="alertdialog" aria-label="Add a second account" data-testid="acct-add-box"><p>Add a second account with its own portfolio. Your current one stays exactly as it is. How should the new one start?</p><button type="button" class="btn" data-pf="add-example" data-testid="acct-add-example">Start from the example plan</button><button type="button" class="btn" data-pf="add-empty" data-testid="acct-add-empty">Start empty</button>${cancel}${msg}</div>`;
-    else if (PF.ui === 'del')
-      panel = `<div class="confirm pfpanel" role="alertdialog" aria-label="Delete this account" data-testid="acct-delete-box"><p>This will permanently delete ${esc(pfName(2))} and its whole portfolio from this device: its assets, settings, notes and Saved list. ${esc(pfName(1))} is not touched. This cannot be undone.</p><button type="button" class="btn plain" data-pf="backup" data-testid="acct-delete-backup">Save a backup file first</button><button type="button" class="btn danger" data-pf="del-yes" data-testid="acct-delete-yes">Yes, delete ${esc(pfName(2))}</button>${cancel}${msg}</div>`;
-    else if (PF.msg) panel = msg;
-    return `<div class="pfbar" data-testid="acct-bar"><button type="button" class="pfsw" data-pf="toggle" data-testid="acct-switch" aria-haspopup="true" aria-expanded="${PF.ui === 'menu'}" aria-label="Account: ${esc(pfName())}. Open the account menu"><span class="pfn">${esc(pfName())}</span><span class="pfc" aria-hidden="true">▾</span></button>${infoBtn('accounts')}${panel}</div>`;
+        ${i.has2 && i.active === 1 ? `<p class="note">To delete ${esc(pfName(2))}, switch to it first.</p>` : ''}</section>
+      <div class="sec">Backup</div><section class="card pfpanel" data-testid="acct-backup"><p class="note">A backup file holds this account's portfolio. Save one before you delete an account or clear this device.</p><button type="button" class="btn plain" data-go="settings" data-testid="acct-open-backup">Open backup and restore</button></section>
+      <div class="sec">Sign in</div><section class="card pfpanel" data-testid="acct-signin"><button type="button" class="btn plain" disabled aria-disabled="true" data-testid="acct-signin-btn">Sign in</button><button type="button" class="btn plain" disabled aria-disabled="true" data-testid="acct-signout-btn">Sign out</button><p class="note" data-testid="acct-signin-note">Sign-in and sign-out come once online sign-in is live. Your accounts stay on this device.</p></section>`;
   };
+  /* shrink a chosen photo to a centred 256 px square (JPEG) and keep it for the open account */
+  async function pfPhoto(file) {
+    const bad = PFD.checkUpload(file);
+    if (bad) {
+      PF.msg = bad;
+      return render();
+    }
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise((res, rej) => {
+        const im = new Image();
+        im.onload = () => res(im);
+        im.onerror = () => rej(new Error('decode'));
+        im.src = url;
+      });
+      URL.revokeObjectURL(url);
+      const w = img.naturalWidth || img.width,
+        h = img.naturalHeight || img.height,
+        c = PFD.cropSquare(w, h),
+        cv = document.createElement('canvas');
+      cv.width = cv.height = PFD.PHOTO_PX;
+      const cx = cv.getContext('2d');
+      cx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--card') || 'white';
+      cx.fillRect(0, 0, cv.width, cv.height);
+      cx.drawImage(img, c.sx, c.sy, c.s, c.s, 0, 0, cv.width, cv.height);
+      const u = cv.toDataURL('image/jpeg', 0.85);
+      if (PFD.setAvatar(localStorage, { t: 'p', u })) {
+        PF.msg = 'Picture saved on this device.';
+        PF.ui = null;
+      } else PF.msg = 'Could not save that picture on this device (storage may be full). Nothing was changed.';
+    } catch (e) {
+      PF.msg = 'Could not read that picture. Try a JPEG, PNG or WebP photo.';
+    }
+    render();
+  }
+  document.getElementById('app').addEventListener('change', (e) => {
+    const t = e.target;
+    if (!PF.on || !t || t.id !== 'pf-file') return;
+    const f = t.files && t.files[0];
+    t.value = '';
+    if (f) pfPhoto(f);
+  });
   document.getElementById('app').addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-pf]');
     if (!b || !PF.on) return;
     const a = b.dataset.pf;
-    PF.msg = a === 'toggle' || a === 'cancel' ? '' : PF.msg;
-    if (a === 'toggle') PF.ui = PF.ui ? null : 'menu';
-    else if (a === 'cancel') PF.ui = null;
-    else if (a === 'rename') PF.ui = 'rename';
+    PF.msg = a === 'cancel' ? '' : PF.msg;
+    if (a === 'cancel') PF.ui = null;
+    else if (a === 'photo') PF.ui = PF.ui === 'photo' ? null : 'photo';
+    else if (a === 'pick') {
+      PF.msg = PFD.setAvatar(localStorage, { t: 'b', id: b.dataset.av }) ? 'Picture saved on this device.' : 'Could not save the picture on this device (storage may be full). Nothing was changed.';
+      PF.ui = null;
+    } else if (a === 'av-reset') {
+      PF.msg = PFD.clearAvatar(localStorage) ? 'Picture removed.' : 'Could not remove the picture.';
+      PF.ui = null;
+    } else if (a === 'rename') PF.ui = 'rename';
     else if (a === 'add') PF.ui = 'add';
     else if (a === 'del') PF.ui = 'del';
     else if (a === 'switch') return pfCommit((i) => Object.assign(i, { active: i.active === 1 ? 2 : 1 }));
@@ -2131,7 +2247,7 @@
             ? '#import-' + p.slice(7)
             : p.startsWith('assets/')
               ? '#assets-' + p.slice(7)
-              : ACCT.on && (p === 'account' || p === 'notices' || p === 'owner')
+              : (ACCT.on && (p === 'account' || p === 'notices' || p === 'owner')) || (PF.on && p === 'account')
                 ? '#' + p
               : p === 'add'
               ? '#add'
@@ -2156,7 +2272,7 @@
           ? 'import/' + h.slice(7)
           : h.startsWith('assets-')
             ? 'assets/' + h.slice(7)
-            : ACCT.on && (h === 'account' || h === 'notices' || h === 'owner')
+            : (ACCT.on && (h === 'account' || h === 'notices' || h === 'owner')) || (PF.on && h === 'account')
               ? h
               : h === 'add'
                 ? 'add'
@@ -3922,7 +4038,7 @@
       0,
       ...ownedAll.filter((h) => pl.V[h.id].B0 > 0.5).map((h) => pl.loanEnd[h.id]),
     );
-    const head = `<div class="mast"><span class="kick"><span class="kl">The </span>Portfolio<span class="kl"> Review</span></span><span class="hb">${page === 'planned' && S.houses.filter((x) => x.status !== 'owned').length > 1 ? '<button type="button" class="btn reorderbtn" data-go="order" data-testid="reorder-main-btn" aria-label="Reorder the buy order"><span class="ri" aria-hidden="true">⇅</span><span class="rl">Reorder</span></button>' : ''}<button class="txtbtn" data-go="finances" data-testid="finances-link"><span class="fd" aria-hidden="true">$</span><span class="tl">Finances</span></button><button type="button" class="ic calcbtn" data-calc-open aria-expanded="false" aria-label="Calculator" data-testid="calc-btn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><rect x="4.5" y="2.5" width="15" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="7.2" y="5.3" width="9.6" height="4" rx="1" fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="1.2"/><path d="M8.6 13h.01M12 13h.01M15.4 13h.01M8.6 16h.01M12 16h.01M15.4 16h.01M8.6 19h.01M12 19h.01M15.4 19h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="ic" data-go="settings" aria-label="Settings" data-testid="settings-link">⚙</button></span>
+    const head = `<div class="mast"><span class="kick"><span class="kl">The </span>Portfolio<span class="kl"> Review</span></span><span class="hb">${page === 'planned' && S.houses.filter((x) => x.status !== 'owned').length > 1 ? '<button type="button" class="btn reorderbtn" data-go="order" data-testid="reorder-main-btn" aria-label="Reorder the buy order"><span class="ri" aria-hidden="true">⇅</span><span class="rl">Reorder</span></button>' : ''}<button class="txtbtn" data-go="finances" data-testid="finances-link"><span class="fd" aria-hidden="true">$</span><span class="tl">Finances</span></button><button type="button" class="ic calcbtn" data-calc-open aria-expanded="false" aria-label="Calculator" data-testid="calc-btn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><rect x="4.5" y="2.5" width="15" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="7.2" y="5.3" width="9.6" height="4" rx="1" fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="1.2"/><path d="M8.6 13h.01M12 13h.01M15.4 13h.01M8.6 16h.01M12 16h.01M15.4 16h.01M8.6 19h.01M12 19h.01M15.4 19h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="ic" data-go="settings" aria-label="Settings" data-testid="settings-link">⚙</button>${pfAvatarBtn()}</span>
 <h1 class="disp sr">Portfolio</h1><div class="seg pagetabs pill" role="tablist" aria-label="Portfolio pages" data-testid="page-tabs">${[
       ['planned', 'Planned'],
       ['real', 'Real'],
@@ -3934,7 +4050,7 @@
       )
       .join(
         '',
-      )}</div></div>${pfBar()}
+      )}</div></div>
         ${storageOK ? '' : '<div class="warnbox">⚠ Storage is unavailable, so changes will not be saved. Export a backup from Settings.</div>'}
 ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid="example-note"><b>Built-in example plan, not your data.</b> Every device starts with this same plan. Change anything and it becomes your own plan, kept only on this device.</p>' : ''}${userNotesBtn()}${userNotesSheet()}${page === 'planned' ? notesHtml() : ''}${page === 'planned' && UI.migNote ? `<div class="migrate" role="status" data-testid="migrate-note"><span>Your earlier portfolio is saved in Saved as “${esc(UI.migNote)}”.</span><button type="button" class="chip link" data-mig-dismiss data-testid="migrate-dismiss" aria-label="Dismiss this note">Dismiss</button></div>` : ''}`;
     /* the quiet group at the bottom of Planned: the actions that are not the plan itself */
@@ -7073,6 +7189,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
               ? importPage(route.slice(7))
               : ACCT.on && (route === 'account' || route === 'notices' || route === 'owner')
                 ? acctPage(route)
+              : PF.on && route === 'account'
+                ? pfPage()
               : route === 'settings'
                 ? settings()
                 : route === 'learn'

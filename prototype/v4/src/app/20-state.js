@@ -579,7 +579,7 @@
             ? '#import-' + p.slice(7)
             : p.startsWith('assets/')
               ? '#assets-' + p.slice(7)
-              : ACCT.on && (p === 'account' || p === 'notices' || p === 'owner')
+              : (ACCT.on && (p === 'account' || p === 'notices' || p === 'owner')) || (PF.on && p === 'account')
                 ? '#' + p
               : p === 'add'
               ? '#add'
@@ -604,7 +604,7 @@
           ? 'import/' + h.slice(7)
           : h.startsWith('assets-')
             ? 'assets/' + h.slice(7)
-            : ACCT.on && (h === 'account' || h === 'notices' || h === 'owner')
+            : (ACCT.on && (h === 'account' || h === 'notices' || h === 'owner')) || (PF.on && h === 'account')
               ? h
               : h === 'add'
                 ? 'add'

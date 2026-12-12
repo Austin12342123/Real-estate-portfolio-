@@ -1,4 +1,4 @@
-/* ACC2 e2e: two accounts (portfolios) on one device, switched from the header. Written FIRST (red on v100: no switcher).
+/* ACC2 e2e: two accounts (portfolios) on one device, switched from the header. Written FIRST (red on v100: no picture button).
    Run: NODE_PATH=$(npm root -g) PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node tests/acc2/acc2.e2e.js   (SHOTS=dir to save screenshots) */
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -29,25 +29,29 @@ const T = (id) => '[data-testid=' + id + ']';
     await page.waitForSelector(T('page-tabs'));
     return { ctx, page };
   };
-  const reloadAfter = async (page, fn) => { await Promise.all([page.waitForNavigation({ timeout: 8000 }), fn()]); await page.waitForSelector(T('page-tabs')); };
+  const reloadAfter = async (page, fn) => { await Promise.all([page.waitForNavigation({ timeout: 8000 }), fn()]); await page.waitForSelector(T('page-tabs') + ',' + T('acct-page')); };
   const st = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.__app.state)));
   /* the stored portfolio and everything beside it, without the fields every boot rewrites by itself (revision, hash, save times): a plain reload changes those on v100 too */
   const idbDump = (page, name) => page.evaluate((n) => new Promise((res) => {
     const drop = { rev: 1, hash: 1, savedAt: 1, updatedAt: 1, walT: 1, ts: 1, at: 1, createdAt: 1 }, clean = (x) => Array.isArray(x) ? x.map(clean) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).filter((k) => !drop[k]).map((k) => [k, clean(x[k])])) : x;
     const q = indexedDB.open(n); q.onerror = () => res('ERR'); q.onsuccess = async () => { const db = q.result, o = {}; for (const s of Array.from(db.objectStoreNames)) o[s] = await new Promise((r2) => { const g = db.transaction(s).objectStore(s).getAll(); g.onsuccess = () => r2(g.result); g.onerror = () => r2('ERR'); }); db.close(); res(JSON.stringify(clean(o))); };
   }), name);
-  const name = (page) => page.locator(T('acct-switch')).innerText().then((t) => t.replace(/[▾▼\s]+$/, '').trim());
-  const pick = async (page, id) => { await page.click(T('acct-switch')); await page.waitForSelector(T('acct-menu')); await page.click(T(id)); };
+  /* PFP1: the picture button under the tabs is gone; accounts are managed on the Accounts page, opened with the round picture button in the header */
+  const openAcct = async (page) => { if (!(await page.$(T('acct-menu')))) { await page.click(T('acct-avatar')); await page.waitForSelector(T('acct-menu')); } };
+  const home = async (page) => { await page.evaluate(() => { location.hash = ''; }); await page.waitForSelector(T('page-tabs')); };
+  const name = async (page) => { await openAcct(page); return (await page.locator(T('acct-cur-name')).innerText()).trim(); };
+  const pick = async (page, id) => { await openAcct(page); await page.click(T(id)); };
 
-  /* 1. first run: Account 1, the switcher is on Home, nothing extra is stored until it is used */
+  /* 1. first run: Account 1, the picture button is on Home, nothing extra is stored until it is used */
   { const { ctx, page } = await open(390);
-    ok((await name(page)) === 'Account 1', 'first run: Home shows the active account name "Account 1"');
-    ok(await page.evaluate(() => localStorage.getItem('rep-accts') === null), 'first run: no account index is written until the switcher is used');
-    await page.click(T('acct-switch')); await page.waitForSelector(T('acct-menu'));
+    ok((await page.getAttribute(T('acct-avatar'), 'aria-label')) === 'Account: Account 1', 'first run: the header picture button names the active account "Account 1"');
+    ok(await page.evaluate(() => localStorage.getItem('rep-accts') === null), 'first run: no account index is written until the picture button is used');
+    await openAcct(page);
     ok(!!(await page.$(T('acct-opt-add'))) && !!(await page.$(T('acct-opt-rename'))), 'menu offers Add a second account and Rename');
     ok(!(await page.$(T('acct-opt-switch'))), 'menu does not offer Switch before a second account exists');
+    await page.click(T('acct-opt-rename')); await page.waitForSelector(T('acct-rename'));
     await page.keyboard.press('Escape'); await page.waitForTimeout(100);
-    ok(!(await page.$(T('acct-menu'))), 'Escape closes the menu');
+    ok(!(await page.$(T('acct-rename'))), 'Escape closes the open panel');
     await ctx.close(); }
 
   /* 2. existing user: data untouched by boot, by adding account 2, switching there and back */
@@ -56,6 +60,7 @@ const T = (id) => '[data-testid=' + id + ']';
     const s0 = await st(page), idb0 = await idbDump(page, 'rep-v4-store'), lsMain0 = await page.evaluate(() => localStorage.getItem('rep-v4')), saved0 = await page.evaluate(() => localStorage.getItem('rep-v4-saved')), nw0 = await page.evaluate(() => localStorage.getItem('rep-nw-year'));
     ok(s0.houses.length === seed.houses.length && s0.houses[0].rent === seed.houses[0].rent, 'existing user: their portfolio opens as Account 1, exactly as stored');
     ok((await name(page)) === 'Account 1', 'existing user: named Account 1');
+    await home(page);
     await pick(page, 'acct-opt-add'); await page.waitForSelector(T('acct-add-example'));
     ok(/example plan/i.test(await page.locator(T('acct-add-example')).innerText()) && /empty/i.test(await page.locator(T('acct-add-empty')).innerText()), 'add second: asks Start from the example plan / Start empty');
     await reloadAfter(page, () => page.click(T('acct-add-empty')));
@@ -66,7 +71,7 @@ const T = (id) => '[data-testid=' + id + ']';
     /* edit in B (add a note-free change: remove nothing; set a setting through the plan import-free path: the Settings page) */
     await page.evaluate(() => { location.hash = '#assumptions'; }); await page.waitForSelector('#app input');
     await page.evaluate(() => { location.hash = ''; }); await page.waitForSelector(T('page-tabs'));
-    await reloadAfter(page, async () => { await page.click(T('acct-switch')); await page.waitForSelector(T('acct-menu')); await page.click(T('acct-opt-switch')); });
+    await reloadAfter(page, async () => { await openAcct(page); await page.click(T('acct-opt-switch')); });
     ok((await name(page)) === 'Account 1', 'switch back: Account 1 is open');
     const s1 = await st(page); ok(JSON.stringify(s1) === JSON.stringify(s0), 'Account 1 state is identical after the round trip to Account 2');
     ok((await idbDump(page, 'rep-v4-store')) === idb0, 'Account 1 IndexedDB is identical (all stores, apart from the per-boot revision and save times) after adding and visiting Account 2');
@@ -81,7 +86,7 @@ const T = (id) => '[data-testid=' + id + ']';
   { const { ctx, page } = await open(390, userState());
     await pick(page, 'acct-opt-add'); await reloadAfter(page, () => page.click(T('acct-add-example')));
     const n2 = (await st(page)).houses.length; ok(n2 >= 30, 'example start: Account 2 has the shipped example plan (' + n2 + ' assets)');
-    await page.click(T('clear-plan-btn')); await page.click(T('clear-plan-confirm')); await page.waitForTimeout(400); await page.evaluate(() => window.__app.whenSaved());
+    await home(page); await page.click(T('clear-plan-btn')); await page.click(T('clear-plan-confirm')); await page.waitForTimeout(400); await page.evaluate(() => window.__app.whenSaved());
     ok((await st(page)).houses.length === 0, 'edit in Account 2: removed its planned assets');
     await reloadAfter(page, () => pick(page, 'acct-opt-switch'));
     const sa = await st(page); ok(sa.houses.length === userState().houses.length, 'edit in Account 2 did not touch Account 1 (' + sa.houses.length + ' assets)');
@@ -110,22 +115,22 @@ const T = (id) => '[data-testid=' + id + ']';
     ok(await page.evaluate(() => !Object.keys(localStorage).some((k) => k.indexOf('rep-acct2:') === 0)), 'after delete: no account-2 keys remain');
     ok((await idbDump(page, 'rep-v4-store')) === idb0, 'after delete: Account 1 IndexedDB identical (apart from per-boot revision and save times)');
     ok((await page.evaluate(() => [localStorage.getItem('rep-v4'), localStorage.getItem('rep-v4-saved'), localStorage.getItem('rep-nw-year')].join('|'))) === ls0, 'after delete: Account 1 localStorage byte-identical');
-    await page.click(T('acct-switch')); await page.waitForSelector(T('acct-menu')); ok(!!(await page.$(T('acct-opt-add'))) && !(await page.$(T('acct-opt-switch'))), 'after delete: menu offers Add again, no Switch');
+    await openAcct(page); ok(!!(await page.$(T('acct-opt-add'))) && !(await page.$(T('acct-opt-switch'))), 'after delete: menu offers Add again, no Switch');
     await ctx.close(); }
 
   /* 5. a failed write refuses the switch and says so; nothing changes */
   { const { ctx, page } = await open(390, userState());
     await pick(page, 'acct-opt-add'); await reloadAfter(page, () => page.click(T('acct-add-example')));
     await page.evaluate(() => { const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'rep-accts') throw new DOMException('quota', 'QuotaExceededError'); return o.call(this, k, v); }; });
-    await page.click(T('acct-switch')); await page.waitForSelector(T('acct-menu')); await page.click(T('acct-opt-switch')); await page.waitForTimeout(500);
+    await openAcct(page); await page.click(T('acct-opt-switch')); await page.waitForTimeout(500);
     ok(/did not switch/i.test(await page.locator(T('acct-msg')).innerText().catch(() => '')), 'index write fails: the switch is refused with a message');
     ok((await name(page)) === 'Account 2', 'refused switch: still on Account 2');
     await ctx.close(); }
   { const { ctx, page } = await open(390, userState());
     await pick(page, 'acct-opt-add'); await reloadAfter(page, () => page.click(T('acct-add-example')));
     await page.evaluate(() => { IDBObjectStore.prototype.put = function () { throw new DOMException('quota', 'QuotaExceededError'); }; });
-    await page.click(T('clear-plan-btn')); await page.click(T('clear-plan-confirm')); await page.waitForTimeout(600);
-    await page.click(T('acct-switch')); await page.waitForSelector(T('acct-menu')); await page.click(T('acct-opt-switch')); await page.waitForTimeout(1200);
+    await home(page); await page.click(T('clear-plan-btn')); await page.click(T('clear-plan-confirm')); await page.waitForTimeout(600);
+    await openAcct(page); await page.click(T('acct-opt-switch')); await page.waitForTimeout(1200);
     ok(/did not switch/i.test(await page.locator(T('acct-msg')).innerText().catch(() => '')), 'outgoing save fails: the switch is refused with a message');
     ok((await name(page)) === 'Account 2', 'refused switch (save failed): still on Account 2, edits still on screen');
     await ctx.close(); }
@@ -133,7 +138,7 @@ const T = (id) => '[data-testid=' + id + ']';
   /* 6. route is kept across a switch */
   { const { ctx, page } = await open(390, userState());
     await pick(page, 'acct-opt-add'); await reloadAfter(page, () => page.click(T('acct-add-example')));
-    await page.click(T('acct-switch')); await page.waitForSelector(T('acct-menu'));
+    await openAcct(page);
     await page.evaluate(() => history.replaceState(null, '', '#finances')); /* the address says Finances while the menu is open */
     await Promise.all([page.waitForNavigation({ timeout: 8000 }), page.click(T('acct-opt-switch'))]); await page.waitForSelector('#app .mast, #app .top');
     ok(/#finances$/.test(page.url()), 'switching keeps the current route (#finances)');
@@ -144,12 +149,12 @@ const T = (id) => '[data-testid=' + id + ']';
   const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
   for (const w of [320, 390, 1280]) for (const scheme of ['light', 'dark']) {
     const { ctx, page } = await open(w, userState(), scheme);
-    const m = await page.evaluate(() => { const b = document.querySelector('[data-testid=acct-switch]'), r = b.getBoundingClientRect(), cs = getComputedStyle(b); return { h: r.height, w: r.width, fs: parseFloat(cs.fontSize), sw: document.documentElement.scrollWidth, iw: window.innerWidth, right: r.right }; });
-    ok(m.h >= 44 && m.w >= 44, w + ' ' + scheme + ': switcher tap target >= 44px (' + Math.round(m.h) + 'x' + Math.round(m.w) + ')');
-    ok(m.fs >= 12, w + ' ' + scheme + ': switcher text >= 12px (' + m.fs + ')');
-    ok(m.sw <= m.iw && m.right <= m.iw, w + ' ' + scheme + ': switcher fits, no horizontal scroll');
-    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'switcher-' + w + '-' + scheme + '.png') });
-    await page.click(T('acct-switch')); await page.waitForSelector(T('acct-menu'));
+    const m = await page.evaluate(() => { const b = document.querySelector('[data-testid=acct-avatar]'), r = b.getBoundingClientRect(), cs = getComputedStyle(b); return { h: r.height, w: r.width, fs: parseFloat(cs.fontSize), sw: document.documentElement.scrollWidth, iw: window.innerWidth, right: r.right }; });
+    ok(m.h >= 44 && m.w >= 44, w + ' ' + scheme + ': picture button tap target >= 44px (' + Math.round(m.h) + 'x' + Math.round(m.w) + ')');
+    ok(m.fs >= 12, w + ' ' + scheme + ': picture button text >= 12px (' + m.fs + ')');
+    ok(m.sw <= m.iw && m.right <= m.iw, w + ' ' + scheme + ': picture button fits, no horizontal scroll');
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'picture button-' + w + '-' + scheme + '.png') });
+    await openAcct(page);
     const mm = await page.evaluate(() => [...document.querySelectorAll('[data-testid=acct-menu] button')].map((b) => { const r = b.getBoundingClientRect(); return { h: r.height, fs: parseFloat(getComputedStyle(b).fontSize), right: r.right }; }));
     ok(mm.length >= 2 && mm.every((x) => x.h >= 44 && x.fs >= 12 && x.right <= w), w + ' ' + scheme + ': menu items >= 44px tall, text >= 12px, inside the screen');
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'menu-' + w + '-' + scheme + '.png') });
@@ -158,9 +163,9 @@ const T = (id) => '[data-testid=' + id + ']';
   { const { ctx, page } = await open(320, userState());
     for (const th of ['oxford', 'clay', 'cottagecore', 'technoir', 'darkacademia', 'ember']) {
       await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), th);
-      const c = await page.evaluate(() => { const b = document.querySelector('[data-testid=acct-switch]'); const cv = document.createElement('canvas').getContext('2d'); const rgb = (s) => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = '#000'; cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3]]; }; let bg = null, el = b; while (el) { const x = rgb(getComputedStyle(el).backgroundColor); if (x[3] > 250) { bg = x; break; } el = el.parentElement; } if (!bg) bg = rgb(getComputedStyle(document.body).backgroundColor); return { fg: rgb(getComputedStyle(b).color), bg }; });
+      const c = await page.evaluate(() => { const b = document.querySelector('[data-testid=acct-avatar] .av-init'); const cv = document.createElement('canvas').getContext('2d'); const rgb = (s) => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = '#000'; cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3]]; }; let bg = null, el = b; while (el) { const x = rgb(getComputedStyle(el).backgroundColor); if (x[3] > 250) { bg = x; break; } el = el.parentElement; } if (!bg) bg = rgb(getComputedStyle(document.body).backgroundColor); return { fg: rgb(getComputedStyle(b).color), bg }; });
       const L1 = lum(c.fg), L2 = lum(c.bg), cr = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
-      ok(cr >= 4.5, 'theme ' + th + ': switcher contrast ' + cr.toFixed(2) + ' >= 4.5');
+      ok(cr >= 4.5, 'theme ' + th + ': picture button contrast ' + cr.toFixed(2) + ' >= 4.5');
     }
     await ctx.close(); }
 

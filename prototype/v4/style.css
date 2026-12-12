@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"95e72864"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"d7110677"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -953,4 +953,17 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .bselrow{display:grid;grid-template-columns:1fr 1fr;gap:var(--gs) var(--gm);margin-top:var(--gm)}.bsel{display:flex;flex-direction:column;gap:var(--gxs);min-width:0}.bsel .lb{font-size:var(--fs)}.bsel select{max-width:100%;width:100%;min-height:44px;font-size:var(--fs);background:var(--field);border-radius:var(--rm);padding:0 var(--gs)}.bestcard .bcfacts{margin:var(--gxs) 0 0;font-size:var(--fs)}.bactive{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gs);margin-top:var(--gm)}.bactive .note{flex:1 1 12em;margin:0;min-width:0;overflow-wrap:anywhere;font-size:var(--fs)}.bactive .btn.ghost{color:var(--acc);width:auto;min-height:44px;margin:0;flex:0 0 auto}.bkv dt{overflow-wrap:anywhere}@media(max-width:380px){.bselrow{grid-template-columns:1fr}}.bsr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 .bselrow{display:grid;grid-template-columns:1fr 1fr;gap:var(--gs) var(--gm);margin-top:var(--gm)}.bsel{display:flex;flex-direction:column;gap:var(--gxs);min-width:0}.bsel .lb{font-size:var(--fs)}.bsel select{max-width:100%;width:100%;min-height:44px;font-size:var(--fs);background:var(--field);border-radius:var(--rm);padding:0 var(--gs)}.bestcard .bcfacts{margin:var(--gxs) 0 0;font-size:var(--fs)}.bactive{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gs);margin-top:var(--gm)}.bactive .note{flex:1 1 12em;margin:0;min-width:0;overflow-wrap:anywhere;font-size:var(--fs)}.bactive .btn.ghost{color:var(--acc);width:auto;min-height:44px;margin:0;flex:0 0 auto}.bkv dt{overflow-wrap:anywhere}@media(max-width:380px){.bselrow{grid-template-columns:1fr}}
 .bsec{font-size:var(--fm);margin:var(--gm) var(--gxs) 0}
+/* PFP1: the account picture button in the header and the Accounts page (tokens only) */
+.mast .ic.pfav,.pfbig{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;margin-left:var(--gxs);border:2px solid var(--line);border-radius:var(--rp);background:var(--field);overflow:hidden;cursor:pointer;transition:transform .08s,border-color .15s;flex:none}
+.mast .ic.pfav:hover,.pfbig:hover{border-color:var(--acc)}.mast .ic.pfav:active,.pfbig:active{transform:scale(.92);border-color:var(--acc)}
+.av-svg,.av-img{display:block;width:100%;height:100%;border-radius:var(--rp);object-fit:cover}
+.av-init{display:flex;align-items:center;justify-content:center;width:100%;height:100%;background:var(--acc);color:var(--onacc);font:700 var(--fm)/1 var(--sans)}
+.av-bg{fill:var(--acc)}.av-fg{fill:var(--onacc)}.av-t-ok .av-bg{fill:var(--ok)}.av-t-warn .av-bg{fill:var(--warn)}.av-t-ink .av-bg{fill:var(--ink)}.av-t-ink .av-fg{fill:var(--bg)}
+.pfhero{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gm)}.pfbig{width:72px;height:72px;min-width:72px;min-height:72px;margin:0;border-width:3px}.pfbig .av-init{font-size:var(--fxl)}
+.pfwho{flex:1 1 140px;min-width:0}.pfnm{margin:0;font-size:var(--fl);overflow-wrap:anywhere}.pfwho .note{margin:var(--gxs) 0 0}.pfhero>.btn{flex:1 1 100%}
+.pfgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:var(--gs)}
+.pfopt{box-sizing:border-box;width:100%;aspect-ratio:1;min-width:44px;min-height:44px;padding:0;border:2px solid var(--line);border-radius:var(--rp);background:var(--field);overflow:hidden;cursor:pointer;transition:transform .08s}.pfopt:active{transform:scale(.92);border-color:var(--acc)}
+.pfpick{position:relative}.pfpick .pffile{position:absolute;left:0;bottom:0;width:1px;height:1px;min-width:0;min-height:0;max-width:1px;padding:0;margin:0;border:0;opacity:0;overflow:hidden;pointer-events:none}label.btn[for=pf-file]{display:flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer}
+.pffile:focus-visible+*,label.btn[for=pf-file]:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.mast .ic.pfav,.pfbig,.pfopt{transition:none}}
 /* end design system v10 */
