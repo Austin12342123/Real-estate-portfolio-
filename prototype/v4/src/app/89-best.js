@@ -293,7 +293,7 @@
       pk = R && R.list && R.list.length ? E.bestPickedOf(R.list) : null,
       nm = (id) => ((bestFacetMemo.all || (bestFacetMemo.all = E.bestFacets())).loans.find((l) => l.id === id) || { name: id }).name,
       parts = pk ? [pk.regions.length ? pk.regions.length + (pk.regions.length === 1 ? ' region' : ' regions') : '', pk.types.length ? pk.types.map((t) => bestTypeName(t.id)).join(', ') : '', pk.loans.length ? pk.loans.slice(0, 3).map((l) => nm(l.id)).join(', ') : ''].filter(Boolean) : [];
-    return `<p class="note bpicked" data-testid="best-picked" style="margin:var(--gs) 0 0">${esc(words)}${parts.length ? ' ' + esc('They cover ' + parts.join(' · ') + '.') : ''}</p>`;
+    return `<p class="note bpicked" data-testid="best-picked" style="margin:var(--gs) 0 0">${esc(words)}${parts.length ? ' ' + esc('They cover ' + parts.join(' · ') + '.') : ''} ${esc('Examples your plan can buy come first, and ones that make money each month come before the rest. When your plan can buy them, the list keeps at least 5 homes with positive cash flow and 3 assets over $400 a month, even if they rank lower.')}</p>`;
   }
   function bestPage() {
     bestStart();
