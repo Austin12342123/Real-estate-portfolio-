@@ -433,7 +433,7 @@
       ready: () => nReady,
     };
   }
-  const bestWhen = (m) => (m <= 0 ? 'now' : m < 12 ? 'in ' + m + ' mo' : 'in ' + Math.round((m / 12) * 10) / 10 + ' yr');
+  const bestWhen = (m) => (!isFinite(m) ? 'not in your plan' /* E-ACC-8 */ : m <= 0 ? 'now' : m < 12 ? 'in ' + m + ' mo' : 'in ' + Math.round((m / 12) * 10) / 10 + ' yr');
   const BEST_KEY = {
     networth: (r) => r.nwEnd,
     cashflow: (r) => r.cf,
