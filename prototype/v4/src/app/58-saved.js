@@ -54,10 +54,12 @@
   const snapshotView = (rec) => {
     const st = rec.state || {},
       g = st.g || {},
-      hs = (st.houses || []).map((h, i) => {
+      buyNo = [] /* E-ACC-7: the app's numbering policy (E.numbering): planned assets only, in list order; an owned asset listed first does not shift them */;
+    (st.houses || []).reduce((k, h, i) => (h.status === 'owned' ? k : ((buyNo[i] = k + 1), k + 1)), 0);
+    const hs = (st.houses || []).map((h, i) => {
         const T = E.TYPES && E.TYPES[h.type],
           kind = h.kind === 'multi' ? 'Multi-family (' + (+h.units || 2) + ' units)' : T ? T.label : String(h.type || 'Asset'),
-          when = h.status === 'owned' ? (h.boughtOn ? 'Bought ' + esc(h.boughtOn) : 'Owned') : 'Planned (buy #' + (i + 1) + ')',
+          when = h.status === 'owned' ? (h.boughtOn ? 'Bought ' + esc(h.boughtOn) : 'Owned') : 'Planned (buy #' + buyNo[i] + ')',
           loan = +h.dp >= 100 ? 'Cash purchase' : 'Loan: ' + (100 - (+h.dp || 0)) + '% financed, ' + (+h.rate || 0) + '%, ' + Math.round((+h.term || 0) / 12) + ' yr';
         return `<li data-testid="snap-asset"><b>${i + 1}. ${esc(h.addr || 'Untitled asset')}</b><small class="smeta" style="display:block">${esc(kind)} · price ${$f(+h.price || 0)} · ${when}<br>${loan} · ${h.type === 'business' ? 'owner profit' : 'rent'} ${$f(+h.rent || 0)}/mo</small></li>`;
       });

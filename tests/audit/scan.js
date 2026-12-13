@@ -66,6 +66,7 @@ const WIDTHS = (process.env.WIDTHS || '320,390').split(',').map(Number);
             return { txt, wide };
           }, W);
           if (process.env.DBG) console.log(W, r, state, res.txt.length, JSON.stringify(res.txt.slice(0, 300)));
+          if (process.env.DUMPDIR) fs.writeFileSync(path.join(process.env.DUMPDIR, s.id + '-' + W + '-' + (r || 'home').replace(/[^\w]+/g, '_') + '-' + state + '.txt'), res.txt);
           const bad = [];
           let mm; BAD.lastIndex = 0;
           while ((mm = BAD.exec(res.txt)) && bad.length < 4) bad.push(res.txt.slice(Math.max(0, mm.index - 40), mm.index + 20).replace(/\s+/g, ' '));
