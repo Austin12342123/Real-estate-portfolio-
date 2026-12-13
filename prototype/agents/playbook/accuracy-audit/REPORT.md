@@ -1,44 +1,53 @@
-# Accuracy audit: report for Austin (interim, round 2)
+# Accuracy audit: report for Austin (round 3, 2026-12-13)
 
-Status: PARTIAL. Everything below was run; anything not listed under "Done" was not covered. All edits after the last logic-slice runs are UNVERIFIED until a full grader run on the final tree.
+Status: PARTIAL. The full grader run on the final tree is still to come; nothing here is "green" until it is.
 
-## Short version
-- The app's math is right. Every core formula was rebuilt independently (loans, FHA insurance, rent after costs, cash flow, DSCR, depreciation, income tax, sale tax, net worth, today's dollars, debt-to-income). The engine harness runs 77 scenarios with 8,276 checks: 0 fail. It covers every loan preset, and scenarios S01-S40 include 0-2 jobs.
-- The calculator oracle ran 1,946 checks: 0 fail (for example $300K, 30 years, 6% = $1,798.65 a month).
-- The Best available oracle ran 61,293 checks over all 15,701 entries (cash flow, cap rate, DSCR, down payment): 0 fail.
-- Real bug fixed (E-ACC-2): the Real page showed an owned home with a future planned sale as already sold (0 assets, $0 loans). It is now owned until its sale month.
-- Unrealistic values fixed: new-home default tax $300 -> $225 a month (Tax Foundation 2026 Table 33, 0.90%) and insurance $110 -> $205 a month (Bankrate 2025-08-25, $2,470 a year for $300K); Florida Best available insurance 1.42-1.70% -> at least 1.91% of value (631 entries); 77 Best available homes whose fixed costs were over half their rent now rent at 2x those costs; the State note wording for the 41 states with no published premium.
+**Short version**
+- The math is right. Each core formula was rebuilt separately and compared: 8,276 checks over 77 scenarios, 0 wrong. Calculator 1,946 checks, 0 wrong. Best available 61,293 checks, 0 wrong. Vehicles 5,207 checks, 0 wrong. "Can I buy this" 1,569 checks, 2 wrong (one open item, E-ACC-6). PMI 43 checks, 0 wrong. Jobs summary line 67 checks, 0 wrong.
+- Every page was shown at 320 and 390 px for all 77 scenarios: 5,316 views. No page scrolled sideways. One text bug ("Infinity yr") was found and fixed.
+- Fixed: Saved snapshot buy numbers (E-ACC-7), Best available "Infinity yr" (E-ACC-8), a wrong take-home example. With Austin's yes: PMI (E-ACC-9), MACRS for equipment (E-ACC-10), 0.9% Additional Medicare Tax (E-ACC-5).
 
 ## Grades
-| Section | Grade | Why |
-|---|---|---|
-| Overall | B+ | Math is at A level. Held down by 4 open money items, some figures sourced only from search results, and unchecked sections. |
-| Finances | A- | 0 wrong. Tax estimate omits the 0.9% Additional Medicare tax (open item 3). Jobs summary line not checked. |
-| Loans | B | 0 wrong. FHA (0.55% / 1.75%), SBA 7(a) and VA (2.15%) match sources. Held back by missing PMI, the unverified 2-4 unit investor down payment, and rates at the low end of the market (Freddie Mac 7.23% 30-yr, 6.51% 15-yr on 2026-12-10). |
-| Asset pages | A- | 900 checks, 0 wrong. The 8% manager fee is the low end of the market. |
-| Depreciation / sale tax | A- | 27.5/39 years, 25% recapture, 0/15/20% brackets and NIIT match IRS pages read at the source. Equipment uses 7-year straight line; IRS MACRS writes off more early (open item 4). |
-| Timeline / net worth | A | 4% growth matches FHFA's 4.2% a year since 1991. |
-| Real page | A- | Bug fixed with a regression check. |
-| Debt-to-income | A- | 0 wrong. |
-| Calculator | A | 0 wrong. |
-| Best available | B | Math all correct. Insurance in 22 non-Florida regions is UNVERIFIED. Business multiples 3.1-3.6x vs BizBuySell median 2.7x (search result only). |
-| Section 8 example | B+ | Rent $1,985 is 91% of the HUD Atlanta 3-bed FMR $2,182 (search result only). |
-| Not graded | - | Vehicles, Can-I-buy-this verdicts, sample portfolios, Saved page, timeline tooltips, info texts and glossary. |
 
-## Waiting for Austin's decision (money; nothing changed)
-1. PMI on conventional loans under 20% down (A add a per-loan field default 0.5%/yr ending at 78% of the original value; B warning only; C leave). CFPB confirms PMI applies and ends at 78%; the cost range 0.46-1.5% a year is from search snippets only.
-2. 'Conventional 2-4 units (investor)' defaults to 20% down; Fannie Mae appears to require 25% (75% LTV). Page returned 403: UNVERIFIED.
-3. E-ACC-5: the 0.9% Additional Medicare tax on wages over $200K (IRS Topic 560, read at the source) is missing. Adding it changes 2 grader references (L7.1 R.taxPct2026 and info-grade.js:459).
-4. Equipment depreciation: 7-year straight line vs MACRS 200% declining balance, half-year convention.
-Also recommended: the default business is priced at 4.6x yearly profit against a BizBuySell median of 2.7x (search result only).
+| section | grade | reason | A+ reached? |
+|---|---|---|---|
+| Overall | A- | | No: one open bug (E-ACC-6), some benchmarks are snippets |
+| Finances | A | 0 wrong; Medicare added | No: single filer only |
+| Loans | A- | 0 wrong; PMI added | No: investor 25% not verified at a source; loan limits not modelled |
+| Asset pages | A | 900 checks, 0 wrong | No: 8% manager fee is a snippet source |
+| Depreciation / sale tax | A | read at irs.gov | Yes, with the stated simplification |
+| Timeline | A | 1,815 checks, 0 wrong | No: tooltips not hover-tested |
+| Real page | A | | Yes for what was tested |
+| Can I buy this | B+ | | No: shortfall suggestions use horizon cash (E-ACC-6, needs a time-basis decision) |
+| Saved | A | | Almost |
+| Vehicles | A- | | No: depreciation and used-car rate sources are snippets |
+| Calculator | A | | Yes |
+| Best available | B+ | | No: insurance in 22 regions, rents outside Atlanta, cap rates unverified; business multiple blocked (BizBuySell 403) |
+| Info texts | A- | 151 figures; one fix | No: some figures from memory or snippets |
+| Phone screens | A- | | No: vehicles, saved snapshots, samples not in the scan |
 
-## Changed assertions (old -> new), none loosened (prototype/grader/logic/lender.js, check L7.B7)
-- No-state defaults: 300/110 -> 225/205.
-- Texas case: a four-way OR written as `t.tax !== d.tax || t.tax !== 465 || t.ins !== d.ins || t.ins !== 275` -> `!(t.tax === 465 && d.tax === 465 && t.ins === 275 && d.ins === 275)` (same strictness, written plainly).
-- New pin: `E.stateDefaults('GA', 300000).ins === 205`.
+## Defaults changed
+- PMI: none -> 0.5% a year on conventional loans under 20% down (per-loan field, ends at 78% of original value). Example: $300K at 10% down = $112.50/mo.
+- Equipment depreciation: straight line -> IRS Pub 946 7-year MACRS (14.29/24.49/17.49/12.49/8.93/8.92/8.93/4.46%).
+- Job tax: +0.9% over $200K. Not changed: business 4.6x (BizBuySell unreadable), investor 20% down (Fannie matrix unreadable; PENDING-VERIFICATION).
 
-## Not done
-Vehicles; Can-I-buy-this verdicts; sample portfolios; Saved page; timeline tooltips; tracing every figure in info texts and glossary; commercial cap rates; HUD FMRs outside Atlanta (huduser.gov blocked here); insurance for the 22 non-Florida regions; rendered checks for E18-E37; screens at 320 and 390 px (only the E-ACC-2 test ran at 390); 2026 conforming and FHA loan limits (the app does not model them).
+## Before / after
+Plan-end net worth after MACRS: seedPlan $296,419,542 -> $301,276,949; seed $43,319,852 -> $43,325,276; seedStretch $550,693,692 -> $550,841,675; seedStradella $184,038,379 -> $185,092,644; seedBig $165,507,699 -> $166,274,550; S28 $7,399,471 -> $7,411,444; S30 -$523,976 -> -$527,242; E08 $55,808,919 -> $55,826,517.
+Take-home/month: $250K $15,312 -> $15,271; $500K $28,583 -> $28,375; $1M $54,500 -> $53,917; $1.5M $80,125 -> $79,125. E16 ($600K) plan-end NW $16,336,681 -> $16,207,322. Sample jobs ($96K) unchanged.
 
-## Evidence
-Logs: FINDINGS.md, LEDGER.md, ledger-engine.csv, ledger-calc.csv, ledger-render.csv, best-realism.csv in this folder. Tests: tests/audit/*. Escaped-defects rows E-ACC-1 to E-ACC-4. Logic slices 20261213T045600-6378 and 20261213T051325-10380 show only the known failures (L4.B1 also fails on origin/main).
+## Assertions changed (old -> new; none loosened; tolerances unchanged)
+- logic-grade.js L7.2/L7.4/L7.5: equipment reference `Math.min(q, q/84*max(0,a-0.5))` -> `macrs7(q, a)`.
+- logic/ref.js taxPct2026 and info-grade.js H8 ref: added `max(0, g-200000)*0.009`.
+- logic/jobmoney.js GOLDEN: seed [1436,207784,43319852,234677,100] -> [1437,207784,43325276,234677,100]; seedPlan [10818,1049970,316006481,3172440,269] -> [10782,1045051,320929304,3155385,268]; seedStretch [3220,451709,550693692,1091789,169] -> [3218,447952,550841675,1091868,169].
+- logic-grade.js :465/:497, vehicles.test.js:110, jb1.test.js:82: seedPlan NW 296419541.676 -> 301276949.126. jb1.test.js:81 last purchase month 278 -> 277.
+- smp1 GOLD hashes re-pinned (state: PMI field only; purchase/trust: MACRS); old values in a comment.
+- hc1.test.js:120 expected DTI adds PMI loan*0.005/12.
+- Earlier rounds: lender.js L7.B7 (300/110 -> 225/205 and Texas condition).
+
+## Evidence and open items
+Engine oracle tests/audit/run.js (77 scenarios, 8,276 checks, 0 fail); veh-check, verdict-check (2 fail = E-ACC-6), pmi-check (RED 21 -> 0), fin-summary-check, saved-snapshot.e2e (RED -> PASS), scan.js (5,316 views). Logic slices: final 20261213T054535-21982: only L4.B1 (fails on base too) and L3.8 (weight 0). Full vitest after MACRS/PMI: pre-existing deck.test and buy1 fail on base; best.test perf is load timing.
+Harness mistake corrected: rounds 1-2 dump.js used `#h/<id>` (home page), so the earlier "every asset page dumped" claim was wrong; scan.js uses `#house-<id>`.
+
+**Open:** E-ACC-6 (shortfall suggestions sized on 50-year-horizon cash, not plan end; needs a time-basis decision). Investor 25% down and business multiple wait on readable sources.
+
+**Not covered:** timeline tooltips; every number of every sample plan; vehicles/saved/samples in the phone scan; 22 regions' insurance, HUD rents outside Atlanta, cap rates (unverified); SBA guaranty fee/equity injection; loan limits (2026 conforming $832,750, FHA floor $541,287 read at source; the app does not warn over them: a new feature, your call). Info-text "4.3%" -> "4.2%" (FHFA) still to do.
