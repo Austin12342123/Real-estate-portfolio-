@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"25617a26"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"ca6d4e64"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -1025,7 +1025,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'25617a26'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'ca6d4e64'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -1727,7 +1727,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
          https://taxfoundation.org/wp-content/uploads/2026/05/TaxFoundation_FactsFigures26-5-28.pdf
        insYear = average annual homeowners insurance premium for $300,000 of dwelling coverage (STATE_REF_PRICE), excluding flood. Bankrate, "National Average Cost of Home Insurance in the United States is $2,470" (True Cost of Home Insurance report, Quadrant Information Services data, 2025-08-25), the ten states that release publishes:
          https://www.bankrate.com/press-releases/national-average-cost-of-home-insurance-in-the-united-states-is-2470/
-         Bankrate's full 50-state table is rendered by script and could not be read here, and the NAIC site is not reachable from this environment, so every other state is null: null = no published figure was read, the flat default ($110 a month) stays. Do not fill a null from memory; add the figure with its source.
+         Bankrate's full 50-state table is rendered by script and could not be read here, and the NAIC site is not reachable from this environment, so every other state is null: null = no published figure was read, and the national average above (NATIONAL_INS_YEAR, $2,470 a year for $300K) is used, scaled by price. Do not fill a null from memory; add the figure with its source.
      Entry: { taxPct, insYear } (insYear null = no state figure: the national average NATIONAL_INS_YEAR is used, scaled by price). stateDefaults() returns null for a state with no entry. */
   const STATE_DEFAULTS = {
     AK: { taxPct: 0.94, insYear: 942 },
@@ -16260,7 +16260,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'25617a26'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'ca6d4e64'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -16460,7 +16460,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'25617a26'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'ca6d4e64'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -20348,7 +20348,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         <div class="pact">${mv ? `<button class="pbtn" data-move="${h.id}:-1" data-testid="move-up" ${ci === 0 ? 'disabled' : ''}>↑ Move up</button><button class="pbtn" data-move="${h.id}:1" data-testid="move-down" ${ci === vis.length - 1 ? 'disabled' : ''}>↓ Move down</button>` : ''}<button class="pbtn" data-dup="${h.id}" data-testid="row-duplicate">Duplicate</button><button class="pbtn" data-go="h/${h.id}" data-testid="open-details">Open details ›</button></div>
         ${ask === 'del:' + h.id ? confirmBox('Remove ' + esc(h.addr) + '? The trust re-works the funding of every asset after it.', 'data-del-yes="' + h.id + '"', 'Yes, remove') : `<button class="rm" data-del="${h.id}" data-testid="row-remove" aria-label="Remove ${esc(h.addr)}">Remove</button>`}</div>`;
     };
-    const isSold = (h) => !!(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM);
+    const isSold = (h) =>
+      !!(pl.exits[h.id] && pl.sellAt[h.id] <= (page === 'real' ? 0 : pl.planM)); /* E-ACC-2: Real shows today, so only a sale at month 0 or earlier is sold there; Planned = sold before the plan ends */
     const bno = buyOrder(pl);
     const verdictOf = (h) => verdictFor(pl, h),
       mathOf = (h) => mathFor(pl, h),
@@ -25295,8 +25296,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     return x && x.value > 0 ? x.value : h.price;
   }
   /* what a category dropdown on the main page opens to: owned cash flow, owned value, next buy, then the two buttons */
+  /* E-ACC-2: an owned asset is listed (and its cash flow and value counted today) until the month it is sold; a planned one drops out when the plan sells it */
   function afCatBody(tp, pl, bno, rows) { /* rows = the asset rows stay below (reorder, tap a row to edit); this adds the summary and View assets above them */
-    const all = S.houses.filter((h) => (h.type || 'house') === tp && !(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM)),
+    const all = S.houses.filter((h) => (h.type || 'house') === tp && !(pl.exits[h.id] && pl.sellAt[h.id] <= (h.status === 'owned' ? 0 : pl.planM))),
       own = all.filter((h) => h.status === 'owned'),
       nxt = all.filter((h) => h.status !== 'owned').sort((a, b) => bno[a.id] - bno[b.id])[0],
       btns = rows
@@ -25314,7 +25316,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   function assetsPage(tp) {
     const pl = PLAN(S), bno = buyOrder(pl), snapBy = {};
     pl.snap.forEach((x) => (snapBy[x.id] = x));
-    const list = S.houses.filter((h) => (h.type || 'house') === tp && !(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM));
+    const list = S.houses.filter((h) => (h.type || 'house') === tp && !(pl.exits[h.id] && pl.sellAt[h.id] <= (h.status === 'owned' ? 0 : pl.planM)));
     const rows = list.map((h, i) => {
       const own = h.status === 'owned', m = afMetrics(h), v = pl.V[h.id], tt = E.todayTotals(S, pl, [h.id]), vd = own ? { word: AFV[afVerdict(m)][1], cls: afVerdict(m) } : verdictFor(pl, h), tr = pl.trust[h.id] || {}, bm = pl.purchase[h.id], need = tr.need || m.cash;
       const planned = list.filter((q) => q.status !== 'owned').sort((a, b) => bno[a.id] - bno[b.id]), pi = planned.indexOf(h), prevA = pi > 0 ? planned[pi - 1] : null;

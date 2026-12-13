@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'25617a26'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'ca6d4e64'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -700,7 +700,7 @@
          https://taxfoundation.org/wp-content/uploads/2026/05/TaxFoundation_FactsFigures26-5-28.pdf
        insYear = average annual homeowners insurance premium for $300,000 of dwelling coverage (STATE_REF_PRICE), excluding flood. Bankrate, "National Average Cost of Home Insurance in the United States is $2,470" (True Cost of Home Insurance report, Quadrant Information Services data, 2025-08-25), the ten states that release publishes:
          https://www.bankrate.com/press-releases/national-average-cost-of-home-insurance-in-the-united-states-is-2470/
-         Bankrate's full 50-state table is rendered by script and could not be read here, and the NAIC site is not reachable from this environment, so every other state is null: null = no published figure was read, the flat default ($110 a month) stays. Do not fill a null from memory; add the figure with its source.
+         Bankrate's full 50-state table is rendered by script and could not be read here, and the NAIC site is not reachable from this environment, so every other state is null: null = no published figure was read, and the national average above (NATIONAL_INS_YEAR, $2,470 a year for $300K) is used, scaled by price. Do not fill a null from memory; add the figure with its source.
      Entry: { taxPct, insYear } (insYear null = no state figure: the national average NATIONAL_INS_YEAR is used, scaled by price). stateDefaults() returns null for a state with no entry. */
   const STATE_DEFAULTS = {
     AK: { taxPct: 0.94, insYear: 942 },

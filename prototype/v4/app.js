@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'25617a26'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'ca6d4e64'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -3886,7 +3886,8 @@
         <div class="pact">${mv ? `<button class="pbtn" data-move="${h.id}:-1" data-testid="move-up" ${ci === 0 ? 'disabled' : ''}>↑ Move up</button><button class="pbtn" data-move="${h.id}:1" data-testid="move-down" ${ci === vis.length - 1 ? 'disabled' : ''}>↓ Move down</button>` : ''}<button class="pbtn" data-dup="${h.id}" data-testid="row-duplicate">Duplicate</button><button class="pbtn" data-go="h/${h.id}" data-testid="open-details">Open details ›</button></div>
         ${ask === 'del:' + h.id ? confirmBox('Remove ' + esc(h.addr) + '? The trust re-works the funding of every asset after it.', 'data-del-yes="' + h.id + '"', 'Yes, remove') : `<button class="rm" data-del="${h.id}" data-testid="row-remove" aria-label="Remove ${esc(h.addr)}">Remove</button>`}</div>`;
     };
-    const isSold = (h) => !!(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM);
+    const isSold = (h) =>
+      !!(pl.exits[h.id] && pl.sellAt[h.id] <= (page === 'real' ? 0 : pl.planM)); /* E-ACC-2: Real shows today, so only a sale at month 0 or earlier is sold there; Planned = sold before the plan ends */
     const bno = buyOrder(pl);
     const verdictOf = (h) => verdictFor(pl, h),
       mathOf = (h) => mathFor(pl, h),
@@ -8833,8 +8834,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     return x && x.value > 0 ? x.value : h.price;
   }
   /* what a category dropdown on the main page opens to: owned cash flow, owned value, next buy, then the two buttons */
+  /* E-ACC-2: an owned asset is listed (and its cash flow and value counted today) until the month it is sold; a planned one drops out when the plan sells it */
   function afCatBody(tp, pl, bno, rows) { /* rows = the asset rows stay below (reorder, tap a row to edit); this adds the summary and View assets above them */
-    const all = S.houses.filter((h) => (h.type || 'house') === tp && !(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM)),
+    const all = S.houses.filter((h) => (h.type || 'house') === tp && !(pl.exits[h.id] && pl.sellAt[h.id] <= (h.status === 'owned' ? 0 : pl.planM))),
       own = all.filter((h) => h.status === 'owned'),
       nxt = all.filter((h) => h.status !== 'owned').sort((a, b) => bno[a.id] - bno[b.id])[0],
       btns = rows
@@ -8852,7 +8854,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   function assetsPage(tp) {
     const pl = PLAN(S), bno = buyOrder(pl), snapBy = {};
     pl.snap.forEach((x) => (snapBy[x.id] = x));
-    const list = S.houses.filter((h) => (h.type || 'house') === tp && !(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM));
+    const list = S.houses.filter((h) => (h.type || 'house') === tp && !(pl.exits[h.id] && pl.sellAt[h.id] <= (h.status === 'owned' ? 0 : pl.planM)));
     const rows = list.map((h, i) => {
       const own = h.status === 'owned', m = afMetrics(h), v = pl.V[h.id], tt = E.todayTotals(S, pl, [h.id]), vd = own ? { word: AFV[afVerdict(m)][1], cls: afVerdict(m) } : verdictFor(pl, h), tr = pl.trust[h.id] || {}, bm = pl.purchase[h.id], need = tr.need || m.cash;
       const planned = list.filter((q) => q.status !== 'owned').sort((a, b) => bno[a.id] - bno[b.id]), pi = planned.indexOf(h), prevA = pi > 0 ? planned[pi - 1] : null;

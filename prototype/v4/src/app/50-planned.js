@@ -130,7 +130,8 @@
         <div class="pact">${mv ? `<button class="pbtn" data-move="${h.id}:-1" data-testid="move-up" ${ci === 0 ? 'disabled' : ''}>↑ Move up</button><button class="pbtn" data-move="${h.id}:1" data-testid="move-down" ${ci === vis.length - 1 ? 'disabled' : ''}>↓ Move down</button>` : ''}<button class="pbtn" data-dup="${h.id}" data-testid="row-duplicate">Duplicate</button><button class="pbtn" data-go="h/${h.id}" data-testid="open-details">Open details ›</button></div>
         ${ask === 'del:' + h.id ? confirmBox('Remove ' + esc(h.addr) + '? The trust re-works the funding of every asset after it.', 'data-del-yes="' + h.id + '"', 'Yes, remove') : `<button class="rm" data-del="${h.id}" data-testid="row-remove" aria-label="Remove ${esc(h.addr)}">Remove</button>`}</div>`;
     };
-    const isSold = (h) => !!(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM);
+    const isSold = (h) =>
+      !!(pl.exits[h.id] && pl.sellAt[h.id] <= (page === 'real' ? 0 : pl.planM)); /* E-ACC-2: Real shows today, so only a sale at month 0 or earlier is sold there; Planned = sold before the plan ends */
     const bno = buyOrder(pl);
     const verdictOf = (h) => verdictFor(pl, h),
       mathOf = (h) => mathFor(pl, h),
