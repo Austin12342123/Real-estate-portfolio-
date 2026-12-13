@@ -16,7 +16,7 @@
       try {
         navigator.clipboard.writeText(PROMPT).then(
           () => {
-            m.textContent = '✓ Copied. Paste it into a Claude chat.';
+            m.textContent = '✓ Copied. Paste it into any AI chat.';
           },
           () => {
             m.textContent = 'Could not copy — open “Show the prompt” and copy it by hand.';
@@ -617,7 +617,7 @@
       S.houses.push(h);
       {
         const AF = UI.addF || {};
-        if (AF.addr && AF.addr.trim()) h.addr = AF.addr.trim();
+        if (AF.addr && AF.addr.trim()) Object.assign(h, addrFromTyped(AF.addr, tp === 'house' ? (mf ? (mp ? 'pack' : 'multi') : 'single') : tp)); /* AS2: a state, county or zip alone, or a pasted listing link */
         if (AF.price > 0) setField('h.' + h.id + '.price', String(AF.price));
         if (AF.rent > 0)
           setField(

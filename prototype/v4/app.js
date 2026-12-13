@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'b4273ae1'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -5057,6 +5057,10 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     ${homeLoses}
     ${assetNotesHtml(h)}
     ${h.fresh && type === 'house' && !multi ? `<section class="card"><b>Have a Zillow listing?</b><p class="note">Fill in price, rent, taxes and insurance from a file.</p><button class="btn plain" data-go="import/${h.id}" data-testid="import-listing">Import from listing file</button></section>` : ''}
+    ${type === 'house' && ((h.area && h.addr === h.area.name) || /^https:\/\/(www\.)?zillow\.com\//i.test(h.listingUrl || '')) ? (() => { /* AS2: an area-only asset (no street yet) or one from a Zillow link gets its Zillow link here */
+      const ar = h.area && h.addr === h.area.name, zu = ar ? E.zillowUrl({ area: E.parseArea(h.area.text || h.area.short || '') }) : E.zillowUrl({ url: h.listingUrl });
+      return `<section class="card" data-testid="asset-zillow"><b>${ar ? 'Area only: ' + esc(h.area.label) : 'From a Zillow listing'}</b>${ar ? '<p class="note">No street address yet. Once you pick a home, type its address in the name box at the top.</p>' : ''}<a class="chip link" href="${esc(zu)}" target="_blank" rel="noopener noreferrer" data-testid="asset-zillow-link">${ar ? 'Homes for sale in ' + esc(h.area.short) + ' on Zillow' : 'Open the listing on Zillow'} ↗</a></section>`;
+    })() : ''}
     <section class="card"><div class="kg">${kpi(
       'h-payment',
       exS ? 'Payment while held' : 'Payment now',
@@ -5707,7 +5711,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const ef = (lab, p, val, ph, pre, info, tid) =>
       `<label class="f lf"><span class="lb">${lblOf(lab, info)}</span><span class="iw">${pre ? `<em>${pre}</em>` : ''}<input inputmode="${p === 'a.add.mgr' ? 'decimal' : 'text'}" data-num="1" data-pre="${esc(pre || '')}" data-suf="" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" data-p="${p}" data-k="${p}" data-testid="${tid}" aria-label="${esc(lab)}" placeholder="${esc(ph)}" value="${val === undefined ? '' : grp(val)}"></span></label>`;
     const nmPh = {
-      house: '12 Oak Street',
+      house: '12 Oak Street or 30101',
       commercial: 'Corner retail building',
       business: 'Laundromat on Main',
     }[tp];
@@ -5758,7 +5762,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   }
 
   /* ---------- Add an asset deck: the card list (from docs/asset-flow/src/data.js, unchanged order and wording). kind mc = one pick, multi = chips and boxes, input = boxes, review. ---------- */
-  const AF_CARDS = [{"id": "type", "sec": "Basics", "kind": "mc", "q": "What are you adding?", "opts": [["Single-family home", "One house, one tenant"], ["Multi-family", "Duplex up to a big building, or a pack of houses"], ["Commercial property", "Retail, office, warehouse"], ["Business", "You buy the company, not just a building"]]}, {"id": "units", "sec": "Basics", "kind": "mc", "follows": "type", "q": "How many units?", "when": "Multi-family only", "opts": [["2 (duplex)"], ["3 (triplex)"], ["4 (fourplex)"], ["5 or more", "You type the number next"], ["A pack of houses", "Several houses bought together"]]}, {"id": "unitsn", "sec": "Basics", "kind": "input", "q": "How many units or houses?", "when": "Only if 5 or more, or a pack", "follows": "units", "inputs": [{"l": "Units", "ph": "12", "t": "num", "big": true}]}, {"id": "status", "sec": "Basics", "kind": "mc", "q": "Do you own it yet?", "opts": [["Planning to buy", "It joins your plan in buy order"], ["I already own it", "It counts toward your net worth today"]]}, {"id": "addr", "sec": "Basics", "kind": "input", "q": "What's the address?", "inputs": [{"l": "Address", "ph": "7 Maple Ct, Acworth", "t": "text"}, {"l": "Nickname (optional)", "ph": "Maple", "t": "text"}], "help": "Paste a listing link instead and the rest fills in where it can."}, {"id": "home", "sec": "Basics", "kind": "multi", "q": "Tell me about the home", "chips": [["Beds", ["1", "2", "3", "4", "5+"], "4"], ["Baths", ["1", "1.5", "2", "2.5", "3+"], "2"]], "inputs": [{"l": "Square feet", "ph": "1,650", "t": "num"}, {"l": "Year built", "ph": "2004", "t": "num"}]}, {"id": "price", "sec": "Price & loan", "kind": "input", "q": "What's the purchase price?", "inputs": [{"l": "Price", "pre": "$", "ph": "239,000", "t": "num", "big": true}], "help": "The price you expect to pay, not the asking price if you plan to offer less."}, {"id": "value", "sec": "Price & loan", "kind": "input", "q": "What's it worth today?", "when": "Owned only", "inputs": [{"l": "Estimated value", "pre": "$", "ph": "258,000", "t": "num", "big": true}], "help": "A Zillow or Redfin estimate is fine. It sets your equity and net worth."}, {"id": "loan", "sec": "Price & loan", "kind": "mc", "withRate": true, "q": "How will you pay for it?", "info": "loan types", "opts": [["Conventional 30-year", "20% down \u00b7 about 7.5%"], ["Conventional 15-year", "20% down \u00b7 about 7.0%"], ["FHA (you live there)", "3.5% down \u00b7 adds mortgage insurance"], ["FHA 203(k) rehab", "Buy and fix with one loan"], ["DSCR investor loan", "Qualifies on the rent \u00b7 25% down"], ["Cash", "No loan"]], "optsBy": {"multi": [["Conventional 2 to 4 units", "20% down \u00b7 about 7.6%"], ["FHA, you live in one unit", "3.5% down \u00b7 2 to 4 units"], ["DSCR investor loan", "Qualifies on the rent \u00b7 25% down"], ["Apartment loan (5+ units)", "25% down \u00b7 about 7.25% \u00b7 30 years"], ["Cash", "No loan"]], "commercial": [["Bank commercial loan", "25% down \u00b7 about 7.5% \u00b7 25 years"], ["SBA 504", "10% down \u00b7 you run a business there"], ["DSCR investor loan", "Qualifies on the rent \u00b7 30% down"], ["Cash", "No loan"]], "business": [["SBA 7(a)", "10% down \u00b7 about 10.5% \u00b7 10 years"], ["Bank term loan", "25% down \u00b7 about 9% \u00b7 7 years"], ["Seller note", "The owner lends part \u00b7 about 7%"], ["Cash", "No loan"]]}}, {"id": "rate", "sec": "Price & loan", "kind": "multi", "merged": "loan", "q": "Your interest rate", "when": "Skipped for cash", "chips": [["Loan length", ["30 years", "15 years"], "30 years"]], "inputs": [{"l": "Interest rate", "post": "%", "ph": "7.75", "t": "num", "big": true, "filled": true}], "help": "Filled in from the loan you picked (typical today, not a quote). Change it if your lender quoted something else."}, {"id": "dp", "sec": "Price & loan", "kind": "multi", "q": "How much down?", "when": "Skipped for cash", "chips": [["Down payment", ["3.5%", "5%", "10%", "20%", "25%"], "25%"]], "inputs": [{"l": "Or type your own", "post": "% down", "ph": "25", "t": "num"}]}, {"id": "bal", "sec": "Price & loan", "kind": "input", "q": "How much is left on the loan?", "when": "Owned only, skipped for cash", "inputs": [{"l": "Loan balance today", "pre": "$", "ph": "192,000", "t": "num", "big": true}], "help": "On your latest mortgage statement. It sets your equity."}, {"id": "closing", "sec": "Price & loan", "kind": "input", "q": "Closing costs", "inputs": [{"l": "Closing costs", "post": "% of price", "ph": "4", "t": "num", "filled": true}], "help": "Lender, title and escrow fees. Filled in from the loan."}, {"id": "rehab", "sec": "Fix-up", "kind": "mc", "q": "Does it need work?", "opts": [["Move-in ready", "No rehab budget"], ["Light refresh", "Paint, floors \u00b7 about $10k"], ["Big rehab", "Kitchen, roof, systems \u00b7 about $40k"], ["I'll type a budget"]]}, {"id": "rehabd", "sec": "Fix-up", "kind": "input", "follows": "rehab", "q": "The rehab", "when": "Only if it needs work", "inputs": [{"l": "Budget", "pre": "$", "ph": "40,000", "t": "num"}, {"l": "Months of work", "ph": "6", "t": "num"}, {"l": "Value after the work", "pre": "$", "ph": "320,000", "t": "num"}]}, {"id": "rent", "sec": "Income", "kind": "input", "q": "What will it rent for?", "inputs": [{"l": "Monthly rent", "pre": "$", "ph": "2,250", "t": "num", "big": true}, {"l": "Section 8 rent (optional)", "pre": "$", "ph": "2,400", "t": "num", "homeOnly": true}], "help": "Use a rent estimate or nearby listings. Vacancy is taken off for you."}, {"id": "unitmix", "sec": "Income", "kind": "input", "q": "Rent per unit", "when": "Multi-family only", "inputs": [{"l": "Average rent per unit", "pre": "$", "ph": "1,150", "t": "num", "big": true}], "help": "The total rent is your number of units times this average. You can list units one by one later."}, {"id": "nnn", "sec": "Income", "kind": "input", "q": "Who pays taxes and insurance?", "when": "Commercial only", "inputs": [{"l": "Share the tenants pay back", "post": "%", "ph": "85", "t": "num", "big": true, "filled": true}], "help": "On a triple-net (NNN) lease the tenants repay most of the taxes, insurance and upkeep."}, {"id": "revenue", "sec": "Income", "kind": "input", "q": "Yearly revenue", "when": "Business only", "inputs": [{"l": "Revenue per year", "pre": "$", "ph": "1,080,000", "t": "num", "big": true}]}, {"id": "margin", "sec": "Income", "kind": "input", "q": "Profit margin", "when": "Business only", "inputs": [{"l": "Owner profit", "post": "% of revenue", "ph": "20", "t": "num", "big": true, "filled": true}], "help": "What the owner keeps after running costs, before the loan."}, {"id": "manage", "sec": "Income", "kind": "mc", "q": "Who will manage it?", "opts": [["I will", "No management fee"], ["A property manager", "8% of rent"], ["A full-service manager", "10% of rent"], ["Use my default", "From Settings"]]}, {"id": "tax", "sec": "Costs", "kind": "multi", "q": "Property tax", "chips": [["Shown as", ["Per month", "Per year"], "Per month"]], "inputs": [{"l": "Property tax", "pre": "$", "ph": "200", "t": "num", "big": true}], "help": "On the listing or the county tax site."}, {"id": "ins", "sec": "Costs", "kind": "multi", "q": "Insurance", "chips": [["Shown as", ["Per month", "Per year"], "Per month"]], "inputs": [{"l": "Insurance", "pre": "$", "ph": "102", "t": "num", "big": true}], "help": "A landlord policy, not a homeowner one. Skip to use a typical amount."}, {"id": "hoa", "sec": "Costs", "kind": "mc", "q": "Is there an HOA?", "opts": [["No HOA"], ["Yes", "You type the monthly fee next"]]}, {"id": "hoaamt", "sec": "Costs", "kind": "input", "follows": "hoa", "q": "HOA fee", "when": "Only if there is an HOA", "inputs": [{"l": "HOA per month", "pre": "$", "ph": "35", "t": "num", "big": true}]}, {"id": "repairs", "sec": "Costs", "kind": "mc", "q": "How old are the systems?", "info": "repairs reserve", "opts": [["Newer (under 10 years)", "Repairs 0.5% of price a year"], ["Typical", "Repairs 1% a year (your default)"], ["Older (25+ years)", "Repairs 1.5% a year"]]}, {"id": "growth", "sec": "Plan", "kind": "mc", "q": "How fast will its value grow?", "opts": [["2% a year", "Cautious"], ["3% a year", "About the long-run average"], ["4% a year", "Your plan default"], ["5% a year", "Hot market"]]}, {"id": "when", "sec": "Plan", "kind": "mc", "q": "When should it be bought?", "when": "Planned only", "opts": [["As soon as the trust can afford it", "In buy order, after the ones above it"], ["Not before a month I pick", "You pick the month next"]]}, {"id": "whenm", "sec": "Plan", "kind": "multi", "q": "Not before which month?", "when": "Only if you pick a month", "follows": "when", "chips": [["Month", ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "Jun"], ["Year", ["2027", "2028", "2029", "2030", "2031"], "2027"]], "help": "It is still bought in order; this only holds it back."}, {"id": "owned", "sec": "Plan", "kind": "input", "q": "When did you buy it?", "when": "Owned only", "inputs": [{"l": "Bought on", "ph": "Mar 2026", "t": "text", "big": true}]}, {"id": "exit", "sec": "Plan", "kind": "mc", "q": "What's the long-term plan?", "opts": [["Keep it", "Hold and collect rent"], ["Sell it later", "You pick the year next"], ["Refinance later", "You pick the year next"]]}, {"id": "sellyr", "sec": "Plan", "kind": "input", "q": "In what year?", "when": "Only if you sell or refinance", "follows": "exit", "inputs": [{"l": "Year", "ph": "2032", "t": "num", "big": true}]}, {"id": "job", "sec": "Plan", "kind": "input", "q": "Job money for this loan", "inputs": [{"l": "Job money / month", "pre": "$", "ph": "Plan decides", "t": "num", "big": true}], "help": "Optional. Leave blank and the plan decides how much of your pay left after living costs goes to this loan."}, {"id": "review", "sec": "Review", "kind": "review", "q": "7 Maple Ct is ready"}];
+  const AF_CARDS = [{"id": "type", "sec": "Basics", "kind": "mc", "q": "What are you adding?", "opts": [["Single-family home", "One house, one tenant"], ["Multi-family", "Duplex up to a big building, or a pack of houses"], ["Commercial property", "Retail, office, warehouse"], ["Business", "You buy the company, not just a building"]]}, {"id": "units", "sec": "Basics", "kind": "mc", "follows": "type", "q": "How many units?", "when": "Multi-family only", "opts": [["2 (duplex)"], ["3 (triplex)"], ["4 (fourplex)"], ["5 or more", "You type the number next"], ["A pack of houses", "Several houses bought together"]]}, {"id": "unitsn", "sec": "Basics", "kind": "input", "q": "How many units or houses?", "when": "Only if 5 or more, or a pack", "follows": "units", "inputs": [{"l": "Units", "ph": "12", "t": "num", "big": true}]}, {"id": "status", "sec": "Basics", "kind": "mc", "q": "Do you own it yet?", "opts": [["Planning to buy", "It joins your plan in buy order"], ["I already own it", "It counts toward your net worth today"]]}, {"id": "addr", "sec": "Basics", "kind": "input", "q": "What's the address?", "inputs": [{"l": "Address or area", "ph": "7 Maple Ct, Acworth or 30101", "t": "text"}, {"l": "Nickname (optional)", "ph": "Maple", "t": "text"}], "help": "No home picked yet? Type just the state, county or zip code. Pasting a Zillow link fills in the address."}, {"id": "home", "sec": "Basics", "kind": "multi", "q": "Tell me about the home", "chips": [["Beds", ["1", "2", "3", "4", "5+"], "4"], ["Baths", ["1", "1.5", "2", "2.5", "3+"], "2"]], "inputs": [{"l": "Square feet", "ph": "1,650", "t": "num"}, {"l": "Year built", "ph": "2004", "t": "num"}]}, {"id": "price", "sec": "Price & loan", "kind": "input", "q": "What's the purchase price?", "inputs": [{"l": "Price", "pre": "$", "ph": "239,000", "t": "num", "big": true}], "help": "The price you expect to pay, not the asking price if you plan to offer less."}, {"id": "value", "sec": "Price & loan", "kind": "input", "q": "What's it worth today?", "when": "Owned only", "inputs": [{"l": "Estimated value", "pre": "$", "ph": "258,000", "t": "num", "big": true}], "help": "A Zillow or Redfin estimate is fine. It sets your equity and net worth."}, {"id": "loan", "sec": "Price & loan", "kind": "mc", "withRate": true, "q": "How will you pay for it?", "info": "loan types", "opts": [["Conventional 30-year", "20% down \u00b7 about 7.5%"], ["Conventional 15-year", "20% down \u00b7 about 7.0%"], ["FHA (you live there)", "3.5% down \u00b7 adds mortgage insurance"], ["FHA 203(k) rehab", "Buy and fix with one loan"], ["DSCR investor loan", "Qualifies on the rent \u00b7 25% down"], ["Cash", "No loan"]], "optsBy": {"multi": [["Conventional 2 to 4 units", "20% down \u00b7 about 7.6%"], ["FHA, you live in one unit", "3.5% down \u00b7 2 to 4 units"], ["DSCR investor loan", "Qualifies on the rent \u00b7 25% down"], ["Apartment loan (5+ units)", "25% down \u00b7 about 7.25% \u00b7 30 years"], ["Cash", "No loan"]], "commercial": [["Bank commercial loan", "25% down \u00b7 about 7.5% \u00b7 25 years"], ["SBA 504", "10% down \u00b7 you run a business there"], ["DSCR investor loan", "Qualifies on the rent \u00b7 30% down"], ["Cash", "No loan"]], "business": [["SBA 7(a)", "10% down \u00b7 about 10.5% \u00b7 10 years"], ["Bank term loan", "25% down \u00b7 about 9% \u00b7 7 years"], ["Seller note", "The owner lends part \u00b7 about 7%"], ["Cash", "No loan"]]}}, {"id": "rate", "sec": "Price & loan", "kind": "multi", "merged": "loan", "q": "Your interest rate", "when": "Skipped for cash", "chips": [["Loan length", ["30 years", "15 years"], "30 years"]], "inputs": [{"l": "Interest rate", "post": "%", "ph": "7.75", "t": "num", "big": true, "filled": true}], "help": "Filled in from the loan you picked (typical today, not a quote). Change it if your lender quoted something else."}, {"id": "dp", "sec": "Price & loan", "kind": "multi", "q": "How much down?", "when": "Skipped for cash", "chips": [["Down payment", ["3.5%", "5%", "10%", "20%", "25%"], "25%"]], "inputs": [{"l": "Or type your own", "post": "% down", "ph": "25", "t": "num"}]}, {"id": "bal", "sec": "Price & loan", "kind": "input", "q": "How much is left on the loan?", "when": "Owned only, skipped for cash", "inputs": [{"l": "Loan balance today", "pre": "$", "ph": "192,000", "t": "num", "big": true}], "help": "On your latest mortgage statement. It sets your equity."}, {"id": "closing", "sec": "Price & loan", "kind": "input", "q": "Closing costs", "inputs": [{"l": "Closing costs", "post": "% of price", "ph": "4", "t": "num", "filled": true}], "help": "Lender, title and escrow fees. Filled in from the loan."}, {"id": "rehab", "sec": "Fix-up", "kind": "mc", "q": "Does it need work?", "opts": [["Move-in ready", "No rehab budget"], ["Light refresh", "Paint, floors \u00b7 about $10k"], ["Big rehab", "Kitchen, roof, systems \u00b7 about $40k"], ["I'll type a budget"]]}, {"id": "rehabd", "sec": "Fix-up", "kind": "input", "follows": "rehab", "q": "The rehab", "when": "Only if it needs work", "inputs": [{"l": "Budget", "pre": "$", "ph": "40,000", "t": "num"}, {"l": "Months of work", "ph": "6", "t": "num"}, {"l": "Value after the work", "pre": "$", "ph": "320,000", "t": "num"}]}, {"id": "rent", "sec": "Income", "kind": "input", "q": "What will it rent for?", "inputs": [{"l": "Monthly rent", "pre": "$", "ph": "2,250", "t": "num", "big": true}, {"l": "Section 8 rent (optional)", "pre": "$", "ph": "2,400", "t": "num", "homeOnly": true}], "help": "Use a rent estimate or nearby listings. Vacancy is taken off for you."}, {"id": "unitmix", "sec": "Income", "kind": "input", "q": "Rent per unit", "when": "Multi-family only", "inputs": [{"l": "Average rent per unit", "pre": "$", "ph": "1,150", "t": "num", "big": true}], "help": "The total rent is your number of units times this average. You can list units one by one later."}, {"id": "nnn", "sec": "Income", "kind": "input", "q": "Who pays taxes and insurance?", "when": "Commercial only", "inputs": [{"l": "Share the tenants pay back", "post": "%", "ph": "85", "t": "num", "big": true, "filled": true}], "help": "On a triple-net (NNN) lease the tenants repay most of the taxes, insurance and upkeep."}, {"id": "revenue", "sec": "Income", "kind": "input", "q": "Yearly revenue", "when": "Business only", "inputs": [{"l": "Revenue per year", "pre": "$", "ph": "1,080,000", "t": "num", "big": true}]}, {"id": "margin", "sec": "Income", "kind": "input", "q": "Profit margin", "when": "Business only", "inputs": [{"l": "Owner profit", "post": "% of revenue", "ph": "20", "t": "num", "big": true, "filled": true}], "help": "What the owner keeps after running costs, before the loan."}, {"id": "manage", "sec": "Income", "kind": "mc", "q": "Who will manage it?", "opts": [["I will", "No management fee"], ["A property manager", "8% of rent"], ["A full-service manager", "10% of rent"], ["Use my default", "From Settings"]]}, {"id": "tax", "sec": "Costs", "kind": "multi", "q": "Property tax", "chips": [["Shown as", ["Per month", "Per year"], "Per month"]], "inputs": [{"l": "Property tax", "pre": "$", "ph": "200", "t": "num", "big": true}], "help": "On the listing or the county tax site."}, {"id": "ins", "sec": "Costs", "kind": "multi", "q": "Insurance", "chips": [["Shown as", ["Per month", "Per year"], "Per month"]], "inputs": [{"l": "Insurance", "pre": "$", "ph": "102", "t": "num", "big": true}], "help": "A landlord policy, not a homeowner one. Skip to use a typical amount."}, {"id": "hoa", "sec": "Costs", "kind": "mc", "q": "Is there an HOA?", "opts": [["No HOA"], ["Yes", "You type the monthly fee next"]]}, {"id": "hoaamt", "sec": "Costs", "kind": "input", "follows": "hoa", "q": "HOA fee", "when": "Only if there is an HOA", "inputs": [{"l": "HOA per month", "pre": "$", "ph": "35", "t": "num", "big": true}]}, {"id": "repairs", "sec": "Costs", "kind": "mc", "q": "How old are the systems?", "info": "repairs reserve", "opts": [["Newer (under 10 years)", "Repairs 0.5% of price a year"], ["Typical", "Repairs 1% a year (your default)"], ["Older (25+ years)", "Repairs 1.5% a year"]]}, {"id": "growth", "sec": "Plan", "kind": "mc", "q": "How fast will its value grow?", "opts": [["2% a year", "Cautious"], ["3% a year", "About the long-run average"], ["4% a year", "Your plan default"], ["5% a year", "Hot market"]]}, {"id": "when", "sec": "Plan", "kind": "mc", "q": "When should it be bought?", "when": "Planned only", "opts": [["As soon as the trust can afford it", "In buy order, after the ones above it"], ["Not before a month I pick", "You pick the month next"]]}, {"id": "whenm", "sec": "Plan", "kind": "multi", "q": "Not before which month?", "when": "Only if you pick a month", "follows": "when", "chips": [["Month", ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "Jun"], ["Year", ["2027", "2028", "2029", "2030", "2031"], "2027"]], "help": "It is still bought in order; this only holds it back."}, {"id": "owned", "sec": "Plan", "kind": "input", "q": "When did you buy it?", "when": "Owned only", "inputs": [{"l": "Bought on", "ph": "Mar 2026", "t": "text", "big": true}]}, {"id": "exit", "sec": "Plan", "kind": "mc", "q": "What's the long-term plan?", "opts": [["Keep it", "Hold and collect rent"], ["Sell it later", "You pick the year next"], ["Refinance later", "You pick the year next"]]}, {"id": "sellyr", "sec": "Plan", "kind": "input", "q": "In what year?", "when": "Only if you sell or refinance", "follows": "exit", "inputs": [{"l": "Year", "ph": "2032", "t": "num", "big": true}]}, {"id": "job", "sec": "Plan", "kind": "input", "q": "Job money for this loan", "inputs": [{"l": "Job money / month", "pre": "$", "ph": "Plan decides", "t": "num", "big": true}], "help": "Optional. Leave blank and the plan decides how much of your pay left after living costs goes to this loan."}, {"id": "review", "sec": "Review", "kind": "review", "q": "7 Maple Ct is ready"}];
   /* ---------- sample portfolios: loading one never loses the current plan ---------- */
   const SCN = [
     {
@@ -6058,26 +6062,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   }
 
   /* ---------- import from listing ---------- */
-  const PROMPT = `Here is a Zillow listing: <PASTE THE LINK HERE, or paste the listing text / attach screenshots>
-
-Create a file named house.json for my real estate portfolio app. Use only facts you can actually read from the listing. Do not guess. If a value is not shown, set it to null and mark its source "missing". If you can only estimate a value (for example insurance), mark its source "estimate" and say how in "note".
-
-Reply with JSON only, in exactly this format:
-
-{
-  "schema": "house-listing/1",
-  "listingUrl": "<url or null>",
-  "capturedOn": "YYYY-MM-DD",
-  "address": "street, city, state zip",
-  "price":       { "value": 0, "source": "listing" },
-  "rentMonthly": { "value": 0, "source": "listing|estimate|missing", "note": "" },
-  "taxAnnual":   { "value": 0, "source": "listing|estimate|missing" },
-  "insuranceAnnual": { "value": 0, "source": "listing|estimate|missing" },
-  "hoaMonthly":  { "value": 0, "source": "listing|missing" },
-  "info": { "beds": 0, "baths": 0, "sqft": 0, "yearBuilt": 0, "propertyType": "" }
-}
-
-Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR; rentMonthly and hoaMonthly are per MONTH. Do not include interest rate or down payment.`;
+  const PROMPT = E.listingPrompt(); /* AS2: one place for the house-listing/1 format (engine 94b-listing.js); the text is unchanged */
   /* D4: the pasted text is kept (a failed read never clears it) and the error says where the text is wrong */
   let impText = '',
     bkText = '';
@@ -6203,8 +6188,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       <button class="btn" style="width:100%;margin-top:8px" data-apply-listing="${id}" data-testid="import-apply">${target ? 'Fill this house' : 'Add it, then review'}</button></section>`
         : `<div class="warnbox" data-testid="import-error">⚠ ${esc(res.error)}</div>`;
     return `<div class="top"><button class="ic" data-go="${target ? 'h/' + id : ''}" aria-label="Back">‹</button><h2>Import from listing</h2></div>
-    <section class="card"><p class="note" style="margin:0 0 6px">Takes about a minute.</p><ol class="steps"><li>Copy the prompt.</li><li>Paste it into a Claude chat with your Zillow link. If Claude cannot open the page, paste the listing text or screenshots instead.</li><li>Paste Claude's reply into the box below, or drop the <code>.json</code> file on this page. It is read as soon as it lands.</li></ol>
-      <button class="btn plain" data-copyprompt data-testid="copy-prompt">Copy Claude prompt</button><p class="note" id="cpm"></p>
+    <section class="card"><p class="note" style="margin:0 0 6px">Takes about a minute.</p><ol class="steps"><li>Copy the prompt.</li><li>Paste it into any AI chat (Claude, ChatGPT, Gemini) with your Zillow link. If it cannot open the page, paste the listing text or screenshots instead.</li><li>Paste Claude's reply into the box below, or drop the <code>.json</code> file on this page. It is read as soon as it lands.</li></ol>
+      <button class="btn plain" data-copyprompt data-testid="copy-prompt">Copy the prompt for any AI</button><p class="note" id="cpm"></p>
       <details><summary class="note" style="font-size:14px;padding:8px 0">Show the prompt</summary><pre class="pre">${esc(PROMPT)}</pre></details>
       <label class="btn ${res && res.ok ? 'plain ' : ''}filebtn" style="margin-top:8px">${res && res.ok ? 'Choose a different file' : 'Choose listing file'}<input type="file" accept=".json,application/json,text/plain" hidden data-listing-file data-testid="import-listing-file" aria-label="Choose listing file"></label>
       <textarea data-listing-text id="lt" rows="5" aria-label="Paste the listing file contents" ${res && !res.ok ? 'aria-invalid="true"' : ''} placeholder="Paste listing JSON here">${esc(impText)}</textarea><button class="btn plain" data-read-listing>Read pasted text</button></section>${preview}`;
@@ -6218,6 +6203,12 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     } catch (e) {
       o = null;
       w = jsonWhere(text, e);
+      /* AS2: an AI reply often wraps the JSON in ``` fences or a sentence; the { ... } inside is read when it parses (otherwise the error still points into the pasted text) */
+      const j = E.extractJson(text);
+      if (j) {
+        o = JSON.parse(j);
+        w = null;
+      }
     }
     const r0 = o === null ? { ok: false, error: 'That text is not valid JSON. ' + w.msg } : E.fromListing(o);
     if (!r0.ok && o !== null) r0.error += listingWhere(r0.error);
@@ -8447,9 +8438,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   };
   const AFDEF = { single: 'DSCR investor loan', multi: 'Conventional 2 to 4 units', commercial: 'Bank commercial loan', business: 'SBA 7(a)' };
   const AFV = { ok: ['Good deal', 'Healthy'], warn: ['Tight deal', 'Tight'], bad: ['Loses money', 'Losing money'] };
-  const AF = { moreLoans: false, tried: false, ans: {}, inp: {}, chip: {}, seen: {}, pos: 0, fromReview: false, loanOpen: false, owned: false, fixed: false, tmr: 0, saved: false, dir: '' };
+  const AF = { moreLoans: false, tried: false, ans: {}, inp: {}, chip: {}, seen: {}, pos: 0, fromReview: false, loanOpen: false, owned: false, fixed: false, tmr: 0, saved: false, dir: '', url: '', urlAddr: '', aiMsg: '', aiShow: false, replyOpen: false, replyText: '', replyMsg: '', replyOk: false };
   function afReset(tp, owned) {
-    Object.assign(AF, { moreLoans: false, tried: false, ans: {}, inp: {}, chip: {}, seen: {}, pos: 0, fromReview: false, loanOpen: false, owned: !!owned, fixed: tp === 'commercial' || tp === 'business', saved: false, dir: '' });
+    Object.assign(AF, { moreLoans: false, tried: false, ans: {}, inp: {}, chip: {}, seen: {}, pos: 0, fromReview: false, loanOpen: false, owned: !!owned, fixed: tp === 'commercial' || tp === 'business', saved: false, dir: '', url: '', urlAddr: '', aiMsg: '', aiShow: false, replyOpen: false, replyText: '', replyMsg: '', replyOk: false });
     if (AF.fixed) AF.ans.type = tp === 'commercial' ? 'Commercial property' : 'Business';
     if (owned) AF.ans.status = 'I already own it';
   }
@@ -8519,7 +8510,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       N = afNum,
       set = (f, v) => { if (v !== undefined) h[f] = v; };
     const nm = (AF.inp['addr:0'] || '').trim();
-    if (nm) h.addr = nm;
+    if (nm) Object.assign(h, addrFromTyped(nm, afAreaKind())); /* AS2: a state, county or zip alone names the asset "Home in 30101" and keeps h.area; never a made-up street */
+    if (AF.url) h.listingUrl = AF.url;
     if ((AF.inp['addr:1'] || '').trim()) h.nick = AF.inp['addr:1'].trim();
     if (k === 'single' && (AF.chip.home0 || AF.chip.home1 || N('home') || N('home', 1)))
       h.info = Object.assign({}, h.info, { beds: parseFloat(AF.chip.home0) || undefined, baths: parseFloat(AF.chip.home1) || undefined, sqft: N('home'), yearBuilt: N('home', 1) });
@@ -8632,7 +8624,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (c.id === 'loan' && O) return 'What loan is on it?';
     if (c.id === 'rent' && K === 'commercial') return "What's the lease income?";
     if (c.id === 'type' && !AF.fixed) return 'What kind of home?';
-    if (c.id === 'review') return (AF.inp['addr:0'] || { single: 'Your home', multi: 'Your multi-family home', commercial: 'Your commercial property', business: 'Your business' }[K]) + ' is ready';
+    if (c.id === 'review') return (afNameNow() || { single: 'Your home', multi: 'Your multi-family home', commercial: 'Your commercial property', business: 'Your business' }[K]) + ' is ready';
     return c.q;
   };
   const afHelp = (c) => (c.id === 'rate' && afOwn() ? "Your loan's rate and length, from your mortgage statement." : c.id === 'value' && afKind() !== 'single' ? "A broker's opinion or a recent appraisal is fine." : c.help || '');
@@ -8680,7 +8672,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       }
       return q + afOpts(c).map(([t, s]) => `<div class="loanrow"><button class="loanopt${AF.ans[c.id] === t ? ' on' : ''}" data-dkpick="${esc(t)}"><b>${esc(t)}</b>${s ? `<span>${esc(s)}</span>` : ''}</button></div>`).join('') + (c.id === 'loan' && afMoreLoans() ? '<button class="chip link" data-dkmoreloans data-testid="dk-more-loans">More loan types</button>' : '');
     }
-    return q + afParts(c);
+    return q + afParts(c) + (c.id === 'addr' ? afZBox() : '');
   }
   function afParts(c) {
     const chips = (c.chips || []).map(([l, o0, d0], ci) => {
@@ -8703,7 +8695,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     return `<h3>${esc(afQ({ id: 'review' }))}</h3><p class="note">Check it once, then add it. You can change anything later.</p>
     ${row('Kind', esc(K === 'multi' ? (afPack() ? 'A pack of ' + afUnits() + ' houses' : 'Multi-family, ' + afUnits() + ' units') : AF.ans.type || 'Single-family home'), 'type')}${row('Own it?', O ? 'Yes, I own it' : 'Planning to buy', 'status')}${row('Address', esc(h.addr), 'addr')}${inP('home') && h.info ? row('Home', esc((h.info.beds || '-') + ' beds, ' + (h.info.baths || '-') + ' baths' + (h.info.sqft ? ', ' + h.info.sqft + ' sq ft' : '')), 'home') : ''}${row('Price', $f(h.price), 'price')}${row('Loan', esc(afLoanName()) + (cash ? '' : ', ' + r(h.rate, 2) + '%, ' + r(h.term / 12, 0) + ' years'), 'loan')}${cash ? '' : row('Down payment', $f(m.down) + ' (' + r(h.dp, 1) + '%)', 'dp')}${K === 'business' ? row('Revenue and margin', $f(E.revOf(h) * 12) + '/yr at ' + r(E.marginOf(h), 0) + '%', 'revenue') : row(K === 'multi' ? 'Rent' : K === 'commercial' ? 'Lease income' : 'Rent', $f(h.rent) + '/mo', K === 'multi' ? 'unitmix' : 'rent')}${K === 'business' ? '' : row('Property tax', $f(h.tax) + '/mo', 'tax') + row('Insurance', $f(h.ins) + '/mo', 'ins') + row('Manager', E.mgmtOf(S, h) ? r(E.mgmtOf(S, h), 0) + '% of rent' : h.mgmtSrc === 'blank' ? 'Blank: 0% for now' : 'You (no fee)', 'manage')}${O ? '' : row('Closing costs', $f(m.close), 'closing')}${inP('hoa') ? row('HOA', h.hoa ? $f(h.hoa) + '/mo' : 'None', h.hoa ? 'hoaamt' : 'hoa') : ''}${inP('rehab') ? row('Fix-up', h.capex > 0 ? $f(h.capex) + ' rehab budget' : 'Move-in ready', 'rehab') : ''}${!O && h.jobPay != null ? row('Job money', $f(h.jobPay) + '/mo', 'job') : ''}${row('Growth', r(h.growth, 1) + '% a year', 'growth')}
     <div class="kg"><div class="kpi sm"><small>Cash flow</small><b class="${m.cf < 0 ? 'bad' : 'ok'}">${$s(m.cf)}/mo</b></div><div class="kpi sm"><small>${O ? 'Value' : 'Cash to close ' + infoBtn('cashneeded')}</small><b>${$k(O ? h.price : m.cash)}</b></div><div class="kpi sm"><small>${O ? 'Deal' : 'Trust ready ' + infoBtn('nextbuy')}</small><b>${O ? AFV[v][1] : afMoTxt(mo)}</b></div></div>
-    <p class="note">${O ? '' : 'Deal: ' + AFV[v][0].toLowerCase() + ' (DSCR ' + (isFinite(m.dscr) ? r(m.dscr, 2) : 'no loan') + '). Good deal means cash flow of $100 a month or more and DSCR of 1.1 or more. The trust is funded in buy order, so this one is bought after the assets already planned.'}</p>${afIssueBox()}<button class="btn" data-dksave data-testid="dk-save">${O ? 'Add to what I own' : 'Add to my plan'}</button>`;
+    <p class="note">${O ? '' : 'Deal: ' + AFV[v][0].toLowerCase() + ' (DSCR ' + (isFinite(m.dscr) ? r(m.dscr, 2) : 'no loan') + '). Good deal means cash flow of $100 a month or more and DSCR of 1.1 or more. The trust is funded in buy order, so this one is bought after the assets already planned.'}</p>${afIssueBox()}${afZBox()}<button class="btn" data-dksave data-testid="dk-save">${O ? 'Add to what I own' : 'Add to my plan'}</button>`;
   }
   function afPage() {
     const P = afPath(), pos = afPos(), c = P[pos], last = c.kind === 'review';
@@ -8774,6 +8766,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   function afRefresh() {
     const live = app.querySelector('[data-dklive]'), c = afPath()[afPos()], strip = app.querySelector('[data-testid=dk-strip]'), has = afHas(c), b = app.querySelector('[data-testid=dk-ft] [data-dknav="1"]');
     if (live) live.textContent = afLive(c);
+    const zb = app.querySelector('[data-dkarea]');
+    if (zb && c.id === 'addr') zb.outerHTML = afZBox();
     if (strip) strip.outerHTML = afStrip();
     if (b && !b.textContent.startsWith('Back')) { b.className = has ? 'btn' : 'btn plain'; b.textContent = has ? 'Next ›' : 'Skip'; }
   }
@@ -8794,6 +8788,9 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     if (t.closest('[data-dkmoreloans]')) { AF.moreLoans = true; render(); return; }
     if (t.closest('[data-dkreopen]')) { AF.loanOpen = true; render(); return; }
     if ((n = t.closest('[data-dkjump]'))) { const i = afPath().findIndex((x) => x.id === n.dataset.dkjump); if (i >= 0) { AF.fromReview = true; afGo(i, 'left'); AF.fromReview = true; } return; }
+    if (t.closest('[data-dkaicopy]')) return afAiCopy();
+    if (t.closest('[data-dkreplyopen]')) { AF.replyOpen = !AF.replyOpen; AF.replyMsg = ''; render(); const ta = AF.replyOpen && app.querySelector('[data-dkreply]'); if (ta) ta.focus(); return; }
+    if (t.closest('[data-dkreadreply]')) { const ta = app.querySelector('[data-dkreply]'); return afReadReply(ta ? ta.value : AF.replyText); }
     if (t.closest('[data-dksave]')) return afSave();
     if (t.closest('[data-dkclassic]')) { UI.addClassic = true; render(); return; }
     if ((n = t.closest('[data-dknav]'))) return n.dataset.dknav === '1' ? afNext() : afPrev();
@@ -8802,12 +8799,13 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     const f = e.target.dataset && e.target.dataset.dkf;
     if (!f || !afOn()) return;
     AF.inp[f] = e.target.value;
+    if (f === 'addr:0') afAddrTyped(e.target);
     if (f === 'unitsn:0') afFixLoan();
     afRefresh();
   });
   app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest && e.target.closest('[data-dkf]') && afOn()) { e.preventDefault(); afNext(); } });
   /* swipe left = next, right = back; the pointer is captured only once the drag is clearly sideways, so taps still reach the buttons */
-  app.addEventListener('pointerdown', (e) => { if (!afOn()) return; afSwiped = false; afCap = false; if (e.target.closest('input,[data-testid=dk-ft],.mast')) { afSx = null; return; } afSx = e.clientX; afSy = e.clientY; });
+  app.addEventListener('pointerdown', (e) => { if (!afOn()) return; afSwiped = false; afCap = false; if (e.target.closest('input,textarea,a,[data-testid=dk-ft],.mast')) { afSx = null; return; } afSx = e.clientX; afSy = e.clientY; });
   app.addEventListener('pointermove', (e) => {
     if (afSx === null) return;
     const el = app.querySelector('#dkcard'), dx = e.clientX - afSx, dy = e.clientY - afSy;
@@ -8826,6 +8824,101 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   };
   app.addEventListener('pointerup', afEnd);
   app.addEventListener('pointercancel', () => { afSx = null; afCap = false; });
+
+  /* ---------- AS2: the address card takes a street address, or only a state, county or zip code; a pasted or shared listing link fills the address; the Zillow box (a search link, Copy for any AI, Paste the AI's reply) shows on the address card and on the review. Nothing here calls a server or an AI: the person opens the link or pastes the text themselves, so it works without Claude. ---------- */
+  /* name + area + link for a typed address box (the deck and the classic form): "30101" -> { addr: 'Home in 30101', area }, a listing link -> its address and listingUrl */
+  function addrFromTyped(text, kind) {
+    const out = {}, lk = E.parseListingLink(text);
+    let t = String(text || '').trim();
+    if (lk) { out.listingUrl = lk.url; t = lk.addr || t.replace(/https?:\/\/\S+/gi, '').trim() || 'Home from a listing'; }
+    const p = E.parseArea(t);
+    if (E.isAreaOnly(p)) { out.addr = E.areaAssetName(p, kind); out.area = { kind: p.kind, zip: p.zip, county: p.county, city: p.city, state: p.state, stateName: p.stateName, label: p.label, short: p.short, text: p.text, name: out.addr }; }
+    else if (t) out.addr = t.slice(0, 80);
+    return out;
+  }
+  const afAreaKind = () => (afPack() ? 'pack' : afKind());
+  const afNameNow = () => { const t = (AF.inp['addr:0'] || '').trim(); return t ? addrFromTyped(t, afAreaKind()).addr : ''; };
+  /* a pasted or shared link in the address box becomes the address read from it (the link is kept for the asset page); the box keeps the same input node, so the keyboard stays (R14) */
+  function afAddrTyped(el) {
+    const v = el.value, lk = E.parseListingLink(v);
+    if (!v.trim()) { AF.url = ''; AF.urlAddr = ''; return; }
+    if (!lk) return;
+    AF.url = lk.url;
+    AF.urlAddr = lk.addr || '';
+    const rest = v.replace(/https?:\/\/\S+/gi, ' ').replace(/check out this home i found on zillow\.?/i, '').replace(/\s+/g, ' ').trim();
+    el.value = AF.inp['addr:0'] = lk.addr || rest;
+  }
+  /* what the person typed or picked so far (never the grey example numbers) for Copy for any AI */
+  function afKnown() {
+    const N = afNum, k = afKind(), yr = (id) => (AF.chip[id + '0'] === 'Per year' ? 12 : 1);
+    const per = (id) => (N(id) === undefined ? undefined : N(id) / yr(id));
+    return {
+      kind: afAreaKind(), units: afUnits(), owned: afOwn(), addr: AF.inp['addr:0'] || '', url: AF.url || '',
+      beds: k === 'single' ? parseFloat(AF.chip.home0) || undefined : undefined, baths: k === 'single' ? parseFloat(AF.chip.home1) || undefined : undefined,
+      sqft: k === 'single' ? N('home') : undefined, yearBuilt: k === 'single' ? N('home', 1) : undefined,
+      price: N('price'), rent: k === 'multi' ? (N('unitmix') === undefined ? undefined : N('unitmix') * afUnits()) : N('rent'),
+      tax: per('tax'), ins: per('ins'), hoa: AF.ans.hoa === 'No HOA' ? 0 : N('hoaamt'),
+    };
+  }
+  const afZillowOk = () => afKind() === 'single' || afKind() === 'multi'; /* Zillow lists homes; commercial and business keep the area step without the Zillow box */
+  function afZBox() {
+    const p = E.parseArea(AF.inp['addr:0'] || ''), area = E.isAreaOnly(p);
+    let note = '';
+    if (area) note = 'Area only: ' + p.label + '. It is added as “' + E.areaAssetName(p, afAreaKind()) + '”. Type the street address later on its page.';
+    else if (AF.url && AF.urlAddr && (AF.inp['addr:0'] || '') === AF.urlAddr) note = 'Address read from the listing link. The link is kept on the asset page.';
+    else if (AF.url) note = 'Listing link saved on the asset page.';
+    if (!afZillowOk()) return `<div data-dkarea data-testid="dk-zbox">${note ? `<p class="note" data-testid="dk-area-note">${esc(note)}</p>` : ''}</div>`;
+    const z = E.zillowUrl({ url: AF.url, area: p }), zl = AF.url && z === AF.url ? 'Open the listing on Zillow' : area ? 'Homes for sale in ' + p.short + ' on Zillow' : p.kind === 'address' ? 'Find it on Zillow' : 'Search Zillow';
+    const reply = AF.replyOpen
+      ? `<label class="f" for="dk-reply" style="display:block"><span class="lb">The AI's reply</span><textarea id="dk-reply" rows="4" data-dkreply data-testid="dk-reply" placeholder="Paste the reply here" ${AF.replyMsg && !AF.replyOk ? 'aria-invalid="true"' : ''}>${esc(AF.replyText)}</textarea></label><button type="button" class="btn plain" data-dkreadreply data-testid="dk-reply-read">Fill in from the reply</button>`
+      : '';
+    const shown = AF.aiShow ? `<textarea readonly rows="5" data-testid="dk-ai-text" aria-label="Text for the AI" style="width:100%">${esc(E.aiPrompt(afKnown()))}</textarea>` : '';
+    return `<div data-dkarea data-testid="dk-zbox">${note ? `<p class="note" data-testid="dk-area-note">${esc(note)}</p>` : ''}<p class="note">Find it on Zillow: open the search, or copy what you typed for any AI with a web browser, then paste its reply back here to fill in the cards.</p><div><a class="chip link" href="${esc(z)}" target="_blank" rel="noopener noreferrer" data-testid="dk-zillow">${esc(zl)} ↗</a><button type="button" class="chip link" data-dkaicopy data-testid="dk-ai-copy">Copy for any AI</button><button type="button" class="chip link" data-dkreplyopen aria-expanded="${AF.replyOpen}" data-testid="dk-reply-open">Paste the AI's reply</button></div>${AF.aiMsg ? `<p class="note" role="status" data-testid="dk-ai-msg">${esc(AF.aiMsg)}</p>` : ''}${shown}${reply}${AF.replyMsg ? `<p class="${AF.replyOk ? 'note' : 'warnbox'}" role="${AF.replyOk ? 'status' : 'alert'}" data-testid="dk-reply-msg">${esc(AF.replyMsg)}</p>` : ''}</div>`;
+  }
+  function afAiCopy() {
+    const text = E.aiPrompt(afKnown()), done = (msg, show) => { AF.aiMsg = msg; AF.aiShow = show; const zb = app.querySelector('[data-dkarea]'); if (zb) zb.outerHTML = afZBox(); const ta = show && app.querySelector('[data-testid=dk-ai-text]'); if (ta) { ta.focus(); ta.select(); } };
+    const fail = () => done('This screen could not copy. The text is below, selected: copy it by hand.', true);
+    try { navigator.clipboard.writeText(text).then(() => done('Copied. Paste it into any AI chat that can browse the web (Claude, ChatGPT, Gemini), then paste its reply back here.', false), fail); } catch (x) { fail(); }
+  }
+  /* the AI's reply (house-listing/1 JSON, fenced or not) fills the cards it covers; nothing is added until Add */
+  function afReadReply(text) {
+    AF.replyText = text || '';
+    const j = E.extractJson(AF.replyText);
+    let o = null;
+    try { o = JSON.parse(j || AF.replyText); } catch (e) { o = null; }
+    const res = o ? E.fromListing(o) : { ok: false, error: 'There is no listing in that text. Paste the whole reply; it should hold a { ... } block with "schema": "house-listing/1".' };
+    AF.replyOk = !!res.ok;
+    if (!res.ok) { AF.replyMsg = res.error; render(); return; }
+    const x = res.patch, info = res.info || {}, k = afKind(), got = [], set = (id, v, lab) => { if (v !== undefined && v !== null && isFinite(+v) && +v > 0) { AF.inp[id] = String(Math.round(+v * 100) / 100); if (lab) got.push(lab); } };
+    if (x.addr && x.addr !== 'Imported house') { AF.inp['addr:0'] = x.addr; got.push('address'); }
+    if (res.url) { AF.url = E.parseListingLink(res.url) ? E.parseListingLink(res.url).url : AF.url; AF.urlAddr = AF.inp['addr:0'] || ''; }
+    set('price:0', x.price, afOwn() ? 'price paid' : 'price');
+    if (x.rent !== undefined) { if (k === 'multi') set('unitmix:0', x.rent / afUnits(), 'rent'); else set('rent:0', x.rent, 'rent'); }
+    if (x.tax !== undefined) { AF.chip.tax0 = 'Per month'; set('tax:0', x.tax, 'property tax'); }
+    if (x.ins !== undefined) { AF.chip.ins0 = 'Per month'; set('ins:0', x.ins, 'insurance'); }
+    if (x.hoa !== undefined) { if (+x.hoa > 0) { AF.ans.hoa = 'Yes'; set('hoaamt:0', x.hoa, 'HOA'); } else { AF.ans.hoa = 'No HOA'; delete AF.inp['hoaamt:0']; got.push('no HOA'); } }
+    if (k === 'single') {
+      const pick = (v, opts) => { const n = +v; if (!(n > 0)) return undefined; const top = opts[opts.length - 1]; return n >= parseFloat(top) ? top : opts.find((o2) => +o2 === n) || opts.reduce((a, b) => (Math.abs(+b - n) < Math.abs(+a - n) ? b : a)); };
+      const bd = pick(info.beds, ['1', '2', '3', '4', '5+']), ba = pick(info.baths, ['1', '1.5', '2', '2.5', '3+']);
+      if (bd) { AF.chip.home0 = bd; got.push('beds'); }
+      if (ba) { AF.chip.home1 = ba; got.push('baths'); }
+      set('home:0', info.sqft, 'square feet'); set('home:1', info.yearBuilt, 'year built');
+    }
+    const est = res.rows.filter((r0) => r0[2] === 'estimate').map((r0) => r0[0].toLowerCase());
+    AF.replyMsg = 'Filled in from the reply: ' + got.join(', ') + '.' + (est.length ? ' The AI estimated ' + est.join(', ') + '; check those.' : '') + ' Nothing is added until you tap Add.';
+    AF.replyOpen = false;
+    AF.replyText = '';
+    render();
+  }
+  app.addEventListener('input', (e) => { if (e.target.dataset && e.target.dataset.dkreply !== undefined && afOn()) AF.replyText = e.target.value; });
+  app.addEventListener('paste', (e) => {
+    const t = e.target;
+    if (!(afOn() && t && t.dataset && t.dataset.dkreply !== undefined)) return;
+    const txt = e.clipboardData && e.clipboardData.getData('text');
+    if (!txt) return;
+    e.preventDefault();
+    afReadReply(txt);
+  });
 
   /* ---------- View assets: one screen per category ---------- */
   function afValue(pl, h) {
@@ -9865,7 +9958,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       try {
         navigator.clipboard.writeText(PROMPT).then(
           () => {
-            m.textContent = '✓ Copied. Paste it into a Claude chat.';
+            m.textContent = '✓ Copied. Paste it into any AI chat.';
           },
           () => {
             m.textContent = 'Could not copy — open “Show the prompt” and copy it by hand.';
@@ -10466,7 +10559,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       S.houses.push(h);
       {
         const AF = UI.addF || {};
-        if (AF.addr && AF.addr.trim()) h.addr = AF.addr.trim();
+        if (AF.addr && AF.addr.trim()) Object.assign(h, addrFromTyped(AF.addr, tp === 'house' ? (mf ? (mp ? 'pack' : 'multi') : 'single') : tp)); /* AS2: a state, county or zip alone, or a pasted listing link */
         if (AF.price > 0) setField('h.' + h.id + '.price', String(AF.price));
         if (AF.rent > 0)
           setField(
@@ -11486,6 +11579,25 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     const a = document.activeElement;
     if (routeOf() === 'add' && !(a && a.tagName === 'INPUT')) render();
   }); /* another tab changed the example edits: read them again (validated) */
+  /* AS2: a listing shared to the installed app (manifest share_target opens ./index.html?title=&text=&url=), or a link like #share?text=<listing link>, starts the Add deck on the address card with the address read from the link. Nothing is added until Add. */
+  try {
+    const hq = /^#share\?/.test(location.hash) ? new URLSearchParams(location.hash.slice(7)) : null,
+      q = hq || new URLSearchParams(location.search),
+      txt = ['url', 'text', 'title'].map((k) => q.get(k) || '').join(' ').trim();
+    if (txt) {
+      afReset('house', false);
+      UI.addDeck = true;
+      UI.addClassic = false;
+      AF.ans.type = 'Single-family home';
+      AF.ans.status = 'Planning to buy';
+      const lk = E.parseListingLink(txt);
+      if (lk) { AF.url = lk.url; AF.urlAddr = lk.addr || ''; AF.inp['addr:0'] = lk.addr || ''; }
+      else AF.inp['addr:0'] = txt.slice(0, 80);
+      AF.pos = Math.max(0, afPath().findIndex((c) => c.id === 'addr'));
+      history.replaceState(null, '', location.pathname + hashOf('add'));
+      act('share-in ' + (lk ? lk.site : 'text'));
+    }
+  } catch (x) {}
   render();
   STARTED = true;
   act('route ' + routeSafe());

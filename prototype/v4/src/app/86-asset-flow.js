@@ -14,9 +14,9 @@
   };
   const AFDEF = { single: 'DSCR investor loan', multi: 'Conventional 2 to 4 units', commercial: 'Bank commercial loan', business: 'SBA 7(a)' };
   const AFV = { ok: ['Good deal', 'Healthy'], warn: ['Tight deal', 'Tight'], bad: ['Loses money', 'Losing money'] };
-  const AF = { moreLoans: false, tried: false, ans: {}, inp: {}, chip: {}, seen: {}, pos: 0, fromReview: false, loanOpen: false, owned: false, fixed: false, tmr: 0, saved: false, dir: '' };
+  const AF = { moreLoans: false, tried: false, ans: {}, inp: {}, chip: {}, seen: {}, pos: 0, fromReview: false, loanOpen: false, owned: false, fixed: false, tmr: 0, saved: false, dir: '', url: '', urlAddr: '', aiMsg: '', aiShow: false, replyOpen: false, replyText: '', replyMsg: '', replyOk: false };
   function afReset(tp, owned) {
-    Object.assign(AF, { moreLoans: false, tried: false, ans: {}, inp: {}, chip: {}, seen: {}, pos: 0, fromReview: false, loanOpen: false, owned: !!owned, fixed: tp === 'commercial' || tp === 'business', saved: false, dir: '' });
+    Object.assign(AF, { moreLoans: false, tried: false, ans: {}, inp: {}, chip: {}, seen: {}, pos: 0, fromReview: false, loanOpen: false, owned: !!owned, fixed: tp === 'commercial' || tp === 'business', saved: false, dir: '', url: '', urlAddr: '', aiMsg: '', aiShow: false, replyOpen: false, replyText: '', replyMsg: '', replyOk: false });
     if (AF.fixed) AF.ans.type = tp === 'commercial' ? 'Commercial property' : 'Business';
     if (owned) AF.ans.status = 'I already own it';
   }
@@ -86,7 +86,8 @@
       N = afNum,
       set = (f, v) => { if (v !== undefined) h[f] = v; };
     const nm = (AF.inp['addr:0'] || '').trim();
-    if (nm) h.addr = nm;
+    if (nm) Object.assign(h, addrFromTyped(nm, afAreaKind())); /* AS2: a state, county or zip alone names the asset "Home in 30101" and keeps h.area; never a made-up street */
+    if (AF.url) h.listingUrl = AF.url;
     if ((AF.inp['addr:1'] || '').trim()) h.nick = AF.inp['addr:1'].trim();
     if (k === 'single' && (AF.chip.home0 || AF.chip.home1 || N('home') || N('home', 1)))
       h.info = Object.assign({}, h.info, { beds: parseFloat(AF.chip.home0) || undefined, baths: parseFloat(AF.chip.home1) || undefined, sqft: N('home'), yearBuilt: N('home', 1) });
@@ -199,7 +200,7 @@
     if (c.id === 'loan' && O) return 'What loan is on it?';
     if (c.id === 'rent' && K === 'commercial') return "What's the lease income?";
     if (c.id === 'type' && !AF.fixed) return 'What kind of home?';
-    if (c.id === 'review') return (AF.inp['addr:0'] || { single: 'Your home', multi: 'Your multi-family home', commercial: 'Your commercial property', business: 'Your business' }[K]) + ' is ready';
+    if (c.id === 'review') return (afNameNow() || { single: 'Your home', multi: 'Your multi-family home', commercial: 'Your commercial property', business: 'Your business' }[K]) + ' is ready';
     return c.q;
   };
   const afHelp = (c) => (c.id === 'rate' && afOwn() ? "Your loan's rate and length, from your mortgage statement." : c.id === 'value' && afKind() !== 'single' ? "A broker's opinion or a recent appraisal is fine." : c.help || '');
@@ -247,7 +248,7 @@
       }
       return q + afOpts(c).map(([t, s]) => `<div class="loanrow"><button class="loanopt${AF.ans[c.id] === t ? ' on' : ''}" data-dkpick="${esc(t)}"><b>${esc(t)}</b>${s ? `<span>${esc(s)}</span>` : ''}</button></div>`).join('') + (c.id === 'loan' && afMoreLoans() ? '<button class="chip link" data-dkmoreloans data-testid="dk-more-loans">More loan types</button>' : '');
     }
-    return q + afParts(c);
+    return q + afParts(c) + (c.id === 'addr' ? afZBox() : '');
   }
   function afParts(c) {
     const chips = (c.chips || []).map(([l, o0, d0], ci) => {
@@ -270,7 +271,7 @@
     return `<h3>${esc(afQ({ id: 'review' }))}</h3><p class="note">Check it once, then add it. You can change anything later.</p>
     ${row('Kind', esc(K === 'multi' ? (afPack() ? 'A pack of ' + afUnits() + ' houses' : 'Multi-family, ' + afUnits() + ' units') : AF.ans.type || 'Single-family home'), 'type')}${row('Own it?', O ? 'Yes, I own it' : 'Planning to buy', 'status')}${row('Address', esc(h.addr), 'addr')}${inP('home') && h.info ? row('Home', esc((h.info.beds || '-') + ' beds, ' + (h.info.baths || '-') + ' baths' + (h.info.sqft ? ', ' + h.info.sqft + ' sq ft' : '')), 'home') : ''}${row('Price', $f(h.price), 'price')}${row('Loan', esc(afLoanName()) + (cash ? '' : ', ' + r(h.rate, 2) + '%, ' + r(h.term / 12, 0) + ' years'), 'loan')}${cash ? '' : row('Down payment', $f(m.down) + ' (' + r(h.dp, 1) + '%)', 'dp')}${K === 'business' ? row('Revenue and margin', $f(E.revOf(h) * 12) + '/yr at ' + r(E.marginOf(h), 0) + '%', 'revenue') : row(K === 'multi' ? 'Rent' : K === 'commercial' ? 'Lease income' : 'Rent', $f(h.rent) + '/mo', K === 'multi' ? 'unitmix' : 'rent')}${K === 'business' ? '' : row('Property tax', $f(h.tax) + '/mo', 'tax') + row('Insurance', $f(h.ins) + '/mo', 'ins') + row('Manager', E.mgmtOf(S, h) ? r(E.mgmtOf(S, h), 0) + '% of rent' : h.mgmtSrc === 'blank' ? 'Blank: 0% for now' : 'You (no fee)', 'manage')}${O ? '' : row('Closing costs', $f(m.close), 'closing')}${inP('hoa') ? row('HOA', h.hoa ? $f(h.hoa) + '/mo' : 'None', h.hoa ? 'hoaamt' : 'hoa') : ''}${inP('rehab') ? row('Fix-up', h.capex > 0 ? $f(h.capex) + ' rehab budget' : 'Move-in ready', 'rehab') : ''}${!O && h.jobPay != null ? row('Job money', $f(h.jobPay) + '/mo', 'job') : ''}${row('Growth', r(h.growth, 1) + '% a year', 'growth')}
     <div class="kg"><div class="kpi sm"><small>Cash flow</small><b class="${m.cf < 0 ? 'bad' : 'ok'}">${$s(m.cf)}/mo</b></div><div class="kpi sm"><small>${O ? 'Value' : 'Cash to close ' + infoBtn('cashneeded')}</small><b>${$k(O ? h.price : m.cash)}</b></div><div class="kpi sm"><small>${O ? 'Deal' : 'Trust ready ' + infoBtn('nextbuy')}</small><b>${O ? AFV[v][1] : afMoTxt(mo)}</b></div></div>
-    <p class="note">${O ? '' : 'Deal: ' + AFV[v][0].toLowerCase() + ' (DSCR ' + (isFinite(m.dscr) ? r(m.dscr, 2) : 'no loan') + '). Good deal means cash flow of $100 a month or more and DSCR of 1.1 or more. The trust is funded in buy order, so this one is bought after the assets already planned.'}</p>${afIssueBox()}<button class="btn" data-dksave data-testid="dk-save">${O ? 'Add to what I own' : 'Add to my plan'}</button>`;
+    <p class="note">${O ? '' : 'Deal: ' + AFV[v][0].toLowerCase() + ' (DSCR ' + (isFinite(m.dscr) ? r(m.dscr, 2) : 'no loan') + '). Good deal means cash flow of $100 a month or more and DSCR of 1.1 or more. The trust is funded in buy order, so this one is bought after the assets already planned.'}</p>${afIssueBox()}${afZBox()}<button class="btn" data-dksave data-testid="dk-save">${O ? 'Add to what I own' : 'Add to my plan'}</button>`;
   }
   function afPage() {
     const P = afPath(), pos = afPos(), c = P[pos], last = c.kind === 'review';
@@ -341,6 +342,8 @@
   function afRefresh() {
     const live = app.querySelector('[data-dklive]'), c = afPath()[afPos()], strip = app.querySelector('[data-testid=dk-strip]'), has = afHas(c), b = app.querySelector('[data-testid=dk-ft] [data-dknav="1"]');
     if (live) live.textContent = afLive(c);
+    const zb = app.querySelector('[data-dkarea]');
+    if (zb && c.id === 'addr') zb.outerHTML = afZBox();
     if (strip) strip.outerHTML = afStrip();
     if (b && !b.textContent.startsWith('Back')) { b.className = has ? 'btn' : 'btn plain'; b.textContent = has ? 'Next ›' : 'Skip'; }
   }
@@ -361,6 +364,9 @@
     if (t.closest('[data-dkmoreloans]')) { AF.moreLoans = true; render(); return; }
     if (t.closest('[data-dkreopen]')) { AF.loanOpen = true; render(); return; }
     if ((n = t.closest('[data-dkjump]'))) { const i = afPath().findIndex((x) => x.id === n.dataset.dkjump); if (i >= 0) { AF.fromReview = true; afGo(i, 'left'); AF.fromReview = true; } return; }
+    if (t.closest('[data-dkaicopy]')) return afAiCopy();
+    if (t.closest('[data-dkreplyopen]')) { AF.replyOpen = !AF.replyOpen; AF.replyMsg = ''; render(); const ta = AF.replyOpen && app.querySelector('[data-dkreply]'); if (ta) ta.focus(); return; }
+    if (t.closest('[data-dkreadreply]')) { const ta = app.querySelector('[data-dkreply]'); return afReadReply(ta ? ta.value : AF.replyText); }
     if (t.closest('[data-dksave]')) return afSave();
     if (t.closest('[data-dkclassic]')) { UI.addClassic = true; render(); return; }
     if ((n = t.closest('[data-dknav]'))) return n.dataset.dknav === '1' ? afNext() : afPrev();
@@ -369,12 +375,13 @@
     const f = e.target.dataset && e.target.dataset.dkf;
     if (!f || !afOn()) return;
     AF.inp[f] = e.target.value;
+    if (f === 'addr:0') afAddrTyped(e.target);
     if (f === 'unitsn:0') afFixLoan();
     afRefresh();
   });
   app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest && e.target.closest('[data-dkf]') && afOn()) { e.preventDefault(); afNext(); } });
   /* swipe left = next, right = back; the pointer is captured only once the drag is clearly sideways, so taps still reach the buttons */
-  app.addEventListener('pointerdown', (e) => { if (!afOn()) return; afSwiped = false; afCap = false; if (e.target.closest('input,[data-testid=dk-ft],.mast')) { afSx = null; return; } afSx = e.clientX; afSy = e.clientY; });
+  app.addEventListener('pointerdown', (e) => { if (!afOn()) return; afSwiped = false; afCap = false; if (e.target.closest('input,textarea,a,[data-testid=dk-ft],.mast')) { afSx = null; return; } afSx = e.clientX; afSy = e.clientY; });
   app.addEventListener('pointermove', (e) => {
     if (afSx === null) return;
     const el = app.querySelector('#dkcard'), dx = e.clientX - afSx, dy = e.clientY - afSy;
@@ -393,6 +400,101 @@
   };
   app.addEventListener('pointerup', afEnd);
   app.addEventListener('pointercancel', () => { afSx = null; afCap = false; });
+
+  /* ---------- AS2: the address card takes a street address, or only a state, county or zip code; a pasted or shared listing link fills the address; the Zillow box (a search link, Copy for any AI, Paste the AI's reply) shows on the address card and on the review. Nothing here calls a server or an AI: the person opens the link or pastes the text themselves, so it works without Claude. ---------- */
+  /* name + area + link for a typed address box (the deck and the classic form): "30101" -> { addr: 'Home in 30101', area }, a listing link -> its address and listingUrl */
+  function addrFromTyped(text, kind) {
+    const out = {}, lk = E.parseListingLink(text);
+    let t = String(text || '').trim();
+    if (lk) { out.listingUrl = lk.url; t = lk.addr || t.replace(/https?:\/\/\S+/gi, '').trim() || 'Home from a listing'; }
+    const p = E.parseArea(t);
+    if (E.isAreaOnly(p)) { out.addr = E.areaAssetName(p, kind); out.area = { kind: p.kind, zip: p.zip, county: p.county, city: p.city, state: p.state, stateName: p.stateName, label: p.label, short: p.short, text: p.text, name: out.addr }; }
+    else if (t) out.addr = t.slice(0, 80);
+    return out;
+  }
+  const afAreaKind = () => (afPack() ? 'pack' : afKind());
+  const afNameNow = () => { const t = (AF.inp['addr:0'] || '').trim(); return t ? addrFromTyped(t, afAreaKind()).addr : ''; };
+  /* a pasted or shared link in the address box becomes the address read from it (the link is kept for the asset page); the box keeps the same input node, so the keyboard stays (R14) */
+  function afAddrTyped(el) {
+    const v = el.value, lk = E.parseListingLink(v);
+    if (!v.trim()) { AF.url = ''; AF.urlAddr = ''; return; }
+    if (!lk) return;
+    AF.url = lk.url;
+    AF.urlAddr = lk.addr || '';
+    const rest = v.replace(/https?:\/\/\S+/gi, ' ').replace(/check out this home i found on zillow\.?/i, '').replace(/\s+/g, ' ').trim();
+    el.value = AF.inp['addr:0'] = lk.addr || rest;
+  }
+  /* what the person typed or picked so far (never the grey example numbers) for Copy for any AI */
+  function afKnown() {
+    const N = afNum, k = afKind(), yr = (id) => (AF.chip[id + '0'] === 'Per year' ? 12 : 1);
+    const per = (id) => (N(id) === undefined ? undefined : N(id) / yr(id));
+    return {
+      kind: afAreaKind(), units: afUnits(), owned: afOwn(), addr: AF.inp['addr:0'] || '', url: AF.url || '',
+      beds: k === 'single' ? parseFloat(AF.chip.home0) || undefined : undefined, baths: k === 'single' ? parseFloat(AF.chip.home1) || undefined : undefined,
+      sqft: k === 'single' ? N('home') : undefined, yearBuilt: k === 'single' ? N('home', 1) : undefined,
+      price: N('price'), rent: k === 'multi' ? (N('unitmix') === undefined ? undefined : N('unitmix') * afUnits()) : N('rent'),
+      tax: per('tax'), ins: per('ins'), hoa: AF.ans.hoa === 'No HOA' ? 0 : N('hoaamt'),
+    };
+  }
+  const afZillowOk = () => afKind() === 'single' || afKind() === 'multi'; /* Zillow lists homes; commercial and business keep the area step without the Zillow box */
+  function afZBox() {
+    const p = E.parseArea(AF.inp['addr:0'] || ''), area = E.isAreaOnly(p);
+    let note = '';
+    if (area) note = 'Area only: ' + p.label + '. It is added as “' + E.areaAssetName(p, afAreaKind()) + '”. Type the street address later on its page.';
+    else if (AF.url && AF.urlAddr && (AF.inp['addr:0'] || '') === AF.urlAddr) note = 'Address read from the listing link. The link is kept on the asset page.';
+    else if (AF.url) note = 'Listing link saved on the asset page.';
+    if (!afZillowOk()) return `<div data-dkarea data-testid="dk-zbox">${note ? `<p class="note" data-testid="dk-area-note">${esc(note)}</p>` : ''}</div>`;
+    const z = E.zillowUrl({ url: AF.url, area: p }), zl = AF.url && z === AF.url ? 'Open the listing on Zillow' : area ? 'Homes for sale in ' + p.short + ' on Zillow' : p.kind === 'address' ? 'Find it on Zillow' : 'Search Zillow';
+    const reply = AF.replyOpen
+      ? `<label class="f" for="dk-reply" style="display:block"><span class="lb">The AI's reply</span><textarea id="dk-reply" rows="4" data-dkreply data-testid="dk-reply" placeholder="Paste the reply here" ${AF.replyMsg && !AF.replyOk ? 'aria-invalid="true"' : ''}>${esc(AF.replyText)}</textarea></label><button type="button" class="btn plain" data-dkreadreply data-testid="dk-reply-read">Fill in from the reply</button>`
+      : '';
+    const shown = AF.aiShow ? `<textarea readonly rows="5" data-testid="dk-ai-text" aria-label="Text for the AI" style="width:100%">${esc(E.aiPrompt(afKnown()))}</textarea>` : '';
+    return `<div data-dkarea data-testid="dk-zbox">${note ? `<p class="note" data-testid="dk-area-note">${esc(note)}</p>` : ''}<p class="note">Find it on Zillow: open the search, or copy what you typed for any AI with a web browser, then paste its reply back here to fill in the cards.</p><div><a class="chip link" href="${esc(z)}" target="_blank" rel="noopener noreferrer" data-testid="dk-zillow">${esc(zl)} ↗</a><button type="button" class="chip link" data-dkaicopy data-testid="dk-ai-copy">Copy for any AI</button><button type="button" class="chip link" data-dkreplyopen aria-expanded="${AF.replyOpen}" data-testid="dk-reply-open">Paste the AI's reply</button></div>${AF.aiMsg ? `<p class="note" role="status" data-testid="dk-ai-msg">${esc(AF.aiMsg)}</p>` : ''}${shown}${reply}${AF.replyMsg ? `<p class="${AF.replyOk ? 'note' : 'warnbox'}" role="${AF.replyOk ? 'status' : 'alert'}" data-testid="dk-reply-msg">${esc(AF.replyMsg)}</p>` : ''}</div>`;
+  }
+  function afAiCopy() {
+    const text = E.aiPrompt(afKnown()), done = (msg, show) => { AF.aiMsg = msg; AF.aiShow = show; const zb = app.querySelector('[data-dkarea]'); if (zb) zb.outerHTML = afZBox(); const ta = show && app.querySelector('[data-testid=dk-ai-text]'); if (ta) { ta.focus(); ta.select(); } };
+    const fail = () => done('This screen could not copy. The text is below, selected: copy it by hand.', true);
+    try { navigator.clipboard.writeText(text).then(() => done('Copied. Paste it into any AI chat that can browse the web (Claude, ChatGPT, Gemini), then paste its reply back here.', false), fail); } catch (x) { fail(); }
+  }
+  /* the AI's reply (house-listing/1 JSON, fenced or not) fills the cards it covers; nothing is added until Add */
+  function afReadReply(text) {
+    AF.replyText = text || '';
+    const j = E.extractJson(AF.replyText);
+    let o = null;
+    try { o = JSON.parse(j || AF.replyText); } catch (e) { o = null; }
+    const res = o ? E.fromListing(o) : { ok: false, error: 'There is no listing in that text. Paste the whole reply; it should hold a { ... } block with "schema": "house-listing/1".' };
+    AF.replyOk = !!res.ok;
+    if (!res.ok) { AF.replyMsg = res.error; render(); return; }
+    const x = res.patch, info = res.info || {}, k = afKind(), got = [], set = (id, v, lab) => { if (v !== undefined && v !== null && isFinite(+v) && +v > 0) { AF.inp[id] = String(Math.round(+v * 100) / 100); if (lab) got.push(lab); } };
+    if (x.addr && x.addr !== 'Imported house') { AF.inp['addr:0'] = x.addr; got.push('address'); }
+    if (res.url) { AF.url = E.parseListingLink(res.url) ? E.parseListingLink(res.url).url : AF.url; AF.urlAddr = AF.inp['addr:0'] || ''; }
+    set('price:0', x.price, afOwn() ? 'price paid' : 'price');
+    if (x.rent !== undefined) { if (k === 'multi') set('unitmix:0', x.rent / afUnits(), 'rent'); else set('rent:0', x.rent, 'rent'); }
+    if (x.tax !== undefined) { AF.chip.tax0 = 'Per month'; set('tax:0', x.tax, 'property tax'); }
+    if (x.ins !== undefined) { AF.chip.ins0 = 'Per month'; set('ins:0', x.ins, 'insurance'); }
+    if (x.hoa !== undefined) { if (+x.hoa > 0) { AF.ans.hoa = 'Yes'; set('hoaamt:0', x.hoa, 'HOA'); } else { AF.ans.hoa = 'No HOA'; delete AF.inp['hoaamt:0']; got.push('no HOA'); } }
+    if (k === 'single') {
+      const pick = (v, opts) => { const n = +v; if (!(n > 0)) return undefined; const top = opts[opts.length - 1]; return n >= parseFloat(top) ? top : opts.find((o2) => +o2 === n) || opts.reduce((a, b) => (Math.abs(+b - n) < Math.abs(+a - n) ? b : a)); };
+      const bd = pick(info.beds, ['1', '2', '3', '4', '5+']), ba = pick(info.baths, ['1', '1.5', '2', '2.5', '3+']);
+      if (bd) { AF.chip.home0 = bd; got.push('beds'); }
+      if (ba) { AF.chip.home1 = ba; got.push('baths'); }
+      set('home:0', info.sqft, 'square feet'); set('home:1', info.yearBuilt, 'year built');
+    }
+    const est = res.rows.filter((r0) => r0[2] === 'estimate').map((r0) => r0[0].toLowerCase());
+    AF.replyMsg = 'Filled in from the reply: ' + got.join(', ') + '.' + (est.length ? ' The AI estimated ' + est.join(', ') + '; check those.' : '') + ' Nothing is added until you tap Add.';
+    AF.replyOpen = false;
+    AF.replyText = '';
+    render();
+  }
+  app.addEventListener('input', (e) => { if (e.target.dataset && e.target.dataset.dkreply !== undefined && afOn()) AF.replyText = e.target.value; });
+  app.addEventListener('paste', (e) => {
+    const t = e.target;
+    if (!(afOn() && t && t.dataset && t.dataset.dkreply !== undefined)) return;
+    const txt = e.clipboardData && e.clipboardData.getData('text');
+    if (!txt) return;
+    e.preventDefault();
+    afReadReply(txt);
+  });
 
   /* ---------- View assets: one screen per category ---------- */
   function afValue(pl, h) {
