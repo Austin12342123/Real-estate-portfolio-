@@ -94,3 +94,6 @@ Queue order: BUY2 (changes numbers), SP1, D4-2, then D4-13/19, D4-15/17/12 (test
 ## BA10 (Austin, 2026-12-13): Best available
 - Verbatim: "For the best asset feature, at least 5 homes need to appear cash flow positive. At least 3 assets make more than 400/month. You need to ensure every example asset is realistic. Also the user should allow the app pick specific filter selections ... This feature needs to ensure that it gives the best assets they can afford." and "Make sure the best asset feature accounts for the users planned portfolio."
 - BA10 (agent/ba10): realism audit (tests/best/realism.test.js), cash-flow-first ranking + floors (5 cash flowing homes, 3 over $400/mo, when the plan can buy them), 'Let the app pick' for every filter (E.bestAutoPick), planned portfolio counted by the planner (tests/best/ba10.test.js).
+
+## BA11 (Austin, 2026-12-13): Best available card -> purchase timeline
+- Best available: from a card, build a timeline of when the asset would be bought, with full loan terms (rate, term, down payment, payment, PMI, closing costs), refinancing info and anything bearing on timing; reuse Timeline and auto-place rules. Status: QUEUED after the accuracy audit.

@@ -117,7 +117,7 @@ describe('HC1-3 the Health figures agree with each other (user: "I think the mat
   it('debt-to-income includes the new home loan: the same profile without the home has less debt in the purchase month, by about the loan payment the rent does not cover', () => {
     const S0 = mk({ cash: 60000, living: 3600, jobs: [job(96000, 34)] }, []);
     const m = pl.purchase.w, a = pl.series.dtiDebt[m], b = E.plan(S0).series.dtiDebt[m];
-    const net = 0.75 * 1700 - (E.payment(home({ dp: 2, rent: 1700 })) + 200 + 80);
+    const net = 0.75 * 1700 - (E.payment(home({ dp: 2, rent: 1700 })) + E.loan(home({ dp: 2, rent: 1700 })) * 0.005 / 12 /* E-ACC-9 PMI 0.5%/yr at 98% LTV (Austin approved): part of the housing payment for DTI */ + 200 + 80);
     expect(net).toBeLessThan(0); /* the home costs more than 75% of its rent: it is a debt for the lender */
     close(a - b, -net, 40);
   });
