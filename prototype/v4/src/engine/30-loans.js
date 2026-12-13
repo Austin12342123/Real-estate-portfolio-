@@ -7,10 +7,17 @@
   const loan = (h) =>
     Math.max(0, baseAmt(h) - downAmt(h)) *
     (1 + (h.mipUp || 0) / 100); /* upfront mortgage insurance is financed */
+  /* E-ACC-9: private mortgage insurance on a conventional loan: h.pmi %/yr of the ORIGINAL loan, only when the loan starts above 80% of the value (under 20% down),
+     and only while the balance B is above 78% of the original value (automatic termination, Homeowners Protection Act / CFPB). Value = price + a financed rehab. */
+  const pmiAt = (h, B) => {
+    const V = baseAmt(h),
+      L = loan(h);
+    return (h.pmi || 0) > 0 && !((h.mipAnn || 0) > 0) && V > 0 && L > 0.8 * V + 0.5 && B > 0.78 * V ? (L * h.pmi) / 100 / 12 : 0;
+  };
   const mipMonthly = (h) =>
-    (h.mipAnn || 0) > 0
+    ((h.mipAnn || 0) > 0
       ? ((loan(h) / (1 + (h.mipUp || 0) / 100)) * h.mipAnn) / 100 / 12
-      : 0; /* annual MIP is on the loan WITHOUT the financed upfront premium (24 CFR 203.284) */
+      : 0) + pmiAt(h, loan(h)); /* annual MIP is on the loan WITHOUT the financed upfront premium (24 CFR 203.284); + PMI at the start */
   const amort = (L, i, n) => (L <= 0 ? 0 : i ? (L * i) / (1 - Math.pow(1 + i, -n)) : L / n);
   const pmt = amort; /* kept for callers that back-solve a payoff */
   const payment = (h) => {
@@ -208,7 +215,7 @@
   const gfAt = (S, h, k) => (h.price > 0 ? valK(S, h, k) / valK(S, h, 0) : 1);
   /* cash flow this asset can save in month k (grows with the asset's income; only a positive amount is saved) */
   const mipAt = (h, B) =>
-    (h.mipAnn || 0) > 0 ? ((B / (1 + (h.mipUp || 0) / 100)) * h.mipAnn) / 100 / 12 : 0;
+    ((h.mipAnn || 0) > 0 ? ((B / (1 + (h.mipUp || 0) / 100)) * h.mipAnn) / 100 / 12 : 0) + pmiAt(h, B);
   const cfAt = (S, h, pth, k) => {
     const B = pth.bal(k);
     return Math.max(
@@ -288,7 +295,7 @@
       H(S, h.target) && isFinite(lm) ? ((pth.bal(lm) + (h.liens || 0) + draw) / valAt(S, h, lm)) * 100 : null;
     const down = downAmt(h),
       closingCost = (h.price * clPct(S, h)) / 100,
-      mip = mipMonthly(h),
+      mip = mipMonthly(h) - pmiAt(h, loan(h)) + pmiAt(h, B0) /* PMI today: an owned loan already at 78% of the value no longer pays it (E-ACC-9) */,
       cap = capOf(S, h);
     return {
       cltvAtLoc,

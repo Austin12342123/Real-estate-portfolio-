@@ -121,6 +121,11 @@
       ['mipUp', 'mipAnn'].forEach((k) => {
         h[k] = isFinite(+h[k]) ? Math.max(0, +h[k]) : 0;
       });
+      {
+        /* E-ACC-9: PMI %/yr. A loan saved before PMI existed (no field) takes its preset's default (0.5 on conventional loans; it only costs anything under 20% down); a typed value is kept */
+        const lp = loanById(h.loanId);
+        h.pmi = h.pmi === undefined || h.pmi === null || h.pmi === '' || !isFinite(+h.pmi) ? (lp && lp.pmi) || 0 : Math.min(5, Math.max(0, +h.pmi));
+      }
       h.finCapex = !!h.finCapex;
       h.ownerOcc = !!h.ownerOcc;
       if (h.loanId === 'custom') {

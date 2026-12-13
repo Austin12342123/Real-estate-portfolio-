@@ -106,6 +106,7 @@
     h.finCapex = !!lo.finRehab;
     h.mipUp = lo.upfrontMip || 0;
     h.mipAnn = lo.annualMip || 0;
+    h.pmi = lo.pmi || 0; /* E-ACC-9: PMI %/yr (conventional presets 0.5); only charged under 20% down */
     h.ownerOcc = !!lo.ownerOcc;
     h.liveUnits = lo.ownerOcc && h.kind === 'multi' ? null : 0; /* A4: picking a loan you live in does NOT guess: null = the user is asked how many units they live in (nothing is left out until they answer) */
     if (wasAuto) {

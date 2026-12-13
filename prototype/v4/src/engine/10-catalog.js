@@ -29,6 +29,7 @@
   const LOANS = [
     {
       id: 'conv30',
+      pmi: 0.5 /* E-ACC-9: private mortgage insurance %/yr of the loan while it is over 80% of the value (charged until 78%, CFPB) */,
       types: ['house'],
       name: 'Conventional 30-year',
       dp: 20,
@@ -40,6 +41,7 @@
     },
     {
       id: 'conv15',
+      pmi: 0.5 /* E-ACC-9: private mortgage insurance %/yr of the loan while it is over 80% of the value (charged until 78%, CFPB) */,
       types: ['house'],
       name: 'Conventional 15-year',
       dp: 20,
@@ -233,6 +235,7 @@
     },
     {
       id: 'mfConvOO',
+      pmi: 0.5 /* E-ACC-9: private mortgage insurance %/yr of the loan while it is over 80% of the value (charged until 78%, CFPB) */,
       types: ['multi'],
       group: 'live',
       name: 'Conventional 2-4 units (you live there)',
@@ -269,6 +272,7 @@
     },
     {
       id: 'mfConvInv',
+      pmi: 0.5 /* E-ACC-9: private mortgage insurance %/yr of the loan while it is over 80% of the value (charged until 78%, CFPB) */,
       types: ['multi'],
       group: 'invest',
       name: 'Conventional 2-4 units (investor)',

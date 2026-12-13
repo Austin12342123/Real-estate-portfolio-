@@ -96,6 +96,7 @@
     },
     {
       id: 'conv40',
+      pmi: 0.5 /* E-ACC-9: private mortgage insurance %/yr of the loan while it is over 80% of the value (charged until 78%, CFPB) */,
       types: ['house'],
       name: '40-year fixed (extended term)',
       dp: 25,

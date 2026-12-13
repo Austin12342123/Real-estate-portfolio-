@@ -39,14 +39,14 @@ for (const s of list) {
     const cl = h.closingPct == null ? S.g.closing : h.closingPct;
     add(id, 'A.loan', nm + ' loan amount', v.L, o.L, 0.01, 'oracle loanAmt: (price+financed rehab) x (1-down%) x (1+upfront fee%)');
     add(id, 'A.loan', nm + ' payment P&I', v.P, o.P, 0.01, h.io ? 'IO: L x r/12' : 'bisection on month-by-month balance');
-    add(id, 'A.loan', nm + ' MIP month 1', v.mip, O.mipFirst(h), 0.01, 'annual MIP% x base loan / 12 (24 CFR 203.284)');
+    add(id, 'A.loan', nm + ' MIP month 1', v.mip, O.mipFirst(h, o.bal[0]), 0.01, 'annual MIP% x base loan / 12 (24 CFR 203.284) + PMI while balance > 78% of value (CFPB)');
     add(id, 'A.loan', nm + ' down payment', v.down, (h.price + (h.finCapex ? h.capex || 0 : 0)) * h.dp / 100, 0.01, '(price+financed rehab) x down%');
     add(id, 'A.loan', nm + ' closing cost', v.closingCost, h.price * cl / 100, 0.01, 'price x closing%');
     add(id, 'A.loan', nm + ' debt today', v.B0, o.bal[0], 0.05, 'month-by-month balance after months paid');
     add(id, 'A.loan', nm + ' payoff month', v.payoff, o.payoff, 0, 'first month balance <= 0 (with refinance at maturity, extra payments)');
     const n = O.noi(h, S.g);
     add(id, 'A.income', nm + ' NOI', v.noi, n, 0.01, 'EGI - tax - ins - HOA - repairs - mgmt - reserves');
-    add(id, 'A.income', nm + ' cash flow', v.cf, n - o.P - O.mipFirst(h), 0.01, 'NOI - P&I - MIP');
+    add(id, 'A.income', nm + ' cash flow', v.cf, n - o.P - O.mipFirst(h, o.bal[0]), 0.01, 'NOI - P&I - MIP');
     if (h.price > 0) add(id, 'A.income', nm + ' cap rate %', v.capRate, n * 12 / h.price * 100, 0.0001, 'NOI x 12 / price');
     const d = E.dscrOf(S, h).value, od = O.dscr(h, S.g, o.P, O.mipFirst(h));
     add(id, 'A.income', nm + ' DSCR', d == null ? NaN : d, od == null ? NaN : od, 0.0001, h.type === 'house' ? 'lender: gross rent / PITIA' : 'NOI / debt service');
@@ -83,7 +83,7 @@ for (const s of list) {
       const mat = +h.mat > 0 ? +h.mat : h.io ? h.term : 0, age = h.status === 'owned' ? h.paid || 0 : 0, mm = mat > 0 ? Math.max(0, mat - age) : Infinity;
       let pay = 0; if (B > 0.005 || (k > 0 && o.bal[k - 1] > 0.005)) pay = k < mm ? o.P : O.payIter(o.bal[mm], refiRate(S, h), refiTerm(S, h));
       if (!(B > 0.005)) pay = 0;
-      const mip = B > 0.005 && h.mipAnn > 0 ? B / (1 + (h.mipUp || 0) / 100) * h.mipAnn / 100 / 12 : 0;
+      const mip = B > 0.005 ? (h.mipAnn > 0 ? B / (1 + (h.mipUp || 0) / 100) * h.mipAnn / 100 / 12 : 0) + O.pmiAt(h, B) : 0;
       const esc = h.type === 'business' ? 0 : h.tax + h.ins + h.hoa;
       const rw = list2.find((x) => x.id === h.id), hel = rw ? Math.max(0, rw.debt - pl.balAt(h.id, t) - (h.liens || 0)) * S.g.hrate / 1200 : 0; /* the trust's credit-line draw behind this asset: its interest is a monthly debt */
       const net = S.g.rentCount / 100 * (rent + reimb) - (pay + mip + esc + hel); if (net >= 0) inc += net; else debts += -net;

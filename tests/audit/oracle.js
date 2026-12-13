@@ -12,7 +12,9 @@ function balIter(L, rPct, pay, k) { const i = rPct / 1200; let b = L; for (let j
 /* loan as lenders size it: (price + financed rehab) x (1 - down%) ; FHA/VA upfront fee financed on top (HUD 4000.1; VA funding fee) */
 function loanAmt(o) { const base = o.price + (o.finCapex ? Math.max(0, o.capex || 0) : 0); return Math.max(0, base * (1 - o.dp / 100)) * (1 + (o.mipUp || 0) / 100); }
 /* FHA annual MIP: % of the base loan (no upfront) / 12 (24 CFR 203.284; ML 2023-05) */
-function mipFirst(o) { return (o.mipAnn || 0) > 0 ? (loanAmt(o) / (1 + (o.mipUp || 0) / 100)) * o.mipAnn / 100 / 12 : 0; }
+/* PMI (CFPB / Homeowners Protection Act): conventional loan over 80% of the value pays pmi %/yr of the ORIGINAL loan until the balance B reaches 78% of the original value */
+function pmiAt(o, B) { const V = o.price + (o.finCapex ? Math.max(0, o.capex || 0) : 0), L = loanAmt(o); return (o.pmi || 0) > 0 && !((o.mipAnn || 0) > 0) && L > 0.8 * V + 0.5 && B > 0.78 * V ? L * o.pmi / 100 / 12 : 0; }
+function mipFirst(o, B) { return ((o.mipAnn || 0) > 0 ? (loanAmt(o) / (1 + (o.mipUp || 0) / 100)) * o.mipAnn / 100 / 12 : 0) + pmiAt(o, B == null ? loanAmt(o) : B); }
 /* rental operating statement (IREM / appraisal-standard order): gross potential rent + reimbursements, less vacancy = EGI; less tax, insurance, HOA/CAM,
    repairs (% of price per year), management (% of EGI), multi-family reserves and other costs = NOI. Business: owner profit is the NOI. */
 function noi(o, g) {
@@ -70,4 +72,4 @@ function saleTax(o) { /* o = { W, R, gain, dep, biz, short, reYear, statePct } *
 }
 const grow = (v, gPct, months) => v * Math.pow(1 + gPct / 100, months / 12);
 const realOf = (v, inflPct, months) => v / Math.pow(1 + inflPct / 100, months / 12);
-module.exports = { saleTax, payIter, balIter, loanAmt, mipFirst, noi, dscr, depIter, fedPlusFicaPct, fedOnTaxable, portTaxMonthly, grow, realOf, Y26 };
+module.exports = { saleTax, payIter, balIter, loanAmt, mipFirst, pmiAt, noi, dscr, depIter, fedPlusFicaPct, fedOnTaxable, portTaxMonthly, grow, realOf, Y26 };
