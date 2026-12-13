@@ -54,3 +54,19 @@ Source tags: RW-V = read at the source by me or the supervisor (FRED CSV / the p
 
 ## Harness mistakes I made (and fixed in the harness, not the app)
 NaN==NaN compare; $50 tax slices straddling bracket edges ($0.23/mo); summing the plan's __savings/__cash rows as assets; DTI oracle without the trust line interest; negative maturity month for loans already past term. Run R1 (187 harness fails) -> R2 (0).
+
+## Grader / test edits (old -> new)
+| file:line | old -> new | why |
+|---|---|---|
+| prototype/grader/logic/lender.js:67 (L7.B7) | `h0.tax !== 300 \|\| h0.ins !== 110` -> `h0.tax !== 225 \|\| h0.ins !== 205` | the check pinned the old flat defaults; E-ACC-1 replaced them with the sourced US averages (not a loosening: same exactness, new sourced values) |
+| prototype/grader/logic/lender.js:72 (L7.B7) | `t.ins !== 110` (TX, $400K) -> `t.ins !== d.ins \|\| t.ins !== 275` | TX has no published premium: now the national $2,470/yr x 400/300 / 12 = 274.4 -> 275 |
+| prototype/grader/logic/lender.js:65 (L7.B7 name) | "null = flat default ... no state keeps the flat $300 / $110" -> "null = the national average ... no state = the US averages $225 / $205" | wording follows the rule |
+New check added: tests/audit/defaults.test.js (2 tests).
+
+## Runs and failures seen
+- Logic slice run 20261213T044903-3764 (before the grader edit): verdict printed "clean" but listed FAIL L4.B1 and FAIL L7.B7. L7.B7 was caused by E-ACC-1 (fixed by the grader edit above). Run 20261213T045026-4117 (after): L7.B7 passes; L4.B1 still FAIL; L3.8 FAIL with weight 0.
+- L4.B1 ("DSCR line must contain the value"): fails on the BASE commit 7141897 too (node prototype/grader/logic/lender.js <base engine> -> 'L4.B1 FAIL line DSCR = rent $2,200 ÷ payment $2,022'). It is not caused by this audit; OPEN. The wrapper calling the run "clean" while a weight-1 check fails is a second OPEN item for the orchestrator.
+- vitest full suite on this tree: 3 failed / 507 passed. tests/buy1/buy1.test.js (source regex) and tests/asset-flow/deck.test.js (DSCR line) fail identically on base 7141897 (temp worktree /tmp/claude-0/s/028646912559/scratchpad/accbase); tests/best/best.test.js perf ('under 15 s') failed while my 60-scenario Playwright dump was running at the same time: UNREPRODUCED alone (not rerun, context budget).
+
+## OPEN BUG E-ACC-2 (found, NOT fixed: context budget) - Real page treats a FUTURE planned sale as already sold
+Evidence: scenario E09 (owned home, bought 24 months ago, price $250K, 'sell' planned at month 60). Real page today shows "Net worth $50,000 · 0 bought assets · Total monthly payments $0 · Loans due today $0" and lists the home under "Sold ... sold for $283,784 in 60 months from today (Dec 2031)". Expected today: 1 bought asset, payments $1,758/mo (E.view: P&I + tax + insurance), net worth = $50,000 + equity (value $270,400 at 4%/yr growth over 24 months, minus the loan balance). Cause: src/app/50-planned.js:133 `isSold = (h) => !!(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM)` is used on the Real page, so 'sold before the plan ends' counts as 'sold now'. Next step: write the failing check (Real page, owned asset with exit sell at month 60 -> must be counted as bought today), add an escaped-defects row, then limit 'sold' on the Real page to sales at month <= 0 (keep the Planned page behaviour).
