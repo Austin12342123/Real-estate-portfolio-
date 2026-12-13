@@ -43,16 +43,30 @@ describe('BA5 generated catalog: every selectable filter combination has >= 10 e
     expect(ids(['multi'], PRICES[3])).toContain('mfCmbs');
     expect(ids(['house'], PRICES[3])).not.toContain('fha');
   });
-  it('the page filter functions agree with the counting used here (E.bestCandidates pool) on 300 random combinations, and Austin\'s combination has >= 10', () => {
+  it('the page filter functions agree with an independent oracle (own filter over the raw example + catalog + generated pool) on 300 random combinations, capped ones included, and Austin\'s combination has >= 10', () => {
     const S = E.seedPlan();
     let seed = 7; const rnd = (n) => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n);
+    let capped = 0, full = 0;
     for (let i = 0; i < 300; i++) {
       const [tn, t] = TYPES[rnd(5)], p = PRICES[rnd(4)], F = E.bestFacets({ types: t, minPrice: p[1], maxPrice: p[2] });
-      const region = rnd(3) ? F.regions[rnd(F.regions.length)].id : null, loan = rnd(2) ? F.loans[rnd(F.loans.length)].id : null;
-      const got = E.bestCandidates(S, { maxScan: 2000, types: t, minPrice: p[1], maxPrice: p[2], region, loanId: loan });
-      const want = E.EXAMPLES.length ? E.bestCandidates(S, { maxScan: 20000, types: t, minPrice: p[1], maxPrice: p[2], region, loanId: loan }).pool : 0;
-      expect(got.pool, [tn, p[0], region, loan].join('/')).toBe(want);
+      const region = rnd(3) ? F.regions[rnd(F.regions.length)].id : null, loan = rnd(2) ? F.loans[rnd(F.loans.length)].id : null, label = [tn, p[0], region, loan].join('/');
+      /* the oracle: its own filter on type / price / region / loan straight from the raw pool (not E.bestCandidates) */
+      const oracle = ALL.filter((x) => (!t || t.indexOf(x.cat) >= 0) && x.f.price >= p[1] && (p[2] ? x.f.price <= p[2] : true) && (!region || x.region === region) && (!loan || x.loanId === loan)).map((x) => x.id);
+      const oset = new Set(oracle);
+      const big = E.bestCandidates(S, { maxScan: 1e9, types: t, minPrice: p[1], maxPrice: p[2], region, loanId: loan });
+      expect(big.pool, label).toBe(oracle.length);
+      if (oracle.length <= 2000) { /* maxScan is huge (engine hard cap 2000): nothing is dropped, so the result set is exactly the oracle set */
+        expect(big.capped, label).toBe(false);
+        expect(big.list.map((c) => c.ex.id).sort(), label).toEqual(oracle.slice().sort()); full++;
+      }
+      const cap = 10 + rnd(41), c = E.bestCandidates(S, { maxScan: cap, types: t, minPrice: p[1], maxPrice: p[2], region, loanId: loan }), ids = c.list.map((x) => x.ex.id);
+      expect(c.pool, label + ' cap ' + cap).toBe(oracle.length);
+      expect(ids.length, label + ' cap ' + cap).toBe(Math.min(cap, oracle.length));
+      expect(c.capped, label).toBe(oracle.length > cap); if (c.capped) capped++;
+      expect(new Set(ids).size, label + ' no duplicates').toBe(ids.length);
+      ids.forEach((id) => expect(oset.has(id), label + ' ' + id + ' is in the oracle set').toBe(true));
     }
+    expect(capped).toBeGreaterThanOrEqual(50); expect(full).toBeGreaterThanOrEqual(50);
     const a = E.bestCandidates(S, { types: ['house'], maxPrice: 250000, region: 'Atlanta GA' });
     expect(a.pool).toBeGreaterThanOrEqual(10);
   });
@@ -69,9 +83,9 @@ describe('BA5 generated catalog: data rules', () => {
     });
     GEN.forEach((x) => expect(x.id).toMatch(/^bc-gen-(house|multi|commercial|business)-[a-z0-9-]+-(lo|mid|hi)-[A-Za-z0-9]+-\d\d$/));
   });
-  it('all real:false, curated, with the generated-from-benchmarks provenance, no apostrophes, typical-not-a-quote note, region set', () => {
+  it('all real:false, kind generated, with the generated-from-benchmarks provenance, no apostrophes, typical-not-a-quote note, region set', () => {
     GEN.forEach((x) => {
-      expect(x.prov).toEqual({ kind: 'curated', source: 'generated typical example from regional benchmark factors; not a listing; no page read', date: '2026-12-12', real: false });
+      expect(x.prov).toEqual({ kind: 'generated', source: 'generated typical example from regional benchmark factors; not a listing; no page read', date: '2026-12-12', real: false });
       expect(x.note).toMatch(/Typical, not a quote\.$/);
       expect(/'/.test(x.name + x.note)).toBe(false);
       expect(x.region).toBeTruthy(); expect(x.best).toBe(true); expect(x.tier).toBe(0);

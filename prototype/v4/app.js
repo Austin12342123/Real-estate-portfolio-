@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'058dff63'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'9341bcdf'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -3649,16 +3649,16 @@
     else if ('calcIi' in d) CALC.ii[d.calcIi] = t.value;
     calcLive();
   });
-  /* CAL3: a swipe anywhere on the calculator closes it (any direction). Touch events, passive; a tap, a text selection, a scroll of the panel itself, or a swipe that starts in a box never closes it. */
+  /* CAL3/FU1: a swipe anywhere on the calculator closes it. Touch events, passive. Taps, long-press selection, caret placement, slow drags and text selections never close it. A swipe that starts on an input/select/textarea closes only when it is clearly fast (>= 60px, <= 400ms, >= 0.3px/ms) and nothing in the box is selected. A vertical swipe on a panel that scrolls closes only when it starts with the panel at its scroll limit in that direction (top for a down swipe, bottom for an up swipe) and the panel did not move; otherwise it scrolls. Horizontal swipes always close. */
   (() => {
     let g = null;
-    const SKIP = 'input,select,textarea,[contenteditable]';
+    const FIELD = 'input,select,textarea,[contenteditable]';
     document.addEventListener('touchstart', (e) => {
       const p = calcEl();
       g = null;
-      if (!CALC.open || !p || !e.target.closest || !e.target.closest('#calcpanel') || e.touches.length !== 1 || e.target.closest(SKIP)) return;
-      const t = e.touches[0];
-      g = { x: t.clientX, y: t.clientY, t: Date.now(), st: p.scrollTop };
+      if (!CALC.open || !p || !e.target.closest || !e.target.closest('#calcpanel') || e.touches.length !== 1) return;
+      const t = e.touches[0], fld = e.target.closest(FIELD);
+      g = { x: t.clientX, y: t.clientY, t: Date.now(), st: p.scrollTop, fld, atTop: p.scrollTop <= 0, atBot: p.scrollTop + p.clientHeight >= p.scrollHeight - 1 };
     }, { passive: true });
     document.addEventListener('touchmove', (e) => { if (g && e.touches.length > 1) g = null; }, { passive: true });
     document.addEventListener('touchcancel', () => (g = null), { passive: true });
@@ -3672,9 +3672,18 @@
         ax = Math.abs(dx),
         ay = Math.abs(dy),
         d = Math.max(ax, ay),
-        ms = Math.max(1, Date.now() - s.t),
-        sel = window.getSelection && String(window.getSelection()).length > 0;
-      if (d < 60 || d < 1.5 * Math.min(ax, ay) || ms > 900 || d / ms < 0.1 || sel || p.scrollTop !== s.st) return;
+        ms = Math.max(1, Date.now() - s.t);
+      let sel = window.getSelection && String(window.getSelection()).length > 0;
+      if (s.fld) {
+        try { if (s.fld.selectionStart !== s.fld.selectionEnd) sel = true; } catch (x) { /* a type without a selection (select, number) */ }
+      }
+      if (d < 60 || d < 1.5 * Math.min(ax, ay) || ms > 900 || d / ms < 0.1 || sel) return;
+      if (s.fld && (ms > 400 || d / ms < 0.3)) return;
+      if (ay > ax) {
+        const scrolls = p.scrollHeight > p.clientHeight + 1;
+        if (p.scrollTop !== s.st) return;
+        if (scrolls && !(dy > 0 ? s.atTop : s.atBot)) return;
+      }
       calcSet(false);
     }, { passive: true });
   })();

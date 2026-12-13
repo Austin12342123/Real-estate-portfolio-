@@ -95,7 +95,7 @@ describe('BA0 engine: bestAvailable', () => {
     E.BEST_CATALOG.forEach((x) => {
       expect(x.id).toMatch(/^bc-[a-z0-9-]+$/); expect(ids.has(x.id)).toBe(false); ids.add(x.id);
       expect(['house', 'multi', 'commercial', 'business']).toContain(x.cat);
-      expect(x.prov.real).toBe(false); expect(x.prov.date).toMatch(/^\d{4}-\d\d-\d\d$/); expect(['curated', 'scanned']).toContain(x.prov.kind); expect(x.prov.source.length).toBeGreaterThan(10);
+      expect(x.prov.real).toBe(false); expect(x.prov.date).toMatch(/^\d{4}-\d\d-\d\d$/); expect(['curated', 'scanned', 'generated']).toContain(x.prov.kind); expect(x.prov.source.length).toBeGreaterThan(10);
       expect(E.loanById(x.loanId)).toBeTruthy();
       const m = E.exampleMetrics(E.seedPlan(), x);
       [m.price, m.cash, m.cf, m.rent].forEach((v) => expect(Number.isFinite(v)).toBe(true));

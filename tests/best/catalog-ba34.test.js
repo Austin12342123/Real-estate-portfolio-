@@ -15,7 +15,7 @@ describe('BA3 + BA4 catalog data', () => {
     const ids = new Set(E.EXAMPLES.map((x) => x.id));
     all.forEach((x) => {
       expect(x.id).toMatch(/^bc-[a-z0-9-]+$/); expect(ids.has(x.id)).toBe(false); ids.add(x.id);
-      expect(x.prov.real).toBe(false); expect(['curated', 'scanned']).toContain(x.prov.kind);
+      expect(x.prov.real).toBe(false); expect(['curated', 'scanned', 'generated']).toContain(x.prov.kind);
       expect(x.prov.source.length).toBeGreaterThan(10); expect(x.prov.date).toMatch(/^\d{4}-\d\d-\d\d$/);
       expect(x.note).toMatch(/typical, not a quote/i);
       if (x.prov.kind === 'scanned') expect(x.prov.source).toMatch(/https?:\/\/(www\.)?(bizbuysell|loopnet|crexi|gfdata|sba|cbre|bls|census|irs)\./);

@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"058dff63"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"9341bcdf"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -1018,12 +1018,14 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .pfpick{position:relative}.pfpick .pffile{position:absolute;left:0;bottom:0;width:1px;height:1px;min-width:0;min-height:0;padding:0;margin:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}label.btn[for=pf-file]{display:flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer}
 .pffile:focus-visible+label.btn[for=pf-file]{outline:2px solid var(--acc);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.mast .ic.pfav,.pfbig,.pfopt{transition:none}}
+
+.calc-disp .calc-out.err{color:color-mix(in srgb,var(--bad) 70%,var(--ink))}
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'058dff63'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'9341bcdf'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -13532,7 +13534,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       e = { tier: 0, tierName: 'Catalog', best: true, id, cat, loanId: loan, region: rg, gen: true, why: bestGenWhy },
       f = {};
     e.f = f;
-    e.prov = { kind: 'curated', source: BEST_GEN_SRC, date: BEST_GEN_DATE, real: false };
+    e.prov = { kind: 'generated', source: BEST_GEN_SRC, date: BEST_GEN_DATE, real: false };
     const costs = (price, taxPct, insPct, perMo) => {
       f.tax = Math.max(20, Math.round((price * taxPct * jit(0.9, 1.1)) / 1200));
       f.ins = Math.max(45, Math.round((price * insPct * jit(0.9, 1.1)) / 1200));
@@ -16120,7 +16122,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'058dff63'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'9341bcdf'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -16320,7 +16322,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'058dff63'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'9341bcdf'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -19971,16 +19973,16 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     else if ('calcIi' in d) CALC.ii[d.calcIi] = t.value;
     calcLive();
   });
-  /* CAL3: a swipe anywhere on the calculator closes it (any direction). Touch events, passive; a tap, a text selection, a scroll of the panel itself, or a swipe that starts in a box never closes it. */
+  /* CAL3/FU1: a swipe anywhere on the calculator closes it. Touch events, passive. Taps, long-press selection, caret placement, slow drags and text selections never close it. A swipe that starts on an input/select/textarea closes only when it is clearly fast (>= 60px, <= 400ms, >= 0.3px/ms) and nothing in the box is selected. A vertical swipe on a panel that scrolls closes only when it starts with the panel at its scroll limit in that direction (top for a down swipe, bottom for an up swipe) and the panel did not move; otherwise it scrolls. Horizontal swipes always close. */
   (() => {
     let g = null;
-    const SKIP = 'input,select,textarea,[contenteditable]';
+    const FIELD = 'input,select,textarea,[contenteditable]';
     document.addEventListener('touchstart', (e) => {
       const p = calcEl();
       g = null;
-      if (!CALC.open || !p || !e.target.closest || !e.target.closest('#calcpanel') || e.touches.length !== 1 || e.target.closest(SKIP)) return;
-      const t = e.touches[0];
-      g = { x: t.clientX, y: t.clientY, t: Date.now(), st: p.scrollTop };
+      if (!CALC.open || !p || !e.target.closest || !e.target.closest('#calcpanel') || e.touches.length !== 1) return;
+      const t = e.touches[0], fld = e.target.closest(FIELD);
+      g = { x: t.clientX, y: t.clientY, t: Date.now(), st: p.scrollTop, fld, atTop: p.scrollTop <= 0, atBot: p.scrollTop + p.clientHeight >= p.scrollHeight - 1 };
     }, { passive: true });
     document.addEventListener('touchmove', (e) => { if (g && e.touches.length > 1) g = null; }, { passive: true });
     document.addEventListener('touchcancel', () => (g = null), { passive: true });
@@ -19994,9 +19996,18 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         ax = Math.abs(dx),
         ay = Math.abs(dy),
         d = Math.max(ax, ay),
-        ms = Math.max(1, Date.now() - s.t),
-        sel = window.getSelection && String(window.getSelection()).length > 0;
-      if (d < 60 || d < 1.5 * Math.min(ax, ay) || ms > 900 || d / ms < 0.1 || sel || p.scrollTop !== s.st) return;
+        ms = Math.max(1, Date.now() - s.t);
+      let sel = window.getSelection && String(window.getSelection()).length > 0;
+      if (s.fld) {
+        try { if (s.fld.selectionStart !== s.fld.selectionEnd) sel = true; } catch (x) { /* a type without a selection (select, number) */ }
+      }
+      if (d < 60 || d < 1.5 * Math.min(ax, ay) || ms > 900 || d / ms < 0.1 || sel) return;
+      if (s.fld && (ms > 400 || d / ms < 0.3)) return;
+      if (ay > ax) {
+        const scrolls = p.scrollHeight > p.clientHeight + 1;
+        if (p.scrollTop !== s.st) return;
+        if (scrolls && !(dy > 0 ? s.atTop : s.atBot)) return;
+      }
       calcSet(false);
     }, { passive: true });
   })();

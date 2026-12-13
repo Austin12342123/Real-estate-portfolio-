@@ -115,7 +115,7 @@
       e = { tier: 0, tierName: 'Catalog', best: true, id, cat, loanId: loan, region: rg, gen: true, why: bestGenWhy },
       f = {};
     e.f = f;
-    e.prov = { kind: 'curated', source: BEST_GEN_SRC, date: BEST_GEN_DATE, real: false };
+    e.prov = { kind: 'generated', source: BEST_GEN_SRC, date: BEST_GEN_DATE, real: false };
     const costs = (price, taxPct, insPct, perMo) => {
       f.tax = Math.max(20, Math.round((price * taxPct * jit(0.9, 1.1)) / 1200));
       f.ins = Math.max(45, Math.round((price * insPct * jit(0.9, 1.1)) / 1200));
