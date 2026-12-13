@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'9341bcdf'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'e518465a'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -8394,7 +8394,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       baths: 1,
       sqft: 1100,
       yearBuilt: 1968,
-      f: { price: 138000, rent: 1350, tax: 109, ins: 75, hoa: 0 },
+      f: { price: 138000, rent: 1350, tax: 109, ins: 161, hoa: 0 },
       note: 'A typical 3 bed / 1 bath block ranch of about 1,100 sq ft (built about 1968) in the Jacksonville FL area, bought with a DSCR investor loan. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Jacksonville FL single-family rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -8484,7 +8484,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       baths: 2,
       sqft: 1450,
       yearBuilt: 1985,
-      f: { price: 255000, rent: 2000, tax: 383, ins: 115, hoa: 0 },
+      f: { price: 255000, rent: 2000, tax: 383, ins: 255, hoa: 0 },
       note: 'A typical 3 bed / 2 bath ranch of about 1,450 sq ft (built about 1985) in the Dallas TX area, bought with a 30-year conventional loan. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Dallas TX single-family rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -8499,7 +8499,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       baths: 2.5,
       sqft: 1900,
       yearBuilt: 2004,
-      f: { price: 285000, rent: 2100, tax: 451, ins: 145, hoa: 45 },
+      f: { price: 285000, rent: 2100, tax: 451, ins: 285, hoa: 45 },
       note: 'A typical 4 bed / 2.5 bath two-story of about 1,900 sq ft (built about 2004) in the Houston TX area, bought with a DSCR investor loan. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Houston TX single-family rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -8559,7 +8559,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       baths: 2,
       sqft: 1300,
       yearBuilt: 1972,
-      f: { price: 295000, rent: 2075, tax: 246, ins: 185, hoa: 0 },
+      f: { price: 295000, rent: 2075, tax: 246, ins: 418, hoa: 0 },
       note: 'A typical 3 bed / 2 bath block ranch of about 1,300 sq ft (built about 1972) in the Tampa FL area, bought with a 30-year conventional loan. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Tampa FL single-family rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -8574,7 +8574,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       baths: 2,
       sqft: 1700,
       yearBuilt: 2012,
-      f: { price: 265000, rent: 2075, tax: 210, ins: 145, hoa: 35 },
+      f: { price: 265000, rent: 2075, tax: 210, ins: 309, hoa: 35 },
       note: 'A typical 4 bed / 2 bath two-story of about 1,700 sq ft (built about 2012) in the Jacksonville FL area, bought with a DSCR investor loan. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Jacksonville FL single-family rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -8709,7 +8709,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       baths: 3,
       sqft: 2400,
       yearBuilt: 2010,
-      f: { price: 420000, rent: 2600, tax: 630, ins: 195, hoa: 55 },
+      f: { price: 420000, rent: 2600, tax: 630, ins: 420, hoa: 55 },
       note: 'A typical 4 bed / 3 bath two-story of about 2,400 sq ft (built about 2010) in the Dallas TX area, bought with a 30-year conventional loan. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Dallas TX single-family rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -8754,7 +8754,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       baths: 3,
       sqft: 2200,
       yearBuilt: 2003,
-      f: { price: 520000, rent: 2850, tax: 433, ins: 325, hoa: 0 },
+      f: { price: 520000, rent: 2850, tax: 433, ins: 737, hoa: 0 },
       note: 'A typical 4 bed / 3 bath pool home of about 2,200 sq ft (built about 2003) in the Tampa FL area, bought with a DSCR investor loan. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Tampa FL single-family rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -8889,7 +8889,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       baths: 3,
       sqft: 2600,
       yearBuilt: 2001,
-      f: { price: 950000, rent: 3600, tax: 792, ins: 595, hoa: 0 },
+      f: { price: 950000, rent: 3600, tax: 792, ins: 1346, hoa: 0 },
       note: 'A typical 4 bed / 3 bath canal home of about 2,600 sq ft (built about 2001) in the Tampa FL area, bought with a DSCR investor loan. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Tampa FL single-family rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -8904,7 +8904,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       baths: 4,
       sqft: 3600,
       yearBuilt: 2016,
-      f: { price: 880000, rent: 3700, tax: 1320, ins: 405, hoa: 120 },
+      f: { price: 880000, rent: 3700, tax: 1320, ins: 880, hoa: 120 },
       note: 'A typical 5 bed / 4 bath two-story of about 3,600 sq ft (built about 2016) in the Dallas TX area, bought with a 30-year conventional loan. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Dallas TX single-family rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -8979,7 +8979,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       baths: 2,
       sqft: 1400,
       yearBuilt: 1976,
-      f: { price: 150000, rent: 2000, tax: 404, ins: 130, hoa: 0, capex: 38000, capexMonths: 3, arv: 255000 },
+      f: { price: 150000, rent: 2000, tax: 404, ins: 255, hoa: 0, capex: 38000, capexMonths: 3, arv: 255000 },
       note: 'A typical 3 bed / 2 bath fixer of about 1,400 sq ft (built about 1976) in the Houston TX area, bought below repaired value, fixed up, then rented, bought with a DSCR investor loan. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Houston TX single-family rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -9092,7 +9092,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       pack: false,
       region: 'TX-Dallas',
       yearBuilt: 1984,
-      f: { price: 380000, rent: 3100, tax: 570, ins: 175 },
+      f: { price: 380000, rent: 3100, tax: 570, ins: 380 },
       note: 'A typical 2-unit side-by-side duplex (built about 1984) in the Dallas TX area, 20% down investor loan. About $1,550 a unit rent on a price of about $190,000 a unit. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Dallas TX 2-unit rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -9148,7 +9148,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       pack: false,
       region: 'MO-KansasCity',
       yearBuilt: 1930,
-      f: { price: 240000, rent: 2850, tax: 220, ins: 80 },
+      f: { price: 240000, rent: 2850, tax: 220, ins: 140 },
       note: 'A typical 3-unit triplex (built about 1930) in the Kansas City MO area, DSCR investor loan. About $950 a unit rent on a price of about $80,000 a unit. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Kansas City MO 3-unit rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -9190,7 +9190,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       pack: false,
       region: 'FL-Jacksonville',
       yearBuilt: 1974,
-      f: { price: 360000, rent: 3525, tax: 285, ins: 195 },
+      f: { price: 360000, rent: 3525, tax: 285, ins: 420 },
       note: 'A typical 3-unit block triplex (built about 1974) in the Jacksonville FL area, DSCR investor loan. About $1,175 a unit rent on a price of about $120,000 a unit. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Jacksonville FL 3-unit rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -9218,7 +9218,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       pack: false,
       region: 'TX-Houston',
       yearBuilt: 1982,
-      f: { price: 380000, rent: 4400, tax: 602, ins: 190 },
+      f: { price: 380000, rent: 4400, tax: 602, ins: 380 },
       note: 'A typical 4-unit fourplex (built about 1982) in the Houston TX area, 20% down investor loan. About $1,100 a unit rent on a price of about $95,000 a unit. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Houston TX 4-unit rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -9330,7 +9330,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       pack: false,
       region: 'MO-KansasCity',
       yearBuilt: 1960,
-      f: { price: 576000, rent: 7200, tax: 528, ins: 190 },
+      f: { price: 576000, rent: 7200, tax: 528, ins: 336 },
       note: 'A typical 8-unit brick apartments (built about 1960) in the Kansas City MO area, seller note with a balloon. About $900 a unit rent on a price of about $72,000 a unit. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Kansas City MO 8-unit rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -9358,7 +9358,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       pack: false,
       region: 'FL-Tampa',
       yearBuilt: 1980,
-      f: { price: 1150000, rent: 12250, tax: 958, ins: 720 },
+      f: { price: 1150000, rent: 12250, tax: 958, ins: 1629 },
       note: 'A typical 10-unit apartment building (built about 1980) in the Tampa FL area, small-balance bank loan. About $1,225 a unit rent on a price of about $115,000 a unit. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Tampa FL 10-unit rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -9386,7 +9386,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       pack: false,
       region: 'TX-Dallas',
       yearBuilt: 1984,
-      f: { price: 1056000, rent: 12000, tax: 1584, ins: 485 },
+      f: { price: 1056000, rent: 12000, tax: 1584, ins: 1056 },
       note: 'A typical 12-unit garden apartments (built about 1984) in the Dallas TX area, agency (Fannie / Freddie) loan. About $1,000 a unit rent on a price of about $88,000 a unit. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Dallas TX 12-unit rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -9414,8 +9414,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       pack: false,
       region: 'MI-Detroit',
       yearBuilt: 1964,
-      f: { price: 672000, rent: 11600, tax: 1344, ins: 250 },
-      note: 'A typical 16-unit apartment building (built about 1964) in the Detroit MI area, small-balance bank loan. About $725 a unit rent on a price of about $42,000 a unit. Typical, not a quote.',
+      f: { price: 672000, rent: 10200, tax: 1344, ins: 504 },
+      note: 'A typical 16-unit apartment building (built about 1964) in the Detroit MI area, small-balance bank loan. About $637 a unit rent on a price of about $42,000 a unit. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Detroit MI 16-unit rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
     {
@@ -9470,7 +9470,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       pack: false,
       region: 'TX-Houston',
       yearBuilt: 1979,
-      f: { price: 1920000, rent: 23400, tax: 3040, ins: 960 },
+      f: { price: 1920000, rent: 23400, tax: 3040, ins: 1920 },
       note: 'A typical 24-unit apartment community (built about 1979) in the Houston TX area, 10-year bank loan. About $975 a unit rent on a price of about $80,000 a unit. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Houston TX 24-unit rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -9484,7 +9484,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       pack: false,
       region: 'IN-Indianapolis',
       yearBuilt: 1973,
-      f: { price: 1728000, rent: 22200, tax: 1296, ins: 460 },
+      f: { price: 1728000, rent: 22200, tax: 1296, ins: 864 },
       note: 'A typical 24-unit apartment community (built about 1973) in the Indianapolis IN area, agency (Fannie / Freddie) loan. About $925 a unit rent on a price of about $72,000 a unit. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Indianapolis IN 24-unit rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -9512,7 +9512,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       pack: false,
       region: 'FL-Jacksonville',
       yearBuilt: 1989,
-      f: { price: 3040000, rent: 36800, tax: 2407, ins: 1645 },
+      f: { price: 3040000, rent: 36800, tax: 2407, ins: 3547 },
       note: 'A typical 32-unit apartment community (built about 1989) in the Jacksonville FL area, agency (Fannie / Freddie) loan. About $1,150 a unit rent on a price of about $95,000 a unit. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Jacksonville FL 32-unit rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -9582,7 +9582,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       pack: false,
       region: 'TX-Dallas',
       yearBuilt: 1983,
-      f: { price: 4800000, rent: 55200, tax: 7200, ins: 2200 },
+      f: { price: 4800000, rent: 55200, tax: 7200, ins: 4800 },
       note: 'A typical 48-unit apartment community (built about 1983) in the Dallas TX area, CMBS loan. About $1,150 a unit rent on a price of about $100,000 a unit. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Dallas TX 48-unit rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -9652,7 +9652,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       pack: false,
       region: 'MO-KansasCity',
       yearBuilt: 1969,
-      f: { price: 1224000, rent: 15750, tax: 1122, ins: 410 },
+      f: { price: 1224000, rent: 15750, tax: 1122, ins: 714 },
       note: 'A typical 18-unit apartment building (built about 1969) in the Kansas City MO area, 10-year bank loan. About $875 a unit rent on a price of about $68,000 a unit. Typical, not a quote.',
       prov: { kind: 'curated', source: 'typical Kansas City MO 18-unit rental: market rent-to-price rule of thumb, state average tax and insurance; no page read, not a listing', date: '2026-12-12', real: false },
     },
@@ -12407,29 +12407,29 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   const BEST_GEN_REGIONS = [
     ['Memphis TN', 110, 0.95, 0.95, 0.55, 8.0, 85],
     ['Cleveland OH', 95, 1.05, 2.2, 0.55, 8.5, 55],
-    ['Detroit MI', 90, 1.15, 2.2, 0.9, 8.8, 50],
-    ['Birmingham AL', 120, 0.85, 0.6, 0.6, 7.8, 75],
+    ['Detroit MI', 90, 1.15, 3.0, 0.9, 8.8, 50],
+    ['Birmingham AL', 120, 0.85, 0.8, 0.6, 7.8, 75],
     ['Kansas City MO', 135, 0.8, 1.3, 0.7, 7.5, 90],
     ['Pittsburgh PA', 140, 0.8, 1.9, 0.5, 7.8, 85],
-    ['Indianapolis IN', 140, 0.8, 1.0, 0.6, 7.2, 95],
-    ['Jacksonville FL', 170, 0.66, 0.9, 1.0, 7.0, 120],
+    ['Indianapolis IN', 140, 0.8, 1.2, 0.6, 7.2, 95],
+    ['Jacksonville FL', 170, 0.66, 1.1, 1.4, 7.0, 120],
     ['Columbus OH', 160, 0.68, 1.7, 0.5, 7.0, 110],
     ['Buffalo NY', 140, 0.85, 2.4, 0.55, 8.0, 70],
-    ['Dallas TX', 190, 0.62, 1.9, 0.9, 6.6, 140],
-    ['Houston TX', 150, 0.66, 2.0, 1.0, 7.0, 115],
-    ['Atlanta GA', 190, 0.66, 1.0, 0.6, 6.6, 130],
+    ['Dallas TX', 190, 0.62, 2.0, 1.2, 6.6, 140],
+    ['Houston TX', 150, 0.66, 2.1, 1.2, 7.0, 115],
+    ['Atlanta GA', 190, 0.66, 1.0, 0.7, 6.6, 130],
     ['Charlotte NC', 210, 0.6, 0.8, 0.5, 6.5, 150],
-    ['Tampa FL', 210, 0.58, 0.9, 1.1, 6.6, 165],
+    ['Tampa FL', 210, 0.58, 1.0, 1.7, 6.6, 165],
     ['Phoenix AZ', 220, 0.55, 0.6, 0.5, 6.4, 170],
     ['Spokane WA', 200, 0.55, 1.0, 0.45, 7.0, 150],
-    ['Minneapolis MN', 190, 0.6, 1.2, 0.55, 7.2, 130],
-    ['Denver CO', 280, 0.48, 0.55, 0.6, 6.5, 230],
-    ['Sacramento CA', 290, 0.5, 0.8, 0.5, 6.3, 210],
+    ['Minneapolis MN', 190, 0.6, 1.2, 0.7, 7.2, 130],
+    ['Denver CO', 280, 0.48, 0.55, 0.75, 6.5, 230],
+    ['Sacramento CA', 290, 0.5, 1.1, 0.6, 6.3, 210],
     ['Boise ID', 250, 0.52, 0.6, 0.4, 6.6, 190],
     ['Nashville TN', 230, 0.58, 0.7, 0.5, 6.4, 170],
     ['Salt Lake City UT', 250, 0.52, 0.6, 0.4, 6.3, 190],
     ['Raleigh NC', 220, 0.6, 0.8, 0.5, 6.4, 160],
-    ['Las Vegas NV', 230, 0.58, 0.6, 0.5, 6.5, 170],
+    ['Las Vegas NV', 230, 0.58, 0.7, 0.5, 6.5, 170],
   ];
   /* the older 'ST-City' region ids of the hand-curated entries -> the one spelling used everywhere ('City ST') */
   const BEST_REGION_CANON = {
@@ -12520,8 +12520,9 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         year = Math.round(jit(1948, band === 'hi' ? 2021 : 2008)),
         kinds = BEST_GEN_HOUSE_KINDS[band],
         kind = kinds[Math.floor(R() * kinds.length)],
-        ryBand = band === 'lo' ? 1.2 : band === 'mid' ? 1 : 0.85,
-        rent = bestGenRound((price * reg[2] * ryBand * jit(0.93, 1.07)) / 100, 5);
+        ryBand = band === 'lo' ? 1.2 : band === 'mid' ? 1 : 0.98,
+        /* BA10: a believable spread of rent-to-price: most examples near the market's typical rent (x0.74 to x1.5, a few strong-yield ones, none above 1.45% of price), so some leveraged homes cash flow and most do not in the cheaper-yield markets */
+        rent = bestGenRound(Math.min(price * 0.0145, (price * reg[2] * ryBand * (0.74 + 0.76 * Math.pow(R(), 1.7))) / 100), 5);
       e.type = 'house';
       e.name = beds + ' bed / ' + baths + ' bath ' + kind + ', ' + sqft.toLocaleString('en-US') + ' sq ft, ' + rg;
       Object.assign(e, { beds, baths, sqft, yearBuilt: year });
@@ -12534,22 +12535,21 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       const [ua, ub] = BEST_GEN_UNITS[loan],
         ppu = reg[6] * 1000,
         pack = loan === 'mfBlanket';
-      let units = ua,
-        price = lo,
-        tries = 0;
-      for (; tries < 40; tries++) {
-        const u = Math.round(Math.exp(Math.log(ua) + (Math.log(Math.min(ub, band === 'lo' ? 6 : ub)) - Math.log(ua)) * R()));
-        units = Math.min(ub, Math.max(ua, u));
-        price = units * ppu * jit(0.55, 1.6);
-        if (price >= lo && price <= hi) break;
+      /* BA10: the unit count and the price must agree (a $980K cap used to clamp a 40-unit building to $25K a unit): draw the price in the band first, then the units it buys at a believable price per unit; a count outside the loan's range moves the price with it */
+      const pu = () => ppu * (band === 'lo' ? 0.75 : 1) * jit(0.7, 1.35);
+      let price = bestGenRound(clampB(pick(lo, hi)), stepOf(lo)),
+        units = Math.min(ub, Math.max(ua, Math.round(price / pu())));
+      units = Math.max(ua, Math.min(units, Math.floor(price / (ppu * 0.6)))); /* never a building or pack at under 60% of the region's price per unit just because the band is low */
+      if (price / units < ppu * 0.5 || price / units > ppu * 1.6) {
+        price = clampB(units * pu());
+        price = bestGenRound(price, stepOf(price));
       }
-      if (tries >= 40) price = clampB(price);
-      price = bestGenRound(clampB(price), stepOf(price));
+      if (price >= hi - 1000) price = Math.max(lo, hi - bestGenRound(R() * hi * 0.2, 1000) - 1000); /* BA10: a price pinned at the band's top by the unit minimum is spread below it (copies would otherwise be bumped over the band) */
       const perUnit = price / units,
         qual = perUnit < ppu * 0.6 ? 'Older ' : perUnit > ppu * 1.35 ? 'Upgraded ' : '',
         year = Math.round(jit(1920, 2010)),
-        ryBand = band === 'lo' ? 1.1 : band === 'mid' ? 1 : 0.95,
-        rent = bestGenRound((price * reg[2] * 1.15 * ryBand * jit(0.93, 1.07)) / 100, 5),
+        ryBand = pack ? 1.1 : band === 'lo' ? 1.1 : band === 'mid' ? 1 : 0.95 /* a pack is single-family houses at house prices: the cheaper-house yield */,
+        rent = bestGenRound(Math.min(price * 0.0155, (price * reg[2] * (pack ? 1 : 1.15) * ryBand * (0.84 + 0.56 * Math.pow(R(), 1.8))) / 100), 5),
         word = pack
           ? 'houses in a pack'
           : units === 2
@@ -12568,9 +12568,19 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       e.pack = pack;
       e.yearBuilt = year;
       e.name = pack ? qual + 'Pack of ' + units + ' houses, ' + rg : qual + (units > 4 ? units + '-unit ' : '') + word + ', built ' + year + ', ' + rg;
-      Object.assign(f, { price, rent });
+      Object.assign(f, { price, rent: pack ? Math.min(Math.max(rent, units * 450), bestGenRound(price * 0.012, 5)) : rent }); /* BA10: a pack of houses never rents above 1.2% of its price */
       costs(price, reg[3], reg[4]);
-      e.note = 'A typical ' + (pack ? 'pack of ' + units + ' rental houses' : units + '-unit ' + word + ' (built about ' + year + ')') + ' in the ' + rg + ' area, ' + BEST_GEN_LOANTXT[loan] + '. About ' + usd(rent / units) + ' a unit rent on a price of about ' + usd(price / units) + ' a unit. Typical, not a quote.';
+      /* BA10: an apartment building is priced on its income, so its rent is solved from a cap rate (net income / price) near the region's: +0.6 under 5 units, -0.2 over 20, +0.4 in the cheap band, a spread of -1.9 to +0.9 points. The engine's own net income (vacancy, management, repairs, the unit reserve) is linear in the rent, so two probes give the rent that hits the target. A pack of houses keeps the single-family rent-to-price above. */
+      if (!pack) {
+        const capT = Math.min(10, Math.max(5, reg[5] + (units < 5 ? 0.6 : units > 20 ? -0.2 : 0.2) + (band === 'lo' ? 0.4 : band === 'hi' ? -0.2 : 0) + jit(-1.9, 0.9))),
+          S0 = { g: GDEF },
+          probe = (r) => noiOf(S0, exampleAsset(Object.assign({}, e, { f: Object.assign({}, f, { rent: r }) }))),
+          n1 = probe(1000),
+          slope = (probe(2000) - n1) / 1000,
+          need = (price * capT) / 1200;
+        f.rent = bestGenRound(Math.min(price * 0.0135, Math.max(units * 450, (need - (n1 - slope * 1000)) / slope)), 5);
+      }
+      e.note = 'A typical ' + (pack ? 'pack of ' + units + ' rental houses' : units + '-unit ' + word + ' (built about ' + year + ')') + ' in the ' + rg + ' area, ' + BEST_GEN_LOANTXT[loan] + '. About ' + usd(f.rent / units) + ' a unit rent on a price of about ' + usd(price / units) + ' a unit. Typical, not a quote.';
     } else if (cat === 'commercial') {
       const kd = BEST_GEN_COMM_KINDS[Math.floor(R() * BEST_GEN_COMM_KINDS.length)],
         price = bestGenRound(clampB(pick(lo, hi)), stepOf(lo)),
@@ -13189,6 +13199,46 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     h.addr = ex.name;
     return h;
   }
+  /* BA10: the cap selection of 'Let the app pick' (opts.autoPick). Same cheap numbers as the plain cap (exampleMetrics only, no planner) but built for 'the best assets they can afford':
+     (1) a candidate the user's money can plausibly reach ranks first (cash to close within what the base plan holds in its first 3 years = tier 2, within what it ever holds = tier 1, beyond or ruled out by the cheap lender rules = tier 0);
+     (2) inside a tier the ones that cash flow (above $0 a month) come before the ones that lose money (the plan blocks a home that loses money anyway);
+     (3) then the chosen sort's proxy. The scan is spread over the types in view (homes get the biggest share) and over regions and loans (a cell of type x region x loan gives at most a few), so 120 slots are not all one kind.
+     Pure, deterministic (ties by catalog order). */
+  const BEST_TYPE_SHARE = { house: 0.4, multi: 0.25, commercial: 0.2, business: 0.15 };
+  function bestAutoSelect(S, all, sortId, cap) {
+    const base = bestBase(S);
+    const sc = all.map((c, j) => {
+      const m = exampleMetrics(S, c.ex),
+        y = m.cash > 0 ? (m.cf * 12) / m.cash : m.cf > 0 ? 1e9 : -1e9,
+        prox = sortId === 'cash' ? -m.cash : sortId === 'dscr' ? (m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : 1e9) : sortId === 'cashflow' ? m.cf : sortId === 'coc' ? y : y + m.cf / 1e4,
+        tier = m.cash > base.ceil ? 0 : m.cash <= base.soon * 1.05 ? 2 : 1; /* the lender-rule rejects are checked lazily below, only on the ones about to be picked (the cheap cash tiers sort the whole pool) */
+      return { c, m, j, tier, pos: m.cf > 0 ? 1 : 0, prox, cell: c.ex.cat + '|' + (c.ex.region || '') + '|' + c.ex.loanId };
+    });
+    sc.sort((a, b) => b.tier - a.tier || b.pos - a.pos || b.prox - a.prox || a.j - b.j);
+    const cats = [...new Set(sc.map((x) => x.c.ex.cat))],
+      wsum = cats.reduce((a, k) => a + (BEST_TYPE_SHARE[k] || 0.1), 0),
+      quota = {};
+    cats.forEach((k) => (quota[k] = Math.max(8, Math.round((cap * (BEST_TYPE_SHARE[k] || 0.1)) / wsum))));
+    const cellN = {},
+      catN = {},
+      out = [],
+      rest = [];
+    sc.forEach((x) => {
+      const k = x.c.ex.cat;
+      if (out.length >= cap) {
+        rest.push(x);
+        return;
+      }
+      if ((catN[k] || 0) < quota[k] && (cellN[x.cell] || 0) < 3 && !(x.tier && bestPrefilter(S, x.c.ex, x.m, base))) {
+        out.push(x);
+        catN[k] = (catN[k] || 0) + 1;
+        cellN[x.cell] = (cellN[x.cell] || 0) + 1;
+      } else rest.push(x);
+    });
+    for (let i = 0; out.length < cap && i < rest.length; i++) if (rest[i].tier === 0 || !bestPrefilter(S, rest[i].c.ex, rest[i].m, base)) out.push(rest[i]);
+    for (let i = 0; out.length < cap && i < rest.length; i++) if (out.indexOf(rest[i]) < 0) out.push(rest[i]); /* too few survivors: fill with the rest so the page has something to show */
+    return out.slice(0, cap).map((x) => x.c);
+  }
   /* the candidates a call will scan: filtered by type and price, in catalog order, capped at maxScan */
   function bestCandidates(S, opts) {
     opts = opts || {};
@@ -13212,19 +13262,21 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     if (all.length <= cap) return { list: all, pool: all.length, capped: false };
     /* BA5: more matches than the cap = evaluate the best 'cap' by the cheap proxy of the chosen sort (exampleMetrics only, no planner), ties by catalog order; the result is memoised per state and filter */
     const memo = bestMemoFor(S),
-      ck = 'cap|' + JSON.stringify([opts.sort || 'networth', types, lo, hi, rg, ln, cap, BEST_GEN_ON]);
+      ck = 'cap|' + JSON.stringify([opts.sort || 'networth', types, lo, hi, rg, ln, cap, BEST_GEN_ON, !!opts.autoPick]);
     memo.caps = memo.caps || new Map();
     let top = memo.caps.get(ck);
     if (!top) {
       const sortId = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
-        kk = new Map(
+        kk = opts.autoPick
+          ? null /* BA10: the auto pick has its own scoring (bestAutoSelect) */
+          : new Map(
           all.map((c, j) => {
             const m = exampleMetrics(S, c.ex),
               y = m.cash > 0 ? (m.cf * 12) / m.cash : m.cf > 0 ? 1e9 : -1e9;
             return [c, [sortId === 'cash' ? -m.cash : sortId === 'dscr' ? (m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : 1e9) : sortId === 'cashflow' ? m.cf : sortId === 'coc' ? y : y + m.cf / 1e4, j]];
           }),
         );
-      top = all.slice().sort((a, b) => kk.get(b)[0] - kk.get(a)[0] || kk.get(a)[1] - kk.get(b)[1]).slice(0, cap);
+      top = opts.autoPick ? bestAutoSelect(S, all, sortId, cap) : all.slice().sort((a, b) => kk.get(b)[0] - kk.get(a)[0] || kk.get(a)[1] - kk.get(b)[1]).slice(0, cap);
       memo.caps.set(ck, top);
     }
     return { list: top, pool: all.length, capped: true };
@@ -13251,19 +13303,23 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     const pl = planR(withVeh(Object.assign({}, S), S.veh)),
       raw = pl.raw || pl;
     /* BA6 cash ceiling: the candidate is the LAST planned asset, so before its own purchase the plan is the base plan; the most cash it can ever find = the most (cash + savings + borrowing room) the base plan holds in any month of the horizon. Slack 1.25 on top. */
-    let top = 0;
+    let top = 0,
+      soon = 0;
     try {
       for (let t = 0; t <= raw.T; t++) {
         const a = raw.at(t),
-          p = raw.poolAt(t);
-        top = Math.max(top, (+a.cash || 0) + (+a.sav || 0) + (+p.room || 0) + (+p.cash || 0));
+          p = raw.poolAt(t),
+          have = (+a.cash || 0) + (+a.sav || 0) + (+p.room || 0) + (+p.cash || 0);
+        top = Math.max(top, have);
+        if (t <= 36) soon = Math.max(soon, have); /* BA10: the most money in the first 3 years: the 'can afford soon' proxy of the auto pick */
       }
     } catch (e) {
       top = Infinity; /* never reject on a cash ceiling we could not compute */
+      soon = Infinity;
     }
     /* the planner may buy later than the base plan's own horizon T (up to the simulation length TS, at least 600 months; the property test found a purchase at month 476 with T = 336), so the ceiling is scaled by TS / T: money builds up about in proportion to time */
     const TS = Math.max(600, Math.min(2400, Math.round(isFinite(+S.g.horizon) ? +S.g.horizon : GDEF.horizon)));
-    return (memo.base = { nw: pl.horizon.nw, planM: pl.planM, cf: pl.horizon.cf, ceil: top * BEST_CEIL_SLACK * Math.max(1, TS / Math.max(1, raw.T)) });
+    return (memo.base = { nw: pl.horizon.nw, planM: pl.planM, cf: pl.horizon.cf, soon, ceil: top * BEST_CEIL_SLACK * Math.max(1, TS / Math.max(1, raw.T)) });
   }
   /* BA6: the cheap rejects. Each rule below is a test the full run (E.feasible) ALSO applies and that depends only on the candidate (or on a ceiling the plan can never exceed), so a candidate rejected here would have been
      not buyable anyway (verdict 'no', 'never' or 'late'): (1) the lender's DSCR rule, same condition as feasAsset (tested loan, DSCR under the minimum less FEAS.dscrNear); (2) the loan-to-value rule; (3) cash to close above the ceiling.
@@ -13383,8 +13439,14 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         return sortId === 'cash' ? -m.cash : sortId === 'dscr' ? (m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : 1e9) : sortId === 'cashflow' ? m.cf : sortId === 'coc' ? y : y + m.cf / 1e4;
       };
     if (opts.order !== false && todo.length > 1) {
-      const kk = new Map(todo.map((c, j) => [c, [prox(c), j]]));
-      todo.sort((a, b) => kk.get(b)[0] - kk.get(a)[0] || kk.get(a)[1] - kk.get(b)[1]);
+      /* BA10: with 'Let the app pick' the likeliest-to-fit run first (money reachable soon, cash flowing, then the sort's proxy), so the first card the page shows is an affordable one */
+      const lead = (c) => {
+        if (!opts.autoPick) return 0;
+        const m = exampleMetrics(S, c.ex);
+        return (m.cash <= base.soon * 1.05 ? 2 : 1) * 2 + (m.cf > 0 ? 1 : 0);
+      };
+      const kk = new Map(todo.map((c, j) => [c, [lead(c), prox(c), j]]));
+      todo.sort((a, b) => kk.get(b)[0] - kk.get(a)[0] || kk.get(b)[1] - kk.get(a)[1] || kk.get(a)[2] - kk.get(b)[2]);
     }
     /* BA9: every survivor has a state: 0 waiting, 1 handed to a worker, 2 done. The in-thread step() runs the waiting ones; a worker pool (bestParallel) takes chunks with next(k) and returns them with accept(j, rec). Same evaluation, same memo, so the finished list is identical either way. */
     const st = new Array(todo.length).fill(0),
@@ -13570,11 +13632,14 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     opts = opts || {};
     const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
       key = BEST_KEY[sort];
+    const cff = !!opts.cfFirst; /* BA10: money-making examples lead among the ones the plan can buy; the ones it cannot buy yet go below, the cheapest to start first (closest to affordable) */
     const sorted = results.slice().sort((a, b) => {
       const ka = key(a),
         kb = key(b);
       return (
         (b.feasible ? 1 : 0) - (a.feasible ? 1 : 0) ||
+        (cff && a.feasible && b.feasible ? (b.cf > 0 ? 1 : 0) - (a.cf > 0 ? 1 : 0) : 0) ||
+        (cff && !a.feasible && !b.feasible && a.cash !== b.cash ? a.cash - b.cash : 0) ||
         (a.feasible && ka !== kb ? (kb > ka ? 1 : -1) : 0) ||
         b.nwEnd - a.nwEnd ||
         (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
@@ -13607,6 +13672,22 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       loans: Object.keys(ln).filter((id) => keep(ln[id])).sort().map((id) => ({ id, n: ln[id], name: (loanById(id) || {}).name || id })),
     };
   }
+  /* BA10: the page's floor on a shown list (Austin: at least 5 homes cash flowing, at least 3 assets over $400 a month). Among the ones the plan can buy, the first f.homesPos single-family homes with cash flow above $0 and the first f.over assets
+     above f.overAt ($400 a month) in rank order are kept in the list when they exist and fit the plan; the rest of the list is the top of the ranking. The list stays in rank order. No example is changed, nothing is invented: a floor that cannot be met
+     (not enough such examples can be bought) is simply not met, and the page says so. */
+  function bestFloors(ranked, limit, f) {
+    const need = { homesPos: Math.max(0, +f.homesPos || 0), over: Math.max(0, +f.over || 0), overAt: f.overAt == null ? 400 : +f.overAt },
+      must = new Set();
+    const pick = (pred, n) => {
+      let c = 0;
+      for (let i = 0; i < ranked.length && c < n; i++) if (ranked[i].feasible && pred(ranked[i])) (must.add(ranked[i]), c++);
+    };
+    pick((r) => r.cat === 'house' && r.cf > 0, need.homesPos);
+    pick((r) => r.cf > need.overAt, need.over);
+    const out = new Set(must);
+    for (let i = 0; i < ranked.length && out.size < limit; i++) out.add(ranked[i]);
+    return ranked.filter((r) => out.has(r)).slice(0, limit).map((r, i) => Object.assign({}, r, { rank: i + 1 }));
+  }
   function bestAvailable(S, opts) {
     opts = opts || {};
     const sc = bestCandidates(S, opts),
@@ -13618,6 +13699,52 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       sc.list.map((c) => bestEvaluate(S, c, base, opts.prefilter !== false)),
     );
   }
+  /* BA10: 'Let the app pick'. E.bestAutoPick(S, pinned, sort, o): pinned = the filters the user set ({ types, minPrice, maxPrice, region(s), loanId(s) }); every filter left out is unpinned and the app chooses it.
+     The search covers the unpinned filter space over the whole pool (all regions, types, loans and prices that match the pinned ones): the cheap proxy (see bestAutoSelect: affordable first, cash flowing first, then the chosen sort, spread over types, regions and loans) chooses
+     which BEST_MAX_SCAN candidates go through the real planner scan (the same E.bestScan / workers machinery the page uses), and the answer is ranked best-first across them: what the plan can buy first, the ones that make money first, then the sort.
+     Pinned filters are strictly respected (they are ordinary filters of the scan). Returns the bestAvailable answer plus { pinned, auto, words, picked: { types, regions, loans } } (counts over the shown list). Pure, deterministic. */
+  const BEST_DIM_NAME = { types: 'type', price: 'price range', region: 'region', loan: 'loan type' };
+  function bestAutoOpts(pinned, sort, o) {
+    return Object.assign({}, pinned || {}, o || {}, { sort: sort || (pinned && pinned.sort) || 'networth', autoPick: true, cfFirst: true, floors: { homesPos: 5, over: 3, overAt: 400 } });
+  }
+  function bestPinnedDims(pinned) {
+    pinned = pinned || {};
+    const want = (v) => (Array.isArray(v) ? v : v ? [v] : []).filter(Boolean),
+      d = [];
+    if (want(pinned.types).length) d.push('types');
+    if (+pinned.minPrice > 0 || +pinned.maxPrice > 0) d.push('price');
+    if (want(pinned.regions || pinned.region).length) d.push('region');
+    if (want(pinned.loanIds || pinned.loanId).length) d.push('loan');
+    return d;
+  }
+  const bestJoin = (a) => (a.length < 2 ? a.join('') : a.length === 2 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  function bestPickedWords(pinned) {
+    const pd = bestPinnedDims(pinned),
+      auto = ['region', 'types', 'loan', 'price'].filter((k) => pd.indexOf(k) < 0),
+      plural = { region: 'regions', types: 'types', loan: 'loan types', price: 'price ranges' };
+    if (!auto.length) return 'You chose every filter, so these are the best examples that match them.';
+    return (
+      (pd.length ? 'You chose the ' + bestJoin(pd.map((k) => BEST_DIM_NAME[k])) + '. ' : '') +
+      'The app looked at all ' + bestJoin(auto.map((k) => plural[k])) + ' and picked these' + (pd.length ? ' for you.' : '.')
+    );
+  }
+  function bestPickedOf(list) {
+    const tally = (f) => {
+      const m = {};
+      list.forEach((r) => {
+        const k = f(r);
+        if (k) m[k] = (m[k] || 0) + 1;
+      });
+      return Object.keys(m).sort((a, b) => m[b] - m[a] || (a < b ? -1 : 1)).map((id) => ({ id, n: m[id] }));
+    };
+    return { types: tally((r) => r.cat), regions: tally((r) => r.ex.region), loans: tally((r) => r.ex.loanId) };
+  }
+  function bestAutoPick(S, pinned, sort, o) {
+    const opts = bestAutoOpts(pinned, sort, o),
+      R = bestAvailable(S, opts),
+      pd = bestPinnedDims(pinned);
+    return Object.assign(R, { pinned: pd, auto: ['types', 'price', 'region', 'loan'].filter((k) => pd.indexOf(k) < 0), words: bestPickedWords(pinned), picked: bestPickedOf(R.list) });
+  }
   /* the ranked answer over the evaluated results in 'all' (the whole scan list for bestAvailable, the part done so far for a scan's partial()) */
   function bestAssemble(opts, sc, base, all) {
     const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth';
@@ -13628,14 +13755,22 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     let none = '';
     if (!sc.list.length) none = 'No example matches these filters. Clear a filter, try another type, or a wider price range.';
     else if (!ok.length && bad.length) {
-      const why = {};
-      bad.forEach((r) => (why[r.short] = (why[r.short] || 0) + 1));
+      /* BA10: the reasons are grouped without their dollar figures, so the header never quotes one example's number as if it were every example's ('-$113/mo' above cards that say -$85) */
+      const grp = (t) =>
+          /^Plan rule - loses/.test(t)
+            ? 'a home must never lose money each month after the loan, tax, insurance and upkeep'
+            : /^Not possible - (short \$|funded only|cash runs out)|never has enough/.test(t)
+              ? 'your plan does not have the cash in time'
+              : t.charAt(0).toLowerCase() + t.slice(1),
+        why = {};
+      bad.forEach((r) => (why[grp(r.short)] = (why[grp(r.short)] || 0) + 1));
       const top = Object.keys(why).sort((a, b) => why[b] - why[a] || (a < b ? -1 : 1))[0];
-      none = 'None of the ' + bad.length + ' examples can be bought next with your plan as it is. Most common reason: ' + top.charAt(0).toLowerCase() + top.slice(1) + '. More savings, more income or a later plan end can change that.';
+      none = 'None of the ' + bad.length + ' examples can be bought next with your plan as it is. Most common reason: ' + top + '. More savings, more income or a later plan end can change that.';
     }
+    const shown = opts.floors ? bestFloors(ranked, limit, opts.floors) : ranked.slice(0, limit);
     return {
       sort,
-      list: ranked.slice(0, limit),
+      list: shown,
       total: ranked.length,
       feasibleCount: ok.length,
       rejected: bad.map((r) => ({ id: r.id, name: r.name, verdict: r.verdict, short: r.short })),
@@ -14954,6 +15089,11 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     BEST_TYPES,
     BEST_SORTS,
     bestAvailable,
+    bestAutoPick,
+    bestAutoOpts,
+    bestPickedWords,
+    bestPickedOf,
+    bestFloors,
     bestCandidates,
     bestEvaluate,
     bestBase,

@@ -15,29 +15,29 @@
   const BEST_GEN_REGIONS = [
     ['Memphis TN', 110, 0.95, 0.95, 0.55, 8.0, 85],
     ['Cleveland OH', 95, 1.05, 2.2, 0.55, 8.5, 55],
-    ['Detroit MI', 90, 1.15, 2.2, 0.9, 8.8, 50],
-    ['Birmingham AL', 120, 0.85, 0.6, 0.6, 7.8, 75],
+    ['Detroit MI', 90, 1.15, 3.0, 0.9, 8.8, 50],
+    ['Birmingham AL', 120, 0.85, 0.8, 0.6, 7.8, 75],
     ['Kansas City MO', 135, 0.8, 1.3, 0.7, 7.5, 90],
     ['Pittsburgh PA', 140, 0.8, 1.9, 0.5, 7.8, 85],
-    ['Indianapolis IN', 140, 0.8, 1.0, 0.6, 7.2, 95],
-    ['Jacksonville FL', 170, 0.66, 0.9, 1.0, 7.0, 120],
+    ['Indianapolis IN', 140, 0.8, 1.2, 0.6, 7.2, 95],
+    ['Jacksonville FL', 170, 0.66, 1.1, 1.4, 7.0, 120],
     ['Columbus OH', 160, 0.68, 1.7, 0.5, 7.0, 110],
     ['Buffalo NY', 140, 0.85, 2.4, 0.55, 8.0, 70],
-    ['Dallas TX', 190, 0.62, 1.9, 0.9, 6.6, 140],
-    ['Houston TX', 150, 0.66, 2.0, 1.0, 7.0, 115],
-    ['Atlanta GA', 190, 0.66, 1.0, 0.6, 6.6, 130],
+    ['Dallas TX', 190, 0.62, 2.0, 1.2, 6.6, 140],
+    ['Houston TX', 150, 0.66, 2.1, 1.2, 7.0, 115],
+    ['Atlanta GA', 190, 0.66, 1.0, 0.7, 6.6, 130],
     ['Charlotte NC', 210, 0.6, 0.8, 0.5, 6.5, 150],
-    ['Tampa FL', 210, 0.58, 0.9, 1.1, 6.6, 165],
+    ['Tampa FL', 210, 0.58, 1.0, 1.7, 6.6, 165],
     ['Phoenix AZ', 220, 0.55, 0.6, 0.5, 6.4, 170],
     ['Spokane WA', 200, 0.55, 1.0, 0.45, 7.0, 150],
-    ['Minneapolis MN', 190, 0.6, 1.2, 0.55, 7.2, 130],
-    ['Denver CO', 280, 0.48, 0.55, 0.6, 6.5, 230],
-    ['Sacramento CA', 290, 0.5, 0.8, 0.5, 6.3, 210],
+    ['Minneapolis MN', 190, 0.6, 1.2, 0.7, 7.2, 130],
+    ['Denver CO', 280, 0.48, 0.55, 0.75, 6.5, 230],
+    ['Sacramento CA', 290, 0.5, 1.1, 0.6, 6.3, 210],
     ['Boise ID', 250, 0.52, 0.6, 0.4, 6.6, 190],
     ['Nashville TN', 230, 0.58, 0.7, 0.5, 6.4, 170],
     ['Salt Lake City UT', 250, 0.52, 0.6, 0.4, 6.3, 190],
     ['Raleigh NC', 220, 0.6, 0.8, 0.5, 6.4, 160],
-    ['Las Vegas NV', 230, 0.58, 0.6, 0.5, 6.5, 170],
+    ['Las Vegas NV', 230, 0.58, 0.7, 0.5, 6.5, 170],
   ];
   /* the older 'ST-City' region ids of the hand-curated entries -> the one spelling used everywhere ('City ST') */
   const BEST_REGION_CANON = {
@@ -128,8 +128,9 @@
         year = Math.round(jit(1948, band === 'hi' ? 2021 : 2008)),
         kinds = BEST_GEN_HOUSE_KINDS[band],
         kind = kinds[Math.floor(R() * kinds.length)],
-        ryBand = band === 'lo' ? 1.2 : band === 'mid' ? 1 : 0.85,
-        rent = bestGenRound((price * reg[2] * ryBand * jit(0.93, 1.07)) / 100, 5);
+        ryBand = band === 'lo' ? 1.2 : band === 'mid' ? 1 : 0.98,
+        /* BA10: a believable spread of rent-to-price: most examples near the market's typical rent (x0.74 to x1.5, a few strong-yield ones, none above 1.45% of price), so some leveraged homes cash flow and most do not in the cheaper-yield markets */
+        rent = bestGenRound(Math.min(price * 0.0145, (price * reg[2] * ryBand * (0.74 + 0.76 * Math.pow(R(), 1.7))) / 100), 5);
       e.type = 'house';
       e.name = beds + ' bed / ' + baths + ' bath ' + kind + ', ' + sqft.toLocaleString('en-US') + ' sq ft, ' + rg;
       Object.assign(e, { beds, baths, sqft, yearBuilt: year });
@@ -142,22 +143,21 @@
       const [ua, ub] = BEST_GEN_UNITS[loan],
         ppu = reg[6] * 1000,
         pack = loan === 'mfBlanket';
-      let units = ua,
-        price = lo,
-        tries = 0;
-      for (; tries < 40; tries++) {
-        const u = Math.round(Math.exp(Math.log(ua) + (Math.log(Math.min(ub, band === 'lo' ? 6 : ub)) - Math.log(ua)) * R()));
-        units = Math.min(ub, Math.max(ua, u));
-        price = units * ppu * jit(0.55, 1.6);
-        if (price >= lo && price <= hi) break;
+      /* BA10: the unit count and the price must agree (a $980K cap used to clamp a 40-unit building to $25K a unit): draw the price in the band first, then the units it buys at a believable price per unit; a count outside the loan's range moves the price with it */
+      const pu = () => ppu * (band === 'lo' ? 0.75 : 1) * jit(0.7, 1.35);
+      let price = bestGenRound(clampB(pick(lo, hi)), stepOf(lo)),
+        units = Math.min(ub, Math.max(ua, Math.round(price / pu())));
+      units = Math.max(ua, Math.min(units, Math.floor(price / (ppu * 0.6)))); /* never a building or pack at under 60% of the region's price per unit just because the band is low */
+      if (price / units < ppu * 0.5 || price / units > ppu * 1.6) {
+        price = clampB(units * pu());
+        price = bestGenRound(price, stepOf(price));
       }
-      if (tries >= 40) price = clampB(price);
-      price = bestGenRound(clampB(price), stepOf(price));
+      if (price >= hi - 1000) price = Math.max(lo, hi - bestGenRound(R() * hi * 0.2, 1000) - 1000); /* BA10: a price pinned at the band's top by the unit minimum is spread below it (copies would otherwise be bumped over the band) */
       const perUnit = price / units,
         qual = perUnit < ppu * 0.6 ? 'Older ' : perUnit > ppu * 1.35 ? 'Upgraded ' : '',
         year = Math.round(jit(1920, 2010)),
-        ryBand = band === 'lo' ? 1.1 : band === 'mid' ? 1 : 0.95,
-        rent = bestGenRound((price * reg[2] * 1.15 * ryBand * jit(0.93, 1.07)) / 100, 5),
+        ryBand = pack ? 1.1 : band === 'lo' ? 1.1 : band === 'mid' ? 1 : 0.95 /* a pack is single-family houses at house prices: the cheaper-house yield */,
+        rent = bestGenRound(Math.min(price * 0.0155, (price * reg[2] * (pack ? 1 : 1.15) * ryBand * (0.84 + 0.56 * Math.pow(R(), 1.8))) / 100), 5),
         word = pack
           ? 'houses in a pack'
           : units === 2
@@ -176,9 +176,19 @@
       e.pack = pack;
       e.yearBuilt = year;
       e.name = pack ? qual + 'Pack of ' + units + ' houses, ' + rg : qual + (units > 4 ? units + '-unit ' : '') + word + ', built ' + year + ', ' + rg;
-      Object.assign(f, { price, rent });
+      Object.assign(f, { price, rent: pack ? Math.min(Math.max(rent, units * 450), bestGenRound(price * 0.012, 5)) : rent }); /* BA10: a pack of houses never rents above 1.2% of its price */
       costs(price, reg[3], reg[4]);
-      e.note = 'A typical ' + (pack ? 'pack of ' + units + ' rental houses' : units + '-unit ' + word + ' (built about ' + year + ')') + ' in the ' + rg + ' area, ' + BEST_GEN_LOANTXT[loan] + '. About ' + usd(rent / units) + ' a unit rent on a price of about ' + usd(price / units) + ' a unit. Typical, not a quote.';
+      /* BA10: an apartment building is priced on its income, so its rent is solved from a cap rate (net income / price) near the region's: +0.6 under 5 units, -0.2 over 20, +0.4 in the cheap band, a spread of -1.9 to +0.9 points. The engine's own net income (vacancy, management, repairs, the unit reserve) is linear in the rent, so two probes give the rent that hits the target. A pack of houses keeps the single-family rent-to-price above. */
+      if (!pack) {
+        const capT = Math.min(10, Math.max(5, reg[5] + (units < 5 ? 0.6 : units > 20 ? -0.2 : 0.2) + (band === 'lo' ? 0.4 : band === 'hi' ? -0.2 : 0) + jit(-1.9, 0.9))),
+          S0 = { g: GDEF },
+          probe = (r) => noiOf(S0, exampleAsset(Object.assign({}, e, { f: Object.assign({}, f, { rent: r }) }))),
+          n1 = probe(1000),
+          slope = (probe(2000) - n1) / 1000,
+          need = (price * capT) / 1200;
+        f.rent = bestGenRound(Math.min(price * 0.0135, Math.max(units * 450, (need - (n1 - slope * 1000)) / slope)), 5);
+      }
+      e.note = 'A typical ' + (pack ? 'pack of ' + units + ' rental houses' : units + '-unit ' + word + ' (built about ' + year + ')') + ' in the ' + rg + ' area, ' + BEST_GEN_LOANTXT[loan] + '. About ' + usd(f.rent / units) + ' a unit rent on a price of about ' + usd(price / units) + ' a unit. Typical, not a quote.';
     } else if (cat === 'commercial') {
       const kd = BEST_GEN_COMM_KINDS[Math.floor(R() * BEST_GEN_COMM_KINDS.length)],
         price = bestGenRound(clampB(pick(lo, hi)), stepOf(lo)),

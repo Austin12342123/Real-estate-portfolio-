@@ -31,6 +31,46 @@
     h.addr = ex.name;
     return h;
   }
+  /* BA10: the cap selection of 'Let the app pick' (opts.autoPick). Same cheap numbers as the plain cap (exampleMetrics only, no planner) but built for 'the best assets they can afford':
+     (1) a candidate the user's money can plausibly reach ranks first (cash to close within what the base plan holds in its first 3 years = tier 2, within what it ever holds = tier 1, beyond or ruled out by the cheap lender rules = tier 0);
+     (2) inside a tier the ones that cash flow (above $0 a month) come before the ones that lose money (the plan blocks a home that loses money anyway);
+     (3) then the chosen sort's proxy. The scan is spread over the types in view (homes get the biggest share) and over regions and loans (a cell of type x region x loan gives at most a few), so 120 slots are not all one kind.
+     Pure, deterministic (ties by catalog order). */
+  const BEST_TYPE_SHARE = { house: 0.4, multi: 0.25, commercial: 0.2, business: 0.15 };
+  function bestAutoSelect(S, all, sortId, cap) {
+    const base = bestBase(S);
+    const sc = all.map((c, j) => {
+      const m = exampleMetrics(S, c.ex),
+        y = m.cash > 0 ? (m.cf * 12) / m.cash : m.cf > 0 ? 1e9 : -1e9,
+        prox = sortId === 'cash' ? -m.cash : sortId === 'dscr' ? (m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : 1e9) : sortId === 'cashflow' ? m.cf : sortId === 'coc' ? y : y + m.cf / 1e4,
+        tier = m.cash > base.ceil ? 0 : m.cash <= base.soon * 1.05 ? 2 : 1; /* the lender-rule rejects are checked lazily below, only on the ones about to be picked (the cheap cash tiers sort the whole pool) */
+      return { c, m, j, tier, pos: m.cf > 0 ? 1 : 0, prox, cell: c.ex.cat + '|' + (c.ex.region || '') + '|' + c.ex.loanId };
+    });
+    sc.sort((a, b) => b.tier - a.tier || b.pos - a.pos || b.prox - a.prox || a.j - b.j);
+    const cats = [...new Set(sc.map((x) => x.c.ex.cat))],
+      wsum = cats.reduce((a, k) => a + (BEST_TYPE_SHARE[k] || 0.1), 0),
+      quota = {};
+    cats.forEach((k) => (quota[k] = Math.max(8, Math.round((cap * (BEST_TYPE_SHARE[k] || 0.1)) / wsum))));
+    const cellN = {},
+      catN = {},
+      out = [],
+      rest = [];
+    sc.forEach((x) => {
+      const k = x.c.ex.cat;
+      if (out.length >= cap) {
+        rest.push(x);
+        return;
+      }
+      if ((catN[k] || 0) < quota[k] && (cellN[x.cell] || 0) < 3 && !(x.tier && bestPrefilter(S, x.c.ex, x.m, base))) {
+        out.push(x);
+        catN[k] = (catN[k] || 0) + 1;
+        cellN[x.cell] = (cellN[x.cell] || 0) + 1;
+      } else rest.push(x);
+    });
+    for (let i = 0; out.length < cap && i < rest.length; i++) if (rest[i].tier === 0 || !bestPrefilter(S, rest[i].c.ex, rest[i].m, base)) out.push(rest[i]);
+    for (let i = 0; out.length < cap && i < rest.length; i++) if (out.indexOf(rest[i]) < 0) out.push(rest[i]); /* too few survivors: fill with the rest so the page has something to show */
+    return out.slice(0, cap).map((x) => x.c);
+  }
   /* the candidates a call will scan: filtered by type and price, in catalog order, capped at maxScan */
   function bestCandidates(S, opts) {
     opts = opts || {};
@@ -54,19 +94,21 @@
     if (all.length <= cap) return { list: all, pool: all.length, capped: false };
     /* BA5: more matches than the cap = evaluate the best 'cap' by the cheap proxy of the chosen sort (exampleMetrics only, no planner), ties by catalog order; the result is memoised per state and filter */
     const memo = bestMemoFor(S),
-      ck = 'cap|' + JSON.stringify([opts.sort || 'networth', types, lo, hi, rg, ln, cap, BEST_GEN_ON]);
+      ck = 'cap|' + JSON.stringify([opts.sort || 'networth', types, lo, hi, rg, ln, cap, BEST_GEN_ON, !!opts.autoPick]);
     memo.caps = memo.caps || new Map();
     let top = memo.caps.get(ck);
     if (!top) {
       const sortId = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
-        kk = new Map(
+        kk = opts.autoPick
+          ? null /* BA10: the auto pick has its own scoring (bestAutoSelect) */
+          : new Map(
           all.map((c, j) => {
             const m = exampleMetrics(S, c.ex),
               y = m.cash > 0 ? (m.cf * 12) / m.cash : m.cf > 0 ? 1e9 : -1e9;
             return [c, [sortId === 'cash' ? -m.cash : sortId === 'dscr' ? (m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : 1e9) : sortId === 'cashflow' ? m.cf : sortId === 'coc' ? y : y + m.cf / 1e4, j]];
           }),
         );
-      top = all.slice().sort((a, b) => kk.get(b)[0] - kk.get(a)[0] || kk.get(a)[1] - kk.get(b)[1]).slice(0, cap);
+      top = opts.autoPick ? bestAutoSelect(S, all, sortId, cap) : all.slice().sort((a, b) => kk.get(b)[0] - kk.get(a)[0] || kk.get(a)[1] - kk.get(b)[1]).slice(0, cap);
       memo.caps.set(ck, top);
     }
     return { list: top, pool: all.length, capped: true };
@@ -93,19 +135,23 @@
     const pl = planR(withVeh(Object.assign({}, S), S.veh)),
       raw = pl.raw || pl;
     /* BA6 cash ceiling: the candidate is the LAST planned asset, so before its own purchase the plan is the base plan; the most cash it can ever find = the most (cash + savings + borrowing room) the base plan holds in any month of the horizon. Slack 1.25 on top. */
-    let top = 0;
+    let top = 0,
+      soon = 0;
     try {
       for (let t = 0; t <= raw.T; t++) {
         const a = raw.at(t),
-          p = raw.poolAt(t);
-        top = Math.max(top, (+a.cash || 0) + (+a.sav || 0) + (+p.room || 0) + (+p.cash || 0));
+          p = raw.poolAt(t),
+          have = (+a.cash || 0) + (+a.sav || 0) + (+p.room || 0) + (+p.cash || 0);
+        top = Math.max(top, have);
+        if (t <= 36) soon = Math.max(soon, have); /* BA10: the most money in the first 3 years: the 'can afford soon' proxy of the auto pick */
       }
     } catch (e) {
       top = Infinity; /* never reject on a cash ceiling we could not compute */
+      soon = Infinity;
     }
     /* the planner may buy later than the base plan's own horizon T (up to the simulation length TS, at least 600 months; the property test found a purchase at month 476 with T = 336), so the ceiling is scaled by TS / T: money builds up about in proportion to time */
     const TS = Math.max(600, Math.min(2400, Math.round(isFinite(+S.g.horizon) ? +S.g.horizon : GDEF.horizon)));
-    return (memo.base = { nw: pl.horizon.nw, planM: pl.planM, cf: pl.horizon.cf, ceil: top * BEST_CEIL_SLACK * Math.max(1, TS / Math.max(1, raw.T)) });
+    return (memo.base = { nw: pl.horizon.nw, planM: pl.planM, cf: pl.horizon.cf, soon, ceil: top * BEST_CEIL_SLACK * Math.max(1, TS / Math.max(1, raw.T)) });
   }
   /* BA6: the cheap rejects. Each rule below is a test the full run (E.feasible) ALSO applies and that depends only on the candidate (or on a ceiling the plan can never exceed), so a candidate rejected here would have been
      not buyable anyway (verdict 'no', 'never' or 'late'): (1) the lender's DSCR rule, same condition as feasAsset (tested loan, DSCR under the minimum less FEAS.dscrNear); (2) the loan-to-value rule; (3) cash to close above the ceiling.
@@ -225,8 +271,14 @@
         return sortId === 'cash' ? -m.cash : sortId === 'dscr' ? (m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : 1e9) : sortId === 'cashflow' ? m.cf : sortId === 'coc' ? y : y + m.cf / 1e4;
       };
     if (opts.order !== false && todo.length > 1) {
-      const kk = new Map(todo.map((c, j) => [c, [prox(c), j]]));
-      todo.sort((a, b) => kk.get(b)[0] - kk.get(a)[0] || kk.get(a)[1] - kk.get(b)[1]);
+      /* BA10: with 'Let the app pick' the likeliest-to-fit run first (money reachable soon, cash flowing, then the sort's proxy), so the first card the page shows is an affordable one */
+      const lead = (c) => {
+        if (!opts.autoPick) return 0;
+        const m = exampleMetrics(S, c.ex);
+        return (m.cash <= base.soon * 1.05 ? 2 : 1) * 2 + (m.cf > 0 ? 1 : 0);
+      };
+      const kk = new Map(todo.map((c, j) => [c, [lead(c), prox(c), j]]));
+      todo.sort((a, b) => kk.get(b)[0] - kk.get(a)[0] || kk.get(b)[1] - kk.get(a)[1] || kk.get(a)[2] - kk.get(b)[2]);
     }
     /* BA9: every survivor has a state: 0 waiting, 1 handed to a worker, 2 done. The in-thread step() runs the waiting ones; a worker pool (bestParallel) takes chunks with next(k) and returns them with accept(j, rec). Same evaluation, same memo, so the finished list is identical either way. */
     const st = new Array(todo.length).fill(0),
@@ -412,11 +464,14 @@
     opts = opts || {};
     const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
       key = BEST_KEY[sort];
+    const cff = !!opts.cfFirst; /* BA10: money-making examples lead among the ones the plan can buy; the ones it cannot buy yet go below, the cheapest to start first (closest to affordable) */
     const sorted = results.slice().sort((a, b) => {
       const ka = key(a),
         kb = key(b);
       return (
         (b.feasible ? 1 : 0) - (a.feasible ? 1 : 0) ||
+        (cff && a.feasible && b.feasible ? (b.cf > 0 ? 1 : 0) - (a.cf > 0 ? 1 : 0) : 0) ||
+        (cff && !a.feasible && !b.feasible && a.cash !== b.cash ? a.cash - b.cash : 0) ||
         (a.feasible && ka !== kb ? (kb > ka ? 1 : -1) : 0) ||
         b.nwEnd - a.nwEnd ||
         (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
@@ -449,6 +504,22 @@
       loans: Object.keys(ln).filter((id) => keep(ln[id])).sort().map((id) => ({ id, n: ln[id], name: (loanById(id) || {}).name || id })),
     };
   }
+  /* BA10: the page's floor on a shown list (Austin: at least 5 homes cash flowing, at least 3 assets over $400 a month). Among the ones the plan can buy, the first f.homesPos single-family homes with cash flow above $0 and the first f.over assets
+     above f.overAt ($400 a month) in rank order are kept in the list when they exist and fit the plan; the rest of the list is the top of the ranking. The list stays in rank order. No example is changed, nothing is invented: a floor that cannot be met
+     (not enough such examples can be bought) is simply not met, and the page says so. */
+  function bestFloors(ranked, limit, f) {
+    const need = { homesPos: Math.max(0, +f.homesPos || 0), over: Math.max(0, +f.over || 0), overAt: f.overAt == null ? 400 : +f.overAt },
+      must = new Set();
+    const pick = (pred, n) => {
+      let c = 0;
+      for (let i = 0; i < ranked.length && c < n; i++) if (ranked[i].feasible && pred(ranked[i])) (must.add(ranked[i]), c++);
+    };
+    pick((r) => r.cat === 'house' && r.cf > 0, need.homesPos);
+    pick((r) => r.cf > need.overAt, need.over);
+    const out = new Set(must);
+    for (let i = 0; i < ranked.length && out.size < limit; i++) out.add(ranked[i]);
+    return ranked.filter((r) => out.has(r)).slice(0, limit).map((r, i) => Object.assign({}, r, { rank: i + 1 }));
+  }
   function bestAvailable(S, opts) {
     opts = opts || {};
     const sc = bestCandidates(S, opts),
@@ -460,6 +531,52 @@
       sc.list.map((c) => bestEvaluate(S, c, base, opts.prefilter !== false)),
     );
   }
+  /* BA10: 'Let the app pick'. E.bestAutoPick(S, pinned, sort, o): pinned = the filters the user set ({ types, minPrice, maxPrice, region(s), loanId(s) }); every filter left out is unpinned and the app chooses it.
+     The search covers the unpinned filter space over the whole pool (all regions, types, loans and prices that match the pinned ones): the cheap proxy (see bestAutoSelect: affordable first, cash flowing first, then the chosen sort, spread over types, regions and loans) chooses
+     which BEST_MAX_SCAN candidates go through the real planner scan (the same E.bestScan / workers machinery the page uses), and the answer is ranked best-first across them: what the plan can buy first, the ones that make money first, then the sort.
+     Pinned filters are strictly respected (they are ordinary filters of the scan). Returns the bestAvailable answer plus { pinned, auto, words, picked: { types, regions, loans } } (counts over the shown list). Pure, deterministic. */
+  const BEST_DIM_NAME = { types: 'type', price: 'price range', region: 'region', loan: 'loan type' };
+  function bestAutoOpts(pinned, sort, o) {
+    return Object.assign({}, pinned || {}, o || {}, { sort: sort || (pinned && pinned.sort) || 'networth', autoPick: true, cfFirst: true, floors: { homesPos: 5, over: 3, overAt: 400 } });
+  }
+  function bestPinnedDims(pinned) {
+    pinned = pinned || {};
+    const want = (v) => (Array.isArray(v) ? v : v ? [v] : []).filter(Boolean),
+      d = [];
+    if (want(pinned.types).length) d.push('types');
+    if (+pinned.minPrice > 0 || +pinned.maxPrice > 0) d.push('price');
+    if (want(pinned.regions || pinned.region).length) d.push('region');
+    if (want(pinned.loanIds || pinned.loanId).length) d.push('loan');
+    return d;
+  }
+  const bestJoin = (a) => (a.length < 2 ? a.join('') : a.length === 2 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  function bestPickedWords(pinned) {
+    const pd = bestPinnedDims(pinned),
+      auto = ['region', 'types', 'loan', 'price'].filter((k) => pd.indexOf(k) < 0),
+      plural = { region: 'regions', types: 'types', loan: 'loan types', price: 'price ranges' };
+    if (!auto.length) return 'You chose every filter, so these are the best examples that match them.';
+    return (
+      (pd.length ? 'You chose the ' + bestJoin(pd.map((k) => BEST_DIM_NAME[k])) + '. ' : '') +
+      'The app looked at all ' + bestJoin(auto.map((k) => plural[k])) + ' and picked these' + (pd.length ? ' for you.' : '.')
+    );
+  }
+  function bestPickedOf(list) {
+    const tally = (f) => {
+      const m = {};
+      list.forEach((r) => {
+        const k = f(r);
+        if (k) m[k] = (m[k] || 0) + 1;
+      });
+      return Object.keys(m).sort((a, b) => m[b] - m[a] || (a < b ? -1 : 1)).map((id) => ({ id, n: m[id] }));
+    };
+    return { types: tally((r) => r.cat), regions: tally((r) => r.ex.region), loans: tally((r) => r.ex.loanId) };
+  }
+  function bestAutoPick(S, pinned, sort, o) {
+    const opts = bestAutoOpts(pinned, sort, o),
+      R = bestAvailable(S, opts),
+      pd = bestPinnedDims(pinned);
+    return Object.assign(R, { pinned: pd, auto: ['types', 'price', 'region', 'loan'].filter((k) => pd.indexOf(k) < 0), words: bestPickedWords(pinned), picked: bestPickedOf(R.list) });
+  }
   /* the ranked answer over the evaluated results in 'all' (the whole scan list for bestAvailable, the part done so far for a scan's partial()) */
   function bestAssemble(opts, sc, base, all) {
     const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth';
@@ -470,14 +587,22 @@
     let none = '';
     if (!sc.list.length) none = 'No example matches these filters. Clear a filter, try another type, or a wider price range.';
     else if (!ok.length && bad.length) {
-      const why = {};
-      bad.forEach((r) => (why[r.short] = (why[r.short] || 0) + 1));
+      /* BA10: the reasons are grouped without their dollar figures, so the header never quotes one example's number as if it were every example's ('-$113/mo' above cards that say -$85) */
+      const grp = (t) =>
+          /^Plan rule - loses/.test(t)
+            ? 'a home must never lose money each month after the loan, tax, insurance and upkeep'
+            : /^Not possible - (short \$|funded only|cash runs out)|never has enough/.test(t)
+              ? 'your plan does not have the cash in time'
+              : t.charAt(0).toLowerCase() + t.slice(1),
+        why = {};
+      bad.forEach((r) => (why[grp(r.short)] = (why[grp(r.short)] || 0) + 1));
       const top = Object.keys(why).sort((a, b) => why[b] - why[a] || (a < b ? -1 : 1))[0];
-      none = 'None of the ' + bad.length + ' examples can be bought next with your plan as it is. Most common reason: ' + top.charAt(0).toLowerCase() + top.slice(1) + '. More savings, more income or a later plan end can change that.';
+      none = 'None of the ' + bad.length + ' examples can be bought next with your plan as it is. Most common reason: ' + top + '. More savings, more income or a later plan end can change that.';
     }
+    const shown = opts.floors ? bestFloors(ranked, limit, opts.floors) : ranked.slice(0, limit);
     return {
       sort,
-      list: ranked.slice(0, limit),
+      list: shown,
       total: ranked.length,
       feasibleCount: ok.length,
       rejected: bad.map((r) => ({ id: r.id, name: r.name, verdict: r.verdict, short: r.short })),

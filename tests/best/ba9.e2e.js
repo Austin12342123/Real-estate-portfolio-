@@ -4,6 +4,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), os = r
 const { chromium } = require('playwright');
 const V4 = path.resolve(__dirname, '../../prototype/v4');
 const E = require(path.join(V4, 'engine.js'));
+const PAGE_OPTS = { autoPick: true, cfFirst: true, floors: { homesPos: 5, over: 3, overAt: 400 } }; /* BA10: the page's own options (Let the app pick, cash flowing first, the 5 / 3 floors); the engine reference is called with the same ones */
 const DATA_V = +/const DATA_V = (\d+)/.exec(fs.readFileSync(path.join(V4, 'app.js'), 'utf8'))[1];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const srv = http.createServer((q, r) => {
@@ -35,7 +36,7 @@ const cardsNow = (page) => page.$$eval('[data-testid=best-card]', (ns) => ns.map
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const base = 'http://127.0.0.1:' + srv.address().port, browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
   console.log('cores (navigator.hardwareConcurrency in headless chromium): ' + (await (async () => { const c = await browser.newContext(), p = await c.newPage(); const n = await p.evaluate(() => navigator.hardwareConcurrency); await c.close(); return n; })()) + ', os.cpus ' + os.cpus().length);
-  const want = (sort) => E.bestAvailable(seedState(), { sort, limit: 10 }).list.map((r) => [r.id, r.why]);
+  const want = (sort) => E.bestAvailable(seedState(), { ...PAGE_OPTS, sort, limit: 10 }).list.map((r) => [r.id, r.why]);
   for (const w of [320, 390, 1280]) {
     const tag = w + ' workers: ';
     const { ctx, page, errs } = await open(browser, w, base + '/index.html');
@@ -67,7 +68,7 @@ const cardsNow = (page) => page.$$eval('[data-testid=best-card]', (ns) => ns.map
     ok(fa.role === 'status' && fa.live === 'polite' && !fa.countRole, tag + 'the finish message is the only status node (' + JSON.stringify(fa) + ')');
     const got = await cardsNow(page), exp = want('networth');
     ok(JSON.stringify(got) === JSON.stringify(exp), tag + 'finished list equals E.bestAvailable (' + got.length + ' cards, ids+why)');
-    const n = +/(\d+) assets? fit/.exec(ann[0] || '')[1], feas = E.bestAvailable(seedState(), { limit: 10 }).feasibleCount;
+    const n = +/(\d+) assets? fit/.exec(ann[0] || '')[1], feas = E.bestAvailable(seedState(), { ...PAGE_OPTS, limit: 10 }).feasibleCount;
     ok(n === feas, tag + 'announced count ' + n + ' = engine feasibleCount ' + feas);
     ok(errs.length === 0, tag + 'no page errors ' + errs.join('|'));
     for (const sort of ['cashflow', 'coc', 'dscr', 'cash']) {
