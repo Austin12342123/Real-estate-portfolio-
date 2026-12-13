@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"4a1dbd42"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"1e608e3b"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -989,3 +989,19 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 
 .calc-disp .calc-out.err{color:color-mix(in srgb,var(--bad) 70%,var(--ink))}
 /* end design system v10 */
+/* REFI1: Refinances page (#refi). Rounded cards, the same tokens as the rest of the app; every row is label left, figure right. */
+.rfcard{border-radius:var(--rl)}
+.rfhd{display:flex;align-items:center;justify-content:space-between;gap:var(--gm);min-height:44px}.rfhd h3{margin:0;font-size:var(--fm);min-width:0;overflow-wrap:anywhere}
+.rftap{width:100%;background:none;border:0;padding:0;color:var(--ink);text-align:left;cursor:pointer;font:inherit}.rftap .cx{flex:none;width:20px;text-align:center;color:var(--mut)}
+.rfnm{display:flex;flex-direction:column;min-width:0;flex:1}.rfnm b{overflow-wrap:anywhere}.rfnm .note{margin:2px 0 0}
+.rfr{display:flex;align-items:center;justify-content:space-between;gap:var(--gm);min-height:36px;border-top:1px solid var(--line);font-size:var(--fs)}.rfr:first-of-type{border-top:0}.rfr>span{min-width:0}.rfr>b{text-align:right;white-space:nowrap}
+.rfr b.ok{color:var(--ok)}.rfr b.bad{color:var(--bad)}.rfr b.warn{color:var(--warn)}
+.rfseg{margin:var(--gm) 0}.rfseg button[aria-disabled=true]{opacity:.55}
+.rfin{margin-top:var(--gs);border-top:1px solid var(--line)}
+.rflead{margin:0 0 var(--gm);font-size:var(--fm);line-height:1.35}
+.rfsum .kg{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rfnote{margin:0 4px var(--gs)}
+.rfhow{border-radius:var(--rl)}.rfhow>summary{font-weight:700;cursor:pointer}.rfhow p{font-size:var(--fs);line-height:1.4;margin:var(--gs) 0 0}
+.rfmv{list-style:none;margin:0;padding:0}.rfmv li{display:flex;align-items:center;justify-content:space-between;gap:var(--gm);min-height:44px;border-top:1px solid var(--line)}.rfmv li:first-child{border-top:0}.rfmv li>span{display:flex;flex-direction:column;min-width:0}.rfmv li .note{margin:2px 0 0;overflow-wrap:anywhere}.rfmv li>b{white-space:nowrap}
+@media(max-width:380px){.rfsum .kg{grid-template-columns:1fr 1fr}.rfr{flex-wrap:wrap;row-gap:0}.rfr>b{white-space:normal}}
+.rflink{display:flex;align-items:center;gap:var(--gm);width:100%;min-height:44px;text-align:left;color:var(--ink);font:inherit;cursor:pointer;border:1px solid var(--line)}.rflink>span[aria-hidden]{color:var(--mut);font-size:var(--fl)}

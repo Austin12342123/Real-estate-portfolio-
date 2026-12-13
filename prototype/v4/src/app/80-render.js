@@ -140,6 +140,8 @@
         ? finances()
         : route === 'best'
           ? bestPage()
+        : route === 'refi'
+          ? refiPage()
         : route === 'order'
           ? orderPage()
           : route.startsWith('assets/')

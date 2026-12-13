@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"4a1dbd42"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"1e608e3b"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -1021,11 +1021,27 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 
 .calc-disp .calc-out.err{color:color-mix(in srgb,var(--bad) 70%,var(--ink))}
 /* end design system v10 */
+/* REFI1: Refinances page (#refi). Rounded cards, the same tokens as the rest of the app; every row is label left, figure right. */
+.rfcard{border-radius:var(--rl)}
+.rfhd{display:flex;align-items:center;justify-content:space-between;gap:var(--gm);min-height:44px}.rfhd h3{margin:0;font-size:var(--fm);min-width:0;overflow-wrap:anywhere}
+.rftap{width:100%;background:none;border:0;padding:0;color:var(--ink);text-align:left;cursor:pointer;font:inherit}.rftap .cx{flex:none;width:20px;text-align:center;color:var(--mut)}
+.rfnm{display:flex;flex-direction:column;min-width:0;flex:1}.rfnm b{overflow-wrap:anywhere}.rfnm .note{margin:2px 0 0}
+.rfr{display:flex;align-items:center;justify-content:space-between;gap:var(--gm);min-height:36px;border-top:1px solid var(--line);font-size:var(--fs)}.rfr:first-of-type{border-top:0}.rfr>span{min-width:0}.rfr>b{text-align:right;white-space:nowrap}
+.rfr b.ok{color:var(--ok)}.rfr b.bad{color:var(--bad)}.rfr b.warn{color:var(--warn)}
+.rfseg{margin:var(--gm) 0}.rfseg button[aria-disabled=true]{opacity:.55}
+.rfin{margin-top:var(--gs);border-top:1px solid var(--line)}
+.rflead{margin:0 0 var(--gm);font-size:var(--fm);line-height:1.35}
+.rfsum .kg{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rfnote{margin:0 4px var(--gs)}
+.rfhow{border-radius:var(--rl)}.rfhow>summary{font-weight:700;cursor:pointer}.rfhow p{font-size:var(--fs);line-height:1.4;margin:var(--gs) 0 0}
+.rfmv{list-style:none;margin:0;padding:0}.rfmv li{display:flex;align-items:center;justify-content:space-between;gap:var(--gm);min-height:44px;border-top:1px solid var(--line)}.rfmv li:first-child{border-top:0}.rfmv li>span{display:flex;flex-direction:column;min-width:0}.rfmv li .note{margin:2px 0 0;overflow-wrap:anywhere}.rfmv li>b{white-space:nowrap}
+@media(max-width:380px){.rfsum .kg{grid-template-columns:1fr 1fr}.rfr{flex-wrap:wrap;row-gap:0}.rfr>b{white-space:normal}}
+.rflink{display:flex;align-items:center;gap:var(--gm);width:100%;min-height:44px;text-align:left;color:var(--ink);font:inherit;cursor:pointer;border:1px solid var(--line)}.rflink>span[aria-hidden]{color:var(--mut);font-size:var(--fl)}
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'1e608e3b'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -4554,6 +4570,345 @@ fund[N.id] = {
       sum = (p) => ({ nextMonth: nxt ? p.purchase[nxt] : null, cf: at(p, r.month).cf, nw: p.series.nw[p.planM], bought: S.houses.filter((x) => isFinite(p.purchase[x.id]) || x.status === 'owned').length });
     return { ok: true, cashOut, what: r, before: sum(pl), after: sum(q) };
   }
+  /* REFI1 (Austin, 2026-12-13): the Refinances page. "an overview of the refinances that they'll need to perform throughout the plan ... an explanation as to how the refinance would work, ... allow them to choose the refinance method ...
+     closely linked to the upcoming finance feature."
+     refiOverview(S, o) is PURE: it reads the plan and never changes S. o.planOf(S) = the plan function to use (the app passes its own, so figures are in the unit the app shows); default plan.
+       events  every refinance the plan does, in month order.
+               kind 'due'     = a loan that comes due with a balance left (an interest-only period, a balloon or a line's draw period ends). The plan must refinance it in that month.
+                                method 'rateterm' (the default, what the plan has always done: the balance rolls into a new level-payment loan at the asset's refinance rate and term, no cash out)
+                                or 'cashout' (h.cashOut is set for that same month: a new loan at ltv % of the value pays the old one off, costs are paid and the rest goes to the plan's cash).
+                                options.rateterm / options.cashout = what each method does in that month, with ok false and a reason when it is not possible.
+               kind 'cashout' = an optional cash-out refinance the user planned (here or on the Timeline) in a month the loan is not due.
+       later   loans that come due after the plan ends (or after the asset is sold): listed, not refinanced in the plan.
+       pulls   every purchase the plan pays for partly by borrowing against the properties it already holds (the trust's line). method 'line' (the default, what the plan has
+               always done: a draw on the line at the Settings line rate) or 'cashout' (a cash-out refinance of one property it holds, h.cashOut with for = the purchase's id, in the
+               purchase month: the cash goes to the plan's cash and the purchase uses it before it draws on the line). options.line / options.cashout, measured on the plan
+               without any of these funding refinances (so the row stays put when one is chosen).
+       ideas   assets that could cash out and have no refinance planned (rankRefi, best return on the cash left in first).
+       line    the plan's borrowing against its properties for down payments (the credit line): rate, balance now, highest balance and when.
+       moves   every money movement of every refinance as a planned transfer record { id, month, from, to, amount, kind, assetId, status: 'planned', account } in the
+               shape the money accounts (finance) feature uses for a transfer; account null = the plan's cash. See prototype/agents/playbook/refi-finance-link.md.
+       sum     counts and totals. */
+  const REFI_LTV = 75, /* the default new loan for a cash-out refinance, % of the value (same as the Timeline what-if) */
+    REFI_COST = 2, /* its closing costs, % of the new loan (same as the Timeline what-if) */
+    REFI_SEASON = 6; /* months a property is held before a lender does a cash-out refinance on it (conventional: 6 months on title; the Timeline default) */
+  const REFI_METHODS = {
+    rateterm: { id: 'rateterm', name: 'Rate and term', short: 'Keep the same balance, get a new rate and term. No cash comes out.' },
+    cashout: { id: 'cashout', name: 'Cash-out', short: 'Borrow more than you owe. The new loan pays off the old one and the rest comes to you as cash.' },
+    line: { id: 'line', name: 'Line of credit', short: 'Draw what you need from a line secured by your properties. You pay interest on what you drew and pay it down when cash comes in.' },
+  };
+  /* why a loan comes due: a line of credit's draw period ends, an interest-only period ends, or a balloon is due */
+  const refiWhy = (h) => (h.loanId === 'heloc' ? 'draw' : h.io ? 'io' : 'balloon');
+  const REFI_WHY = { draw: 'The draw period of the line ends', io: 'The interest-only period ends', balloon: 'The balloon payment comes due' };
+  function refiOverview(S, o) {
+    o = o || {};
+    const planOf = typeof o.planOf === 'function' ? o.planOf : plan,
+      pl = o._pl || planOf(S),
+      at = (p, id, t) => (t >= 0 && t <= p.T ? p.assetsAt(t).find((x) => x.id === id) : null) || null,
+      events = [],
+      later = [],
+      moves = [];
+    /* the plan without one asset's cash-out record (so both methods are measured from the same starting point); memoised per asset */
+    const without = {};
+    const noCo = (id) => {
+      if (!without[id]) {
+        const C = cloneS(S);
+        delete C.houses.find((x) => x.id === id).cashOut;
+        without[id] = { S: C, pl: planOf(C) };
+      }
+      return without[id];
+    };
+    const startOf = (h) => (h.status === 'owned' ? 0 : pl.purchase[h.id]);
+    S.houses.forEach((h) => {
+      const p0 = startOf(h);
+      if (!isFinite(p0)) return; /* not bought in the plan: nothing to refinance */
+      const name = h.addr || 'Untitled asset',
+        co = h.cashOut && isFinite(+h.cashOut.after) ? h.cashOut : null,
+        coAge = co ? Math.round(+co.after) : null,
+        B0 = balToday(h),
+        m0 = matOf(h),
+        dueAge = m0 > 0 && B0 > 0.005 ? Math.max(0, m0 - age0(h)) : null,
+        coDue = co && dueAge !== null && coAge === dueAge;
+      /* 1. the loan comes due (and was not already replaced by an earlier cash-out) */
+      if (dueAge !== null && !(co && coAge < dueAge)) {
+        const t = p0 + dueAge,
+          ends = [pl.sellAt && pl.sellAt[h.id], pl.mergeAt && pl.mergeAt[h.id]].filter((x) => isFinite(x)),
+          exit = ends.length ? Math.min(...ends) : null; /* sold or merged before the loan comes due: no refinance */
+        if (t > pl.T || (exit !== null && exit <= t)) later.push({ id: h.id, name, month: t, why: refiWhy(h), sold: exit !== null && exit <= t });
+        else {
+          const B = co ? noCo(h.id) : { S, pl },
+            a = at(B.pl, h.id, t),
+            prev = at(B.pl, h.id, t - 1),
+            balance = B.pl.balAt(h.id, t);
+          if (a && balance > 0.005) {
+            const rate = refiRateOf(S, h),
+              term = refiTermOf(S, h),
+              payBefore = prev ? prev.income - prev.cf : NaN,
+              payRT = a.income - a.cf,
+              rt = { method: 'rateterm', ok: true, newLoan: balance, costs: 0, cash: 0, rate, term, newPay: amort(balance, rate / 1200, term), payAfter: payRT, cfAfter: a.cf },
+              ltv = coDue ? +co.ltv : REFI_LTV,
+              cr = cashOutRefi(B.S, h.id, { month: t, ltv, rate: coDue ? +co.rate : rate, term: coDue ? +co.term : term, costPct: coDue ? +co.costPct : REFI_COST, _pl: B.pl, light: true }),
+              cx = { method: 'cashout', ok: !!cr.ok, ltv, newLoan: cr.newLoan, costs: cr.costs, cash: cr.ok ? cr.proceeds : 0, rate: cr.rate, term: cr.term, newPay: cr.newPay, payAfter: cr.ok ? payRT - cr.oldPay + cr.newPay : NaN, cfAfter: cr.ok ? cr.cfAfter : NaN, reason: cr.reason || '' };
+            if (cx.ok && (h.mipAnn || 0) > 0) Object.assign(cx, { ok: false, reason: 'This loan carries mortgage insurance (FHA). The plan does not model a cash-out refinance of it.' });
+            if (cx.ok && dueAge < 1) Object.assign(cx, { ok: false, reason: 'The loan comes due this month, too soon to plan a cash-out refinance here.' });
+            const method = coDue ? 'cashout' : 'rateterm',
+              ev = {
+                kind: 'due',
+                id: h.id,
+                name,
+                type: h.type || 'house',
+                month: t,
+                age: dueAge,
+                why: refiWhy(h),
+                whyText: REFI_WHY[refiWhy(h)],
+                loanName: (loanById(h.loanId) || {}).name || (h.io ? 'Interest-only loan' : 'Loan with a balloon'),
+                rateBefore: +h.rate || 0,
+                balance,
+                value: a.value,
+                ltvNow: a.value > 0 ? (balance / a.value) * 100 : NaN,
+                payBefore,
+                cfBefore: prev ? prev.cf : NaN,
+                method,
+                options: { rateterm: rt, cashout: cx },
+                laterCashOut: co && coAge > dueAge ? p0 + coAge : null /* a cash-out planned after this month stays planned */,
+              };
+            ev.chosen = ev.options[method];
+            events.push(ev);
+          }
+        }
+      }
+      /* 2. an optional cash-out refinance in a month the loan is not due */
+      if (co && !coDue) {
+        const t = p0 + coAge,
+          B = noCo(h.id),
+          cr = cashOutRefi(B.S, h.id, { month: t, ltv: +co.ltv, rate: +co.rate, term: +co.term, costPct: +co.costPct, _pl: B.pl, light: true });
+        events.push({
+          kind: 'cashout',
+          id: h.id,
+          name,
+          type: h.type || 'house',
+          month: t,
+          age: coAge,
+          ltv: +co.ltv,
+          rate: +co.rate,
+          term: +co.term,
+          costPct: +co.costPct,
+          ok: !!cr.ok,
+          value: cr.value,
+          balance: cr.payoff,
+          newLoan: cr.newLoan,
+          costs: cr.costs,
+          cash: cr.ok ? cr.proceeds : 0,
+          payBefore: cr.oldPay,
+          newPay: cr.newPay,
+          cfBefore: cr.cfBefore,
+          cfAfter: cr.cfAfter,
+          reason: cr.reason || '',
+          method: 'cashout',
+          replacesDue: dueAge !== null && coAge < dueAge ? p0 + dueAge : null /* the loan would have come due later; the cash-out replaces it first */,
+          for: typeof co.for === 'string' && co.for ? co.for : null /* a cash-out that pays for a purchase (chosen in pulls) */,
+          forName: typeof co.for === 'string' && co.for ? ((S.houses.find((x) => x.id === co.for) || {}).addr || 'a planned asset') : null,
+        });
+      }
+    });
+    events.sort((x, y) => x.month - y.month || (x.name < y.name ? -1 : 1));
+    later.sort((x, y) => x.month - y.month);
+    /* money movements as planned transfer records (one place for the money accounts feature to read them) */
+    events.forEach((e, i) => {
+      const c = e.kind === 'due' ? e.chosen : e,
+        base = 'refi-' + e.id + '-' + e.month,
+        lender = 'Lender of ' + e.name;
+      if (!(c.newLoan > 0)) return;
+      moves.push({ id: base + '-payoff', month: e.month, kind: 'refi-payoff', assetId: e.id, from: { kind: 'lender', name: 'New lender' }, to: { kind: 'lender', name: lender }, amount: e.balance, status: 'planned', account: null });
+      if (c.costs > 0.5) moves.push({ id: base + '-costs', month: e.month, kind: 'refi-costs', assetId: e.id, from: { kind: 'lender', name: 'New lender' }, to: { kind: 'costs', name: 'Closing costs' }, amount: c.costs, status: 'planned', account: null });
+      if (c.cash > 0.5) moves.push({ id: base + '-cash', month: e.month, kind: 'refi-cash', assetId: e.id, from: { kind: 'lender', name: 'New lender' }, to: { kind: 'account', name: "Your plan's cash" }, amount: c.cash, status: 'planned', account: null });
+    });
+    const pulls = refiPulls(S, pl, planOf);
+    pulls.forEach((u) => {
+      if (u.method === 'line' && u.options.line.amount > 0.5)
+        moves.push({ id: 'line-' + u.id + '-' + u.month, month: u.month, kind: 'line-draw', assetId: u.id, from: { kind: 'lender', name: 'Your credit line' }, to: { kind: 'purchase', name: 'Down payment for ' + u.name }, amount: u.options.line.amount, status: 'planned', account: null });
+    });
+    moves.sort((x, y) => x.month - y.month);
+    /* ideas: assets that could cash out, best return on the cash left in first; none with a refinance already planned, none with mortgage insurance */
+    const ideas = o.ideas === false
+      ? []
+      : rankRefi(S, { _pl: pl, ltv: REFI_LTV })
+          .filter((x) => x.ok && !(S.houses.find((h) => h.id === x.id) || {}).cashOut && !((S.houses.find((h) => h.id === x.id) || {}).mipAnn > 0))
+          .slice(0, o.ideaN || 5);
+    /* the credit line: the plan borrows against its properties for down payments (the part of each asset's debt that is not its own loan or liens) */
+    const T = Math.min(pl.T, pl.planM),
+      lineAt = (t) =>
+        pl.assetsAt(t).reduce((s, a) => {
+          if (/^__/.test(a.id)) return s;
+          const h = S.houses.find((x) => x.id === a.id);
+          return s + Math.max(0, (a.debt || 0) - pl.balAt(a.id, t) - ((h && h.liens) || 0));
+        }, 0);
+    let peak = 0,
+      peakM = 0;
+    const step = Math.max(1, Math.ceil(T / 240));
+    for (let t = 0; t <= T; t += step) {
+      const v = lineAt(t);
+      if (v > peak + 0.5) {
+        peak = v;
+        peakM = t;
+      }
+    }
+    const line = { rate: isFinite(+S.g.hrate) ? +S.g.hrate : GDEF.hrate, now: lineAt(0), peak, peakMonth: peakM, end: lineAt(T), cap: +S.g.cap, step };
+    const due = events.filter((e) => e.kind === 'due'),
+      sum = {
+        count: events.length,
+        due: due.length,
+        cashOuts: events.filter((e) => e.method === 'cashout').length,
+        pulls: pulls.length,
+        pulled: pulls.reduce((a, u) => a + u.amount, 0),
+        pullsCashOut: pulls.filter((u) => u.method === 'cashout').length,
+        later: later.length,
+        refinanced: events.reduce((s, e) => s + (e.balance || 0), 0),
+        cash: events.reduce((s, e) => s + ((e.kind === 'due' ? e.chosen.cash : e.cash) || 0), 0),
+        costs: events.reduce((s, e) => s + ((e.kind === 'due' ? e.chosen.costs : e.costs) || 0), 0),
+        next: events.find((e) => e.month >= 0) || null,
+      };
+    return { events, later, pulls, ideas, line, moves, sum, methods: REFI_METHODS, ltv: REFI_LTV, costPct: REFI_COST, seasoning: REFI_SEASON, T: pl.T, planM: pl.planM };
+  }
+  /* REFI1: the record that sets a loan that comes due to a method. PURE: returns { ok, cashOut } (cashOut undefined = remove the record) or { ok: false, reason }; the caller writes it on the asset.
+     'rateterm' removes a cash-out record that sits in the due month (the plan then rolls the balance over at the asset's refinance rate and term).
+     'cashout' writes h.cashOut for the due month (ltv, rate, term, costPct; defaults 75%, the asset's refinance rate and term, 2%), checked with applyCashOut on a copy without the old record. */
+  function refiSetMethod(S, id, method, o) {
+    o = o || {};
+    const h = S.houses.find((x) => x.id === id);
+    if (!h) return { ok: false, reason: 'No such asset.' };
+    const B0 = balToday(h),
+      m0 = matOf(h),
+      dueAge = m0 > 0 && B0 > 0.005 ? Math.max(0, m0 - age0(h)) : null;
+    if (dueAge === null) return { ok: false, reason: 'This loan does not come due, so there is no refinance to choose a method for.' };
+    const coDue = h.cashOut && Math.round(+h.cashOut.after) === dueAge;
+    if (method === 'rateterm') return { ok: true, cashOut: coDue ? undefined : h.cashOut, changed: !!coDue };
+    if (method !== 'cashout') return { ok: false, reason: 'Unknown refinance method.' };
+    const C = cloneS(S);
+    delete C.houses.find((x) => x.id === id).cashOut;
+    const hc = C.houses.find((x) => x.id === id),
+      pl = plan(C),
+      p0 = h.status === 'owned' ? 0 : pl.purchase[id];
+    if (!isFinite(p0)) return { ok: false, reason: 'This asset is not bought in the plan.' };
+    const a = applyCashOut(C, id, {
+      month: p0 + dueAge,
+      ltv: o.ltv != null && isFinite(+o.ltv) ? +o.ltv : REFI_LTV,
+      rate: o.rate != null && isFinite(+o.rate) ? +o.rate : refiRateOf(C, hc),
+      term: o.term != null && isFinite(+o.term) ? +o.term : refiTermOf(C, hc),
+      costPct: o.costPct != null && isFinite(+o.costPct) ? +o.costPct : REFI_COST,
+    });
+    if (!a.ok) return { ok: false, reason: a.reason };
+    return { ok: true, cashOut: a.cashOut, changed: true, replaced: h.cashOut && !coDue ? h.cashOut : null, what: a };
+  }
+  /* REFI1: the purchases the plan pays for partly by borrowing against what it holds, and the cash-out refinance that could pay for each instead.
+     Measured on the plan WITHOUT funding refinances (cash-outs with a `for`), so a row keeps its numbers when its method is switched. The best source is the held property
+     (held REFI_SEASON months or more, no refinance planned on it, no mortgage insurance) whose cash-out at REFI_LTV covers the draw with the smallest drop in its cash flow;
+     when none covers it, the one that brings in the most cash (the line pays the rest). */
+  function refiPulls(S, pl, planOf) {
+    planOf = planOf || plan;
+    const fundRec = (buyId) => S.houses.find((x) => x.cashOut && x.cashOut.for === buyId) || null,
+      anyFor = S.houses.some((x) => x.cashOut && typeof x.cashOut.for === 'string' && x.cashOut.for);
+    let Sb = S,
+      pb = pl;
+    if (anyFor) {
+      Sb = cloneS(S);
+      Sb.houses.forEach((x) => {
+        if (x.cashOut && typeof x.cashOut.for === 'string' && x.cashOut.for) delete x.cashOut;
+      });
+      pb = planOf(Sb);
+    }
+    const startB = (h) => (h.status === 'owned' ? 0 : pb.purchase[h.id]),
+      rate = isFinite(+S.g.hrate) ? +S.g.hrate : GDEF.hrate,
+      out = [];
+    Sb.houses.forEach((h) => {
+      if (h.status === 'owned') return;
+      const t = pb.purchase[h.id],
+        tr = pb.trust && pb.trust[h.id];
+      if (!isFinite(t) || !tr || !(tr.draw > 0.5)) return;
+      const D = tr.draw,
+        cands = [];
+      Sb.houses.forEach((x) => {
+        const s0 = startB(x);
+        if (x.id === h.id || !isFinite(s0) || t - s0 < REFI_SEASON || x.cashOut || (x.mipAnn || 0) > 0) return;
+        if (!pb.assetsAt(t).some((a) => a.id === x.id)) return; /* sold or merged by then */
+        const r = cashOutRefi(Sb, x.id, { month: t, ltv: REFI_LTV, costPct: REFI_COST, _pl: pb, light: true });
+        if (r.ok) cands.push({ id: x.id, name: x.addr || 'Untitled asset', r });
+      });
+      const cover = cands.filter((c) => c.r.proceeds >= D - 0.5).sort((a, b) => b.r.cfDelta - a.r.cfDelta),
+        best = cover[0] || cands.sort((a, b) => b.r.proceeds - a.r.proceeds)[0] || null,
+        rec = fundRec(h.id),
+        src = rec ? Sb.houses.find((x) => x.id === rec.id) : null;
+      /* the chosen source (when one is set) measured with its own record; else the best source */
+      let pick = best;
+      if (rec) {
+        const r = cashOutRefi(Sb, rec.id, { month: startB(src) + Math.round(rec.cashOut.after), ltv: rec.cashOut.ltv, rate: rec.cashOut.rate, term: rec.cashOut.term, costPct: rec.cashOut.costPct, _pl: pb, light: true });
+        pick = { id: rec.id, name: rec.addr || 'Untitled asset', r };
+      }
+      const co = pick
+        ? {
+            method: 'cashout',
+            ok: !!pick.r.ok,
+            srcId: pick.id,
+            srcName: pick.name,
+            month: pick.r.month,
+            ltv: pick.r.ltv,
+            rate: pick.r.rate,
+            term: pick.r.term,
+            value: pick.r.value,
+            payoff: pick.r.payoff,
+            newLoan: pick.r.newLoan,
+            costs: pick.r.costs,
+            cash: pick.r.ok ? pick.r.proceeds : 0,
+            covers: pick.r.ok ? Math.min(D, pick.r.proceeds) : 0,
+            full: pick.r.ok && pick.r.proceeds >= D - 0.5,
+            payBefore: pick.r.oldPay,
+            newPay: pick.r.newPay,
+            cfBefore: pick.r.cfBefore,
+            cfAfter: pick.r.cfAfter,
+            cands: cands.length,
+            reason: pick.r.reason || '',
+          }
+        : { method: 'cashout', ok: false, cands: 0, reason: 'No property the plan holds by then can cash out: each needs to be held ' + REFI_SEASON + ' months, have no other refinance planned and no mortgage insurance, and be worth enough more than it owes.' };
+      out.push({
+        kind: 'pull',
+        id: h.id,
+        name: h.addr || 'Untitled asset',
+        month: t,
+        need: tr.need,
+        amount: D,
+        cashUsed: Math.max(0, (tr.need || 0) - D),
+        method: rec ? 'cashout' : 'line',
+        options: { line: { method: 'line', ok: true, amount: D, rate, interest: (D * rate) / 1200 }, cashout: co },
+      });
+    });
+    out.sort((a, b) => a.month - b.month);
+    return out;
+  }
+  /* REFI1: choose how a purchase's borrowed money is raised. PURE: returns { ok, set: [{ id, cashOut }] } (cashOut undefined = remove that asset's record); the caller writes each.
+     'line' removes the funding cash-out for this purchase. 'cashout' writes a cash-out on o.src (default: the best source refiPulls picks) in the purchase month, for = the purchase's id. */
+  function refiSetPull(S, buyId, method, o) {
+    o = o || {};
+    const old = S.houses.find((x) => x.cashOut && x.cashOut.for === buyId) || null;
+    if (method === 'line') return { ok: true, set: old ? [{ id: old.id, cashOut: undefined }] : [] };
+    if (method !== 'cashout') return { ok: false, reason: 'Unknown method.' };
+    const u = refiPulls(S, plan(S)).find((x) => x.id === buyId);
+    if (!u) return { ok: false, reason: 'This purchase does not borrow against your properties in the plan.' };
+    const C = cloneS(S);
+    C.houses.forEach((x) => {
+      if (x.cashOut && typeof x.cashOut.for === 'string' && x.cashOut.for) delete x.cashOut;
+    });
+    const srcId = o.src || (u.options.cashout.ok ? u.options.cashout.srcId : null),
+      src = srcId && C.houses.find((x) => x.id === srcId);
+    if (!src) return { ok: false, reason: u.options.cashout.reason || 'No property can cash out for this purchase.' };
+    if (src.cashOut) return { ok: false, reason: (src.addr || 'That property') + ' already has a refinance planned. Undo it first.' };
+    const a = applyCashOut(C, srcId, { month: u.month, ltv: o.ltv != null && isFinite(+o.ltv) ? +o.ltv : REFI_LTV, costPct: REFI_COST, rate: o.rate, term: o.term });
+    if (!a.ok) return { ok: false, reason: a.reason };
+    const rec = Object.assign({}, a.cashOut, { for: buyId }),
+      set = [];
+    if (old && old.id !== srcId) set.push({ id: old.id, cashOut: undefined });
+    set.push({ id: srcId, cashOut: rec });
+    return { ok: true, set, what: a };
+  }
   /* ---------- CAN I BUY THIS? One test list per planned asset and one for the whole portfolio ----------
      Every criterion is { id, label, status: 'ok' | 'caution' | 'fail', measured, limit, how, hard, kind, text, short }.
      hard = a fail that makes the verdict 'no' (cannot be funded in the plan, a lender test fails, the monthly money does not carry it, a home loses money). Any other caution or fail makes it 'tight'.
@@ -6708,7 +7063,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           n = (v) => v !== null && v !== '' && isFinite(+v);
         const ok =
           c && typeof c === 'object' && n(c.after) && +c.after >= 1 && n(c.ltv) && +c.ltv > 0 && +c.ltv <= 100 && n(c.rate) && +c.rate >= 0 && n(c.term) && +c.term >= 12
-            ? { after: Math.round(+c.after), ltv: +c.ltv, rate: +c.rate, term: Math.round(+c.term), costPct: n(c.costPct) ? Math.max(0, +c.costPct) : 2 }
+            ? Object.assign({ after: Math.round(+c.after), ltv: +c.ltv, rate: +c.rate, term: Math.round(+c.term), costPct: n(c.costPct) ? Math.max(0, +c.costPct) : 2 }, typeof c.for === 'string' && c.for ? { for: c.for } : {}) /* REFI1: for = the purchase this cash-out pays for (Refinances page); the plan itself does not read it */
             : null;
         if (ok) h.cashOut = ok;
         else delete h.cashOut;
@@ -16197,6 +16552,11 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     cashOutRefi,
     applyCashOut,
     rankRefi,
+    refiOverview,
+    refiSetMethod,
+    refiSetPull,
+    refiPulls,
+    REFI_METHODS,
     loanById,
     mfCat,
     mfFit,
@@ -16262,7 +16622,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'1e608e3b'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -16273,6 +16633,13 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     brrrr: { t: 'BRRRR', b: 'Buy, rehab, rent, refinance, repeat. You buy a run-down property, fix it up, rent it out, refinance to pull your cash back out, then reuse that cash on the next one.' },
     tlpull: { t: 'Pull out (borrowing room)', b: "The borrowing room the trust has across every asset it holds in that year, after the lender's limit. A cash-out refinance or a draw on the line could free about this much. It is room, not cash you have." },
     tldrag: { t: 'Move a buy year', b: "Hold a box (press and hold on a phone), then drag it up or down to another year. A tip says whether the plan can buy it then. Releasing sets the asset's Not before (months) to the start of that year. On a keyboard, press Alt with the up or down arrow." },
+    refirt: { t: 'Rate and term refinance', b: 'A new loan for the same amount you owe, with a new rate and length. No cash comes out. Use it to reset a loan that comes due or to lock a payment.', e: 'You owe $180,000 on an interest-only loan that ends: a new 25-year loan of $180,000 at 7.5% replaces it.' },
+    reficash: { t: 'Cash-out refinance', b: 'A new, larger loan based on what the property is worth now. It pays off the old loan and the closing costs, and you keep the rest. You owe more, so the payment goes up. Lenders usually want you to own the property about 6 months first and lend up to about 75% to 80% of its value.', e: 'Worth $300,000, you owe $150,000: a 75% loan is $225,000. After 2% costs ($4,500), $70,500 comes out.' },
+    refiline: { t: 'Line of credit on your properties', b: 'A credit line secured by properties you own (a HELOC, or a business line for commercial property). You draw only what you need and pay interest on what you drew. The rate usually moves with prime. Your plan draws on it for down payments and pays it down from your cash flow.' },
+    refidue: { t: 'Loans that come due', b: 'An interest-only loan, a loan with a balloon, or a line with a draw period has a date when the balance left must be paid. Most people refinance it then. The plan refinances it in that month with the method you pick.' },
+    refipull: { t: 'Borrowing for down payments', b: 'When a purchase needs more than the cash on hand, the plan borrows the rest against the properties you already hold. It can come from the line of credit or from a cash-out refinance of one property.' },
+    refiltv: { t: 'Owed vs worth (loan to value)', b: 'What you owe divided by what the property is worth. Lenders cap a new loan at a share of the value, often 75% to 80% for a rental. The lower it is, the more you could borrow.' },
+    refimoves: { t: 'Where the money goes', b: 'Every amount a refinance or line draw moves: from the new lender to pay off the old loan, to closing costs, and the cash that comes to you. Each one is kept as a planned transfer so it can be matched to your accounts later.' },
     refi: { t: 'Loan comes due and refinance', b: "A loan that comes due before it is paid off has to be refinanced. At the due month the app refinances the balance at the refinance rate and term. Blank boxes use Settings." },
     debtcapbiz: { t: 'Max loan vs value (business)', b: "The most you can owe against a business you own, as a share of its value. The default is 50% of the business value, a conservative choice, not a lender rule." },
     housing: { t: 'Your own rent or mortgage', b: "What you pay each month to live where you live. Counted in your debt to income, and it rises each year at the cost increase rate." },
@@ -16462,7 +16829,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'1e608e3b'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -20581,7 +20948,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       0,
       ...ownedAll.filter((h) => pl.V[h.id].B0 > 0.5).map((h) => pl.loanEnd[h.id]),
     );
-    const head = `<div class="mast"><span class="kick"><span class="kl">The </span>Portfolio<span class="kl"> Review</span></span><span class="hb">${page === 'planned' && S.houses.filter((x) => x.status !== 'owned').length > 1 ? '<button type="button" class="btn reorderbtn" data-go="order" data-testid="reorder-main-btn" aria-label="Reorder the buy order"><span class="ri" aria-hidden="true">⇅</span><span class="rl">Reorder</span></button>' : ''}<button class="txtbtn" data-go="finances" data-testid="finances-link"><span class="fd" aria-hidden="true">$</span><span class="tl">Finances</span></button><button type="button" class="ic calcbtn" data-calc-open aria-expanded="false" aria-label="Calculator" data-testid="calc-btn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><rect x="4.5" y="2.5" width="15" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="7.2" y="5.3" width="9.6" height="4" rx="1" fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="1.2"/><path d="M8.6 13h.01M12 13h.01M15.4 13h.01M8.6 16h.01M12 16h.01M15.4 16h.01M8.6 19h.01M12 19h.01M15.4 19h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="ic" data-go="settings" aria-label="Settings" data-testid="settings-link">⚙</button>${pfAvatarBtn()}</span>
+    const head = `<div class="mast"><span class="kick"><span class="kl">The </span>Portfolio<span class="kl"> Review</span></span><span class="hb">${page === 'planned' && S.houses.filter((x) => x.status !== 'owned').length > 1 ? '<button type="button" class="btn reorderbtn" data-go="order" data-testid="reorder-main-btn" aria-label="Reorder the buy order"><span class="ri" aria-hidden="true">⇅</span><span class="rl">Reorder</span></button>' : ''}<button class="txtbtn" data-go="finances" data-testid="finances-link"><span class="fd" aria-hidden="true">$</span><span class="tl">Finances</span></button><button class="txtbtn" data-go="refi" data-testid="refi-link" aria-label="Refinances"><span class="fd" aria-hidden="true">↻</span><span class="tl">Refinances</span></button><button type="button" class="ic calcbtn" data-calc-open aria-expanded="false" aria-label="Calculator" data-testid="calc-btn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><rect x="4.5" y="2.5" width="15" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="7.2" y="5.3" width="9.6" height="4" rx="1" fill="currentColor" fill-opacity=".3" stroke="currentColor" stroke-width="1.2"/><path d="M8.6 13h.01M12 13h.01M15.4 13h.01M8.6 16h.01M12 16h.01M15.4 16h.01M8.6 19h.01M12 19h.01M15.4 19h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="ic" data-go="settings" aria-label="Settings" data-testid="settings-link">⚙</button>${pfAvatarBtn()}</span>
 <h1 class="disp sr">Portfolio</h1><div class="seg pagetabs pill" role="tablist" aria-label="Portfolio pages" data-testid="page-tabs">${[
       ['planned', 'Planned'],
       ['real', 'Real'],
@@ -21834,7 +22201,9 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       )
       .join('');
     /* CO1 hook: the "never bought" note under the chart belongs to the Planned view only; show it when !real */
-    return `${topbar}${finToggle}${issuesBox()}
+    /* REFI1: Finances links to the Refinances page (refinances, cash-outs and line draws are the money moves the accounts feature will carry) */
+    const refiLink = real ? '' : '<button class="card rflink" data-go="refi" data-testid="fin-refi-link"><span class="rfnm"><b>Refinances and borrowing</b><span class="note">Which loans get refinanced, how each down payment is paid for, and where that money goes.</span></span><span aria-hidden="true">›</span></button>';
+    return `${topbar}${finToggle}${issuesBox()}${refiLink}
     <section class="card vcard ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-card"><div class="vrow" style="cursor:default"><span class="vchip ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-chip">${f.feas && f.feas.none ? (real ? 'Owned only' : 'Nothing planned') : VL[vS]}</span><b data-testid="verdict-headline">${!(f.feas && f.feas.none) && vS === f.status && /^Yes\.\s/.test(f.headline) ? '' + esc(f.headline.replace(/^Yes\.\s*/, '')) + '' : esc(f.feas && f.feas.none ? (real ? 'Only what you own is counted here.' : 'Nothing planned yet. Add an asset to see whether you can afford it.') : vS !== f.status ? 'Not yet. Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : f.headline)}</b></div>
       ${
         f.feas && f.feas.none
@@ -23720,6 +24089,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         ? finances()
         : route === 'best'
           ? bestPage()
+        : route === 'refi'
+          ? refiPage()
         : route === 'order'
           ? orderPage()
           : route.startsWith('assets/')
@@ -24688,6 +25059,12 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       h.gain = n;
       h.arvAuto = false;
       h.arv = Math.max(0, Math.round(h.price + (h.capex || 0) + n));
+    } else if (k === 'coLtv' || k === 'coRate' || k === 'coTermY') {
+      /* REFI1: the boxes of a planned cash-out refinance (Refinances page) edit its record on the asset; nothing to edit without one */
+      if (!h.cashOut) return false;
+      if (k === 'coLtv') h.cashOut.ltv = Math.min(95, Math.max(1, n));
+      else if (k === 'coRate') h.cashOut.rate = Math.min(30, Math.max(0, n));
+      else h.cashOut.term = Math.min(480, Math.max(12, Math.round(n * 12)));
     } else if (k === 'rate') {
       h.rate = Math.min(30, Math.max(0, n));
     } else if (k === 'revenue') {
@@ -27991,6 +28368,229 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       return DG;
     },
   }; /* read-only handles for the graders */
+  /* ---------- REFI1: Refinances page (#refi, opened from the main page header). Austin, 2026-12-13: "an overview of the refinances that they'll need to preform throughout the plan ...
+     an explanation as to how the refinance would work, ... allow them to choose the refinance method ... a complete, wholistic, and in depth overview of the refinance side of their portfolio ...
+     closely linked to the upcoming finance feature."
+     Everything comes from E.refiOverview (pure). A method choice writes or removes one h.cashOut record (the same record the Timeline's cash-out refinance writes), with a safety copy,
+     an event in the diagnostics log and a toast; Undo = pick the other method. The page lists every money movement in the shape the money accounts feature will use for a transfer. ---------- */
+  const RFS = { open: {}, allPulls: false, allMoves: false, how: false };
+  const RF_PULLS = 8, /* rows shown before 'Show all' (100+ assets stay readable) */
+    RF_MOVES = 10;
+  const rfMon = (m) => (m <= 0 ? 'this month' : dtm(m));
+  const rfRow = (k, v, cls, i) => `<div class="rfr"><span>${k}${i ? ' ' + infoBtn(i) : ''}</span><b class="num${cls ? ' ' + cls : ''}">${v}</b></div>`;
+  const rfTo = (a, b, signed) => (signed ? $s(a) : $f(a)) + ' → ' + (signed ? $s(b) : $f(b));
+  const rfYears = (m) => r(m / 12, 1) + ' years';
+  function rfToast(m) {
+    let t = document.getElementById('rf-toast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'rf-toast';
+      t.className = 'toast';
+      t.setAttribute('role', 'status');
+      t.setAttribute('aria-live', 'polite');
+      t.setAttribute('data-testid', 'rf-toast');
+      document.body.appendChild(t);
+    }
+    t.textContent = m;
+    clearTimeout(t._t);
+    t._t = setTimeout(() => t.remove(), 5000);
+  }
+  /* a two-choice method switch (radio group); the chosen one is pressed */
+  const rfSeg = (kind, id, cur, opts) =>
+    `<div class="seg rfseg" role="radiogroup" aria-label="Refinance method" data-testid="rf-seg-${esc(id)}">${opts
+      .map(([k, l, ok]) => `<button type="button" role="radio" aria-checked="${cur === k}" class="${cur === k ? 'on' : ''}" data-rf-${kind}="${esc(id)}" data-m="${k}" ${ok === false && cur !== k ? 'aria-disabled="true"' : ''} data-testid="rf-${kind}-${esc(id)}-${k}">${l}</button>`)
+      .join('')}</div>`;
+  function rfDue(e) {
+    const rt = e.options.rateterm,
+      cx = e.options.cashout,
+      c = e.method === 'cashout' ? cx : rt,
+      h = H(e.id),
+      P = 'h.' + e.id + '.';
+    let b = `<article class="card rfcard" data-testid="rf-due" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}</h3><span class="vchip ${e.method === 'cashout' ? 'tight' : 'yes'}">${rfMon(e.month)}</span></div>
+      <p class="note">${esc(e.whyText)}${e.loanName ? ' on its loan (' + esc(e.loanName) + ')' : ''}, so the plan has to refinance ${$f(e.balance)} in ${rfMon(e.month)}.</p>
+      ${rfSeg('due', e.id, e.method, [['rateterm', 'Rate and term'], ['cashout', 'Cash-out', cx.ok]])}`;
+    b += rfRow('Owed then', $f(e.balance)) + rfRow('Worth then', $f(e.value)) + rfRow('Owed vs worth', isFinite(e.ltvNow) ? r(e.ltvNow, 1) + '%' : '—', '', 'refiltv');
+    b += rfRow('New loan', $f(c.newLoan)) + rfRow('Rate and term', r(c.rate, 2) + '%, ' + rfYears(c.term));
+    if (e.method === 'cashout') b += rfRow('Closing costs', $f(c.costs)) + rfRow('Cash to your plan', $f(c.cash), 'ok');
+    b += rfRow('Loan payment a month', isFinite(e.payBefore) ? rfTo(e.payBefore, c.payAfter) : $f(c.payAfter)) + rfRow('Cash flow a month', isFinite(e.cfBefore) ? rfTo(e.cfBefore, c.cfAfter, true) : $s(c.cfAfter), cfc(c.cfAfter));
+    /* the other method in one line, so the two can be compared without switching */
+    const o = e.method === 'cashout' ? rt : cx;
+    b +=
+      e.method === 'cashout'
+        ? `<p class="note" data-testid="rf-alt">Rate and term instead: no cash out, no closing costs in the plan, cash flow ${$s(o.cfAfter)} a month.</p>`
+        : cx.ok
+          ? `<p class="note" data-testid="rf-alt">Cash-out instead, at ${r(cx.ltv, 0)}% of the value: ${$f(cx.cash)} to your plan after ${$f(cx.costs)} of costs, cash flow ${$s(cx.cfAfter)} a month.</p>`
+          : `<p class="note" data-testid="rf-alt">Cash-out is not possible here. ${esc(cx.reason)}</p>`;
+    b +=
+      e.method === 'cashout' && h && h.cashOut
+        ? `<div class="rfin">${field('New loan vs value', P + 'coLtv', r(h.cashOut.ltv, 2), { suf: '%', info: 'refiltv' })}${field('Rate', P + 'coRate', r(h.cashOut.rate, 3), { suf: '%' })}${field('Term (years)', P + 'coTermY', r(h.cashOut.term / 12, 2))}</div>`
+        : `<div class="rfin">${field('Refinance rate', P + 'refiRate', h && h.refiRate != null ? r(h.refiRate, 3) : '', { suf: '%', ph: 'auto ' + r(S.g.refiRate, 2), info: 'refi' })}${field('Refinance term (years)', P + 'refiTermY', h && h.refiTerm != null ? r(h.refiTerm / 12, 2) : '', { ph: 'auto ' + r(S.g.refiTerm / 12, 1), info: 'refi' })}</div>`;
+    if (e.laterCashOut !== null && e.laterCashOut !== undefined) b += `<p class="note">A cash-out refinance is also planned for ${rfMon(e.laterCashOut)}. Choosing Cash-out here replaces it.</p>`;
+    return b + `<button type="button" class="chip link" data-go="h/${esc(e.id)}">Open ${esc(e.name)}</button></article>`;
+  }
+  function rfPull(u) {
+    const open = !!RFS.open[u.id],
+      L = u.options.line,
+      cx = u.options.cashout;
+    let b = `<article class="card rfcard rfpull${open ? ' open' : ''}" data-testid="rf-pull" data-id="${esc(u.id)}"><button type="button" class="rfhd rftap" data-rf-open="${esc(u.id)}" aria-expanded="${open}" data-testid="rf-pull-toggle"><span class="rfnm"><b>${esc(u.name)}</b><span class="note">${rfMon(u.month)} · borrows ${$f(u.amount)}</span></span><span class="vchip ${u.method === 'cashout' ? 'tight' : 'yes'}">${u.method === 'cashout' ? 'Cash-out' : 'Line'}</span><span class="cx" aria-hidden="true">${open ? '▾' : '▸'}</span></button>`;
+    if (!open) return b + '</article>';
+    b += `<p class="note">To buy ${esc(u.name)} the plan needs ${$f(u.need)}. ${u.cashUsed > 0.5 ? $f(u.cashUsed) + ' comes from cash and ' : ''}${$f(u.amount)} is borrowed against the properties you hold by then.</p>`;
+    b += rfSeg('pull', u.id, u.method, [['line', 'Line of credit'], ['cashout', 'Cash-out', cx.ok]]);
+    if (u.method === 'line') {
+      b += rfRow('Drawn on the line', $f(L.amount)) + rfRow('Line rate', r(L.rate, 2) + '%', '', 'refiline') + rfRow('Interest at first', $f(L.interest) + ' a month');
+      b += `<p class="note">The plan pays the line down from your properties' cash flow, oldest draw first.</p>`;
+      b += cx.ok
+        ? `<p class="note" data-testid="rf-alt">Cash-out instead: refinance ${esc(cx.srcName)} at ${r(cx.ltv, 0)}% of its value in ${rfMon(cx.month)}. ${$f(cx.cash)} comes out after ${$f(cx.costs)} of costs${cx.full ? ', enough for this purchase' : ', so the line pays the other ' + $f(u.amount - cx.cash)}. Its cash flow goes from ${$s(cx.cfBefore)} to ${$s(cx.cfAfter)} a month.</p>`
+        : `<p class="note" data-testid="rf-alt">Cash-out is not possible here. ${esc(cx.reason)}</p>`;
+    } else {
+      const h = H(cx.srcId),
+        P = 'h.' + cx.srcId + '.';
+      b += rfRow('Refinanced', esc(cx.srcName)) + rfRow('Owed then', $f(cx.payoff)) + rfRow('New loan', $f(cx.newLoan)) + rfRow('Closing costs', $f(cx.costs)) + rfRow('Cash to your plan', $f(cx.cash), 'ok');
+      b += rfRow('Its loan payment a month', rfTo(cx.payBefore, cx.newPay)) + rfRow('Its cash flow a month', rfTo(cx.cfBefore, cx.cfAfter, true), cfc(cx.cfAfter));
+      if (!cx.full) b += `<p class="note">This covers ${$f(cx.covers)} of the ${$f(u.amount)}. The line pays the rest.</p>`;
+      if (h && h.cashOut) b += `<div class="rfin">${field('New loan vs value', P + 'coLtv', r(h.cashOut.ltv, 2), { suf: '%', info: 'refiltv' })}${field('Rate', P + 'coRate', r(h.cashOut.rate, 3), { suf: '%' })}${field('Term (years)', P + 'coTermY', r(h.cashOut.term / 12, 2))}</div>`;
+      b += `<p class="note">Line instead: draw ${$f(L.amount)} at ${r(L.rate, 2)}%, about ${$f(L.interest)} a month of interest at first.</p>`;
+    }
+    return b + '</article>';
+  }
+  function rfPlanned(e) {
+    const why = e.for ? 'Pays for ' + esc(e.forName) : e.replacesDue !== null ? 'Replaces the loan before it comes due in ' + rfMon(e.replacesDue) : 'Cash goes to your next down payment';
+    return `<article class="card rfcard" data-testid="rf-planned" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}</h3><span class="vchip tight">${rfMon(e.month)}</span></div><p class="note">${why}.</p>
+      ${rfRow('Owed then', $f(e.balance))}${rfRow('New loan', $f(e.newLoan) + ' (' + r(e.ltv, 0) + '%)')}${rfRow('Rate and term', r(e.rate, 2) + '%, ' + rfYears(e.term))}${rfRow('Closing costs', $f(e.costs))}${rfRow('Cash to your plan', $f(e.cash), 'ok')}${rfRow('Cash flow a month', rfTo(e.cfBefore, e.cfAfter, true), cfc(e.cfAfter))}
+      ${e.ok ? '' : `<div class="warnbox">⚠ ${esc(e.reason)} The plan skips this refinance until it can.</div>`}<button type="button" class="chip" data-rf-undo="${esc(e.id)}" data-testid="rf-undo">Remove this refinance</button></article>`;
+  }
+  function rfMoves(R) {
+    const ms = R.moves,
+      show = RFS.allMoves ? ms : ms.slice(0, RF_MOVES),
+      KIND = { 'refi-payoff': 'Pays off the old loan', 'refi-costs': 'Closing costs', 'refi-cash': 'Cash out', 'line-draw': 'Line draw' };
+    if (!ms.length) return '<p class="note">No money moves for refinancing in your plan.</p>';
+    return `<ul class="rfmv" data-testid="rf-moves">${show
+      .map((m) => `<li data-kind="${m.kind}"><span><b>${KIND[m.kind] || m.kind}</b><span class="note">${rfMon(m.month)} · ${esc(m.from.name)} → ${esc(m.to.name)}</span></span><b class="num">${$f(m.amount)}</b></li>`)
+      .join('')}</ul>${ms.length > RF_MOVES ? `<button type="button" class="chip link" data-rf-all="moves" data-testid="rf-moves-all">${RFS.allMoves ? 'Show fewer' : 'Show all ' + ms.length}</button>` : ''}`;
+  }
+  function refiPage() {
+    const top = '<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2>Refinances</h2></div>';
+    if (!S.houses.length) return `${top}<section class="card"><p class="note" data-testid="rf-empty">Add an asset to see the refinances in your plan.</p></section>`;
+    const R = E.refiOverview(S, { planOf: PLAN, _pl: PLAN(S) }),
+      due = R.events.filter((e) => e.kind === 'due'),
+      planned = R.events.filter((e) => e.kind === 'cashout'),
+      pulls = RFS.allPulls ? R.pulls : R.pulls.slice(0, RF_PULLS),
+      s = R.sum;
+    const lead =
+      s.due + s.pulls === 0
+        ? 'Your plan has no refinance to do: no loan comes due and no purchase borrows against your properties.'
+        : [s.due ? s.due + ' loan' + (s.due === 1 ? ' comes' : 's come') + ' due and must be refinanced' : '', s.pulls ? s.pulls + ' purchase' + (s.pulls === 1 ? '' : 's') + ' borrow' + (s.pulls === 1 ? 's' : '') + ' against your properties' : ''].filter(Boolean).join(', and ') + '.';
+    let b = `${top}<section class="card rfsum" data-testid="rf-summary"><p class="rflead">${lead}</p><div class="kg">${kpi('rf-k-due', 'Loans that come due', String(s.due))}${kpi('rf-k-pulls', 'Purchases that borrow', String(s.pulls))}${kpi('rf-k-cash', 'Cash out planned', $f(s.cash))}</div>
+      ${s.next ? `<p class="note" data-testid="rf-next">Next: ${esc(s.next.name)}, ${rfMon(s.next.month)}.</p>` : ''}<p class="note">Figures are in ${UNIT()}, from your plan as it stands.</p></section>`;
+    /* how it works: the three ways the plan can raise or reset a loan */
+    b += `<details class="card rfhow" data-testid="rf-how"${RFS.how ? ' open' : ''}><summary data-rf-how>How refinancing works</summary>
+      <p>A refinance is a new loan that pays off the old one. It is how you reset a loan that comes due, lower or fix a payment, or pull out the value a property has gained.</p>
+      <p><b>Rate and term</b> ${infoBtn('refirt')} The new loan is the balance you owe. You get a new rate and a new length, and no cash comes out. This is what the plan does when a loan comes due unless you pick another way.</p>
+      <p><b>Cash-out</b> ${infoBtn('reficash')} The new loan is a share of what the property is worth now (often 70% to 80%). It pays off the old loan and the closing costs, and the rest is cash for your next down payment. The payment goes up because you owe more. Lenders usually want you to own the property about ${R.seasoning} months first.</p>
+      <p><b>Line of credit</b> ${infoBtn('refiline')} A line secured by your properties. You draw only what a purchase needs and pay interest on what you drew. Your plan uses a line for down payments today and pays it down from your cash flow.</p>
+      <p class="note">Not in the plan: paying a loan off from savings, selling instead, or a lender extending the due date. Those come with the money accounts in Finances or are set on the asset.</p></details>`;
+    b += `<div class="sec">Loans that come due ${infoBtn('refidue')}</div>`;
+    b += due.length
+      ? due.map(rfDue).join('')
+      : `<section class="card"><p class="note" data-testid="rf-due-none">No loan comes due before your plan ends. Interest-only loans, loans with a balloon and lines with a draw period come due; yours pay themselves off.</p></section>`;
+    b += `<div class="sec">Borrowing for down payments ${infoBtn('refipull')}</div>`;
+    b += R.pulls.length
+      ? `<p class="note rfnote">Pick how each one is raised: the line your plan uses now, or a cash-out refinance of a property you hold.</p>${pulls.map(rfPull).join('')}${R.pulls.length > RF_PULLS ? `<button type="button" class="chip link" data-rf-all="pulls" data-testid="rf-pulls-all">${RFS.allPulls ? 'Show fewer' : 'Show all ' + R.pulls.length}</button>` : ''}`
+      : `<section class="card"><p class="note" data-testid="rf-pull-none">No purchase in your plan borrows against your properties. Each one is paid from cash.</p></section>`;
+    if (planned.length) b += `<div class="sec">Cash-out refinances you planned</div>${planned.map(rfPlanned).join('')}`;
+    if (R.ideas.length)
+      b += `<div class="sec">Could cash out ${infoBtn('brrrr')}</div><section class="card" data-testid="rf-ideas"><p class="note">A cash-out ${R.seasoning} months after buying, at ${R.ltv}% of the value. Best return on the cash you leave in first.</p><ul class="rfmv">${R.ideas
+        .map((x) => `<li><span><b>${esc(x.name)}</b><span class="note">${rfMon(x.month)} · ${$f(x.proceeds)} out · ${x.cashLeft > 0.5 ? $f(x.cashLeft) + ' left in, ' + (isFinite(x.coc) ? r(x.coc, 1) + '% a year' : '') : 'all your cash back'}</span></span><button type="button" class="chip" data-rf-plan="${esc(x.id)}" data-m="${x.month}" data-ltv="${R.ltv}" data-testid="rf-plan-it">Plan it</button></li>`)
+        .join('')}</ul></section>`;
+    const Ln = R.line;
+    b += `<div class="sec">Your credit line ${infoBtn('refiline')}</div><section class="card" data-testid="rf-line">${rfRow('Line rate', r(Ln.rate, 2) + '%')}${rfRow('Owed on it now', $f(Ln.now))}${rfRow('Most owed', Ln.peak > 0.5 ? $f(Ln.peak) + ', ' + rfMon(Ln.peakMonth) : $f(0))}${rfRow('Owed when the plan ends', $f(Ln.end))}
+      <p class="note">Lenders let you borrow up to ${r(Ln.cap, 0)}% of what your properties are worth, less what you owe. <button type="button" class="chip link" data-go="settings">Change in Settings</button></p></section>`;
+    b += `<div class="sec">Where the money goes ${infoBtn('refimoves')}</div><section class="card" data-testid="rf-money">${rfMoves(R)}<p class="note">Each line is a planned transfer. When money accounts come to Finances, you'll choose the account each one pays into. Today they go to your plan's cash.</p><button type="button" class="chip link" data-go="finances" data-testid="rf-finances">Open Finances</button></section>`;
+    if (R.later.length)
+      b += `<div class="sec">Due after your plan</div><section class="card" data-testid="rf-later">${R.later.map((x) => rfRow(esc(x.name), x.sold ? 'sold first' : rfMon(x.month))).join('')}</section>`;
+    return b;
+  }
+  /* actions */
+  function rfWrite(set) {
+    set.forEach((x) => {
+      const h = H(x.id);
+      if (!h) return;
+      if (x.cashOut === undefined) delete h.cashOut;
+      else h.cashOut = x.cashOut;
+    });
+  }
+  app.addEventListener('click', (ev) => {
+    const t = ev.target && ev.target.closest && ev.target.closest('[data-rf-due],[data-rf-pull],[data-rf-open],[data-rf-undo],[data-rf-plan],[data-rf-all],[data-rf-how]');
+    if (!t || routeOf() !== 'refi') return;
+    if (t.matches('[data-rf-how]')) {
+      RFS.how = !t.closest('details').open; /* the summary toggles the details itself; remember it for the next render */
+      return;
+    }
+    ev.preventDefault();
+    if (t.matches('[data-rf-open]')) {
+      RFS.open[t.dataset.rfOpen] = !RFS.open[t.dataset.rfOpen];
+      return render();
+    }
+    if (t.matches('[data-rf-all]')) {
+      if (t.dataset.rfAll === 'moves') RFS.allMoves = !RFS.allMoves;
+      else RFS.allPulls = !RFS.allPulls;
+      return render();
+    }
+    if (t.getAttribute('aria-checked') === 'true') return;
+    const nm = (id) => (H(id) && H(id).addr) || 'Asset';
+    if (t.matches('[data-rf-due]')) {
+      const id = t.dataset.rfDue,
+        a = E.refiSetMethod(S, id, t.dataset.m);
+      if (!a.ok) return rfToast(a.reason);
+      safeCopy('before changing a refinance method');
+      logEv('refi-method', 'set a refinance to ' + t.dataset.m);
+      rfWrite([{ id, cashOut: a.cashOut }]);
+      save();
+      render();
+      return rfToast(nm(id) + ': ' + (t.dataset.m === 'cashout' ? 'cash-out refinance' : 'rate and term refinance') + ' when the loan comes due. Your plan is updated.');
+    }
+    if (t.matches('[data-rf-pull]')) {
+      const id = t.dataset.rfPull,
+        a = E.refiSetPull(S, id, t.dataset.m);
+      if (!a.ok) return rfToast(a.reason);
+      safeCopy('before changing how a purchase is paid for');
+      logEv('refi-pull', 'set a purchase to ' + t.dataset.m);
+      rfWrite(a.set);
+      save();
+      render();
+      const w = a.what;
+      return rfToast(
+        nm(id) +
+          ': ' +
+          (t.dataset.m === 'cashout'
+            ? 'paid for with a cash-out refinance of ' + nm(a.set[a.set.length - 1].id) + '.' + (w && w.before && w.after && w.before.nextMonth !== w.after.nextMonth && w.after.nextMonth != null ? ' The next purchase moves to ' + rfMon(w.after.nextMonth) + '.' : '')
+            : 'paid for with the line of credit again.') +
+          ' Your plan is updated.',
+      );
+    }
+    if (t.matches('[data-rf-undo]')) {
+      const id = t.dataset.rfUndo,
+        h = H(id);
+      if (!h || !h.cashOut) return;
+      safeCopy('before removing a cash-out refinance');
+      logEv('refi-undo', 'removed a cash-out refinance');
+      delete h.cashOut;
+      save();
+      render();
+      return rfToast(nm(id) + ': refinance removed. Your plan is back to before it.');
+    }
+    if (t.matches('[data-rf-plan]')) {
+      const id = t.dataset.rfPlan,
+        a = E.applyCashOut(S, id, { month: +t.dataset.m, ltv: +t.dataset.ltv || 75 });
+      if (!a.ok) return rfToast(a.reason);
+      safeCopy('before a cash-out refinance');
+      logEv('refi-apply', 'applied a cash-out refinance');
+      H(id).cashOut = a.cashOut;
+      save();
+      render();
+      return rfToast(nm(id) + ': cash-out refinance planned for ' + rfMon(+t.dataset.m) + '. Remove it under Cash-out refinances you planned.');
+    }
+  });
 })();
 
 </script>

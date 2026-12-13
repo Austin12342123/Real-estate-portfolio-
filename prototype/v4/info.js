@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'1e608e3b'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -9,6 +9,13 @@
     brrrr: { t: 'BRRRR', b: 'Buy, rehab, rent, refinance, repeat. You buy a run-down property, fix it up, rent it out, refinance to pull your cash back out, then reuse that cash on the next one.' },
     tlpull: { t: 'Pull out (borrowing room)', b: "The borrowing room the trust has across every asset it holds in that year, after the lender's limit. A cash-out refinance or a draw on the line could free about this much. It is room, not cash you have." },
     tldrag: { t: 'Move a buy year', b: "Hold a box (press and hold on a phone), then drag it up or down to another year. A tip says whether the plan can buy it then. Releasing sets the asset's Not before (months) to the start of that year. On a keyboard, press Alt with the up or down arrow." },
+    refirt: { t: 'Rate and term refinance', b: 'A new loan for the same amount you owe, with a new rate and length. No cash comes out. Use it to reset a loan that comes due or to lock a payment.', e: 'You owe $180,000 on an interest-only loan that ends: a new 25-year loan of $180,000 at 7.5% replaces it.' },
+    reficash: { t: 'Cash-out refinance', b: 'A new, larger loan based on what the property is worth now. It pays off the old loan and the closing costs, and you keep the rest. You owe more, so the payment goes up. Lenders usually want you to own the property about 6 months first and lend up to about 75% to 80% of its value.', e: 'Worth $300,000, you owe $150,000: a 75% loan is $225,000. After 2% costs ($4,500), $70,500 comes out.' },
+    refiline: { t: 'Line of credit on your properties', b: 'A credit line secured by properties you own (a HELOC, or a business line for commercial property). You draw only what you need and pay interest on what you drew. The rate usually moves with prime. Your plan draws on it for down payments and pays it down from your cash flow.' },
+    refidue: { t: 'Loans that come due', b: 'An interest-only loan, a loan with a balloon, or a line with a draw period has a date when the balance left must be paid. Most people refinance it then. The plan refinances it in that month with the method you pick.' },
+    refipull: { t: 'Borrowing for down payments', b: 'When a purchase needs more than the cash on hand, the plan borrows the rest against the properties you already hold. It can come from the line of credit or from a cash-out refinance of one property.' },
+    refiltv: { t: 'Owed vs worth (loan to value)', b: 'What you owe divided by what the property is worth. Lenders cap a new loan at a share of the value, often 75% to 80% for a rental. The lower it is, the more you could borrow.' },
+    refimoves: { t: 'Where the money goes', b: 'Every amount a refinance or line draw moves: from the new lender to pay off the old loan, to closing costs, and the cash that comes to you. Each one is kept as a planned transfer so it can be matched to your accounts later.' },
     refi: { t: 'Loan comes due and refinance', b: "A loan that comes due before it is paid off has to be refinanced. At the due month the app refinances the balance at the refinance rate and term. Blank boxes use Settings." },
     debtcapbiz: { t: 'Max loan vs value (business)', b: "The most you can owe against a business you own, as a share of its value. The default is 50% of the business value, a conservative choice, not a lender rule." },
     housing: { t: 'Your own rent or mortgage', b: "What you pay each month to live where you live. Counted in your debt to income, and it rises each year at the cost increase rate." },
