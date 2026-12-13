@@ -4,6 +4,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const V4 = path.resolve(__dirname, '../../prototype/v4');
 const E = require(path.join(V4, 'engine.js'));
+const PAGE_OPTS = { autoPick: true, cfFirst: true, floors: { homesPos: 5, over: 3, overAt: 400 } }; /* BA10: the page's own options (Let the app pick, cash flowing first, the 5 / 3 floors); the engine reference is called with the same ones */
 const DATA_V = +/const DATA_V = (\d+)/.exec(fs.readFileSync(path.join(V4, 'app.js'), 'utf8'))[1];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const srv = http.createServer((q, r) => {
@@ -36,7 +37,7 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
       await SETTLED(page);
       ok(await page.locator('[data-testid=best-card]').count() >= 3, tag + 'cards listed');
       const first = async () => (await page.locator('[data-testid=best-card]').first().getAttribute('data-bestid'));
-      const want = E.bestAvailable(S, {}).list;
+      const want = E.bestAvailable(S, { ...PAGE_OPTS,  }).list;
       ok((await first()) === want[0].id, tag + 'top card = engine rank 1 (' + want[0].id + ')');
       const txt = (await page.locator('[data-testid=best-card]').first().innerText()).replace(/\s+/g, ' ');
       ok(/cash needed/i.test(txt) && /cash flow/i.test(txt) && /dscr/i.test(txt) && /add to plan/i.test(txt) && !/NaN|undefined/.test(txt), tag + 'card shows the key numbers and the button: ' + txt.slice(0, 120));
@@ -55,7 +56,7 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
       ok(await page.locator('[data-testid=best-active]').count() === 0, tag + 'no active-filter line while nothing is filtered');
       const F = E.bestFacets(), loan = F.loans.find((l) => l.id === 'dscr') || F.loans[0];
       await page.selectOption('[data-testid=best-loan]', loan.id); await SETTLED(page);
-      const wantL = E.bestAvailable(S, { loanId: loan.id, limit: 10 }).list.map((r) => r.id);
+      const wantL = E.bestAvailable(S, { ...PAGE_OPTS, loanId: loan.id, limit: 10 }).list.map((r) => r.id);
       const gotL = await page.locator('[data-testid=best-list] [data-testid=best-card]').evaluateAll((n) => n.map((x) => x.dataset.bestid));
       ok(JSON.stringify(gotL) === JSON.stringify(wantL) && wantL.length > 0, tag + 'loan filter = engine ' + wantL.join());
       ok(/Showing only/.test(await page.locator('[data-testid=best-active-list]').innerText()) && (await page.locator('[data-testid=best-clear]').count()) === 1, tag + 'active filter shown with Clear all');
@@ -65,7 +66,7 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
       ok((await page.locator('[data-testid=best-loan]').inputValue()) === loan.id, tag + 'filter choice is saved (key rep-v4-best-filters) and restored after reload');
       if (F.regions.length) {
         await page.selectOption('[data-testid=best-region]', F.regions[0].id); await SETTLED(page);
-        const wantR = E.bestAvailable(S, { loanId: loan.id, region: F.regions[0].id, limit: 10 }).list.map((r) => r.id);
+        const wantR = E.bestAvailable(S, { ...PAGE_OPTS, loanId: loan.id, region: F.regions[0].id, limit: 10 }).list.map((r) => r.id);
         ok(JSON.stringify(await page.locator('[data-testid=best-list] [data-testid=best-card]').evaluateAll((n) => n.map((x) => x.dataset.bestid))) === JSON.stringify(wantR), tag + 'region + loan filter = engine');
         if (wantR.length) ok(/\S/.test(await page.locator('[data-testid=best-facts]').first().innerText()), tag + 'card shows its region');
       } else ok(await page.locator('[data-testid=best-region]').count() === 0, tag + 'no region select while no entry has a region');
@@ -73,11 +74,11 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
       await SETTLED(page);
       await page.click('[data-testid=best-clear]'); await SETTLED(page);
       ok((await page.locator('[data-testid=best-loan]').inputValue()) === 'all' && (await page.locator('[data-testid=best-active]').count()) === 0 && (await page.locator('[data-testid=best-type-all]').getAttribute('aria-pressed')) === 'true', tag + 'Clear all resets every filter');
-      ok(JSON.parse(await page.evaluate(() => { const k = Object.keys(localStorage).find((x) => /rep-v4-best-filters$/.test(x)); return localStorage.getItem(k) || 'null'; })).loan === 'all', tag + 'cleared choice is saved too');
+      ok(JSON.parse(await page.evaluate(() => { const k = Object.keys(localStorage).find((x) => /rep-v4-best-filters$/.test(x)); return localStorage.getItem(k) || 'null'; })).loan === 'auto', tag + 'cleared choice is saved too (stored as auto)');
       /* sort chips */
       for (const s of ['cashflow', 'cash', 'coc', 'dscr']) {
         await page.click('[data-testid=best-sort-' + s + ']'); await SETTLED(page);
-        const exp = E.bestAvailable(S, { sort: s }).list[0].id;
+        const exp = E.bestAvailable(S, { ...PAGE_OPTS, sort: s }).list[0].id;
         ok((await first()) === exp, tag + 'sort ' + s + ' top = engine (' + exp + ')');
         ok((await page.locator('[data-testid=best-sort-' + s + ']').getAttribute('aria-pressed')) === 'true', tag + 'sort ' + s + ' chip pressed');
       }
@@ -97,10 +98,10 @@ const num = (t) => +String(t).replace(/[^0-9.\-]/g, '');
       await page.locator('[data-testid=best-card]').first().locator('[data-testid=best-add]').click();
       await page.waitForFunction((n) => window.__app.state.houses.length === n + 1, nBefore);
       const st = await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.state)));
-      const planned = st.houses.filter((x) => x.status !== 'owned'), last = planned[planned.length - 1], ex = E.bestAvailable(S, {}).list[0].ex;
+      const planned = st.houses.filter((x) => x.status !== 'owned'), last = planned[planned.length - 1], ex = E.bestAvailable(S, { ...PAGE_OPTS,  }).list[0].ex;
       ok(last.addr === ex.name && last.price === E.exampleAsset(ex).price && last.status === 'planned', tag + 'added asset is the LAST planned asset: ' + last.addr);
       ok(JSON.stringify(st.houses.slice(0, nBefore).map((x) => x.id + ':' + x.price)) === prev, tag + 'nothing else replaced or reordered');
-      const S2 = E.normalize(JSON.parse(JSON.stringify(st))); ok(Math.abs(E.planR(S2).horizon.nw - E.bestAvailable(S, { limit: 50 }).list.find((r) => r.id === topId).nwEnd) < 1, tag + 'plan after adding = the card number');
+      const S2 = E.normalize(JSON.parse(JSON.stringify(st))); ok(Math.abs(E.planR(S2).horizon.nw - E.bestAvailable(S, { ...PAGE_OPTS, limit: 50 }).list.find((r) => r.id === topId).nwEnd) < 1, tag + 'plan after adding = the card number');
       ok(errs.length === 0, tag + 'no page errors ' + errs.join('|'));
       await ctx.close();
     }

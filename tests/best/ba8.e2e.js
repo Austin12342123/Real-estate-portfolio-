@@ -3,6 +3,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const V4 = path.resolve(__dirname, '../../prototype/v4');
 const E = require(path.join(V4, 'engine.js'));
+const PAGE_OPTS = { autoPick: true, cfFirst: true, floors: { homesPos: 5, over: 3, overAt: 400 } }; /* BA10: the page's own options (Let the app pick, cash flowing first, the 5 / 3 floors); the engine reference is called with the same ones */
 const DATA_V = +/const DATA_V = (\d+)/.exec(fs.readFileSync(path.join(V4, 'app.js'), 'utf8'))[1];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const srv = http.createServer((q, r) => {
@@ -38,7 +39,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(addH >= 44, tag + 'Add button tap height >= 44 (' + addH + ')');
     /* the list may change while scanning but the count line stays and a card can be added only when shown; wait for the end */
     await page.waitForFunction(() => !document.querySelector('[data-testid=best-progress]'), null, { timeout: 60000 });
-    const want = E.bestAvailable(S, {}).list.map((r) => r.id);
+    const want = E.bestAvailable(S, { ...PAGE_OPTS,  }).list.map((r) => r.id);
     const got = await page.locator('[data-testid=best-card]').evaluateAll((n) => n.map((x) => x.dataset.bestid));
     ok(JSON.stringify(got) === JSON.stringify(want), tag + 'finished list = engine list (' + got.length + ')');
     /* leaving mid-scan cancels: change a filter to restart, leave, and no error / no stuck scan on return */
@@ -50,7 +51,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await page.locator('[data-testid=best-link]').scrollIntoViewIfNeeded(); await page.click('[data-testid=best-link]');
     await page.waitForFunction(() => !document.querySelector('[data-testid=best-progress]') && document.querySelector('[data-testid=best-list],[data-testid=best-none]'), null, { timeout: 60000 });
     const ids = await page.locator('[data-testid=best-card]').evaluateAll((n) => n.map((x) => x.dataset.bestid));
-    const wantB = E.bestAvailable(S, { types: ['business'] }).list.map((r) => r.id);
+    const wantB = E.bestAvailable(S, { ...PAGE_OPTS, types: ['business'] }).list.map((r) => r.id);
     ok(JSON.stringify(ids) === JSON.stringify(wantB), tag + 'return after leaving mid-scan: business list = engine');
     ok(errs.length === 0, tag + 'no page errors ' + errs.join('|'));
     await ctx.close();

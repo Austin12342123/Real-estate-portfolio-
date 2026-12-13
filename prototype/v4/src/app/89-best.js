@@ -10,14 +10,14 @@
     ['cash', 'Least cash needed'],
   ];
   const BEST_TYPE_LBL = [
-    ['all', 'All'],
+    ['all', 'Let the app pick'] /* BA10: value 'all' = the filter is unset and the app chooses (saved as 'auto') */,
     ['house', 'Homes'],
     ['multi', 'Multi-family'],
     ['commercial', 'Commercial'],
     ['business', 'Business'],
   ];
   const BEST_PRICE = [
-    ['any', 'Any price', 0, 0],
+    ['any', 'Let the app pick', 0, 0],
     ['lo', 'Under $250K', 0, 250000],
     ['mid', '$250K to $1M', 250000, 1000000],
     ['hi', 'Over $1M', 1000000, 0],
@@ -29,21 +29,28 @@
       const o = JSON.parse(localStorage.getItem(BEST_FKEY) || 'null');
       if (!o || typeof o !== 'object') return;
       if (BEST_SORT_LBL.some((x) => x[0] === o.sort)) BEST.sort = o.sort;
-      if (BEST_TYPE_LBL.some((x) => x[0] === o.type)) BEST.type = o.type;
-      if (BEST_PRICE.some((x) => x[0] === o.price)) BEST.price = o.price;
-      if (typeof o.region === 'string' && o.region.length < 60) BEST.region = o.region;
-      if (typeof o.loan === 'string' && o.loan.length < 60) BEST.loan = o.loan;
+      /* BA10: 'auto' (Let the app pick) is stored for an unset filter; the older saved 'all' / 'any' mean the same and keep working */
+      if (o.type === 'auto') BEST.type = 'all';
+      else if (BEST_TYPE_LBL.some((x) => x[0] === o.type)) BEST.type = o.type;
+      if (o.price === 'auto') BEST.price = 'any';
+      else if (BEST_PRICE.some((x) => x[0] === o.price)) BEST.price = o.price;
+      if (o.region === 'auto') BEST.region = 'all';
+      else if (typeof o.region === 'string' && o.region.length < 60) BEST.region = o.region;
+      if (o.loan === 'auto') BEST.loan = 'all';
+      else if (typeof o.loan === 'string' && o.loan.length < 60) BEST.loan = o.loan;
     } catch (e) {}
   })();
   const bestSaveFilters = () => {
     try {
-      localStorage.setItem(BEST_FKEY, JSON.stringify({ sort: BEST.sort, type: BEST.type, price: BEST.price, region: BEST.region, loan: BEST.loan }));
+      localStorage.setItem(BEST_FKEY, JSON.stringify({ sort: BEST.sort, type: BEST.type === 'all' ? 'auto' : BEST.type, price: BEST.price === 'any' ? 'auto' : BEST.price, region: BEST.region === 'all' ? 'auto' : BEST.region, loan: BEST.loan === 'all' ? 'auto' : BEST.loan }));
     } catch (e) {}
   };
   /* a saved region or loan that the catalog no longer has counts as 'all' */
+  const bestFacetMemo = {};
   const bestFacets = () => {
     const p = BEST_PRICE.find((x) => x[0] === BEST.price) || BEST_PRICE[0],
-      F = E.bestFacets({ types: BEST.type === 'all' ? null : [BEST.type], minPrice: p[2], maxPrice: p[3] }); /* BA5: only the regions and loans valid for the chosen Type and Price, each with 10 or more examples */
+      fk = BEST.type + '|' + BEST.price,
+      F = bestFacetMemo[fk] || (bestFacetMemo[fk] = E.bestFacets({ types: BEST.type === 'all' ? null : [BEST.type], minPrice: p[2], maxPrice: p[3] })); /* BA10: the pool never changes while the page is open, so each Type x Price answer is computed once. BA5: only the regions and loans valid for the chosen Type and Price, each with 10 or more examples */
     if (BEST.region !== 'all' && !F.regions.some((r) => r.id === BEST.region)) BEST.region = 'all';
     if (BEST.loan !== 'all' && !F.loans.some((r) => r.id === BEST.loan)) BEST.loan = 'all';
     return F;
@@ -51,7 +58,7 @@
   const bestOpts = () => {
     bestFacets();
     const p = BEST_PRICE.find((x) => x[0] === BEST.price) || BEST_PRICE[0];
-    return { sort: BEST.sort, types: BEST.type === 'all' ? null : [BEST.type], minPrice: p[2], maxPrice: p[3], region: BEST.region === 'all' ? null : BEST.region, loanId: BEST.loan === 'all' ? null : BEST.loan, limit: 10 };
+    return { sort: BEST.sort, types: BEST.type === 'all' ? null : [BEST.type], minPrice: p[2], maxPrice: p[3], region: BEST.region === 'all' ? null : BEST.region, loanId: BEST.loan === 'all' ? null : BEST.loan, limit: 10, autoPick: true, cfFirst: true, floors: { homesPos: 5, over: 3, overAt: 400 } /* BA10: Let the app pick; money-making first; at least 5 cash-flowing homes and 3 assets over $400 a month in the list when the plan can buy them */ };
   };
   /* BA6: the scan restarts when the filters OR the user's state change: assets, Finances (S.p), Settings (S.g), vehicles (E.bestFp covers all of them) */
   const bestKeyNow = () => (VEH_SYNC(), JSON.stringify([BEST.type, BEST.price, BEST.region, BEST.loan, E.bestFp(S)]));
@@ -252,7 +259,7 @@
       <div class="bchead"><b data-testid="best-name">${esc(r.name)}</b><span class="vchip ${r.feasible ? (r.verdict === 'tight' ? 'tight' : 'yes') : 'no'}" data-testid="best-verdict">${r.feasible ? (r.verdict === 'tight' ? 'Tight' : 'Fits') : 'Not yet'}</span></div>
       <p class="note bcsub">${r.feasible ? 'Pick' : 'Example'} <span data-pick>${i + 1}</span> · ${esc(bestTypeName(r.cat))}${r.tierName && r.tierName !== 'Catalog' ? ' · ' + esc(r.tierName) : ''} · <span data-testid="best-price">${$k(r.price)}</span></p>
       ${bestFacts(r.ex)}<dl class="bkv">${kv('Cash needed', $k(r.cash), 'best-cash')}${kv('Cash flow', $s(r.cf) + '/mo', 'best-cf')}${kv('DSCR', r.dscr == null ? 'No loan' : r.dscr.toFixed(2), 'best-dscr')}${kv('Net worth added', $s(r.nwGain), 'best-nw')}${kv('Cash on cash', r.coc == null ? 'n/a' : r2(r.coc, 1) + '%/yr', 'best-coc')}${kv('Bought', r.month <= 0 ? 'now' : r.month < 12 ? 'in ' + r.month + ' mo' : 'in ' + r2(r.month / 12, 1) + ' yr', 'best-when')}</dl>
-      <p class="bwhy" data-testid="best-why">${esc(r.why)}</p>
+      <p class="bwhy" data-testid="best-why">${esc(r.why)}</p>${r.dscr != null && r.dscr >= 1 && r.cf < 0 ? '<p class="note bdscr" data-testid="best-dscr-note">DSCR counts only the rent against the loan payment, tax, insurance and HOA. Cash flow also pays for empty months, repairs and management, so it can be negative while DSCR looks fine.</p>' : ''}
       <button type="button" class="btn" data-bestadd="${esc(r.id)}" data-testid="best-add" aria-label="Add ${esc(r.name)} to your plan as asset ${nPlan + 1}">Add to plan</button>
     </article>`;
   }
@@ -263,8 +270,8 @@
         `<label class="bsel"><span class="lb">${lbl}</span><select class="loansel" ${attr} aria-label="${lbl}" data-testid="${tid}">${opts.map((o) => `<option value="${esc(o[0])}"${o[0] === cur ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>`;
     return (
       '<div class="bselrow">' +
-      (F.regions.length ? sel('Region', 'data-bestregion', 'best-region', BEST.region, [['all', 'Any region']].concat(F.regions.map((r) => [r.id, r.id + ' (' + r.n + ')']))) : '') +
-      sel('Loan', 'data-bestloan', 'best-loan', BEST.loan, [['all', 'Any loan']].concat(F.loans.map((l) => [l.id, l.name + ' (' + l.n + ')']))) +
+      (F.regions.length ? sel('Region', 'data-bestregion', 'best-region', BEST.region, [['all', 'Let the app pick']].concat(F.regions.map((r) => [r.id, r.id + ' (' + r.n + ')']))) : '') +
+      sel('Loan', 'data-bestloan', 'best-loan', BEST.loan, [['all', 'Let the app pick']].concat(F.loans.map((l) => [l.id, l.name + ' (' + l.n + ')']))) +
       '</div>'
     );
   }
@@ -274,10 +281,19 @@
     if (BEST.type !== 'all') a.push(bestTypeName(BEST.type));
     if (BEST.price !== 'any') a.push((BEST_PRICE.find((x) => x[0] === BEST.price) || [0, ''])[1]);
     if (BEST.region !== 'all') a.push(BEST.region);
-    if (BEST.loan !== 'all') a.push((E.bestFacets().loans.find((l) => l.id === BEST.loan) || { name: BEST.loan }).name);
+    if (BEST.loan !== 'all') a.push(((bestFacetMemo.all || (bestFacetMemo.all = E.bestFacets())).loans.find((l) => l.id === BEST.loan) || { name: BEST.loan }).name);
     return a.length
       ? `<div class="bactive" data-testid="best-active"><span class="note" data-testid="best-active-list">Showing only: ${a.map(esc).join(' · ')}</span><button type="button" class="btn ghost" data-bestclear data-testid="best-clear">Clear all filters</button></div>`
       : '';
+  }
+  /* BA10: what the app chose, in plain words (the filters left on 'Let the app pick' are the app's to choose; the list below says which regions, types and loans it picked) */
+  function bestPickedHtml(R) {
+    const o = bestOpts(),
+      words = E.bestPickedWords(o),
+      pk = R && R.list && R.list.length ? E.bestPickedOf(R.list) : null,
+      nm = (id) => ((bestFacetMemo.all || (bestFacetMemo.all = E.bestFacets())).loans.find((l) => l.id === id) || { name: id }).name,
+      parts = pk ? [pk.regions.length ? pk.regions.length + (pk.regions.length === 1 ? ' region' : ' regions') : '', pk.types.length ? pk.types.map((t) => bestTypeName(t.id)).join(', ') : '', pk.loans.length ? pk.loans.slice(0, 3).map((l) => nm(l.id)).join(', ') : ''].filter(Boolean) : [];
+    return `<p class="note bpicked" data-testid="best-picked" style="margin:var(--gs) 0 0">${esc(words)}${parts.length ? ' ' + esc('They cover ' + parts.join(' · ') + '.') : ''}</p>`;
   }
   function bestPage() {
     bestStart();
@@ -300,7 +316,7 @@
     <section class="card" data-testid="best-intro"><p class="note" style="margin:0 0 var(--gs)">Each example is tried as your next planned purchase (number ${nPlan + 1}) and ranked for your plan. Net worth is at your plan end, in today's dollars. These are typical examples, not live listings or quotes.</p>
     <div class="f head"><span class="lb">Rank by</span></div><div class="chips bestflt" role="group" aria-label="Rank by" data-testid="best-sorts">${bestChips(BEST_SORT_LBL, BEST.sort, 'data-bestsort', 'best-sort')}</div>
     <div class="f head"><span class="lb">Type</span></div><div class="chips bestflt" role="group" aria-label="Type" data-testid="best-types">${bestChips(BEST_TYPE_LBL, BEST.type, 'data-besttype', 'best-type')}</div>
-    <div class="f head"><span class="lb">Price</span></div><div class="chips bestflt" role="group" aria-label="Price" data-testid="best-prices">${bestChips(BEST_PRICE, BEST.price, 'data-bestprice', 'best-price')}</div>${bestSelects()}${bestActive()}</section>${body}<p class="bsr" role="status" aria-live="polite" data-testid="best-announce"></p>`;
+    <div class="f head"><span class="lb">Price</span></div><div class="chips bestflt" role="group" aria-label="Price" data-testid="best-prices">${bestChips(BEST_PRICE, BEST.price, 'data-bestprice', 'best-price')}</div>${bestSelects()}${bestActive()}${bestPickedHtml(BEST.done ? BEST.res : null)}</section>${body}<p class="bsr" role="status" aria-live="polite" data-testid="best-announce"></p>`;
   }
   app.addEventListener('click', (e) => {
     const t = e.target;
