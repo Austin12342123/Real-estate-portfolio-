@@ -40,7 +40,10 @@ function depIter(o, landPct, bizIntPct, closePct, months) {
   const close = o.price * closePct / 100; let tot = 0;
   if (o.type === 'business') {
     const all = o.price + close, gw = all * bizIntPct / 100, eq = all - gw + (o.capex || 0);
-    let a = 0, b = 0; for (let m = 1; m <= months; m++) { a = Math.min(gw, a + gw / 180); b = Math.min(eq, b + eq / 84 * (m === 1 ? 0.5 : 1)); }
+    /* equipment: MACRS GDS 7-year, 200% DB, half-year convention (IRS Pub 946 (2025) Table A-1, read at irs.gov 2026-12-13): 14.29, 24.49, 17.49, 12.49, 8.93, 8.92, 8.93, 4.46 %;
+       each ownership year is treated as a tax year, its percent spread evenly over its 12 months (Austin's decision 2026-12-13) */
+    const A1 = [14.29, 24.49, 17.49, 12.49, 8.93, 8.92, 8.93, 4.46];
+    let a = 0, b = 0; for (let m = 1; m <= months; m++) { a = Math.min(gw, a + gw / 180); const y = Math.ceil(m / 12); b = Math.min(eq, b + (y <= 8 ? eq * A1[y - 1] / 100 / 12 : 0)); }
     return a + b;
   }
   const basis = (o.price + close + (o.capex || 0)) * (1 - landPct / 100), life = o.type === 'house' ? 27.5 : 39;
@@ -51,7 +54,7 @@ function depIter(o, landPct, bizIntPct, closePct, months) {
 const Y26 = { std: 16100, br: [[12400, 10], [50400, 12], [105700, 22], [201775, 24], [256225, 32], [640600, 35], [1e15, 37]], ssBase: 184500 };
 function rateAt(x) { for (const [hi, r] of Y26.br) if (x < hi) return r; return 37; }
 function fedOnTaxable(taxable) { let t = 0, x = 0; const st = 1; while (x < taxable) { const w = Math.min(st, taxable - x); t += w * rateAt(x + w / 2) / 100; x += w; } return t; } /* $1 slices: a slice never straddles a bracket edge by more than $1 */
-function fedPlusFicaPct(gross) { if (!(gross > 0)) return 0; const fed = fedOnTaxable(Math.max(0, gross - Y26.std)); const fica = Math.min(gross, Y26.ssBase) * 0.062 + gross * 0.0145; return (fed + fica) / gross * 100; }
+function fedPlusFicaPct(gross) { if (!(gross > 0)) return 0; const fed = fedOnTaxable(Math.max(0, gross - Y26.std)); const fica = Math.min(gross, Y26.ssBase) * 0.062 + gross * 0.0145 + Math.max(0, gross - 200000) * 0.009; /* + 0.9% Additional Medicare Tax on wages over $200,000 (single; IRS Topic 560, read at irs.gov) */ return (fed + fica) / gross * 100; }
 /* extra federal tax that R of yearly profit adds on top of wages W (+3.8% NIIT on the rental part above $200k MAGI, IRC 1411) + flat state % */
 function portTaxMonthly(Wyear, reM, bizM, statePct) {
   const R = reM + bizM; if (!(R > 0)) return 0;

@@ -455,12 +455,12 @@ exports.run = async function run(X) {
       return P; });
 
   /* ================================================================ H8 automatic tax estimate */
-  await hcheck('H8', 'Automatic tax estimate: matches an independent 2026 single-filer calculation (IRS Rev. Proc. 2025-32, Pub. 15) (federal after standard deduction + Social Security + Medicare, no state tax), is monotone and bounded', 6,
+  await hcheck('H8', 'Automatic tax estimate: matches an independent 2026 single-filer calculation (IRS Rev. Proc. 2025-32, Pub. 15) (federal after standard deduction + Social Security + Medicare incl. the 0.9% Additional Medicare Tax over $200,000, no state tax), is monotone and bounded', 6,
     'node: E.estTaxPct against a separate implementation and properties', async () => {
       const P = new Parts();
       /* independent: marginal-rate table written as (threshold, rate-increase) pairs, summed */
       const ref = (g) => { if (!(g > 0)) return 0; const t = Math.max(0, g - 16100); const steps = [[0, 0.10], [12400, 0.02], [50400, 0.10], [105700, 0.02], [201775, 0.08], [256225, 0.03], [640600, 0.02]]; let fed = 0; steps.forEach(([th, up], i) => { if (t > th) fed += (t - th) * up; });
-        const ss = Math.min(g, 184500) * 0.062, med = g * 0.0145; return Math.round((fed + ss + med) / g * 1000) / 10; };
+        const ss = Math.min(g, 184500) * 0.062, med = g * 0.0145 + Math.max(0, g - 200000) * 0.009 /* E-ACC-5: + 0.9% Additional Medicare Tax over $200,000 (IRS Topic 560) */; return Math.round((fed + ss + med) / g * 1000) / 10; };
       const grid = [1, 5000, 10000, 15000, 18750, 25000, 30000, 36000, 50000, 75000, 96000, 120000, 184500, 200000, 256225, 400000, 640600, 1000000]; const diffs = grid.map((g) => [g, E.estTaxPct(g), ref(g)]).filter(([, a, b]) => Math.abs(a - b) > 0.051);
       P.t(diffs.length === 0, 'rate equals the independent calculation at 18 incomes from $1 to $1M (within 0.05 points)', 2, JSON.stringify(diffs.slice(0, 3)));
       P.t(E.estTaxPct(0) === 0 && E.estTaxPct(-5) === 0 && E.estTaxPct(NaN) === 0 && E.estTaxPct(undefined) === 0, 'no income (zero, negative, NaN) -> 0%, never NaN', 0.5);

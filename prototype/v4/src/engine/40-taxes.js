@@ -32,7 +32,7 @@
     planned: [],
     capital: [],
   });
-  /* Rough U.S. single-filer estimate, tax year 2026 (IRS Rev. Proc. 2025-32: standard deduction $16,100, brackets below; IRS Pub. 15: Social Security 6.2% up to $184,500, Medicare 1.45%). No state tax, no 0.9% additional Medicare tax. It is only a starting point; the person can type their own rate. */
+  /* Rough U.S. single-filer estimate, tax year 2026 (IRS Rev. Proc. 2025-32: standard deduction $16,100, brackets below; IRS Pub. 15: Social Security 6.2% up to $184,500, Medicare 1.45%). No state tax; includes the 0.9% Additional Medicare Tax on wages over $200,000. It is only a starting point; the person can type their own rate. */
   const TAXY = {
     std: 16100,
     br: [
@@ -72,7 +72,7 @@
     if (!(gross > 0)) return 0;
     const taxable = Math.max(0, gross - TAXY.std),
       fed = bracketTax(0, taxable);
-    const fica = Math.min(gross, 184500) * 0.062 + gross * 0.0145;
+    const fica = Math.min(gross, 184500) * 0.062 + gross * 0.0145 + Math.max(0, gross - 200000) * 0.009; /* E-ACC-5: + 0.9% Additional Medicare Tax on wages over $200,000 (single filer, IRS Topic 560; the app models one single filer: $250,000 married jointly / $125,000 separately are not modelled) */
     return Math.round(((fed + fica) / gross) * 1000) / 10;
   }
   const num0 = (v, d) => (isFinite(+v) && v !== '' && v !== null ? +v : d);
@@ -177,7 +177,8 @@
   const housingAt = (S, t) =>
     S.p ? (S.p.housing || 0) * Math.pow(1 + (S.p.inflation || 0) / 100, t / 12) : 0;
   /* Depreciation taken after a months of ownership (a counts the months already owned). Homes and commercial buildings: straight line over 27.5 / 39 years on the building share of price + closing costs + improvements, first month half (mid-month convention); land is not depreciated (IRS Pub. 946, 551, 527).
-     Businesses: the price is split into goodwill and other intangibles amortized over 15 years (section 197) and equipment over 7 years (IRS Pub. 535, 946, Form 8594). No bonus depreciation is assumed. */
+     Businesses: the price is split into goodwill and other intangibles amortized over 15 years (section 197) and equipment over 7 years by MACRS 200% declining balance, half-year convention (IRS Pub. 535, 946 Table A-1, Form 8594). No bonus depreciation is assumed. */
+  const MACRS7 = [14.29, 24.49, 17.49, 12.49, 8.93, 8.92, 8.93, 4.46]; /* IRS Pub 946 (2025) Table A-1, 7-year column, read at irs.gov 2026-12-13 */
   function depCum(S, h, a) {
     if (!(a > 0)) return 0;
     const p = taxP(S),
@@ -186,7 +187,10 @@
       const tot = h.price + closing,
         intang = (tot * p.bizIntPct) / 100,
         eq = tot - intang + (h.capex || 0);
-      return Math.min(intang, (intang / 180) * a) + Math.min(eq, (eq / 84) * Math.max(0, a - 0.5));
+      /* E-ACC-10: equipment = MACRS GDS 7-year, 200% declining balance, half-year convention (IRS Pub 946 Table A-1); each ownership year counts as a tax year, its percent spread over its 12 months */
+      let eqDep = 0;
+      for (let y = 1; y <= 8 && (y - 1) * 12 < a; y++) eqDep += (MACRS7[y - 1] / 100) * eq * Math.min(1, (a - (y - 1) * 12) / 12);
+      return Math.min(intang, (intang / 180) * a) + Math.min(eq, eqDep);
     }
     const base = (h.price + closing + (h.capex || 0)) * (1 - p.landPct / 100),
       n = (h.type || 'house') === 'house' ? 330 : 468;

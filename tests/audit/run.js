@@ -51,7 +51,7 @@ for (const s of list) {
     const d = E.dscrOf(S, h).value, od = O.dscr(h, S.g, o.P, O.mipFirst(h));
     add(id, 'A.income', nm + ' DSCR', d == null ? NaN : d, od == null ? NaN : od, 0.0001, h.type === 'house' ? 'lender: gross rent / PITIA' : 'NOI / debt service');
     /* ---- D: depreciation ---- */
-    for (const a of [1, 12, 60, 331, 470]) add(id, 'D.dep', nm + ' cumulative dep @' + a + 'mo', E.depCum(S, h, a), O.depIter(h, S.p.landPct, S.p.bizIntPct, cl, a), 0.05, 'straight line, mid-month, 27.5/39 y; biz 15 y goodwill + 7 y equipment');
+    for (const a of [1, 12, 60, 331, 470]) add(id, 'D.dep', nm + ' cumulative dep @' + a + 'mo', E.depCum(S, h, a), O.depIter(h, S.p.landPct, S.p.bizIntPct, cl, a), 0.05, 'straight line, mid-month, 27.5/39 y; biz 15 y goodwill + 7 y MACRS 200% DB half-year equipment (Pub 946 A-1)');
   }
   /* ---- P: plan (Timeline / Net worth / Home) ---- */
   const pl = E.plan(S), plr = E.realPlan(S, pl), T = pl.T;

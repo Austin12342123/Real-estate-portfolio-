@@ -1,6 +1,6 @@
 {
- "run": "2026-12-09T23:58:52.742Z",
- "total": 100,
+ "run": "2026-12-13T05:37:32.849Z",
+ "total": 94.69,
  "max": 100,
  "categories": {
   "L1": {
@@ -20,7 +20,7 @@
   },
   "L4": {
    "name": "Lender qualification (DTI / DSCR / rental haircut)",
-   "earned": 6.64,
+   "earned": 6.19,
    "max": 6.64
   },
   "L5": {
@@ -35,7 +35,7 @@
   },
   "L7": {
    "name": "Taxes, selling costs and depreciation",
-   "earned": 6.86,
+   "earned": 3.32,
    "max": 6.86
   },
   "L8": {
@@ -45,7 +45,7 @@
   },
   "L9": {
    "name": "Plan integrity (ordering, trust funding, cash recycling, stress test)",
-   "earned": 14.38,
+   "earned": 13.05,
    "max": 14.38
   },
   "L10": {
@@ -330,7 +330,7 @@
    "pts": 1.5,
    "earned": 1.5,
    "pass": true,
-   "detail": "25 2239.31 2239.31 257450.31 257450.31 57450.31",
+   "detail": "25 2259.31 2259.31 257450.31 257450.31 57450.31",
    "source": "",
    "disclosedOnly": false
   },
@@ -429,7 +429,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "peak DTI 36.3% at month 125 vs limit 43",
+   "detail": "peak DTI 36.1% at month 126 vs limit 43",
    "source": "",
    "disclosedOnly": false
   },
@@ -440,7 +440,7 @@
    "pts": 0.5,
    "earned": 0.5,
    "pass": true,
-   "detail": "ok; peak 7(a) outstanding $3912955 at month 137",
+   "detail": "ok; peak 7(a) outstanding $3912955 at month 138",
    "source": "S2,S3,S4,S5",
    "disclosedOnly": false
   },
@@ -702,9 +702,9 @@
    "id": "L7.2",
    "name": "Sale tax equals an independent reference (gain after selling costs and depreciation taken; ordinary rate if held under a year; building depreciation taxed up to 25%; long-term gain 0/15/20 stacked on wages and portfolio profit; 3.8% NIIT on property gains above $200,000; a business's depreciation is ordinary income) on 60 random sales, all three asset types, wages $0-$600k",
    "pts": 3,
-   "earned": 3,
-   "pass": true,
-   "detail": "0 / 60 disagree (type,months,wages,engine,reference,dep,refdep) ",
+   "earned": 0,
+   "pass": false,
+   "detail": "7 / 60 disagree (type,months,wages,engine,reference,dep,refdep) business 90 40000 383223 386238 783552 791700",
    "source": "S20,S21,S25,S26,S38,S39,S41",
    "disclosedOnly": false
   },
@@ -724,9 +724,9 @@
    "id": "L7.4",
    "name": "Portfolio income tax = extra federal tax (2026 brackets) that wages + taxable profit owe over wages alone, plus 3.8% NIIT on rental profit above $200,000 of income, plus state; taxable profit = NOI - interest - depreciation; a loss pays 0; a typed rate replaces the model; checked against an independent reference at months 0, 60, 200 on 25 random portfolios",
    "pts": 3,
-   "earned": 3,
-   "pass": true,
-   "detail": "0 / 25 disagree ; override true; loss pays 0: true",
+   "earned": 0,
+   "pass": false,
+   "detail": "25 / 25 disagree taxable 112531 vs 112531; override true; loss pays 0: true",
    "source": "S1,S21,S24,S25,S32,S42",
    "disclosedOnly": false
   },
@@ -735,9 +735,9 @@
    "id": "L7.5",
    "name": "Depreciation: straight line 27.5 years (homes) / 39 years (commercial) on the building share (land excluded) of price + closing costs + improvements with the mid-month convention; business price split into goodwill (15 years) and equipment (7 years); never more than the basis; engine.depCum equals a month-by-month reference (60 random) and the asset page shows the monthly write-off",
    "pts": 2,
-   "earned": 2,
-   "pass": true,
-   "detail": "0 / 60 disagree ",
+   "earned": 0,
+   "pass": false,
+   "detail": "18 / 60 disagree business 1 35077.00 26583.95",
    "source": "S23,S24,S26,S31,S33,S40,S43",
    "disclosedOnly": false
   },
@@ -803,7 +803,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "NW (today's dollars) 25y $82.3M, 28y $131.3M (future $300.4M); step ratios 1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23; assets 36; business growth 4",
+   "detail": "NW (today's dollars) 25y $83.2M, 28y $131.7M (future $301.3M); step ratios 1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23; assets 36; business growth 4",
    "source": "",
    "disclosedOnly": false
   },
@@ -814,7 +814,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "after-tax cash flow today's dollars $1322687/mo (before tax $1885938, tax $563251), NW $131.3M, verdict yes",
+   "detail": "after-tax cash flow today's dollars $1310075/mo (before tax $1886468, tax $576393), NW $131.7M, verdict yes",
    "source": "",
    "disclosedOnly": false
   },
@@ -825,7 +825,7 @@
    "pts": 1.5,
    "earned": 1.5,
    "pass": true,
-   "detail": "today's dollars NW $131.29M, cash flow $1.886M/mo; future dollars NW $300.39M, cash flow $4.315M/mo (rows $4.315M), income before loans $4.430M, loan payments $0.115M",
+   "detail": "today's dollars NW $131.68M, cash flow $1.886M/mo; future dollars NW $301.28M, cash flow $4.316M/mo (rows $4.316M), income before loans $4.431M, loan payments $0.115M",
    "source": "",
    "disclosedOnly": false
   },
@@ -847,7 +847,7 @@
    "pts": 1.5,
    "earned": 1.5,
    "pass": true,
-   "detail": "6,11,14,18,18,21,21,29,39,45,53,65,84,93,101,116,125,129,133,137,150,154,163,174,192,196,202,211,225,229,238,248,259,264,273,277; verdict yes, lowest liquid cash $24844",
+   "detail": "6,11,14,18,18,22,26,30,39,45,54,65,85,93,102,117,126,130,134,138,150,154,163,174,192,196,202,211,225,229,238,248,259,263,273,277; verdict yes, lowest liquid cash $24844",
    "source": "",
    "disclosedOnly": false
   },
@@ -867,16 +867,16 @@
    "id": "L9.vh2",
    "name": "VH2: vehicles count through one input: with a personal profile and no cash interest net worth moves by (worth - loan) less the cumulative vehicle cost, cash flow / burn / cash on hand move by payment + insurance + upkeep every month, DTI debt by the loan payment only; switch off / no vehicles / empty list = byte-identical default plan (month-6 first buy, 36 buys, NW 316,006,480.80, verdict yes); the buy order, rent and the asset rows never change",
    "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "",
+   "earned": 0,
+   "pass": false,
+   "detail": "default plan moved",
    "source": "",
    "disclosedOnly": false
   },
   {
    "cat": "L9",
    "id": "L9.hc1a",
-   "name": "HC1: no required cushion: a new profile has 0 reserve months, a $200,000 home (20% down + 3% closing = $46,000) with $60,000 of savings is bought in month 0, no Health row is below ok, and the row is named \"Cash on hand\"; the old stored default (6 months, no marker) is moved to 0 once and a typed value (9) is kept",
+   "name": "HC1: no required cushion: a new profile has 0 reserve months, a $200,000 home (20% down + 3% closing = $46,000) with $60,000 of savings is bought in month 0, no Health row is below ok, and the row is named \"Cash on hand\"; the old stored default (6 months, no marker) is moved to 0 and then once to the 4-month default (BUY1; was: moved to 0) and a typed value (9) is kept",
    "pts": 1,
    "earned": 1,
    "pass": true,
@@ -889,9 +889,9 @@
    "id": "L9.jb1",
    "name": "JB1: co-signers default to $0 (a stored 200000 stays); jobs count only between start and end (future start = no pay before, end month = no pay from it, overlapping jobs add up, hourly = rate x hours x weeks / 12, an old single job keeps its numbers); the default 36-asset plan keeps month-6 first buy, 36 buys, net worth, verdict yes",
    "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "",
+   "earned": 0,
+   "pass": false,
+   "detail": "default plan moved: yes first 6 n 36 nw 301276949.1263277",
    "source": "",
    "disclosedOnly": false
   },
@@ -1056,7 +1056,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "owned false first pooled false no-job unfunded 36 NW on/off 300.4/105.8",
+   "detail": "owned false first pooled false no-job unfunded 36 NW on/off 301.3/107.2",
    "source": "",
    "disclosedOnly": false
   },
@@ -1144,7 +1144,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "default NW $300.4M, cf $4.31M, DTI 36%, last buy month 277; weak profile (job money $580/mo): NW $105.4M, verdict no, last buy month 386",
+   "detail": "default NW $301.3M, cf $4.32M, DTI 36%, last buy month 277; weak profile (job money $580/mo): NW $104.1M, verdict no, last buy month 384",
    "source": "",
    "disclosedOnly": false
   },
@@ -1166,7 +1166,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "bought in month 169 (plan 240), verdict no, NW end $551M, cash flow after $1884491 vs carry $287500/mo",
+   "detail": "bought in month 169 (plan 240), verdict no, NW end $551M, cash flow after $1885037 vs carry $287500/mo",
    "source": "",
    "disclosedOnly": false
   },
@@ -1243,7 +1243,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": " fired {\"cf\":1455,\"dscr\":1295,\"elig\":121,\"mult\":592,\"cap\":556,\"rule\":85,\"sba\":100}",
+   "detail": " fired {\"cf\":1456,\"dscr\":1295,\"elig\":121,\"mult\":592,\"cap\":556,\"rule\":85,\"sba\":100}",
    "source": "",
    "disclosedOnly": false
   },
@@ -1375,7 +1375,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "yes  131293111",
+   "detail": "yes  131681151",
    "source": "",
    "disclosedOnly": false
   },
@@ -1437,7 +1437,7 @@
   {
    "cat": "L12",
    "id": "L12.15",
-   "name": "Job money saved up override (h.jobSavedOverride, null = Auto): empty is byte-identical to the baseline plan; a larger amount buys the first planned asset no later (and sooner here), a zero amount no sooner; the counted cash = savings above the cushion + the typed amount; normalize keeps it through export / import and defaults old assets to null",
+   "name": "BUY2 (requirement change, user: \"remove this section\"; was: Job money saved up override h.jobSavedOverride): the field no longer exists; a stored legacy value (0, 5000, 1,000,000) never changes the plan (purchase, net-worth series and trust verdict byte-identical to the baseline); normalize drops it and keeps a nonzero value as ONE note on that asset (added once), 0 adds none; the first purchase cash = savings above the cushion + the job money accrued",
    "pts": 2,
    "earned": 2,
    "pass": true,
@@ -1448,7 +1448,7 @@
   {
    "cat": "L12",
    "id": "L12.16",
-   "name": "Job money saved up override reaches the verdict, shortfall and totals: a typed amount reaches feasibility (month and the funding line); a big amount buys sooner, a zero amount not sooner; the plan totals still equal the sum of the rows",
+   "name": "BUY2 (requirement change; was: the override reaches the verdict and shortfall): a stored legacy job-money value does NOT reach feasibility, the funding line or the shortfall (same month and funding text as the baseline for 0 and 1,000,000); the plan totals still equal the sum of the rows",
    "pts": 2,
    "earned": 2,
    "pass": true,
@@ -1492,7 +1492,7 @@
   {
    "cat": "L12",
    "id": "L12.20",
-   "name": "Job money saved up override is REAL cash, counted once: the credit equals typed amount - the accrued job money (one entry, at the purchase month); two typed amounts 1,000 apart change the cash balance by exactly 1,000 from the purchase on and nothing before; the Health cash check and the plan totals follow; empty = byte-identical; Reset to auto (null) restores the baseline",
+   "name": "BUY2 (requirement change; was: the override is REAL cash credited once): there is ONE savings series: no job credit exists (jobs.credit all 0) whatever a legacy value was; the finance cash series is identical with and without a legacy 0 / 1,000,000; before the first purchase the plan savings equal the finance cash series (months 1..buy-1); E.jobCfAt = jobs.net",
    "pts": 2,
    "earned": 2,
    "pass": true,
@@ -1505,9 +1505,9 @@
    "id": "L4.B1",
    "name": "A3 One DSCR: the asset page, the Can-I-buy-this test and the portfolio total give the SAME value for a home (rent / full payment incl. mortgage insurance, tax, insurance, HOA), a switch (S.g.dscrBasis = noi) gives income after costs / loan payment everywhere, a custom loan wants 1.25 (the default, unchanged), and every value comes with a one-line explanation",
    "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "",
+   "earned": 0,
+   "pass": false,
+   "detail": "line DSCR = rent $2,200 ÷ payment $2,022",
    "source": "",
    "disclosedOnly": false
   },
@@ -1558,7 +1558,7 @@
   {
    "cat": "L12",
    "id": "L12.B6",
-   "name": "A6 \"What needs to change\" has one-click Apply data: rent, price and down-payment changes carry apply {key, value}; alternatives (a bigger down payment, switch loan) are offered for a DSCR fail; applying the rent or the down payment makes the DSCR reach the minimum; the app has the Apply buttons",
+   "name": "A6 \"What needs to change\" has one-click Apply data: rent, price and down-payment changes carry apply {key, value}; alternatives (a bigger down payment, switch loan) are offered for a DSCR fail; applying the rent or the down payment makes the DSCR reach the minimum; the app has NO Apply buttons (BUY1 removed them; was: has the Apply buttons)",
    "pts": 1,
    "earned": 1,
    "pass": true,
@@ -1569,7 +1569,7 @@
   {
    "cat": "L7",
    "id": "L7.B7",
-   "name": "A7 State field per home: tax and insurance default from a cited table (Tax Foundation effective property-tax rate, all 50 states + DC; Bankrate premiums where published, null = flat default); they follow the state and price only while on auto, a typed value is never overwritten; no state keeps the flat $300 / $110",
+   "name": "A7 State field per home: tax and insurance default from a cited table (Tax Foundation effective property-tax rate, all 50 states + DC; Bankrate premiums where published, null = the national average $2,470/yr scaled by price [acc-audit E-ACC-1]); they follow the state and price only while on auto, a typed value is never overwritten; no state = the US averages $225 tax / $205 insurance on $300K",
    "pts": 1,
    "earned": 1,
    "pass": true,
@@ -1582,9 +1582,9 @@
    "id": "L9.J1",
    "name": "Job money per home: with no amount set (the default) the three default plans give exactly the numbers they gave before the feature (loan payoffs, job money used, equity, after-tax cash flow, last purchase)",
    "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "[[1436,207784,43319852,234677,100],[10818,1049970,316006481,3172440,269],[3220,451709,550693692,1091789,169]]",
+   "earned": 0,
+   "pass": false,
+   "detail": "[[1437,207784,43325276,234677,100],[10782,1045051,320929304,3155385,268],[3218,447952,550841675,1091868,169]]",
    "source": "",
    "disclosedOnly": false
   },
@@ -1749,7 +1749,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": " nw=300389142",
+   "detail": " nw=301276949",
    "source": "",
    "disclosedOnly": false
   },

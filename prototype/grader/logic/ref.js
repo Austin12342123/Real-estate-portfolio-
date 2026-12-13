@@ -134,7 +134,7 @@ function taxPct2026(gross) {
   if (!(gross > 0)) return 0;
   const taxable = Math.max(0, gross - TAX2026.std); let fed = 0, lo = 0;
   for (const [hi, r] of TAX2026.brackets) { if (taxable > lo) fed += (Math.min(taxable, hi) - lo) * r; lo = hi; }
-  const fica = Math.min(gross, TAX2026.ssBase) * TAX2026.ss + gross * TAX2026.medicare;
+  const fica = Math.min(gross, TAX2026.ssBase) * TAX2026.ss + gross * TAX2026.medicare + Math.max(0, gross - 200000) * 0.009; /* E-ACC-5 (Austin approved 2026-12-13): 0.9% Additional Medicare Tax on wages over $200,000, single filer (IRS Topic 560) */
   return Math.round(((fed + fica) / gross) * 1000) / 10;
 }
 
