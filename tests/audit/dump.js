@@ -26,12 +26,17 @@ const srv = http.createServer((q, r) => {
     const S = Object.assign({}, s.S, { v: DATA_V });
     await page.evaluate(([k, st, ls]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(st)); localStorage.setItem('rep-nw-year', '{"rule":"now","n":5}'); for (const kk in ls || {}) localStorage.setItem(kk, ls[kk]); }, ['rep-v4', S, s.ls]);
     await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random());
-    await page.waitForSelector('[data-testid=summary]', { timeout: 20000 });
+    try { await page.waitForFunction(() => window.__app && window.__app.state && document.querySelector('[data-page]'), null, { timeout: 20000 }); await page.waitForTimeout(500); } catch (e) {
+      fs.writeFileSync(path.join(out, s.id + '.json'), JSON.stringify({ id: s.id, errs, boot: 'NO SUMMARY', body: await page.evaluate(() => document.body.innerText.slice(0, 3000)) }, null, 1));
+      console.log(s.id, 'NO SUMMARY', errs.slice(0, 3).join(' | ')); await ctx.close(); continue; }
     const st = await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.state)));
-    const routes = s.routes || ['', 'finances', 'timeline', 'order', 'settings', ...st.houses.map((h) => 'h/' + h.id)];
+    const routes = s.routes || ['', 'finances', 'real:', 'real:finances', 'timeline', 'settings', ...st.houses.map((h) => 'h/' + h.id)];
     const res = { id: s.id, errs, pages: {} };
     for (const r of routes) {
-      await page.evaluate((r) => { location.hash = '#' + r; }, r);
+      const view = r.startsWith('real:') ? 'real' : 'planned', rr = r.replace(/^real:/, '');
+      await page.evaluate((rr) => { location.hash = '#' + rr; }, rr);
+      await page.waitForTimeout(300);
+      await page.evaluate((v) => { const b = document.querySelector('[data-page=' + v + ']'); if (b && b.getAttribute('aria-selected') !== 'true') b.click(); }, view);
       await page.waitForTimeout(400);
       for (let i = 0; i < 6; i++) {
         await page.evaluate(() => document.querySelectorAll('details:not([open])').forEach((d) => (d.open = true)));
