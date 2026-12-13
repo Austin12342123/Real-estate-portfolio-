@@ -78,7 +78,7 @@ describe('JB1-B jobs with start and end months', () => {
     expect(f.status).toBe('yes');
     expect(buys[0]).toBe(6);
     expect(buys.length).toBe(36);
-    expect(buys[buys.length - 1]).toBe(278);
+    expect(buys[buys.length - 1]).toBe(277); /* E-ACC-10 MACRS (Austin approved): last purchase 278 -> 277 (lower early business tax) */
     close(pl.horizon.nw, 301276949.1263277 /* E-ACC-10 MACRS: was 296419541.6760633 */, 0.01);
     expect(pl.worst.dti).toBeLessThan(43);
   });
