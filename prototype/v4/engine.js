@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'25617a26'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -701,7 +701,7 @@
        insYear = average annual homeowners insurance premium for $300,000 of dwelling coverage (STATE_REF_PRICE), excluding flood. Bankrate, "National Average Cost of Home Insurance in the United States is $2,470" (True Cost of Home Insurance report, Quadrant Information Services data, 2025-08-25), the ten states that release publishes:
          https://www.bankrate.com/press-releases/national-average-cost-of-home-insurance-in-the-united-states-is-2470/
          Bankrate's full 50-state table is rendered by script and could not be read here, and the NAIC site is not reachable from this environment, so every other state is null: null = no published figure was read, the flat default ($110 a month) stays. Do not fill a null from memory; add the figure with its source.
-     Entry: { taxPct, insYear } (insYear null = keep the flat insurance default). stateDefaults() returns null for a state with no entry. */
+     Entry: { taxPct, insYear } (insYear null = no state figure: the national average NATIONAL_INS_YEAR is used, scaled by price). stateDefaults() returns null for a state with no entry. */
   const STATE_DEFAULTS = {
     AK: { taxPct: 0.94, insYear: 942 },
     AL: { taxPct: 0.37, insYear: null },
@@ -755,6 +755,7 @@
     WV: { taxPct: 0.51, insYear: null },
     WY: { taxPct: 0.53, insYear: null },
   };
+  const NATIONAL_INS_YEAR = 2470; /* acc-audit: Bankrate 2025-08-25 press release above, US average for $300,000 of dwelling coverage; used for a state with no published figure (was: the flat $110 a month stayed) */
   const STATE_REF_PRICE = 300000; /* the home value the average premium is quoted for; the premium is scaled by price / this, within 0.5x to 3x */
   const STATE_NAMES = {
     AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
@@ -765,10 +766,7 @@
     if (!d || !(+price > 0)) return null;
     return {
       tax: Math.round(((+price * d.taxPct) / 100 / 12) / 5) * 5,
-      ins:
-        d.insYear == null
-          ? null
-          : Math.round(((d.insYear / 12) * Math.min(3, Math.max(0.5, +price / STATE_REF_PRICE))) / 5) * 5,
+      ins: Math.round((((d.insYear == null ? NATIONAL_INS_YEAR : d.insYear) / 12) * Math.min(3, Math.max(0.5, +price / STATE_REF_PRICE))) / 5) * 5,
     };
   }
   /* put the state's tax and insurance on a home. Only the parts still on 'auto' (taxAuto / insAuto, set when the state is picked) follow the state and the price; a typed tax or insurance is never overwritten. */
@@ -777,7 +775,7 @@
     const d = stateDefaults(h.state, h.price);
     if (!d) return h;
     if (h.taxAuto) h.tax = d.tax;
-    if (h.insAuto && d.ins !== null) h.ins = d.ins; /* no published premium for the state: the flat default stays */
+    if (h.insAuto && d.ins !== null) h.ins = d.ins; /* a state with no published premium uses the national average (acc-audit) */
     return h;
   }
   /* typical starting numbers by size (the research brief, typical not a quote): price, rent, tax and insurance per unit, management %, repairs %, reserve per unit per year, other owner-paid costs per month (utilities, payroll).
@@ -826,8 +824,8 @@
       addr: 'New home',
       price: 300000,
       rent: 2200,
-      tax: 300,
-      ins: 110,
+      tax: 225 /* acc-audit: 0.90% of $300K a year / 12 (Tax Foundation Facts & Figures 2026, Table 33, US effective rate on owner-occupied homes, CY2024 ACS); was 300 (1.20%) */,
+      ins: 205 /* acc-audit: $2,470 a year / 12 (Bankrate 2025-08-25, national average for $300K dwelling coverage, the source 15-state-defaults.js cites); was 110 ($1,320 a year) */,
       hoa: 0,
       nnn: 0,
       growth: 4,
