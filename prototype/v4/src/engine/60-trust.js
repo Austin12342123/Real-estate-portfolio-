@@ -732,6 +732,7 @@
       short: top ? top.short : '',
       month: m0,
       cash: {
+        pooled /* E-ACC-6: the trust (not your savings) pays this purchase */,
         need,
         down,
         closing,

@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'0dcb68c7'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'79f0cad2'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -2008,8 +2008,12 @@
             sm = sumSnap(snap, t),
             avail = Math.max(0, sm.head) + C;
           const own = pp ? Math.max(0, L - rsv0) : Infinity; /* BUY2: nothing is owned yet: the first purchase is paid from your savings above the cushion; L is the ONE savings series (today's cash plus the job money saved each month), the same one Finances and the Home breakdown show */
-          if (pool && (!best[N.id] || avail > best[N.id].avail)) best[N.id] = { avail, month: t };
-          if (!pool && pp && (!best[N.id] || own > best[N.id].avail)) best[N.id] = { avail: own, month: t };
+          /* E-ACC-6 (Austin 2026-12-13, "the months I'd buy it"): the shortfall panel sizes 'raise cash' / 'lower the price' on the most the plan can pull out in a month
+             it could buy this asset INSIDE the plan; a month after the plan end only counts while no month inside it was reached (then applying the suggestion is still too late) */
+          const inPlan = t <= planM, prevIn = best[N.id] && best[N.id].month <= planM;
+          const better = (v) => !best[N.id] || (inPlan && !prevIn) || ((inPlan || !prevIn) && v > best[N.id].avail);
+          if (pool && better(avail)) best[N.id] = { avail, month: t };
+          if (!pool && pp && better(own)) best[N.id] = { avail: own, month: t };
           if (pool && readyAt[N.id] === undefined && avail >= needAmt - 1e-6) readyAt[N.id] = t;
           /* months between purchases (GAP2): an asset whose date the user did not set (buyIn 0) is not bought before the asset above it plus g.gap, UNLESS the plan already has the cushion: after buying, your cash (savings + the trust's cash) still covers g.gap months of the whole portfolio's carrying outflow (loan payments, line interest, property tax, insurance, HOA, upkeep and management, all before any rent). Several assets can then buy in the same month. A dated asset stays where it is. */
           const gp = Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : GDEF.gap))),
@@ -4276,6 +4280,7 @@ fund[N.id] = {
       short: top ? top.short : '',
       month: m0,
       cash: {
+        pooled /* E-ACC-6: the trust (not your savings) pays this purchase */,
         need,
         down,
         closing,
@@ -5234,9 +5239,9 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       ch.push({
         id: 'cash',
         text:
-          'Raise ' +
-          fm(c.short) +
-          ' more cash' +
+          (c.pooled
+            ? 'The trust is ' + fm(c.short) + ' short in the month it could buy this; your own savings pay only the first purchase, so it has to come from the cash flow of what you own or a bigger credit line' /* E-ACC-6: adding savings does not help a 2nd+ purchase */
+            : 'Raise ' + fm(c.short) + ' more cash') +
           (perMo > 0
             ? ' (about ' + Math.ceil(c.short / perMo) + ' months at ' + fm(perMo) + '/mo of cash flow)'
             : ' (the portfolio has no spare monthly cash flow to build it)'),

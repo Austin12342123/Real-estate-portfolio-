@@ -7,6 +7,7 @@
    V.dti    status follows measured vs limit (fail > limit, caution > 85% of limit)
    V.fund   'Cash to close' fails  <=>  the asset is in the plan's unfunded list
    V.cf.cash   counterfactual: add the 'Raise $X more cash' amount (+ $1) to savings => that asset's Cash to close no longer fails
+   V.cf.cash.pooled  a 2nd+ purchase (the trust funds it): the cash line says the trust is short, never 'Raise $X more cash' (savings do not fund it)
    V.cf.price  counterfactual: set the price to the 'Lower the price to $P' value => Cash to close no longer fails
    V.order  buy month never earlier than the previous planned asset in the buy order (assets bought in the order shown)
    Usage: node tests/audit/verdict-check.js <out.csv> ; exit 1 on any FAIL. */
@@ -67,7 +68,9 @@ for (const s of sc.list.concat(extra)) {
     if (fund && fund.status === 'fail') {
       const sf = E.shortfall(S, pl, fin, h.id) || {}, ch = sf.changes || sf.ch || sf.items || [];
       for (const c of ch) {
-        if (c.id === 'cash' && c.amount > 0) {
+        if (c.id === 'cash' && c.amount > 0 && A.cash && A.cash.pooled) { /* E-ACC-6: once the trust funds purchases your savings do not; the line must not tell you to raise savings */
+          put(s.id, h.id, 'V.cf.cash.pooled', c.text.slice(0, 40), 'no "Raise $X more cash"', !/^Raise /.test(c.text), c.text);
+        } else if (c.id === 'cash' && c.amount > 0) {
           const S2 = JSON.parse(JSON.stringify(S)); S2.p.cash += c.amount + 1;
           const F2 = E.feasible(S2, E.plan(S2)), f2 = F2.assets[h.id] && F2.assets[h.id].criteria.find((x) => x.id === 'funding');
           put(s.id, h.id, 'V.cf.cash', f2 && f2.status, 'not fail after +' + Math.round(c.amount + 1), f2 && f2.status !== 'fail', c.text);

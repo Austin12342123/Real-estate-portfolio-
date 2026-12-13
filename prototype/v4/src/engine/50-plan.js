@@ -367,8 +367,12 @@
             sm = sumSnap(snap, t),
             avail = Math.max(0, sm.head) + C;
           const own = pp ? Math.max(0, L - rsv0) : Infinity; /* BUY2: nothing is owned yet: the first purchase is paid from your savings above the cushion; L is the ONE savings series (today's cash plus the job money saved each month), the same one Finances and the Home breakdown show */
-          if (pool && (!best[N.id] || avail > best[N.id].avail)) best[N.id] = { avail, month: t };
-          if (!pool && pp && (!best[N.id] || own > best[N.id].avail)) best[N.id] = { avail: own, month: t };
+          /* E-ACC-6 (Austin 2026-12-13, "the months I'd buy it"): the shortfall panel sizes 'raise cash' / 'lower the price' on the most the plan can pull out in a month
+             it could buy this asset INSIDE the plan; a month after the plan end only counts while no month inside it was reached (then applying the suggestion is still too late) */
+          const inPlan = t <= planM, prevIn = best[N.id] && best[N.id].month <= planM;
+          const better = (v) => !best[N.id] || (inPlan && !prevIn) || ((inPlan || !prevIn) && v > best[N.id].avail);
+          if (pool && better(avail)) best[N.id] = { avail, month: t };
+          if (!pool && pp && better(own)) best[N.id] = { avail: own, month: t };
           if (pool && readyAt[N.id] === undefined && avail >= needAmt - 1e-6) readyAt[N.id] = t;
           /* months between purchases (GAP2): an asset whose date the user did not set (buyIn 0) is not bought before the asset above it plus g.gap, UNLESS the plan already has the cushion: after buying, your cash (savings + the trust's cash) still covers g.gap months of the whole portfolio's carrying outflow (loan payments, line interest, property tax, insurance, HOA, upkeep and management, all before any rent). Several assets can then buy in the same month. A dated asset stays where it is. */
           const gp = Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : GDEF.gap))),

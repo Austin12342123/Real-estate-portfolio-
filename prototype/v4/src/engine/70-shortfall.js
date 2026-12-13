@@ -26,9 +26,9 @@
       ch.push({
         id: 'cash',
         text:
-          'Raise ' +
-          fm(c.short) +
-          ' more cash' +
+          (c.pooled
+            ? 'The trust is ' + fm(c.short) + ' short in the month it could buy this; your own savings pay only the first purchase, so it has to come from the cash flow of what you own or a bigger credit line' /* E-ACC-6: adding savings does not help a 2nd+ purchase */
+            : 'Raise ' + fm(c.short) + ' more cash') +
           (perMo > 0
             ? ' (about ' + Math.ceil(c.short / perMo) + ' months at ' + fm(perMo) + '/mo of cash flow)'
             : ' (the portfolio has no spare monthly cash flow to build it)'),
