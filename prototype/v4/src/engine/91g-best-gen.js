@@ -116,9 +116,13 @@
       f = {};
     e.f = f;
     e.prov = { kind: 'generated', source: BEST_GEN_SRC, date: BEST_GEN_DATE, real: false };
+    /* acc-audit E-ACC-3: where the app cites a published state premium (15-state-defaults.js: Bankrate, e.g. Florida $5,735 for $300K), a home's insurance is never below it
+       (Tampa and Jacksonville used 1.4-1.7% of value against Florida's 1.91%). Regions in states with no published figure keep their factor: the national average ($2,470) is not a fair floor for cheap states such as Idaho or Utah, so those stay UNVERIFIED. */
+    const stIns = (STATE_DEFAULTS[rg.slice(-2)] || {}).insYear,
+      insFloor = stIns == null ? 0 : (stIns / STATE_REF_PRICE) * 100;
     const costs = (price, taxPct, insPct, perMo) => {
       f.tax = Math.max(20, Math.round((price * taxPct * jit(0.9, 1.1)) / 1200));
-      f.ins = Math.max(45, Math.round((price * insPct * jit(0.9, 1.1)) / 1200));
+      f.ins = Math.max(45, Math.round((price * Math.max(insPct, insFloor) * jit(0.9, 1.1)) / 1200));
     };
     if (cat === 'house') {
       const price = bestGenRound(clampB(pick(lo, hi)), stepOf(lo)),
@@ -137,6 +141,7 @@
       Object.assign(f, { price, rent });
       costs(price, reg[3], reg[4]);
       f.hoa = band !== 'lo' && R() < (band === 'hi' ? 0.45 : 0.25) ? bestGenRound(jit(25, band === 'hi' ? 260 : 95), 5) : 0;
+      f.rent = Math.max(f.rent, bestGenRound(2 * (f.tax + f.ins + f.hoa), 5)); /* acc-audit E-ACC-3: a home whose tax, insurance and HOA alone take over half the rent does not rent that low (with Florida's cited premium a $438K Tampa home was left at $1,895, 0.43% of price); 77 of 6,000 homes move up, none down */
       if (loan === 'conv30') f.dp = 25;
       e.note = 'A typical ' + beds + ' bed / ' + baths + ' bath ' + kind + ' of about ' + sqft.toLocaleString('en-US') + ' sq ft (built about ' + year + ') in the ' + rg + ' area, ' + BEST_GEN_LOANTXT[loan] + '. Typical, not a quote.';
     } else if (cat === 'multi') {

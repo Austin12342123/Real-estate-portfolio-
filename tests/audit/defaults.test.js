@@ -18,3 +18,15 @@ describe('acc-audit default tax and insurance', () => {
     expect(E.stateDefaults('FL', 300000).ins).toBe(Math.round(5735 / 12 / 5) * 5); /* published states unchanged */
   });
 });
+/* E-ACC-3: generated Best available homes and small apartment buildings in a state with a published premium (Florida, Bankrate $5,735 for $300K = 1.91%): insurance at least that average (before the fix: Tampa 1.70%, Jacksonville 1.42% of value) */
+describe('acc-audit Best available insurance', () => {
+  it('no generated home or 2-80 unit building insures below 90% of its state\'s cited premium (the 0.9-1.1 jitter)', () => {
+    const low = [];
+    for (const ex of E.bestGenAll()) {
+      if (ex.cat !== 'house' && ex.cat !== 'multi') continue;
+      const sd = E.STATE_DEFAULTS[ex.region.slice(-2)]; if (sd.insYear == null) continue; const ref = sd.insYear / 300000;
+      if (ex.f.ins > 45 && (ex.f.ins * 12) / ex.f.price < ref * 0.9 - 1e-4) low.push(ex.id);
+    }
+    expect(low.slice(0, 5)).toEqual([]);
+  });
+});

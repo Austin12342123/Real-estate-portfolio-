@@ -3,7 +3,7 @@
 'use strict';
 const path = require('path');
 const E = require(process.env.ENGINE_PATH || path.join(__dirname, '../../prototype/v4/engine.js'));
-function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+function rng(seed) { let s = seed >>> 0 || 1; const f = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; for (let k = 0; k < 8; k++) f(); return f; } /* warm-up: a small seed's first draws are tiny (supervisor: every S01-S40 had 0 jobs) */
 const pick = (r, a) => a[Math.floor(r() * a.length)];
 const STATES = ['GA', 'OH', 'TX', 'FL', 'IN', 'TN', 'MO', 'NJ', 'CA', 'NY', 'IL', 'AZ', 'NC', 'MI', 'PA'];
 function job(r, i, gross, taxNull) { return { id: 'j' + i, name: 'Job ' + i, kind: 'salary', gross, raise: pick(r, [0, 2, 3, 4]), tax: taxNull ? null : pick(r, [18, 22, 24, 28]), hours: 40, start: 0, end: null }; }
@@ -63,7 +63,12 @@ ed('E14', 'interest-only 10y investor loan refinanced at maturity', (S) => { con
 ed('E15', 'seller financing 5-year balloon', (S) => { const h = E.newHouse({ loanId: 'sellerh', price: 260000, rent: 2100, tax: 240, ins: 100 }); h.id = 'sb'; h.status = 'owned'; h.paid = 50; S.houses.push(h); });
 ed('E16', 'high earner $600k + state 9.3%', (S) => { S.p.jobs = [job(R0, 1, 600000, true)]; S.p.statePct = 9.3; const r = rng(16); S.houses.push(asset(r, 160, 'commercial', 'owned')); S.houses.push(asset(r, 161, 'house', 'owned')); });
 ed('E17', 'extra payments $500/mo on owned home', (S) => { const h = E.newHouse({ loanId: 'conv30', price: 280000, rent: 2300, tax: 260, ins: 110 }); h.id = 'xp'; h.status = 'owned'; h.paid = 36; h.extra = 500; S.houses.push(h); });
-ed('E18', 'multi-family 12 units agency loan, 1 owner unit none', (S) => { S.houses.push(asset(rng(18), 180, 'multi', 'owned')); });
+ed('E18', 'multi-family seeded (rng 18), owned', (S) => { S.houses.push(asset(rng(18), 180, 'multi', 'owned')); });
 ed('E19', 'FHA 4-plex owner lives in 1 unit', (S) => { const h = E.newHouse({ kind: 'multi', units: 4, loanId: 'mfFha', price: 600000, rent: 6400, tax: 600, ins: 260, liveUnits: 1 }); h.id = 'fp'; h.status = 'owned'; S.houses.push(h); });
 ed('E20', 'hourly job only, no assets', (S) => { S.p.jobs = [{ id: 'h', name: 'Hourly', kind: 'hourly', gross: 41600, raise: 2, tax: null, hours: 40, start: 0, end: null }]; });
+/* supervisor round 2: the 17 multi-family presets the seeded mix never reached, one owned building each (E21-E37) */
+[['mfConvOO', 4], ['mfK203', 4], ['mfBlanket', 6], ['mfSbl', 12], ['mfHud', 30], ['mfBank10', 8], ['mfCmbs', 40], ['mfSba504', 6], ['mfBridge', 10], ['mfSeller', 6], ['mfSellerIO', 6], ['mfAssume', 8], ['mfLease', 6], ['mfSubTo', 4], ['mfJv', 16], ['mfCash', 4], ['mfDscr', 4]].forEach(([loanId, units], k) => {
+  if (!E.loanById(loanId)) return;
+  ed('E' + (21 + k), 'multi-family ' + units + ' units, ' + loanId, (S) => { const h = E.newHouse({ kind: 'multi', units, loanId, price: units * 150000, rent: Math.round(units * 150000 * 0.0085), tax: Math.round(units * 150000 * 0.012 / 12), ins: units * 70, liveUnits: /OO|K203|Fha|Va/.test(loanId) ? 1 : 0 }); h.id = 'mf' + k; h.status = 'owned'; h.paid = 12 + k; S.houses.push(h); });
+});
 module.exports = { E, list };

@@ -1,0 +1,101 @@
+cat|region,n,median rent%/mo,median tax%/yr,median ins%/yr,median business multiple
+business|Atlanta GA,90,NaN,NaN,NaN,3.30
+business|Birmingham AL,90,NaN,NaN,NaN,3.40
+business|Boise ID,90,NaN,NaN,NaN,3.30
+business|Buffalo NY,90,NaN,NaN,NaN,3.40
+business|Charlotte NC,90,NaN,NaN,NaN,3.50
+business|Cleveland OH,90,NaN,NaN,NaN,3.30
+business|Columbus OH,90,NaN,NaN,NaN,3.10
+business|Dallas TX,90,NaN,NaN,NaN,3.40
+business|Denver CO,90,NaN,NaN,NaN,3.30
+business|Detroit MI,90,NaN,NaN,NaN,3.20
+business|Houston TX,90,NaN,NaN,NaN,3.40
+business|Indianapolis IN,90,NaN,NaN,NaN,3.50
+business|Jacksonville FL,90,NaN,NaN,NaN,3.40
+business|Kansas City MO,90,NaN,NaN,NaN,3.30
+business|Las Vegas NV,90,NaN,NaN,NaN,3.40
+business|Memphis TN,90,NaN,NaN,NaN,3.40
+business|Minneapolis MN,90,NaN,NaN,NaN,3.30
+business|Nashville TN,90,NaN,NaN,NaN,3.40
+business|Phoenix AZ,90,NaN,NaN,NaN,3.40
+business|Pittsburgh PA,90,NaN,NaN,NaN,3.40
+business|Raleigh NC,90,NaN,NaN,NaN,3.50
+business|Sacramento CA,90,NaN,NaN,NaN,3.50
+business|Salt Lake City UT,90,NaN,NaN,NaN,3.40
+business|Spokane WA,90,NaN,NaN,NaN,3.20
+business|Tampa FL,90,NaN,NaN,NaN,3.60
+commercial|Atlanta GA,120,0.84,0.89,0.36,
+commercial|Birmingham AL,120,0.94,0.72,0.36,
+commercial|Boise ID,120,0.82,0.55,0.36,
+commercial|Buffalo NY,120,1.01,2.17,0.35,
+commercial|Charlotte NC,120,0.82,0.73,0.36,
+commercial|Cleveland OH,120,1.09,1.96,0.36,
+commercial|Columbus OH,120,0.89,1.52,0.37,
+commercial|Dallas TX,120,0.89,1.80,0.36,
+commercial|Denver CO,120,0.81,0.50,0.36,
+commercial|Detroit MI,120,1.13,2.68,0.36,
+commercial|Houston TX,120,0.90,1.88,0.36,
+commercial|Indianapolis IN,120,0.90,1.08,0.36,
+commercial|Jacksonville FL,120,0.87,0.99,0.35,
+commercial|Kansas City MO,120,0.94,1.16,0.35,
+commercial|Las Vegas NV,120,0.83,0.63,0.36,
+commercial|Memphis TN,120,0.97,0.87,0.35,
+commercial|Minneapolis MN,120,0.90,1.09,0.36,
+commercial|Nashville TN,120,0.81,0.63,0.36,
+commercial|Phoenix AZ,120,0.79,0.54,0.36,
+commercial|Pittsburgh PA,120,0.99,1.72,0.36,
+commercial|Raleigh NC,120,0.80,0.72,0.37,
+commercial|Sacramento CA,120,0.82,0.99,0.36,
+commercial|Salt Lake City UT,120,0.79,0.54,0.36,
+commercial|Spokane WA,120,0.87,0.89,0.36,
+commercial|Tampa FL,120,0.83,0.89,0.36,
+house|Atlanta GA,140,0.67,1.01,0.82,
+house|Birmingham AL,140,0.90,0.81,0.82,
+house|Boise ID,140,0.54,0.60,0.84,
+house|Buffalo NY,140,0.88,2.41,0.83,
+house|Charlotte NC,140,0.63,0.80,0.81,
+house|Cleveland OH,140,1.06,2.21,0.81,
+house|Columbus OH,140,0.70,1.71,0.82,
+house|Dallas TX,140,0.66,2.00,1.19,
+house|Denver CO,140,0.49,0.55,0.82,
+house|Detroit MI,140,1.19,2.97,0.90,
+house|Houston TX,140,0.71,2.09,1.22,
+house|Indianapolis IN,140,0.80,1.21,0.83,
+house|Jacksonville FL,140,0.67,1.09,1.94,
+house|Kansas City MO,140,0.85,1.30,0.83,
+house|Las Vegas NV,140,0.61,0.70,0.82,
+house|Memphis TN,140,0.94,0.94,0.81,
+house|Minneapolis MN,140,0.68,1.21,0.82,
+house|Nashville TN,140,0.59,0.70,0.84,
+house|Phoenix AZ,140,0.58,0.60,0.82,
+house|Pittsburgh PA,140,0.81,1.93,0.83,
+house|Raleigh NC,140,0.66,0.81,0.81,
+house|Sacramento CA,140,0.52,1.09,0.83,
+house|Salt Lake City UT,140,0.55,0.60,0.81,
+house|Spokane WA,140,0.59,1.01,0.83,
+house|Tampa FL,140,0.61,0.99,1.91,
+multi|Atlanta GA,270,0.94,1.00,0.83,
+multi|Birmingham AL,270,1.06,0.81,0.83,
+multi|Boise ID,270,0.89,0.59,0.82,
+multi|Buffalo NY,270,1.23,2.40,0.82,
+multi|Charlotte NC,270,0.90,0.80,0.82,
+multi|Cleveland OH,270,1.28,2.21,0.82,
+multi|Columbus OH,270,1.04,1.71,0.83,
+multi|Dallas TX,270,1.07,2.01,1.19,
+multi|Denver CO,270,0.87,0.55,0.82,
+multi|Detroit MI,270,1.35,2.98,0.90,
+multi|Houston TX,270,1.12,2.09,1.20,
+multi|Indianapolis IN,270,1.03,1.21,0.83,
+multi|Jacksonville FL,270,1.09,1.09,1.90,
+multi|Kansas City MO,270,1.07,1.29,0.83,
+multi|Las Vegas NV,270,0.89,0.70,0.82,
+multi|Memphis TN,270,1.10,0.95,0.83,
+multi|Minneapolis MN,270,1.01,1.20,0.81,
+multi|Nashville TN,270,0.88,0.70,0.81,
+multi|Phoenix AZ,270,0.88,0.59,0.82,
+multi|Pittsburgh PA,270,1.16,1.90,0.82,
+multi|Raleigh NC,270,0.89,0.80,0.82,
+multi|Sacramento CA,270,0.89,1.10,0.82,
+multi|Salt Lake City UT,270,0.88,0.60,0.82,
+multi|Spokane WA,270,0.97,1.01,0.83,
+multi|Tampa FL,270,1.03,1.00,1.92,
