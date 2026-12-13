@@ -1,6 +1,6 @@
 {
- "run": "2026-12-13T05:37:32.849Z",
- "total": 94.69,
+ "run": "2026-12-13T05:40:25.488Z",
+ "total": 98.67,
  "max": 100,
  "categories": {
   "L1": {
@@ -35,7 +35,7 @@
   },
   "L7": {
    "name": "Taxes, selling costs and depreciation",
-   "earned": 3.32,
+   "earned": 6.86,
    "max": 6.86
   },
   "L8": {
@@ -45,7 +45,7 @@
   },
   "L9": {
    "name": "Plan integrity (ordering, trust funding, cash recycling, stress test)",
-   "earned": 13.05,
+   "earned": 13.49,
    "max": 14.38
   },
   "L10": {
@@ -689,7 +689,7 @@
   {
    "cat": "L7",
    "id": "L7.1",
-   "name": "Income tax estimate (estTaxPct) equals the 2026 single-filer reference: standard deduction $16,100, brackets 10% to 12,400 ... 37% over 640,600, Social Security 6.2% to $184,500, Medicare 1.45% (13 incomes)",
+   "name": "Income tax estimate (estTaxPct) equals the 2026 single-filer reference: standard deduction $16,100, brackets 10% to 12,400 ... 37% over 640,600, Social Security 6.2% to $184,500, Medicare 1.45% + 0.9% Additional Medicare Tax over $200,000 (13 incomes)",
    "pts": 2.5,
    "earned": 2.5,
    "pass": true,
@@ -702,9 +702,9 @@
    "id": "L7.2",
    "name": "Sale tax equals an independent reference (gain after selling costs and depreciation taken; ordinary rate if held under a year; building depreciation taxed up to 25%; long-term gain 0/15/20 stacked on wages and portfolio profit; 3.8% NIIT on property gains above $200,000; a business's depreciation is ordinary income) on 60 random sales, all three asset types, wages $0-$600k",
    "pts": 3,
-   "earned": 0,
-   "pass": false,
-   "detail": "7 / 60 disagree (type,months,wages,engine,reference,dep,refdep) business 90 40000 383223 386238 783552 791700",
+   "earned": 3,
+   "pass": true,
+   "detail": "0 / 60 disagree (type,months,wages,engine,reference,dep,refdep) ",
    "source": "S20,S21,S25,S26,S38,S39,S41",
    "disclosedOnly": false
   },
@@ -724,20 +724,20 @@
    "id": "L7.4",
    "name": "Portfolio income tax = extra federal tax (2026 brackets) that wages + taxable profit owe over wages alone, plus 3.8% NIIT on rental profit above $200,000 of income, plus state; taxable profit = NOI - interest - depreciation; a loss pays 0; a typed rate replaces the model; checked against an independent reference at months 0, 60, 200 on 25 random portfolios",
    "pts": 3,
-   "earned": 0,
-   "pass": false,
-   "detail": "25 / 25 disagree taxable 112531 vs 112531; override true; loss pays 0: true",
+   "earned": 3,
+   "pass": true,
+   "detail": "0 / 25 disagree ; override true; loss pays 0: true",
    "source": "S1,S21,S24,S25,S32,S42",
    "disclosedOnly": false
   },
   {
    "cat": "L7",
    "id": "L7.5",
-   "name": "Depreciation: straight line 27.5 years (homes) / 39 years (commercial) on the building share (land excluded) of price + closing costs + improvements with the mid-month convention; business price split into goodwill (15 years) and equipment (7 years); never more than the basis; engine.depCum equals a month-by-month reference (60 random) and the asset page shows the monthly write-off",
+   "name": "Depreciation: straight line 27.5 years (homes) / 39 years (commercial) on the building share (land excluded) of price + closing costs + improvements with the mid-month convention; business price split into goodwill (15 years) and equipment (7-year MACRS, 200% declining balance, half-year, Pub 946 Table A-1); never more than the basis; engine.depCum equals a month-by-month reference (60 random) and the asset page shows the monthly write-off",
    "pts": 2,
-   "earned": 0,
-   "pass": false,
-   "detail": "18 / 60 disagree business 1 35077.00 26583.95",
+   "earned": 2,
+   "pass": true,
+   "detail": "0 / 60 disagree ",
    "source": "S23,S24,S26,S31,S33,S40,S43",
    "disclosedOnly": false
   },
@@ -1582,8 +1582,8 @@
    "id": "L9.J1",
    "name": "Job money per home: with no amount set (the default) the three default plans give exactly the numbers they gave before the feature (loan payoffs, job money used, equity, after-tax cash flow, last purchase)",
    "pts": 1,
-   "earned": 0,
-   "pass": false,
+   "earned": 1,
+   "pass": true,
    "detail": "[[1437,207784,43325276,234677,100],[10782,1045051,320929304,3155385,268],[3218,447952,550841675,1091868,169]]",
    "source": "",
    "disclosedOnly": false

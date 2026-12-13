@@ -107,7 +107,7 @@ describe('VH2 vehicles count in the plan', () => {
     const pl = E.plan(S), buys = Object.values(pl.purchase).filter(isFinite).sort((x, y) => x - y);
     expect(buys[0]).toBe(6);
     expect(buys.length).toBe(36);
-    expect(pl.horizon.nw).toBeCloseTo(296419541.6760633, 0);
+    expect(pl.horizon.nw).toBeCloseTo(301276949.1263277, 0) /* E-ACC-10 MACRS: was 296419541.6760633 */;
   });
   it('a vehicle never changes the buy order, the rent or an asset: it is no row of the plan and no queue entry', () => {
     const S = E.seedPlan(), a = E.plan(S), b = E.plan(E.withVeh(JSON.parse(JSON.stringify(S)), VL()));
