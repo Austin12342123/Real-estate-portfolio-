@@ -26,3 +26,8 @@ Endpoint kinds: `lender` (the new lender, the old loan's lender, or the credit l
 ## Where the method choice is stored
 - A loan that comes due: `h.cashOut` (cash-out) or nothing (rate and term, the plan's default). Rate/term edits: `h.refiRate`, `h.refiTerm`.
 - A down payment: `src.cashOut.for = <purchase id>` on the property that is cashed out; no record = the plan's line.
+
+## MONEY1 (built on top, branch claude/project-thread-1u78zd)
+- The accounts feature is live in code: `#money`, ledger `data/money.js` (see playbook/money-accounts.md). `RepData.money.withPicks(M, moves)` sets `key`, `account`, `accountName` and `pickable` on copies of these records.
+- Only `refi-cash` (account it goes into) and `line-draw` (account it goes through) take a pick; payoffs and closing costs go lender to lender.
+- Picks are stored by `kind:assetId[:n]`, not by `id`: the id carries the month counted from today, so it changes every calendar month.

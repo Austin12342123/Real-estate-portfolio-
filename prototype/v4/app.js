@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'1e608e3b'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'3c52d5ef'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -1108,6 +1108,427 @@
   function cropSquare(w, h) { const s = Math.max(1, Math.min(w, h)); return { sx: Math.floor((w - s) / 2), sy: Math.floor((h - s) / 2), s }; }
   const initialOf = (name) => { const m = String(name || '').trim().match(/[A-Za-z0-9]/); return m ? m[0].toUpperCase() : '?'; };
   return { AVATAR_KEY, MAX_INPUT_BYTES, MAX_STORED_CHARS, PHOTO_PX, BASE, avatarSvg, getAvatar, setAvatar, clearAvatar, checkUpload, cropSquare, initialOf, INDEX_KEY, PREFIX, IDB_SUFFIX, MAXNAME, isAppKey, cleanName, readIndex, writeIndex, shim, keysOf, removeAccount2 };
+});
+/* Money accounts and transfers (card MONEY1). Browser global RepData.money, or require() in node.
+   Austin (Dec 13, his words as recorded in his main chat): "the user should be able to have multiple accounts that can be completely separate. The user should be able to
+   send funds from one account to another" ... "records only for now but this application needs to be able to represent real bank transfers in the future".
+
+   WHAT THIS IS TODAY: a ledger of the person's own money accounts (Personal, Trust, Business, Other) and the transfers they record between them. Records only:
+   nothing here moves real money, and nothing here is read by the plan (engine.js), so no plan number changes when an account or a transfer is added.
+   WHERE IT LIVES: one storage key, 'rep-v4-money', never inside a portfolio. Loading a saved portfolio, a migration or a backup restore cannot replace it. The key starts
+   with rep-v4, so the two-portfolio switcher (profiles.js) and sign-in (accounts.js) give each account its own copy.
+
+   READY FOR A BANK (what a real connection changes, see prototype/agents/playbook/money-accounts.md):
+     account.source 'manual' | 'bank', account.bank = null | { provider, institution, mask, externalId, balance, balanceAt }
+     transfer.source 'manual' | 'bank', transfer.status 'recorded' (manual) | 'pending' | 'posted' | 'failed' (bank), transfer.bankRef = null | the bank's id
+   A bank provider only has to implement PROVIDER_API (connect, accounts, transactions, send) in its own file; linkBank() and mergeBank() below already turn its answers
+   into the same records the page shows. A bank-linked account's balance is the bank's balance; bank records cannot be edited or deleted here.
+
+   Pure functions over a ledger object M; the only I/O is load/save on the storage object they are given. Every change returns { ok, reason } and leaves M untouched
+   when ok is false. Dates are 'YYYY-MM-DD' strings; amounts are dollars rounded to cents. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RepData = Object.assign(root.RepData || {}, { money: api });
+})(typeof self !== 'undefined' ? self : this, function () {
+  const KEY = 'rep-v4-money',
+    V = 1,
+    MAXNAME = 40,
+    MAXMEMO = 120,
+    MAXAMT = 1e10,
+    OUTSIDE = 'outside'; /* a transfer end that is not one of your accounts (a paycheck in, a bill out, a lender) */
+  const KINDS = {
+    personal: { label: 'Personal', note: 'Your own checking or savings.' },
+    trust: { label: 'Trust', note: 'The trust that buys and holds your properties.' },
+    business: { label: 'Business', note: 'An LLC or business account.' },
+    other: { label: 'Other', note: 'Any other account you keep apart.' },
+  };
+  const STATUS = { recorded: 'Recorded', pending: 'Pending at the bank', posted: 'Posted by the bank', failed: 'Failed at the bank' };
+  /* the four calls a bank provider must answer (Promise-based). Nothing implements them yet; see bank below. */
+  const PROVIDER_API = ['connect', 'accounts', 'transactions', 'send'];
+  const bank = {
+    available: false,
+    reason: 'Bank connection is not set up yet. Your accounts and transfers are records you keep yourself.',
+    connect: () => Promise.resolve({ ok: false, reason: bank.reason }),
+    accounts: () => Promise.resolve({ ok: false, reason: bank.reason }),
+    transactions: () => Promise.resolve({ ok: false, reason: bank.reason }),
+    send: () => Promise.resolve({ ok: false, reason: bank.reason }),
+  };
+
+  const cents = (n) => Math.round(+n * 100) / 100;
+  const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
+  const today = (d) => {
+    const t = d instanceof Date ? d : new Date();
+    return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+  };
+  const clean = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n).trim();
+  const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(cents(n)).toLocaleString('en-US', { minimumFractionDigits: Math.abs(n % 1) > 0.004 ? 2 : 0, maximumFractionDigits: 2 });
+  const fresh = () => ({ v: V, seq: 1, accounts: [], transfers: [], picks: {} });
+
+  /* a stored ledger, made safe: unknown fields are dropped, bad rows are left out (never invented), ids kept */
+  function norm(o) {
+    const M = fresh();
+    if (!o || typeof o !== 'object') return M;
+    const ids = {};
+    (Array.isArray(o.accounts) ? o.accounts : []).forEach((a) => {
+      if (!a || typeof a.id !== 'string' || !a.id || ids[a.id] || a.id === OUTSIDE) return;
+      const name = clean(a.name, MAXNAME);
+      if (!name) return;
+      ids[a.id] = 1;
+      const b = a.bank && typeof a.bank === 'object' ? a.bank : null;
+      M.accounts.push({
+        id: a.id,
+        name,
+        kind: KINDS[a.kind] ? a.kind : 'other',
+        opening: isFinite(+a.opening) ? cents(+a.opening) : 0,
+        openedAt: isDate(a.openedAt) ? a.openedAt : '2000-01-01',
+        closedAt: isDate(a.closedAt) ? a.closedAt : null,
+        source: a.source === 'bank' && b ? 'bank' : 'manual',
+        bank: b
+          ? { provider: clean(b.provider, 40), institution: clean(b.institution, 60), mask: clean(b.mask, 8), externalId: clean(b.externalId, 120), balance: isFinite(+b.balance) && b.balance !== null ? cents(+b.balance) : null, balanceAt: isDate(b.balanceAt) ? b.balanceAt : null }
+          : null,
+      });
+    });
+    const tids = {};
+    (Array.isArray(o.transfers) ? o.transfers : []).forEach((t) => {
+      if (!t || typeof t.id !== 'string' || !t.id || tids[t.id]) return;
+      const from = t.from === OUTSIDE || ids[t.from] ? t.from : null,
+        to = t.to === OUTSIDE || ids[t.to] ? t.to : null;
+      if (!from || !to || from === to || (from === OUTSIDE && to === OUTSIDE)) return;
+      if (!isDate(t.date) || !(+t.amount > 0)) return;
+      tids[t.id] = 1;
+      M.transfers.push({
+        id: t.id,
+        date: t.date,
+        from,
+        to,
+        amount: cents(+t.amount),
+        memo: clean(t.memo, MAXMEMO),
+        source: t.source === 'bank' ? 'bank' : 'manual',
+        status: STATUS[t.status] ? t.status : 'recorded',
+        bankRef: t.bankRef == null ? null : clean(t.bankRef, 120),
+        createdAt: typeof t.createdAt === 'string' ? t.createdAt.slice(0, 30) : '',
+      });
+    });
+    if (o.picks && typeof o.picks === 'object')
+      Object.keys(o.picks).forEach((k) => {
+        if (typeof k === 'string' && k.length <= 120 && ids[o.picks[k]]) M.picks[k] = o.picks[k];
+      });
+    const n = Math.max(0, ...M.accounts.concat(M.transfers).map((x) => +(String(x.id).match(/-(\d+)$/) || [0, 0])[1] || 0));
+    M.seq = Math.max(isFinite(+o.seq) ? Math.floor(+o.seq) : 1, n + 1);
+    return M;
+  }
+  function load(ls) {
+    try {
+      const s = ls.getItem(KEY);
+      return s ? norm(JSON.parse(s)) : fresh();
+    } catch (e) {
+      return fresh();
+    }
+  }
+  /* writes and reads back: false when the write failed or did not stick */
+  function save(ls, M) {
+    try {
+      const js = JSON.stringify(Object.assign({ v: V }, M));
+      ls.setItem(KEY, js);
+      return ls.getItem(KEY) === js;
+    } catch (e) {
+      return false;
+    }
+  }
+  const copy = (M) => JSON.parse(JSON.stringify(M));
+  const acc = (M, id) => M.accounts.find((a) => a.id === id) || null;
+  const nameOf = (M, id) => (id === OUTSIDE ? 'Outside your accounts' : (acc(M, id) || { name: 'A removed account' }).name);
+  const isBank = (a) => !!(a && a.source === 'bank' && a.bank && a.bank.balance !== null && isFinite(a.bank.balance));
+  /* transfers that count toward a manual account's balance, oldest first (bank-linked accounts use the bank's balance) */
+  const sorted = (M) => M.transfers.slice().sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : (x.createdAt || '') < (y.createdAt || '') ? -1 : 1));
+  const counts = (t) => t.status !== 'failed';
+  /* balance of one account on a date (default: everything recorded) */
+  function balanceOf(M, id, asOf) {
+    const a = acc(M, id);
+    if (!a) return 0;
+    if (isBank(a)) return a.bank.balance;
+    if (asOf && asOf < a.openedAt) return 0;
+    let b = a.opening;
+    M.transfers.forEach((t) => {
+      if (!counts(t) || (asOf && t.date > asOf)) return;
+      if (t.from === id) b -= t.amount;
+      if (t.to === id) b += t.amount;
+    });
+    return cents(b);
+  }
+  const balances = (M, asOf) => Object.fromEntries(M.accounts.map((a) => [a.id, balanceOf(M, a.id, asOf)]));
+  /* the lowest running balance of each manual account across its history (a record that would make one go below zero is refused) */
+  function lowest(M) {
+    const run = {},
+      low = {};
+    M.accounts.forEach((a) => {
+      if (isBank(a)) return;
+      run[a.id] = a.opening;
+      low[a.id] = { amount: a.opening, date: a.openedAt };
+    });
+    sorted(M).forEach((t) => {
+      if (!counts(t)) return;
+      [
+        [t.from, -t.amount],
+        [t.to, t.amount],
+      ].forEach(([id, d]) => {
+        if (!(id in run)) return;
+        run[id] = cents(run[id] + d);
+        if (run[id] < low[id].amount) low[id] = { amount: run[id], date: t.date };
+      });
+    });
+    return low;
+  }
+  function overdrawn(M) {
+    const low = lowest(M);
+    const id = Object.keys(low).find((k) => low[k].amount < -0.004);
+    return id ? { id, amount: low[id].amount, date: low[id].date } : null;
+  }
+  const odReason = (M, od) => nameOf(M, od.id) + ' would go below zero (' + money(od.amount) + ' on ' + od.date + '). Record the money coming in first, or use a smaller amount.';
+  /* run a change on a copy; keep it only when nothing goes below zero */
+  function commit(M, fn) {
+    const C = copy(M);
+    const r = fn(C);
+    if (r && r.ok === false) return r;
+    const od = overdrawn(C);
+    if (od) return { ok: false, reason: odReason(C, od) };
+    Object.keys(M).forEach((k) => delete M[k]);
+    Object.assign(M, C);
+    return Object.assign({ ok: true }, r || {});
+  }
+  const nextId = (M, p) => p + '-' + M.seq++;
+  const amountErr = (n) => (!isFinite(n) || !(n > 0) ? 'Type an amount above $0.' : n > MAXAMT ? 'That amount is too large.' : '');
+  function nameErr(M, name, except) {
+    if (!name) return 'Give the account a name.';
+    if (M.accounts.some((a) => a.id !== except && !a.closedAt && a.name.toLowerCase() === name.toLowerCase())) return 'You already have an open account called ' + name + '.';
+    return '';
+  }
+
+  /* --- accounts --- */
+  function addAccount(M, o, now) {
+    o = o || {};
+    const name = clean(o.name, MAXNAME),
+      kind = KINDS[o.kind] ? o.kind : 'other',
+      opening = o.opening === '' || o.opening == null ? 0 : +o.opening,
+      openedAt = o.openedAt || today(now);
+    const e = nameErr(M, name);
+    if (e) return { ok: false, reason: e };
+    if (!isFinite(opening) || opening < 0) return { ok: false, reason: 'The starting balance must be $0 or more.' };
+    if (opening > MAXAMT) return { ok: false, reason: 'That starting balance is too large.' };
+    if (!isDate(openedAt)) return { ok: false, reason: 'Pick the date the starting balance is from.' };
+    if (openedAt > today(now)) return { ok: false, reason: 'The starting balance date cannot be in the future.' };
+    return commit(M, (C) => {
+      const a = { id: nextId(C, 'acc'), name, kind, opening: cents(opening), openedAt, closedAt: null, source: 'manual', bank: null };
+      C.accounts.push(a);
+      return { id: a.id };
+    });
+  }
+  /* name, kind, starting balance or its date. A bank-linked account keeps its name from the bank only until renamed; its balance is the bank's. */
+  function editAccount(M, id, o, now) {
+    const a = acc(M, id);
+    if (!a) return { ok: false, reason: 'That account is gone.' };
+    o = o || {};
+    return commit(M, (C) => {
+      const b = acc(C, id);
+      if ('name' in o) {
+        const name = clean(o.name, MAXNAME),
+          e = nameErr(C, name, id);
+        if (e) return { ok: false, reason: e };
+        b.name = name;
+      }
+      if ('kind' in o) b.kind = KINDS[o.kind] ? o.kind : b.kind;
+      if ('opening' in o) {
+        if (isBank(b)) return { ok: false, reason: 'This account’s balance comes from your bank.' };
+        const v = o.opening === '' ? 0 : +o.opening;
+        if (!isFinite(v) || v < 0) return { ok: false, reason: 'The starting balance must be $0 or more.' };
+        if (v > MAXAMT) return { ok: false, reason: 'That starting balance is too large.' };
+        b.opening = cents(v);
+      }
+      if ('openedAt' in o) {
+        if (!isDate(o.openedAt)) return { ok: false, reason: 'Pick the date the starting balance is from.' };
+        if (o.openedAt > today(now)) return { ok: false, reason: 'The starting balance date cannot be in the future.' };
+        const first = C.transfers.filter((t) => t.from === id || t.to === id).map((t) => t.date).sort()[0];
+        if (first && o.openedAt > first) return { ok: false, reason: 'A transfer on ' + first + ' is before that date. The starting balance has to come first.' };
+        b.openedAt = o.openedAt;
+      }
+    });
+  }
+  /* an account with no transfers is removed; one with history is closed (kept for its records) and only when its balance is $0 */
+  function removeAccount(M, id, now) {
+    const a = acc(M, id);
+    if (!a) return { ok: false, reason: 'That account is gone.' };
+    const used = M.transfers.some((t) => t.from === id || t.to === id);
+    if (!used)
+      return commit(M, (C) => {
+        C.accounts = C.accounts.filter((x) => x.id !== id);
+        Object.keys(C.picks).forEach((k) => C.picks[k] === id && delete C.picks[k]);
+        return { removed: true };
+      });
+    const bal = balanceOf(M, id);
+    if (Math.abs(bal) > 0.004) return { ok: false, reason: a.name + ' still holds ' + money(bal) + '. Move it to another account first, then close it.' };
+    return commit(M, (C) => {
+      acc(C, id).closedAt = today(now);
+      Object.keys(C.picks).forEach((k) => C.picks[k] === id && delete C.picks[k]);
+      return { closed: true };
+    });
+  }
+  function reopenAccount(M, id) {
+    const a = acc(M, id);
+    if (!a || !a.closedAt) return { ok: false, reason: 'That account is not closed.' };
+    const e = nameErr(M, a.name, id);
+    if (e) return { ok: false, reason: e };
+    return commit(M, (C) => {
+      acc(C, id).closedAt = null;
+    });
+  }
+
+  /* --- transfers (manual records) --- */
+  function addTransfer(M, o, now) {
+    o = o || {};
+    const from = o.from,
+      to = o.to,
+      amount = +o.amount,
+      date = o.date || today(now),
+      memo = clean(o.memo, MAXMEMO);
+    const af = from === OUTSIDE ? null : acc(M, from),
+      at = to === OUTSIDE ? null : acc(M, to);
+    if (!(from === OUTSIDE || af) || !(to === OUTSIDE || at)) return { ok: false, reason: 'Pick where the money comes from and where it goes.' };
+    if (from === to) return { ok: false, reason: 'Pick two different accounts.' };
+    if (from === OUTSIDE && to === OUTSIDE) return { ok: false, reason: 'At least one side has to be one of your accounts.' };
+    const ae = amountErr(amount);
+    if (ae) return { ok: false, reason: ae };
+    if (!isDate(date)) return { ok: false, reason: 'Pick the date of the transfer.' };
+    if (date > today(now)) return { ok: false, reason: 'Records are for money already moved, so the date cannot be in the future.' };
+    for (const a of [af, at])
+      if (a) {
+        if (a.closedAt) return { ok: false, reason: a.name + ' is closed. Reopen it first.' };
+        if (date < a.openedAt) return { ok: false, reason: a.name + '’s starting balance is from ' + a.openedAt + '. Pick that date or later.' };
+        if (isBank(a)) return { ok: false, reason: a.name + ' is connected to your bank, so its transfers come from the bank.' };
+      }
+    return commit(M, (C) => {
+      const t = { id: nextId(C, 'tr'), date, from, to, amount: cents(amount), memo, source: 'manual', status: 'recorded', bankRef: null, createdAt: (now instanceof Date ? now : new Date()).toISOString() };
+      C.transfers.push(t);
+      return { id: t.id };
+    });
+  }
+  function removeTransfer(M, id) {
+    const t = M.transfers.find((x) => x.id === id);
+    if (!t) return { ok: false, reason: 'That transfer is gone.' };
+    if (t.source === 'bank') return { ok: false, reason: 'This transfer came from your bank, so it stays.' };
+    return commit(M, (C) => {
+      C.transfers = C.transfers.filter((x) => x.id !== id);
+    });
+  }
+  /* one account's history, newest first, with the balance after each line */
+  function history(M, id) {
+    const a = acc(M, id);
+    if (!a) return [];
+    let b = a.opening;
+    const rows = [];
+    sorted(M).forEach((t) => {
+      if (t.from !== id && t.to !== id) return;
+      const d = t.to === id ? t.amount : -t.amount;
+      if (counts(t)) b = cents(b + d);
+      rows.push({ id: t.id, date: t.date, amount: d, other: nameOf(M, t.to === id ? t.from : t.to), otherId: t.to === id ? t.from : t.to, memo: t.memo, status: t.status, source: t.source, after: isBank(a) ? null : b });
+    });
+    return rows.reverse();
+  }
+  /* totals for the page: every open account, by kind */
+  function summary(M) {
+    const open = M.accounts.filter((a) => !a.closedAt),
+      bal = balances(M),
+      byKind = {};
+    open.forEach((a) => (byKind[a.kind] = cents((byKind[a.kind] || 0) + bal[a.id])));
+    return { total: cents(open.reduce((s, a) => s + bal[a.id], 0)), byKind, open: open.length, closed: M.accounts.length - open.length, transfers: M.transfers.length, bal };
+  }
+
+  /* --- the plan's planned transfers (Refinances' moves) --- a pick says which account a planned move goes into or passes through.
+     Picks are kept by a stable key (pickKeys); the amounts and dates stay the plan's, so they follow every plan edit. A move whose account was closed or removed has no pick. */
+  const PICKABLE = { 'refi-cash': 'into', 'line-draw': 'through' };
+  function setPick(M, moveId, accountId) {
+    /* moveId = the key withPicks gives a move */
+    if (typeof moveId !== 'string' || !moveId || moveId.length > 120) return { ok: false, reason: 'That planned transfer is gone.' };
+    if (accountId == null || accountId === '') {
+      delete M.picks[moveId];
+      return { ok: true };
+    }
+    const a = acc(M, accountId);
+    if (!a || a.closedAt) return { ok: false, reason: 'Pick one of your open accounts.' };
+    M.picks[moveId] = accountId;
+    return { ok: true };
+  }
+  /* a pick's key: the move's kind and the asset it belongs to (plus a count when one asset has several of that kind), NOT the move id. A move id carries its month, which
+     is counted from today, so it changes every calendar month and with every plan edit; the key stays put. */
+  function pickKeys(moves) {
+    const n = {};
+    return (moves || []).map((m) => {
+      const k = m.kind + ':' + m.assetId;
+      n[k] = (n[k] || 0) + 1;
+      return n[k] > 1 ? k + ':' + n[k] : k;
+    });
+  }
+  /* the moves with .key, .account and .accountName set from the picks (copies; the moves passed in are not changed) */
+  function withPicks(M, moves) {
+    const keys = pickKeys(moves);
+    return (moves || []).map((m, i) => {
+      const id = PICKABLE[m.kind] ? M.picks[keys[i]] : null,
+        a = id ? acc(M, id) : null;
+      return Object.assign({}, m, { key: keys[i], account: a && !a.closedAt ? a.id : null, pickable: !!PICKABLE[m.kind], accountName: a && !a.closedAt ? a.name : '' });
+    });
+  }
+
+  /* --- bank connection (later): pure merges of what a provider returns. Not used by the page until a provider exists. ---
+     linkBank: mark an account as connected. info = { provider, institution, mask, externalId, balance, balanceAt } */
+  function linkBank(M, id, info) {
+    const a = acc(M, id);
+    if (!a) return { ok: false, reason: 'That account is gone.' };
+    if (!info || !info.provider || !info.externalId) return { ok: false, reason: 'The bank did not say which account this is.' };
+    if (M.accounts.some((x) => x.id !== id && x.bank && x.bank.provider === info.provider && x.bank.externalId === info.externalId)) return { ok: false, reason: 'That bank account is already connected to another account here.' };
+    a.source = 'bank';
+    a.bank = { provider: clean(info.provider, 40), institution: clean(info.institution, 60), mask: clean(info.mask, 8), externalId: clean(info.externalId, 120), balance: isFinite(+info.balance) && info.balance !== null ? cents(+info.balance) : null, balanceAt: isDate(info.balanceAt) ? info.balanceAt : null };
+    return { ok: true };
+  }
+  /* mergeBank: a provider snapshot for one connected account. snap = { balance, balanceAt, transactions: [{ ref, date, amount (+ in, - out), memo, pending, failed, counterpartExternalId }] }
+     Each transaction becomes (or updates) one transfer keyed by bankRef. A counterpart that is another connected account of yours makes it a transfer between your accounts
+     (recorded once, from either side); anything else is from or to Outside. Manual records are never touched. */
+  function mergeBank(M, id, snap) {
+    const a = acc(M, id);
+    if (!a || a.source !== 'bank' || !a.bank) return { ok: false, reason: 'That account is not connected to a bank.' };
+    if (!snap || typeof snap !== 'object') return { ok: false, reason: 'The bank sent nothing.' };
+    let added = 0,
+      updated = 0;
+    if (isFinite(+snap.balance) && snap.balance !== null) a.bank.balance = cents(+snap.balance);
+    if (isDate(snap.balanceAt)) a.bank.balanceAt = snap.balanceAt;
+    (Array.isArray(snap.transactions) ? snap.transactions : []).forEach((x) => {
+      if (!x || !x.ref || !isDate(x.date) || !isFinite(+x.amount) || +x.amount === 0) return;
+      const ref = a.bank.provider + ':' + clean(x.ref, 100),
+        other = x.counterpartExternalId ? M.accounts.find((y) => y.bank && y.bank.provider === a.bank.provider && y.bank.externalId === x.counterpartExternalId) : null,
+        oid = other ? other.id : OUTSIDE,
+        inflow = +x.amount > 0,
+        status = x.failed ? 'failed' : x.pending ? 'pending' : 'posted';
+      /* the other side of an internal move may already be in the ledger (from that account's own snapshot) */
+      const t =
+        M.transfers.find((y) => y.bankRef === ref) ||
+        (other && M.transfers.find((y) => y.source === 'bank' && y.date === x.date && y.amount === cents(Math.abs(+x.amount)) && ((inflow && y.from === oid && y.to === id) || (!inflow && y.from === id && y.to === oid))));
+      if (t) {
+        if (!(status === 'pending' && t.status !== 'pending')) t.status = status; /* a posted or failed move never goes back to pending */
+        updated++;
+        return;
+      }
+      M.transfers.push({ id: nextId(M, 'tr'), date: x.date, from: inflow ? oid : id, to: inflow ? id : oid, amount: cents(Math.abs(+x.amount)), memo: clean(x.memo, MAXMEMO), source: 'bank', status, bankRef: ref, createdAt: new Date().toISOString() });
+      added++;
+    });
+    return { ok: true, added, updated };
+  }
+
+  return {
+    KEY, V, KINDS, STATUS, OUTSIDE, MAXNAME, MAXMEMO, PICKABLE, PROVIDER_API, bank,
+    fresh, norm, load, save, today, isDate, money,
+    acc, nameOf, balanceOf, balances, history, summary, overdrawn,
+    addAccount, editAccount, removeAccount, reopenAccount, addTransfer, removeTransfer,
+    setPick, withPicks, pickKeys, linkBank, mergeBank,
+  };
 });
   /* ---------- ACC1a: the sign-in gate (runs BEFORE any portfolio is read, so before the diagnostics, the state and the hash routing below).
      OFF by default: window.REP_ACCOUNTS.enabled must be true (a config switch; nothing sets it in a normal build), so with no account the app starts
@@ -2296,7 +2717,9 @@
                     ? '#learn'
                     : p === 'timeline'
                       ? '#timeline'
-                      : '#';
+                      : p === 'refi' || p === 'money' /* REFI1 / MONEY1 pages: without these two the buttons fell back to '#' and the pages never opened */
+                        ? '#' + p
+                        : '#';
   const routeOf = () => {
     const h = location.hash.slice(1);
     return h === 'assumptions'
@@ -2321,7 +2744,9 @@
                   ? 'learn'
                   : h === 'timeline'
                     ? 'timeline'
-                    : '';
+                    : h === 'refi' || h === 'money'
+                      ? h
+                      : '';
   };
   const goto = (p) => {
     location.hash = hashOf(p);
@@ -5372,7 +5797,10 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     /* CO1 hook: the "never bought" note under the chart belongs to the Planned view only; show it when !real */
     /* REFI1: Finances links to the Refinances page (refinances, cash-outs and line draws are the money moves the accounts feature will carry) */
     const refiLink = real ? '' : '<button class="card rflink" data-go="refi" data-testid="fin-refi-link"><span class="rfnm"><b>Refinances and borrowing</b><span class="note">Which loans get refinanced, how each down payment is paid for, and where that money goes.</span></span><span aria-hidden="true">›</span></button>';
-    return `${topbar}${finToggle}${issuesBox()}${refiLink}
+    /* MONEY1: separate money accounts (records only), on both views because the accounts are real money, not part of either page's plan */
+    const mnS = MLEDG.accounts.length ? MD.summary(MLEDG) : null;
+    const moneyLink = `<button class="card rflink" data-go="money" data-testid="fin-money-link"><span class="rfnm"><b>Money accounts</b><span class="note">${mnS ? mn$(mnS.total) + ' across ' + mnS.open + ' account' + (mnS.open === 1 ? '' : 's') + '. Record money you move between them.' : 'Keep Personal, Trust and Business apart and record the money you move between them.'}</span></span><span aria-hidden="true">›</span></button>`;
+    return `${topbar}${finToggle}${issuesBox()}${refiLink}${moneyLink}
     <section class="card vcard ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-card"><div class="vrow" style="cursor:default"><span class="vchip ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-chip">${f.feas && f.feas.none ? (real ? 'Owned only' : 'Nothing planned') : VL[vS]}</span><b data-testid="verdict-headline">${!(f.feas && f.feas.none) && vS === f.status && /^Yes\.\s/.test(f.headline) ? '' + esc(f.headline.replace(/^Yes\.\s*/, '')) + '' : esc(f.feas && f.feas.none ? (real ? 'Only what you own is counted here.' : 'Nothing planned yet. Add an asset to see whether you can afford it.') : vS !== f.status ? 'Not yet. Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : f.headline)}</b></div>
       ${
         f.feas && f.feas.none
@@ -7260,6 +7688,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
           ? bestPage()
         : route === 'refi'
           ? refiPage()
+        : route === 'money'
+          ? moneyPage()
         : route === 'order'
           ? orderPage()
           : route.startsWith('assets/')
@@ -11385,6 +11815,513 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { ACCT.force = true; acctRefresh('notices'); } });
     AC.passkey.supported().then((v) => { ACCT.ui.pk = v; });
   }
+  /* ---------- MONEY1: Money accounts (#money, opened from Finances and from Refinances). Austin, Dec 13 (his words as recorded in his main chat): "the user should be able to
+     have multiple accounts that can be completely separate. The user should be able to send funds from one account to another" ... "records only for now but this
+     application needs to be able to represent real bank transfers in the future".
+     The ledger is RepData.money (data/money.js) in its own key 'rep-v4-money', never inside a portfolio, so Saved / Load / migrations cannot replace it. Records only: the
+     plan never reads it, so no plan number moves. Every change is checked by the ledger first (nothing below $0, no future dates) and saved with a read-back.
+     This file sits before 95-gestures-boot.js on purpose: the first render runs there, and a page reloaded on #money needs MNS to exist by then. ---------- */
+  const MD = RepData.money;
+  let MLEDG = MD.load(localStorage);
+  const MNS = {
+    open: {},
+    all: {},
+    add: false,
+    addF: { name: '', kind: 'personal', opening: '', openedAt: '' },
+    tr: { from: '', to: '', amount: '', date: '', memo: '' },
+    edit: '',
+    editF: {},
+    err: '',
+    errAt: '',
+    allPlan: false,
+    closed: false,
+  };
+  const MN_HIST = 8,
+    MN_PLAN = 10;
+  const mnToday = () => MD.today(dateAt(0));
+  const mn$ = (n) => {
+    const a = Math.abs(+n || 0),
+      c = Math.abs(a - Math.round(a)) > 0.004;
+    return (n < -0.004 ? '−' : '') + '$' + a.toLocaleString('en-US', { minimumFractionDigits: c ? 2 : 0, maximumFractionDigits: 2 });
+  };
+  const mnSigned = (n) => (n < -0.004 ? '−' : '+') + mn$(Math.abs(n));
+  const mnDate = (d) => {
+    const t = new Date(d + 'T12:00:00');
+    return isNaN(t) ? d : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+  const mnKind = (k) => (MD.KINDS[k] || MD.KINDS.other).label;
+  const mnOpen = () => MLEDG.accounts.filter((a) => !a.closedAt);
+  function mnSave(what) {
+    if (MD.save(localStorage, MLEDG)) return true;
+    logEv('storage', 'money accounts not stored: ' + what);
+    MLEDG = MD.load(localStorage); /* show what is really stored, never a change that did not stick */
+    MNS.err = 'Could not save on this device (storage may be full). Nothing was changed.';
+    return false;
+  }
+  function mnToast(m) {
+    let t = document.getElementById('mn-toast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'mn-toast';
+      t.className = 'toast';
+      t.setAttribute('role', 'status');
+      t.setAttribute('aria-live', 'polite');
+      t.setAttribute('data-testid', 'mn-toast');
+      document.body.appendChild(t);
+    }
+    t.textContent = m;
+    clearTimeout(t._t);
+    t._t = setTimeout(() => t.remove(), 5000);
+  }
+  /* <select> of accounts; 'outside' adds the Outside choice; blank = nothing picked yet */
+  const mnSel = (f, cur, o) => {
+    o = o || {};
+    const opts = (o.blank ? [['', o.blank]] : []).concat(mnOpen().map((a) => [a.id, a.name + ' (' + mn$(MD.balanceOf(MLEDG, a.id)) + ')'])).concat(o.outside ? [[MD.OUTSIDE, 'Outside your accounts']] : []);
+    return `<select ${o.attr || `data-mn-f="${f}"`} aria-label="${esc(o.label || f)}" data-testid="mn-${esc(o.tid || f)}">${opts.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  };
+  const mnIn = (f, label, val, o) => {
+    o = o || {};
+    return `<label class="f"><span class="lb">${label}${o.info ? ' ' + infoBtn(o.info) : ''}</span><span class="iw">${o.pre ? '<em>' + o.pre + '</em>' : ''}<input type="${o.type || 'text'}" ${o.im ? 'inputmode="' + o.im + '"' : ''} data-mn-f="${f}" data-testid="mn-${f.replace('.', '-')}" aria-label="${esc(label)}" ${o.max ? 'max="' + o.max + '"' : ''} ${o.ph ? 'placeholder="' + esc(o.ph) + '"' : ''} maxlength="${o.len || 40}" autocomplete="off" value="${esc(val == null ? '' : String(val))}"></span></label>`;
+  };
+  const mnErr = (where) => (MNS.err && MNS.errAt === where ? `<div class="warnbox" role="alert" data-testid="mn-err">${esc(MNS.err)}</div>` : '');
+  function mnAccount(a) {
+    const open = !!MNS.open[a.id],
+      bal = MD.balanceOf(MLEDG, a.id),
+      h = MD.history(MLEDG, a.id),
+      editing = MNS.edit === a.id;
+    let b = `<article class="card mncard${open ? ' open' : ''}" data-testid="mn-account" data-id="${esc(a.id)}"><button type="button" class="rfhd rftap" data-mn-open="${esc(a.id)}" aria-expanded="${open}" data-testid="mn-account-toggle"><span class="rfnm"><b>${esc(a.name)}</b><span class="note">${mnKind(a.kind)}${a.closedAt ? ' · closed ' + mnDate(a.closedAt) : ''}${a.bank ? ' · ' + esc(a.bank.institution || 'bank') + (a.bank.mask ? ' ••' + esc(a.bank.mask) : '') : ''}</span></span><b class="num" data-testid="mn-balance">${mn$(bal)}</b><span class="cx" aria-hidden="true">${open ? '▾' : '▸'}</span></button>`;
+    if (!open) return b + '</article>';
+    b += `<p class="note">Started with ${mn$(a.opening)} on ${mnDate(a.openedAt)}.${a.bank ? ' The balance is the one your bank reports.' : ''}</p>`;
+    const rows = MNS.all[a.id] ? h : h.slice(0, MN_HIST);
+    b += h.length
+      ? `<ul class="rfmv mnhist" data-testid="mn-history">${rows
+          .map((x) => `<li data-id="${esc(x.id)}"><span><b>${x.amount > 0 ? 'From ' : 'To '}${esc(x.other)}</b><span class="note">${mnDate(x.date)}${x.memo ? ' · ' + esc(x.memo) : ''}${x.status !== 'recorded' ? ' · ' + esc(MD.STATUS[x.status]) : ''}${x.after !== null ? ' · then ' + mn$(x.after) : ''}</span></span><b class="num ${x.amount > 0 ? 'ok' : ''}">${mnSigned(x.amount)}</b>${x.source === 'manual' ? `<button type="button" class="ic mnx" data-mn-del="${esc(x.id)}" aria-label="Delete this record" data-testid="mn-del">×</button>` : ''}</li>`)
+          .join('')}</ul>${h.length > MN_HIST ? `<button type="button" class="chip link" data-mn-all="${esc(a.id)}" data-testid="mn-hist-all">${MNS.all[a.id] ? 'Show fewer' : 'Show all ' + h.length}</button>` : ''}`
+      : '<p class="note" data-testid="mn-history-none">No transfers recorded yet.</p>';
+    if (editing) {
+      const F = MNS.editF;
+      b += `<div class="mnform" data-testid="mn-edit-form">${mnIn('e.name', 'Name', F.name)}<label class="f"><span class="lb">Kind</span><span class="iw"><select data-mn-f="e.kind" aria-label="Kind" data-testid="mn-e-kind">${Object.keys(MD.KINDS).map((k) => `<option value="${k}"${k === F.kind ? ' selected' : ''}>${MD.KINDS[k].label}</option>`).join('')}</select></span></label>${a.bank ? '' : mnIn('e.opening', 'Starting balance', F.opening, { pre: '$', im: 'decimal', len: 16 }) + mnIn('e.openedAt', 'Starting balance date', F.openedAt, { type: 'date', max: mnToday() })}${mnErr('edit')}<div class="mnrow"><button type="button" class="btn" data-mn-edit-save data-testid="mn-edit-save">Save</button><button type="button" class="btn plain" data-mn-edit-cancel>Cancel</button></div></div>`;
+    } else
+      b += `<div class="mnrow">${a.closedAt ? `<button type="button" class="chip" data-mn-reopen="${esc(a.id)}" data-testid="mn-reopen">Reopen</button>` : `<button type="button" class="chip" data-mn-edit="${esc(a.id)}" data-testid="mn-edit">Edit</button><button type="button" class="chip" data-mn-close="${esc(a.id)}" data-testid="mn-close">${h.length ? 'Close account' : 'Remove'}</button>`}</div>${mnErr('acct-' + a.id)}`;
+    return b + '</article>';
+  }
+  function mnTransferForm() {
+    const T = MNS.tr;
+    if (mnOpen().length < 1) return '';
+    return `<div class="sec">Move money ${infoBtn('moneyrec')}</div><section class="card mnform" data-testid="mn-transfer"><label class="f"><span class="lb">From</span><span class="iw">${mnSel('from', T.from, { blank: 'Pick an account', outside: true, label: 'From' })}</span></label><label class="f"><span class="lb">To</span><span class="iw">${mnSel('to', T.to, { blank: 'Pick an account', outside: true, label: 'To' })}</span></label>
+      ${mnIn('amount', 'Amount', T.amount, { pre: '$', im: 'decimal', len: 16 })}${mnIn('date', 'Date', T.date || mnToday(), { type: 'date', max: mnToday() })}${mnIn('memo', 'Note (optional)', T.memo, { len: 120, ph: 'What it was for' })}
+      ${mnErr('tr')}<button type="button" class="btn" data-mn-record data-testid="mn-record">Record transfer</button><p class="note">Choose Outside your accounts ${infoBtn('moneyout')} for money that comes in from or goes out to anyone else.</p></section>`;
+  }
+  function mnAddForm(first) {
+    const F = MNS.addF;
+    if (!MNS.add && !first) return `<button type="button" class="chip link" data-mn-add data-testid="mn-add">Add an account</button>`;
+    return `<section class="card mnform" data-testid="mn-add-form">${first ? '' : '<h3>Add an account</h3>'}${mnIn('a.name', 'Name', F.name, { ph: 'Personal checking' })}<label class="f"><span class="lb">Kind</span><span class="iw"><select data-mn-f="a.kind" aria-label="Kind" data-testid="mn-a-kind">${Object.keys(MD.KINDS).map((k) => `<option value="${k}"${k === F.kind ? ' selected' : ''}>${MD.KINDS[k].label}</option>`).join('')}</select></span></label>
+      ${mnIn('a.opening', 'What it holds today', F.opening, { pre: '$', im: 'decimal', len: 16, ph: '0', info: 'moneystart' })}${mnIn('a.openedAt', 'As of', F.openedAt || mnToday(), { type: 'date', max: mnToday() })}${mnErr('add')}
+      <div class="mnrow"><button type="button" class="btn" data-mn-add-save data-testid="mn-add-save">Add account</button>${first ? '' : '<button type="button" class="btn plain" data-mn-add-cancel>Cancel</button>'}</div></section>`;
+  }
+  /* the plan's planned transfers (Refinances' moves) that land in or pass through an account */
+  function mnPlanned() {
+    if (!S.houses.length || typeof E.refiOverview !== 'function') return '';
+    let R;
+    try {
+      R = E.refiOverview(S, { planOf: PLAN, _pl: PLAN(S) });
+    } catch (e) {
+      return '';
+    }
+    const mv = MD.withPicks(MLEDG, R.moves).filter((m) => m.pickable);
+    if (!mv.length) return '';
+    const show = MNS.allPlan ? mv : mv.slice(0, MN_PLAN),
+      left = mv.filter((m) => !m.account).length;
+    return `<div class="sec">Planned transfers from your plan ${infoBtn('moneyplan')}</div><section class="card" data-testid="mn-planned"><p class="note">${left ? left + ' of ' + mv.length + ' still need an account.' : 'Each one has an account.'} The amounts follow your plan.</p>${mnPlanList(show)}${mv.length > MN_PLAN ? `<button type="button" class="chip link" data-mn-allplan data-testid="mn-plan-all">${MNS.allPlan ? 'Show fewer' : 'Show all ' + mv.length}</button>` : ''}<button type="button" class="chip link" data-go="refi" data-testid="mn-refi">Open Refinances</button></section>`;
+  }
+  const MN_KIND = { 'refi-cash': 'Cash out', 'line-draw': 'Line draw' };
+  const mnPlanList = (ms) =>
+    `<ul class="rfmv mnplan">${ms
+      .map(
+        (m) =>
+          `<li data-id="${esc(m.id)}"><span><b>${MN_KIND[m.kind]} ${mn$(m.amount)}</b><span class="note">${m.month <= 0 ? 'this month' : dtm(m.month)} · ${esc(m.kind === 'line-draw' ? m.to.name : 'Cash-out refinance of ' + ((H(m.assetId) && H(m.assetId).addr) || 'a property'))}</span></span>${mnOpen().length ? mnSel('', m.account || '', { attr: `data-mn-pick="${esc(m.key)}"`, blank: m.kind === 'line-draw' ? 'Account it goes through' : 'Account it goes into', label: 'Account for ' + MN_KIND[m.kind] + ' ' + mn$(m.amount), tid: 'pick' }) : ''}</li>`,
+      )
+      .join('')}</ul>`;
+  function moneyPage() {
+    const top = '<div class="top"><button class="ic" data-go="finances" aria-label="Back">‹</button><h2>Money accounts</h2></div>';
+    const lead = `<p class="note mnlead" data-testid="mn-records">Records only ${infoBtn('money')} Recording a transfer here notes money you moved yourself. It does not move real money and does not change your plan's numbers.</p>`;
+    const open = mnOpen(),
+      closed = MLEDG.accounts.filter((a) => a.closedAt);
+    if (!MLEDG.accounts.length)
+      return `${top}<section class="card" data-testid="mn-empty"><p class="rflead">Keep your money in separate accounts, like Personal, Trust and Business, and record what you move between them.</p>${lead}<div class="mnrow"><button type="button" class="btn" data-mn-starter data-testid="mn-starter">Start with Personal and Trust</button></div>${mnErr('starter')}</section><div class="sec">Or add your own</div>${mnAddForm(true)}`;
+    const s = MD.summary(MLEDG);
+    let b = `${top}<section class="card rfsum" data-testid="mn-summary"><div class="kg">${kpi('mn-k-total', 'Across your accounts', mn$(s.total))}${kpi('mn-k-n', 'Accounts', String(s.open))}${kpi('mn-k-tr', 'Transfers recorded', String(s.transfers))}</div>${lead}</section>`;
+    b += `<div class="sec">Your accounts</div>${open.map(mnAccount).join('')}${mnAddForm(false)}`;
+    if (closed.length)
+      b += `<button type="button" class="chip link" data-mn-closed data-testid="mn-closed-toggle">${MNS.closed ? 'Hide' : 'Show'} ${closed.length} closed</button>${MNS.closed ? closed.map(mnAccount).join('') : ''}`;
+    b += mnTransferForm();
+    b += mnPlanned();
+    b += `<div class="sec">Bank connection</div><section class="card" data-testid="mn-bank"><p class="note">Not connected yet. When it is, a connected account will show your bank's balance and its transfers will appear here by themselves. What you record now stays.</p></section>`;
+    return b;
+  }
+  /* typing: keep the form values between renders (render rebuilds the page) */
+  app.addEventListener('input', (e) => {
+    const f = e.target && e.target.dataset && e.target.dataset.mnF;
+    if (!f || routeOf() !== 'money') return;
+    const [g, k] = f.indexOf('.') > 0 ? f.split('.') : ['tr', f];
+    (g === 'a' ? MNS.addF : g === 'e' ? MNS.editF : MNS.tr)[k] = e.target.value;
+  });
+  app.addEventListener('change', (e) => {
+    const t = e.target;
+    if (!t || !t.dataset) return;
+    if (t.dataset.mnF !== undefined && routeOf() === 'money') {
+      const f = t.dataset.mnF,
+        [g, k] = f.indexOf('.') > 0 ? f.split('.') : ['tr', f];
+      (g === 'a' ? MNS.addF : g === 'e' ? MNS.editF : MNS.tr)[k] = t.value;
+      return;
+    }
+    if (t.dataset.mnPick === undefined) return;
+    const r = MD.setPick(MLEDG, t.dataset.mnPick, t.value);
+    if (!r.ok) return mnToast(r.reason);
+    if (!mnSave('pick')) return render();
+    logEv('money-pick', t.value ? 'picked an account for a planned transfer' : 'cleared a planned transfer account');
+    mnToast(t.value ? 'Planned transfer set to ' + MD.nameOf(MLEDG, t.value) + '. Your plan is unchanged.' : 'Account cleared for that planned transfer.');
+    render();
+  });
+  const mnFail = (where, r) => {
+    MNS.err = r.reason;
+    MNS.errAt = where;
+    render();
+  };
+  const mnDone = (what, msg) => {
+    MNS.err = '';
+    if (!mnSave(what)) return render();
+    logEv('money', what);
+    render();
+    if (msg) mnToast(msg);
+  };
+  app.addEventListener('click', (ev) => {
+    const t = ev.target && ev.target.closest && ev.target.closest('[data-mn-open],[data-mn-all],[data-mn-add],[data-mn-add-save],[data-mn-add-cancel],[data-mn-record],[data-mn-del],[data-mn-edit],[data-mn-edit-save],[data-mn-edit-cancel],[data-mn-close],[data-mn-reopen],[data-mn-starter],[data-mn-allplan],[data-mn-closed]');
+    if (!t || routeOf() !== 'money') return;
+    ev.preventDefault();
+    const now = dateAt(0),
+      d = t.dataset;
+    if (d.mnOpen !== undefined) {
+      MNS.open[d.mnOpen] = !MNS.open[d.mnOpen];
+      return render();
+    }
+    if (d.mnAll !== undefined) {
+      MNS.all[d.mnAll] = !MNS.all[d.mnAll];
+      return render();
+    }
+    if (d.mnAllplan !== undefined) {
+      MNS.allPlan = !MNS.allPlan;
+      return render();
+    }
+    if (d.mnClosed !== undefined) {
+      MNS.closed = !MNS.closed;
+      return render();
+    }
+    if (d.mnAdd !== undefined || d.mnAddCancel !== undefined) {
+      MNS.add = d.mnAdd !== undefined;
+      MNS.err = '';
+      return render();
+    }
+    if (d.mnStarter !== undefined) {
+      const cash = S.p && isFinite(+S.p.cash) ? Math.max(0, +S.p.cash) : 0,
+        a = MD.addAccount(MLEDG, { name: 'Personal', kind: 'personal', opening: cash }, now);
+      if (!a.ok) return mnFail('starter', a);
+      const b = MD.addAccount(MLEDG, { name: 'Trust', kind: 'trust', opening: 0 }, now);
+      if (!b.ok) return mnFail('starter', b);
+      MNS.open = {};
+      return mnDone('added Personal and Trust accounts', 'Personal starts at ' + mn$(cash) + ', your savings in Finances, and Trust at $0. Edit either to match your bank.');
+    }
+    if (d.mnAddSave !== undefined) {
+      const F = MNS.addF,
+        r = MD.addAccount(MLEDG, { name: F.name, kind: F.kind, opening: String(F.opening).replace(/[$,\s]/g, ''), openedAt: F.openedAt || mnToday() }, now);
+      if (!r.ok) return mnFail('add', r);
+      MNS.add = false;
+      MNS.addF = { name: '', kind: 'personal', opening: '', openedAt: '' };
+      return mnDone('added a money account', MD.nameOf(MLEDG, r.id) + ' added.');
+    }
+    if (d.mnRecord !== undefined) {
+      const T = MNS.tr,
+        r = MD.addTransfer(MLEDG, { from: T.from, to: T.to, amount: String(T.amount).replace(/[$,\s]/g, ''), date: T.date || mnToday(), memo: T.memo }, now);
+      if (!r.ok) return mnFail('tr', r);
+      const msg = 'Recorded ' + mn$(+String(T.amount).replace(/[$,\s]/g, '')) + ' from ' + MD.nameOf(MLEDG, T.from) + ' to ' + MD.nameOf(MLEDG, T.to) + '.';
+      MNS.tr = { from: T.from, to: T.to, amount: '', date: '', memo: '' };
+      return mnDone('recorded a transfer', msg);
+    }
+    if (d.mnDel !== undefined) {
+      const r = MD.removeTransfer(MLEDG, d.mnDel);
+      if (!r.ok) return mnToast(r.reason);
+      return mnDone('deleted a transfer record', 'Transfer record deleted.');
+    }
+    if (d.mnEdit !== undefined) {
+      const a = MD.acc(MLEDG, d.mnEdit);
+      MNS.edit = d.mnEdit;
+      MNS.editF = { name: a.name, kind: a.kind, opening: String(a.opening), openedAt: a.openedAt };
+      MNS.err = '';
+      return render();
+    }
+    if (d.mnEditCancel !== undefined) {
+      MNS.edit = '';
+      MNS.err = '';
+      return render();
+    }
+    if (d.mnEditSave !== undefined) {
+      const F = MNS.editF,
+        a = MD.acc(MLEDG, MNS.edit),
+        o = { name: F.name, kind: F.kind };
+      if (a && !a.bank) Object.assign(o, { opening: String(F.opening).replace(/[$,\s]/g, ''), openedAt: F.openedAt });
+      const r = MD.editAccount(MLEDG, MNS.edit, o, now);
+      if (!r.ok) return mnFail('edit', r);
+      MNS.edit = '';
+      return mnDone('edited a money account', 'Saved.');
+    }
+    if (d.mnClose !== undefined) {
+      const r = MD.removeAccount(MLEDG, d.mnClose, now);
+      if (!r.ok) return mnFail('acct-' + d.mnClose, r);
+      delete MNS.open[d.mnClose];
+      return mnDone(r.removed ? 'removed a money account' : 'closed a money account', r.removed ? 'Account removed.' : 'Account closed. Its records stay under Show closed.');
+    }
+    if (d.mnReopen !== undefined) {
+      const r = MD.reopenAccount(MLEDG, d.mnReopen);
+      if (!r.ok) return mnFail('acct-' + d.mnReopen, r);
+      return mnDone('reopened a money account', 'Account reopened.');
+    }
+  });
+  /* another tab changed the ledger: read it again so this page never writes over it */
+  window.addEventListener('storage', (e) => {
+    if (e.key !== MD.KEY) return;
+    MLEDG = MD.load(localStorage);
+    if (routeOf() === 'money' || routeOf() === 'refi') render();
+  });
+  /* ---------- REFI1: Refinances page (#refi, opened from the main page header). Austin, 2026-12-13: "an overview of the refinances that they'll need to preform throughout the plan ...
+     an explanation as to how the refinance would work, ... allow them to choose the refinance method ... a complete, wholistic, and in depth overview of the refinance side of their portfolio ...
+     closely linked to the upcoming finance feature."
+     Everything comes from E.refiOverview (pure). A method choice writes or removes one h.cashOut record (the same record the Timeline's cash-out refinance writes), with a safety copy,
+     an event in the diagnostics log and a toast; Undo = pick the other method. The page lists every money movement in the shape the money accounts feature will use for a transfer. ---------- */
+  const RFS = { open: {}, allPulls: false, allMoves: false, how: false };
+  const RF_PULLS = 8, /* rows shown before 'Show all' (100+ assets stay readable) */
+    RF_MOVES = 10;
+  const rfMon = (m) => (m <= 0 ? 'this month' : dtm(m));
+  const rfRow = (k, v, cls, i) => `<div class="rfr"><span>${k}${i ? ' ' + infoBtn(i) : ''}</span><b class="num${cls ? ' ' + cls : ''}">${v}</b></div>`;
+  const rfTo = (a, b, signed) => (signed ? $s(a) : $f(a)) + ' → ' + (signed ? $s(b) : $f(b));
+  const rfYears = (m) => r(m / 12, 1) + ' years';
+  function rfToast(m) {
+    let t = document.getElementById('rf-toast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'rf-toast';
+      t.className = 'toast';
+      t.setAttribute('role', 'status');
+      t.setAttribute('aria-live', 'polite');
+      t.setAttribute('data-testid', 'rf-toast');
+      document.body.appendChild(t);
+    }
+    t.textContent = m;
+    clearTimeout(t._t);
+    t._t = setTimeout(() => t.remove(), 5000);
+  }
+  /* a two-choice method switch (radio group); the chosen one is pressed */
+  const rfSeg = (kind, id, cur, opts) =>
+    `<div class="seg rfseg" role="radiogroup" aria-label="Refinance method" data-testid="rf-seg-${esc(id)}">${opts
+      .map(([k, l, ok]) => `<button type="button" role="radio" aria-checked="${cur === k}" class="${cur === k ? 'on' : ''}" data-rf-${kind}="${esc(id)}" data-m="${k}" ${ok === false && cur !== k ? 'aria-disabled="true"' : ''} data-testid="rf-${kind}-${esc(id)}-${k}">${l}</button>`)
+      .join('')}</div>`;
+  function rfDue(e) {
+    const rt = e.options.rateterm,
+      cx = e.options.cashout,
+      c = e.method === 'cashout' ? cx : rt,
+      h = H(e.id),
+      P = 'h.' + e.id + '.';
+    let b = `<article class="card rfcard" data-testid="rf-due" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}</h3><span class="vchip ${e.method === 'cashout' ? 'tight' : 'yes'}">${rfMon(e.month)}</span></div>
+      <p class="note">${esc(e.whyText)}${e.loanName ? ' on its loan (' + esc(e.loanName) + ')' : ''}, so the plan has to refinance ${$f(e.balance)} in ${rfMon(e.month)}.</p>
+      ${rfSeg('due', e.id, e.method, [['rateterm', 'Rate and term'], ['cashout', 'Cash-out', cx.ok]])}`;
+    b += rfRow('Owed then', $f(e.balance)) + rfRow('Worth then', $f(e.value)) + rfRow('Owed vs worth', isFinite(e.ltvNow) ? r(e.ltvNow, 1) + '%' : '—', '', 'refiltv');
+    b += rfRow('New loan', $f(c.newLoan)) + rfRow('Rate and term', r(c.rate, 2) + '%, ' + rfYears(c.term));
+    if (e.method === 'cashout') b += rfRow('Closing costs', $f(c.costs)) + rfRow('Cash to your plan', $f(c.cash), 'ok');
+    b += rfRow('Loan payment a month', isFinite(e.payBefore) ? rfTo(e.payBefore, c.payAfter) : $f(c.payAfter)) + rfRow('Cash flow a month', isFinite(e.cfBefore) ? rfTo(e.cfBefore, c.cfAfter, true) : $s(c.cfAfter), cfc(c.cfAfter));
+    /* the other method in one line, so the two can be compared without switching */
+    const o = e.method === 'cashout' ? rt : cx;
+    b +=
+      e.method === 'cashout'
+        ? `<p class="note" data-testid="rf-alt">Rate and term instead: no cash out, no closing costs in the plan, cash flow ${$s(o.cfAfter)} a month.</p>`
+        : cx.ok
+          ? `<p class="note" data-testid="rf-alt">Cash-out instead, at ${r(cx.ltv, 0)}% of the value: ${$f(cx.cash)} to your plan after ${$f(cx.costs)} of costs, cash flow ${$s(cx.cfAfter)} a month.</p>`
+          : `<p class="note" data-testid="rf-alt">Cash-out is not possible here. ${esc(cx.reason)}</p>`;
+    b +=
+      e.method === 'cashout' && h && h.cashOut
+        ? `<div class="rfin">${field('New loan vs value', P + 'coLtv', r(h.cashOut.ltv, 2), { suf: '%', info: 'refiltv' })}${field('Rate', P + 'coRate', r(h.cashOut.rate, 3), { suf: '%' })}${field('Term (years)', P + 'coTermY', r(h.cashOut.term / 12, 2))}</div>`
+        : `<div class="rfin">${field('Refinance rate', P + 'refiRate', h && h.refiRate != null ? r(h.refiRate, 3) : '', { suf: '%', ph: 'auto ' + r(S.g.refiRate, 2), info: 'refi' })}${field('Refinance term (years)', P + 'refiTermY', h && h.refiTerm != null ? r(h.refiTerm / 12, 2) : '', { ph: 'auto ' + r(S.g.refiTerm / 12, 1), info: 'refi' })}</div>`;
+    if (e.laterCashOut !== null && e.laterCashOut !== undefined) b += `<p class="note">A cash-out refinance is also planned for ${rfMon(e.laterCashOut)}. Choosing Cash-out here replaces it.</p>`;
+    return b + `<button type="button" class="chip link" data-go="h/${esc(e.id)}">Open ${esc(e.name)}</button></article>`;
+  }
+  function rfPull(u) {
+    const open = !!RFS.open[u.id],
+      L = u.options.line,
+      cx = u.options.cashout;
+    let b = `<article class="card rfcard rfpull${open ? ' open' : ''}" data-testid="rf-pull" data-id="${esc(u.id)}"><button type="button" class="rfhd rftap" data-rf-open="${esc(u.id)}" aria-expanded="${open}" data-testid="rf-pull-toggle"><span class="rfnm"><b>${esc(u.name)}</b><span class="note">${rfMon(u.month)} · borrows ${$f(u.amount)}</span></span><span class="vchip ${u.method === 'cashout' ? 'tight' : 'yes'}">${u.method === 'cashout' ? 'Cash-out' : 'Line'}</span><span class="cx" aria-hidden="true">${open ? '▾' : '▸'}</span></button>`;
+    if (!open) return b + '</article>';
+    b += `<p class="note">To buy ${esc(u.name)} the plan needs ${$f(u.need)}. ${u.cashUsed > 0.5 ? $f(u.cashUsed) + ' comes from cash and ' : ''}${$f(u.amount)} is borrowed against the properties you hold by then.</p>`;
+    b += rfSeg('pull', u.id, u.method, [['line', 'Line of credit'], ['cashout', 'Cash-out', cx.ok]]);
+    if (u.method === 'line') {
+      b += rfRow('Drawn on the line', $f(L.amount)) + rfRow('Line rate', r(L.rate, 2) + '%', '', 'refiline') + rfRow('Interest at first', $f(L.interest) + ' a month');
+      b += `<p class="note">The plan pays the line down from your properties' cash flow, oldest draw first.</p>`;
+      b += cx.ok
+        ? `<p class="note" data-testid="rf-alt">Cash-out instead: refinance ${esc(cx.srcName)} at ${r(cx.ltv, 0)}% of its value in ${rfMon(cx.month)}. ${$f(cx.cash)} comes out after ${$f(cx.costs)} of costs${cx.full ? ', enough for this purchase' : ', so the line pays the other ' + $f(u.amount - cx.cash)}. Its cash flow goes from ${$s(cx.cfBefore)} to ${$s(cx.cfAfter)} a month.</p>`
+        : `<p class="note" data-testid="rf-alt">Cash-out is not possible here. ${esc(cx.reason)}</p>`;
+    } else {
+      const h = H(cx.srcId),
+        P = 'h.' + cx.srcId + '.';
+      b += rfRow('Refinanced', esc(cx.srcName)) + rfRow('Owed then', $f(cx.payoff)) + rfRow('New loan', $f(cx.newLoan)) + rfRow('Closing costs', $f(cx.costs)) + rfRow('Cash to your plan', $f(cx.cash), 'ok');
+      b += rfRow('Its loan payment a month', rfTo(cx.payBefore, cx.newPay)) + rfRow('Its cash flow a month', rfTo(cx.cfBefore, cx.cfAfter, true), cfc(cx.cfAfter));
+      if (!cx.full) b += `<p class="note">This covers ${$f(cx.covers)} of the ${$f(u.amount)}. The line pays the rest.</p>`;
+      if (h && h.cashOut) b += `<div class="rfin">${field('New loan vs value', P + 'coLtv', r(h.cashOut.ltv, 2), { suf: '%', info: 'refiltv' })}${field('Rate', P + 'coRate', r(h.cashOut.rate, 3), { suf: '%' })}${field('Term (years)', P + 'coTermY', r(h.cashOut.term / 12, 2))}</div>`;
+      b += `<p class="note">Line instead: draw ${$f(L.amount)} at ${r(L.rate, 2)}%, about ${$f(L.interest)} a month of interest at first.</p>`;
+    }
+    return b + '</article>';
+  }
+  function rfPlanned(e) {
+    const why = e.for ? 'Pays for ' + esc(e.forName) : e.replacesDue !== null ? 'Replaces the loan before it comes due in ' + rfMon(e.replacesDue) : 'Cash goes to your next down payment';
+    return `<article class="card rfcard" data-testid="rf-planned" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}</h3><span class="vchip tight">${rfMon(e.month)}</span></div><p class="note">${why}.</p>
+      ${rfRow('Owed then', $f(e.balance))}${rfRow('New loan', $f(e.newLoan) + ' (' + r(e.ltv, 0) + '%)')}${rfRow('Rate and term', r(e.rate, 2) + '%, ' + rfYears(e.term))}${rfRow('Closing costs', $f(e.costs))}${rfRow('Cash to your plan', $f(e.cash), 'ok')}${rfRow('Cash flow a month', rfTo(e.cfBefore, e.cfAfter, true), cfc(e.cfAfter))}
+      ${e.ok ? '' : `<div class="warnbox">⚠ ${esc(e.reason)} The plan skips this refinance until it can.</div>`}<button type="button" class="chip" data-rf-undo="${esc(e.id)}" data-testid="rf-undo">Remove this refinance</button></article>`;
+  }
+  function rfMoves(R) {
+    const ms = MD.withPicks(MLEDG, R.moves) /* MONEY1: each cash-out and line draw carries the money account picked for it (records only) */,
+      show = RFS.allMoves ? ms : ms.slice(0, RF_MOVES),
+      KIND = { 'refi-payoff': 'Pays off the old loan', 'refi-costs': 'Closing costs', 'refi-cash': 'Cash out', 'line-draw': 'Line draw' };
+    if (!ms.length) return '<p class="note">No money moves for refinancing in your plan.</p>';
+    return `<ul class="rfmv" data-testid="rf-moves">${show
+      .map(
+        (m) =>
+          `<li data-kind="${m.kind}"${m.pickable ? ' class="rfpick"' : ''}><span><b>${KIND[m.kind] || m.kind}</b><span class="note">${rfMon(m.month)} · ${esc(m.from.name)} → ${esc(m.kind === 'refi-cash' && m.accountName ? m.accountName : m.to.name)}${m.kind === 'line-draw' && m.accountName ? ' through ' + esc(m.accountName) : ''}</span></span><b class="num">${$f(m.amount)}</b>${m.pickable && mnOpen().length ? mnSel('', m.account || '', { attr: `data-mn-pick="${esc(m.key)}"`, blank: m.kind === 'line-draw' ? 'Account it goes through' : 'Account it goes into', label: 'Account for ' + (KIND[m.kind] || m.kind) + ' ' + $f(m.amount), tid: 'rf-pick' }) : ''}</li>`,
+      )
+      .join('')}</ul>${ms.length > RF_MOVES ? `<button type="button" class="chip link" data-rf-all="moves" data-testid="rf-moves-all">${RFS.allMoves ? 'Show fewer' : 'Show all ' + ms.length}</button>` : ''}`;
+  }
+  function refiPage() {
+    const top = '<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2>Refinances</h2></div>';
+    if (!S.houses.length) return `${top}<section class="card"><p class="note" data-testid="rf-empty">Add an asset to see the refinances in your plan.</p></section>`;
+    const R = E.refiOverview(S, { planOf: PLAN, _pl: PLAN(S) }),
+      due = R.events.filter((e) => e.kind === 'due'),
+      planned = R.events.filter((e) => e.kind === 'cashout'),
+      pulls = RFS.allPulls ? R.pulls : R.pulls.slice(0, RF_PULLS),
+      s = R.sum;
+    const lead =
+      s.due + s.pulls === 0
+        ? 'Your plan has no refinance to do: no loan comes due and no purchase borrows against your properties.'
+        : [s.due ? s.due + ' loan' + (s.due === 1 ? ' comes' : 's come') + ' due and must be refinanced' : '', s.pulls ? s.pulls + ' purchase' + (s.pulls === 1 ? '' : 's') + ' borrow' + (s.pulls === 1 ? 's' : '') + ' against your properties' : ''].filter(Boolean).join(', and ') + '.';
+    let b = `${top}<section class="card rfsum" data-testid="rf-summary"><p class="rflead">${lead}</p><div class="kg">${kpi('rf-k-due', 'Loans that come due', String(s.due))}${kpi('rf-k-pulls', 'Purchases that borrow', String(s.pulls))}${kpi('rf-k-cash', 'Cash out planned', $f(s.cash))}</div>
+      ${s.next ? `<p class="note" data-testid="rf-next">Next: ${esc(s.next.name)}, ${rfMon(s.next.month)}.</p>` : ''}<p class="note">Figures are in ${UNIT()}, from your plan as it stands.</p></section>`;
+    /* how it works: the three ways the plan can raise or reset a loan */
+    b += `<details class="card rfhow" data-testid="rf-how"${RFS.how ? ' open' : ''}><summary data-rf-how>How refinancing works</summary>
+      <p>A refinance is a new loan that pays off the old one. It is how you reset a loan that comes due, lower or fix a payment, or pull out the value a property has gained.</p>
+      <p><b>Rate and term</b> ${infoBtn('refirt')} The new loan is the balance you owe. You get a new rate and a new length, and no cash comes out. This is what the plan does when a loan comes due unless you pick another way.</p>
+      <p><b>Cash-out</b> ${infoBtn('reficash')} The new loan is a share of what the property is worth now (often 70% to 80%). It pays off the old loan and the closing costs, and the rest is cash for your next down payment. The payment goes up because you owe more. Lenders usually want you to own the property about ${R.seasoning} months first.</p>
+      <p><b>Line of credit</b> ${infoBtn('refiline')} A line secured by your properties. You draw only what a purchase needs and pay interest on what you drew. Your plan uses a line for down payments today and pays it down from your cash flow.</p>
+      <p class="note">Not in the plan: paying a loan off from savings, selling instead, or a lender extending the due date. Selling and due dates are set on the asset.</p></details>`;
+    b += `<div class="sec">Loans that come due ${infoBtn('refidue')}</div>`;
+    b += due.length
+      ? due.map(rfDue).join('')
+      : `<section class="card"><p class="note" data-testid="rf-due-none">No loan comes due before your plan ends. Interest-only loans, loans with a balloon and lines with a draw period come due; yours pay themselves off.</p></section>`;
+    b += `<div class="sec">Borrowing for down payments ${infoBtn('refipull')}</div>`;
+    b += R.pulls.length
+      ? `<p class="note rfnote">Pick how each one is raised: the line your plan uses now, or a cash-out refinance of a property you hold.</p>${pulls.map(rfPull).join('')}${R.pulls.length > RF_PULLS ? `<button type="button" class="chip link" data-rf-all="pulls" data-testid="rf-pulls-all">${RFS.allPulls ? 'Show fewer' : 'Show all ' + R.pulls.length}</button>` : ''}`
+      : `<section class="card"><p class="note" data-testid="rf-pull-none">No purchase in your plan borrows against your properties. Each one is paid from cash.</p></section>`;
+    if (planned.length) b += `<div class="sec">Cash-out refinances you planned</div>${planned.map(rfPlanned).join('')}`;
+    if (R.ideas.length)
+      b += `<div class="sec">Could cash out ${infoBtn('brrrr')}</div><section class="card" data-testid="rf-ideas"><p class="note">A cash-out ${R.seasoning} months after buying, at ${R.ltv}% of the value. Best return on the cash you leave in first.</p><ul class="rfmv">${R.ideas
+        .map((x) => `<li><span><b>${esc(x.name)}</b><span class="note">${rfMon(x.month)} · ${$f(x.proceeds)} out · ${x.cashLeft > 0.5 ? $f(x.cashLeft) + ' left in, ' + (isFinite(x.coc) ? r(x.coc, 1) + '% a year' : '') : 'all your cash back'}</span></span><button type="button" class="chip" data-rf-plan="${esc(x.id)}" data-m="${x.month}" data-ltv="${R.ltv}" data-testid="rf-plan-it">Plan it</button></li>`)
+        .join('')}</ul></section>`;
+    const Ln = R.line;
+    b += `<div class="sec">Your credit line ${infoBtn('refiline')}</div><section class="card" data-testid="rf-line">${rfRow('Line rate', r(Ln.rate, 2) + '%')}${rfRow('Owed on it now', $f(Ln.now))}${rfRow('Most owed', Ln.peak > 0.5 ? $f(Ln.peak) + ', ' + rfMon(Ln.peakMonth) : $f(0))}${rfRow('Owed when the plan ends', $f(Ln.end))}
+      <p class="note">Lenders let you borrow up to ${r(Ln.cap, 0)}% of what your properties are worth, less what you owe. <button type="button" class="chip link" data-go="settings">Change in Settings</button></p></section>`;
+    b += `<div class="sec">Where the money goes ${infoBtn('refimoves')}</div><section class="card" data-testid="rf-money">${rfMoves(R)}<p class="note" data-testid="rf-money-note">${
+      !MLEDG.accounts.length
+        ? 'Each line is a planned transfer. Add your money accounts to choose the account each cash-out goes into and each line draw goes through.'
+        : 'Each line is a planned transfer. Choose the account each cash-out goes into and each line draw goes through. This is a record only: your plan’s numbers stay the same.'
+    }</p><button type="button" class="chip link" data-go="money" data-testid="rf-money-link">${MLEDG.accounts.length ? 'Open money accounts' : 'Add money accounts'}</button><button type="button" class="chip link" data-go="finances" data-testid="rf-finances">Open Finances</button></section>`;
+    if (R.later.length)
+      b += `<div class="sec">Due after your plan</div><section class="card" data-testid="rf-later">${R.later.map((x) => rfRow(esc(x.name), x.sold ? 'sold first' : rfMon(x.month))).join('')}</section>`;
+    return b;
+  }
+  /* actions */
+  function rfWrite(set) {
+    set.forEach((x) => {
+      const h = H(x.id);
+      if (!h) return;
+      if (x.cashOut === undefined) delete h.cashOut;
+      else h.cashOut = x.cashOut;
+    });
+  }
+  app.addEventListener('click', (ev) => {
+    const t = ev.target && ev.target.closest && ev.target.closest('[data-rf-due],[data-rf-pull],[data-rf-open],[data-rf-undo],[data-rf-plan],[data-rf-all],[data-rf-how]');
+    if (!t || routeOf() !== 'refi') return;
+    if (t.matches('[data-rf-how]')) {
+      RFS.how = !t.closest('details').open; /* the summary toggles the details itself; remember it for the next render */
+      return;
+    }
+    ev.preventDefault();
+    if (t.matches('[data-rf-open]')) {
+      RFS.open[t.dataset.rfOpen] = !RFS.open[t.dataset.rfOpen];
+      return render();
+    }
+    if (t.matches('[data-rf-all]')) {
+      if (t.dataset.rfAll === 'moves') RFS.allMoves = !RFS.allMoves;
+      else RFS.allPulls = !RFS.allPulls;
+      return render();
+    }
+    if (t.getAttribute('aria-checked') === 'true') return;
+    const nm = (id) => (H(id) && H(id).addr) || 'Asset';
+    if (t.matches('[data-rf-due]')) {
+      const id = t.dataset.rfDue,
+        a = E.refiSetMethod(S, id, t.dataset.m);
+      if (!a.ok) return rfToast(a.reason);
+      safeCopy('before changing a refinance method');
+      logEv('refi-method', 'set a refinance to ' + t.dataset.m);
+      rfWrite([{ id, cashOut: a.cashOut }]);
+      save();
+      render();
+      return rfToast(nm(id) + ': ' + (t.dataset.m === 'cashout' ? 'cash-out refinance' : 'rate and term refinance') + ' when the loan comes due. Your plan is updated.');
+    }
+    if (t.matches('[data-rf-pull]')) {
+      const id = t.dataset.rfPull,
+        a = E.refiSetPull(S, id, t.dataset.m);
+      if (!a.ok) return rfToast(a.reason);
+      safeCopy('before changing how a purchase is paid for');
+      logEv('refi-pull', 'set a purchase to ' + t.dataset.m);
+      rfWrite(a.set);
+      save();
+      render();
+      const w = a.what;
+      return rfToast(
+        nm(id) +
+          ': ' +
+          (t.dataset.m === 'cashout'
+            ? 'paid for with a cash-out refinance of ' + nm(a.set[a.set.length - 1].id) + '.' + (w && w.before && w.after && w.before.nextMonth !== w.after.nextMonth && w.after.nextMonth != null ? ' The next purchase moves to ' + rfMon(w.after.nextMonth) + '.' : '')
+            : 'paid for with the line of credit again.') +
+          ' Your plan is updated.',
+      );
+    }
+    if (t.matches('[data-rf-undo]')) {
+      const id = t.dataset.rfUndo,
+        h = H(id);
+      if (!h || !h.cashOut) return;
+      safeCopy('before removing a cash-out refinance');
+      logEv('refi-undo', 'removed a cash-out refinance');
+      delete h.cashOut;
+      save();
+      render();
+      return rfToast(nm(id) + ': refinance removed. Your plan is back to before it.');
+    }
+    if (t.matches('[data-rf-plan]')) {
+      const id = t.dataset.rfPlan,
+        a = E.applyCashOut(S, id, { month: +t.dataset.m, ltv: +t.dataset.ltv || 75 });
+      if (!a.ok) return rfToast(a.reason);
+      safeCopy('before a cash-out refinance');
+      logEv('refi-apply', 'applied a cash-out refinance');
+      H(id).cashOut = a.cashOut;
+      save();
+      render();
+      return rfToast(nm(id) + ': cash-out refinance planned for ' + rfMon(+t.dataset.m) + '. Remove it under Cash-out refinances you planned.');
+    }
+  });
   /* ---------- touch gestures: swipe right from the left edge = back; swipe down = close the keyboard ---------- */
   function swipeBack() {
     if (infoKey) {
@@ -11574,227 +12511,4 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       return DG;
     },
   }; /* read-only handles for the graders */
-  /* ---------- REFI1: Refinances page (#refi, opened from the main page header). Austin, 2026-12-13: "an overview of the refinances that they'll need to preform throughout the plan ...
-     an explanation as to how the refinance would work, ... allow them to choose the refinance method ... a complete, wholistic, and in depth overview of the refinance side of their portfolio ...
-     closely linked to the upcoming finance feature."
-     Everything comes from E.refiOverview (pure). A method choice writes or removes one h.cashOut record (the same record the Timeline's cash-out refinance writes), with a safety copy,
-     an event in the diagnostics log and a toast; Undo = pick the other method. The page lists every money movement in the shape the money accounts feature will use for a transfer. ---------- */
-  const RFS = { open: {}, allPulls: false, allMoves: false, how: false };
-  const RF_PULLS = 8, /* rows shown before 'Show all' (100+ assets stay readable) */
-    RF_MOVES = 10;
-  const rfMon = (m) => (m <= 0 ? 'this month' : dtm(m));
-  const rfRow = (k, v, cls, i) => `<div class="rfr"><span>${k}${i ? ' ' + infoBtn(i) : ''}</span><b class="num${cls ? ' ' + cls : ''}">${v}</b></div>`;
-  const rfTo = (a, b, signed) => (signed ? $s(a) : $f(a)) + ' → ' + (signed ? $s(b) : $f(b));
-  const rfYears = (m) => r(m / 12, 1) + ' years';
-  function rfToast(m) {
-    let t = document.getElementById('rf-toast');
-    if (!t) {
-      t = document.createElement('div');
-      t.id = 'rf-toast';
-      t.className = 'toast';
-      t.setAttribute('role', 'status');
-      t.setAttribute('aria-live', 'polite');
-      t.setAttribute('data-testid', 'rf-toast');
-      document.body.appendChild(t);
-    }
-    t.textContent = m;
-    clearTimeout(t._t);
-    t._t = setTimeout(() => t.remove(), 5000);
-  }
-  /* a two-choice method switch (radio group); the chosen one is pressed */
-  const rfSeg = (kind, id, cur, opts) =>
-    `<div class="seg rfseg" role="radiogroup" aria-label="Refinance method" data-testid="rf-seg-${esc(id)}">${opts
-      .map(([k, l, ok]) => `<button type="button" role="radio" aria-checked="${cur === k}" class="${cur === k ? 'on' : ''}" data-rf-${kind}="${esc(id)}" data-m="${k}" ${ok === false && cur !== k ? 'aria-disabled="true"' : ''} data-testid="rf-${kind}-${esc(id)}-${k}">${l}</button>`)
-      .join('')}</div>`;
-  function rfDue(e) {
-    const rt = e.options.rateterm,
-      cx = e.options.cashout,
-      c = e.method === 'cashout' ? cx : rt,
-      h = H(e.id),
-      P = 'h.' + e.id + '.';
-    let b = `<article class="card rfcard" data-testid="rf-due" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}</h3><span class="vchip ${e.method === 'cashout' ? 'tight' : 'yes'}">${rfMon(e.month)}</span></div>
-      <p class="note">${esc(e.whyText)}${e.loanName ? ' on its loan (' + esc(e.loanName) + ')' : ''}, so the plan has to refinance ${$f(e.balance)} in ${rfMon(e.month)}.</p>
-      ${rfSeg('due', e.id, e.method, [['rateterm', 'Rate and term'], ['cashout', 'Cash-out', cx.ok]])}`;
-    b += rfRow('Owed then', $f(e.balance)) + rfRow('Worth then', $f(e.value)) + rfRow('Owed vs worth', isFinite(e.ltvNow) ? r(e.ltvNow, 1) + '%' : '—', '', 'refiltv');
-    b += rfRow('New loan', $f(c.newLoan)) + rfRow('Rate and term', r(c.rate, 2) + '%, ' + rfYears(c.term));
-    if (e.method === 'cashout') b += rfRow('Closing costs', $f(c.costs)) + rfRow('Cash to your plan', $f(c.cash), 'ok');
-    b += rfRow('Loan payment a month', isFinite(e.payBefore) ? rfTo(e.payBefore, c.payAfter) : $f(c.payAfter)) + rfRow('Cash flow a month', isFinite(e.cfBefore) ? rfTo(e.cfBefore, c.cfAfter, true) : $s(c.cfAfter), cfc(c.cfAfter));
-    /* the other method in one line, so the two can be compared without switching */
-    const o = e.method === 'cashout' ? rt : cx;
-    b +=
-      e.method === 'cashout'
-        ? `<p class="note" data-testid="rf-alt">Rate and term instead: no cash out, no closing costs in the plan, cash flow ${$s(o.cfAfter)} a month.</p>`
-        : cx.ok
-          ? `<p class="note" data-testid="rf-alt">Cash-out instead, at ${r(cx.ltv, 0)}% of the value: ${$f(cx.cash)} to your plan after ${$f(cx.costs)} of costs, cash flow ${$s(cx.cfAfter)} a month.</p>`
-          : `<p class="note" data-testid="rf-alt">Cash-out is not possible here. ${esc(cx.reason)}</p>`;
-    b +=
-      e.method === 'cashout' && h && h.cashOut
-        ? `<div class="rfin">${field('New loan vs value', P + 'coLtv', r(h.cashOut.ltv, 2), { suf: '%', info: 'refiltv' })}${field('Rate', P + 'coRate', r(h.cashOut.rate, 3), { suf: '%' })}${field('Term (years)', P + 'coTermY', r(h.cashOut.term / 12, 2))}</div>`
-        : `<div class="rfin">${field('Refinance rate', P + 'refiRate', h && h.refiRate != null ? r(h.refiRate, 3) : '', { suf: '%', ph: 'auto ' + r(S.g.refiRate, 2), info: 'refi' })}${field('Refinance term (years)', P + 'refiTermY', h && h.refiTerm != null ? r(h.refiTerm / 12, 2) : '', { ph: 'auto ' + r(S.g.refiTerm / 12, 1), info: 'refi' })}</div>`;
-    if (e.laterCashOut !== null && e.laterCashOut !== undefined) b += `<p class="note">A cash-out refinance is also planned for ${rfMon(e.laterCashOut)}. Choosing Cash-out here replaces it.</p>`;
-    return b + `<button type="button" class="chip link" data-go="h/${esc(e.id)}">Open ${esc(e.name)}</button></article>`;
-  }
-  function rfPull(u) {
-    const open = !!RFS.open[u.id],
-      L = u.options.line,
-      cx = u.options.cashout;
-    let b = `<article class="card rfcard rfpull${open ? ' open' : ''}" data-testid="rf-pull" data-id="${esc(u.id)}"><button type="button" class="rfhd rftap" data-rf-open="${esc(u.id)}" aria-expanded="${open}" data-testid="rf-pull-toggle"><span class="rfnm"><b>${esc(u.name)}</b><span class="note">${rfMon(u.month)} · borrows ${$f(u.amount)}</span></span><span class="vchip ${u.method === 'cashout' ? 'tight' : 'yes'}">${u.method === 'cashout' ? 'Cash-out' : 'Line'}</span><span class="cx" aria-hidden="true">${open ? '▾' : '▸'}</span></button>`;
-    if (!open) return b + '</article>';
-    b += `<p class="note">To buy ${esc(u.name)} the plan needs ${$f(u.need)}. ${u.cashUsed > 0.5 ? $f(u.cashUsed) + ' comes from cash and ' : ''}${$f(u.amount)} is borrowed against the properties you hold by then.</p>`;
-    b += rfSeg('pull', u.id, u.method, [['line', 'Line of credit'], ['cashout', 'Cash-out', cx.ok]]);
-    if (u.method === 'line') {
-      b += rfRow('Drawn on the line', $f(L.amount)) + rfRow('Line rate', r(L.rate, 2) + '%', '', 'refiline') + rfRow('Interest at first', $f(L.interest) + ' a month');
-      b += `<p class="note">The plan pays the line down from your properties' cash flow, oldest draw first.</p>`;
-      b += cx.ok
-        ? `<p class="note" data-testid="rf-alt">Cash-out instead: refinance ${esc(cx.srcName)} at ${r(cx.ltv, 0)}% of its value in ${rfMon(cx.month)}. ${$f(cx.cash)} comes out after ${$f(cx.costs)} of costs${cx.full ? ', enough for this purchase' : ', so the line pays the other ' + $f(u.amount - cx.cash)}. Its cash flow goes from ${$s(cx.cfBefore)} to ${$s(cx.cfAfter)} a month.</p>`
-        : `<p class="note" data-testid="rf-alt">Cash-out is not possible here. ${esc(cx.reason)}</p>`;
-    } else {
-      const h = H(cx.srcId),
-        P = 'h.' + cx.srcId + '.';
-      b += rfRow('Refinanced', esc(cx.srcName)) + rfRow('Owed then', $f(cx.payoff)) + rfRow('New loan', $f(cx.newLoan)) + rfRow('Closing costs', $f(cx.costs)) + rfRow('Cash to your plan', $f(cx.cash), 'ok');
-      b += rfRow('Its loan payment a month', rfTo(cx.payBefore, cx.newPay)) + rfRow('Its cash flow a month', rfTo(cx.cfBefore, cx.cfAfter, true), cfc(cx.cfAfter));
-      if (!cx.full) b += `<p class="note">This covers ${$f(cx.covers)} of the ${$f(u.amount)}. The line pays the rest.</p>`;
-      if (h && h.cashOut) b += `<div class="rfin">${field('New loan vs value', P + 'coLtv', r(h.cashOut.ltv, 2), { suf: '%', info: 'refiltv' })}${field('Rate', P + 'coRate', r(h.cashOut.rate, 3), { suf: '%' })}${field('Term (years)', P + 'coTermY', r(h.cashOut.term / 12, 2))}</div>`;
-      b += `<p class="note">Line instead: draw ${$f(L.amount)} at ${r(L.rate, 2)}%, about ${$f(L.interest)} a month of interest at first.</p>`;
-    }
-    return b + '</article>';
-  }
-  function rfPlanned(e) {
-    const why = e.for ? 'Pays for ' + esc(e.forName) : e.replacesDue !== null ? 'Replaces the loan before it comes due in ' + rfMon(e.replacesDue) : 'Cash goes to your next down payment';
-    return `<article class="card rfcard" data-testid="rf-planned" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}</h3><span class="vchip tight">${rfMon(e.month)}</span></div><p class="note">${why}.</p>
-      ${rfRow('Owed then', $f(e.balance))}${rfRow('New loan', $f(e.newLoan) + ' (' + r(e.ltv, 0) + '%)')}${rfRow('Rate and term', r(e.rate, 2) + '%, ' + rfYears(e.term))}${rfRow('Closing costs', $f(e.costs))}${rfRow('Cash to your plan', $f(e.cash), 'ok')}${rfRow('Cash flow a month', rfTo(e.cfBefore, e.cfAfter, true), cfc(e.cfAfter))}
-      ${e.ok ? '' : `<div class="warnbox">⚠ ${esc(e.reason)} The plan skips this refinance until it can.</div>`}<button type="button" class="chip" data-rf-undo="${esc(e.id)}" data-testid="rf-undo">Remove this refinance</button></article>`;
-  }
-  function rfMoves(R) {
-    const ms = R.moves,
-      show = RFS.allMoves ? ms : ms.slice(0, RF_MOVES),
-      KIND = { 'refi-payoff': 'Pays off the old loan', 'refi-costs': 'Closing costs', 'refi-cash': 'Cash out', 'line-draw': 'Line draw' };
-    if (!ms.length) return '<p class="note">No money moves for refinancing in your plan.</p>';
-    return `<ul class="rfmv" data-testid="rf-moves">${show
-      .map((m) => `<li data-kind="${m.kind}"><span><b>${KIND[m.kind] || m.kind}</b><span class="note">${rfMon(m.month)} · ${esc(m.from.name)} → ${esc(m.to.name)}</span></span><b class="num">${$f(m.amount)}</b></li>`)
-      .join('')}</ul>${ms.length > RF_MOVES ? `<button type="button" class="chip link" data-rf-all="moves" data-testid="rf-moves-all">${RFS.allMoves ? 'Show fewer' : 'Show all ' + ms.length}</button>` : ''}`;
-  }
-  function refiPage() {
-    const top = '<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2>Refinances</h2></div>';
-    if (!S.houses.length) return `${top}<section class="card"><p class="note" data-testid="rf-empty">Add an asset to see the refinances in your plan.</p></section>`;
-    const R = E.refiOverview(S, { planOf: PLAN, _pl: PLAN(S) }),
-      due = R.events.filter((e) => e.kind === 'due'),
-      planned = R.events.filter((e) => e.kind === 'cashout'),
-      pulls = RFS.allPulls ? R.pulls : R.pulls.slice(0, RF_PULLS),
-      s = R.sum;
-    const lead =
-      s.due + s.pulls === 0
-        ? 'Your plan has no refinance to do: no loan comes due and no purchase borrows against your properties.'
-        : [s.due ? s.due + ' loan' + (s.due === 1 ? ' comes' : 's come') + ' due and must be refinanced' : '', s.pulls ? s.pulls + ' purchase' + (s.pulls === 1 ? '' : 's') + ' borrow' + (s.pulls === 1 ? 's' : '') + ' against your properties' : ''].filter(Boolean).join(', and ') + '.';
-    let b = `${top}<section class="card rfsum" data-testid="rf-summary"><p class="rflead">${lead}</p><div class="kg">${kpi('rf-k-due', 'Loans that come due', String(s.due))}${kpi('rf-k-pulls', 'Purchases that borrow', String(s.pulls))}${kpi('rf-k-cash', 'Cash out planned', $f(s.cash))}</div>
-      ${s.next ? `<p class="note" data-testid="rf-next">Next: ${esc(s.next.name)}, ${rfMon(s.next.month)}.</p>` : ''}<p class="note">Figures are in ${UNIT()}, from your plan as it stands.</p></section>`;
-    /* how it works: the three ways the plan can raise or reset a loan */
-    b += `<details class="card rfhow" data-testid="rf-how"${RFS.how ? ' open' : ''}><summary data-rf-how>How refinancing works</summary>
-      <p>A refinance is a new loan that pays off the old one. It is how you reset a loan that comes due, lower or fix a payment, or pull out the value a property has gained.</p>
-      <p><b>Rate and term</b> ${infoBtn('refirt')} The new loan is the balance you owe. You get a new rate and a new length, and no cash comes out. This is what the plan does when a loan comes due unless you pick another way.</p>
-      <p><b>Cash-out</b> ${infoBtn('reficash')} The new loan is a share of what the property is worth now (often 70% to 80%). It pays off the old loan and the closing costs, and the rest is cash for your next down payment. The payment goes up because you owe more. Lenders usually want you to own the property about ${R.seasoning} months first.</p>
-      <p><b>Line of credit</b> ${infoBtn('refiline')} A line secured by your properties. You draw only what a purchase needs and pay interest on what you drew. Your plan uses a line for down payments today and pays it down from your cash flow.</p>
-      <p class="note">Not in the plan: paying a loan off from savings, selling instead, or a lender extending the due date. Those come with the money accounts in Finances or are set on the asset.</p></details>`;
-    b += `<div class="sec">Loans that come due ${infoBtn('refidue')}</div>`;
-    b += due.length
-      ? due.map(rfDue).join('')
-      : `<section class="card"><p class="note" data-testid="rf-due-none">No loan comes due before your plan ends. Interest-only loans, loans with a balloon and lines with a draw period come due; yours pay themselves off.</p></section>`;
-    b += `<div class="sec">Borrowing for down payments ${infoBtn('refipull')}</div>`;
-    b += R.pulls.length
-      ? `<p class="note rfnote">Pick how each one is raised: the line your plan uses now, or a cash-out refinance of a property you hold.</p>${pulls.map(rfPull).join('')}${R.pulls.length > RF_PULLS ? `<button type="button" class="chip link" data-rf-all="pulls" data-testid="rf-pulls-all">${RFS.allPulls ? 'Show fewer' : 'Show all ' + R.pulls.length}</button>` : ''}`
-      : `<section class="card"><p class="note" data-testid="rf-pull-none">No purchase in your plan borrows against your properties. Each one is paid from cash.</p></section>`;
-    if (planned.length) b += `<div class="sec">Cash-out refinances you planned</div>${planned.map(rfPlanned).join('')}`;
-    if (R.ideas.length)
-      b += `<div class="sec">Could cash out ${infoBtn('brrrr')}</div><section class="card" data-testid="rf-ideas"><p class="note">A cash-out ${R.seasoning} months after buying, at ${R.ltv}% of the value. Best return on the cash you leave in first.</p><ul class="rfmv">${R.ideas
-        .map((x) => `<li><span><b>${esc(x.name)}</b><span class="note">${rfMon(x.month)} · ${$f(x.proceeds)} out · ${x.cashLeft > 0.5 ? $f(x.cashLeft) + ' left in, ' + (isFinite(x.coc) ? r(x.coc, 1) + '% a year' : '') : 'all your cash back'}</span></span><button type="button" class="chip" data-rf-plan="${esc(x.id)}" data-m="${x.month}" data-ltv="${R.ltv}" data-testid="rf-plan-it">Plan it</button></li>`)
-        .join('')}</ul></section>`;
-    const Ln = R.line;
-    b += `<div class="sec">Your credit line ${infoBtn('refiline')}</div><section class="card" data-testid="rf-line">${rfRow('Line rate', r(Ln.rate, 2) + '%')}${rfRow('Owed on it now', $f(Ln.now))}${rfRow('Most owed', Ln.peak > 0.5 ? $f(Ln.peak) + ', ' + rfMon(Ln.peakMonth) : $f(0))}${rfRow('Owed when the plan ends', $f(Ln.end))}
-      <p class="note">Lenders let you borrow up to ${r(Ln.cap, 0)}% of what your properties are worth, less what you owe. <button type="button" class="chip link" data-go="settings">Change in Settings</button></p></section>`;
-    b += `<div class="sec">Where the money goes ${infoBtn('refimoves')}</div><section class="card" data-testid="rf-money">${rfMoves(R)}<p class="note">Each line is a planned transfer. When money accounts come to Finances, you'll choose the account each one pays into. Today they go to your plan's cash.</p><button type="button" class="chip link" data-go="finances" data-testid="rf-finances">Open Finances</button></section>`;
-    if (R.later.length)
-      b += `<div class="sec">Due after your plan</div><section class="card" data-testid="rf-later">${R.later.map((x) => rfRow(esc(x.name), x.sold ? 'sold first' : rfMon(x.month))).join('')}</section>`;
-    return b;
-  }
-  /* actions */
-  function rfWrite(set) {
-    set.forEach((x) => {
-      const h = H(x.id);
-      if (!h) return;
-      if (x.cashOut === undefined) delete h.cashOut;
-      else h.cashOut = x.cashOut;
-    });
-  }
-  app.addEventListener('click', (ev) => {
-    const t = ev.target && ev.target.closest && ev.target.closest('[data-rf-due],[data-rf-pull],[data-rf-open],[data-rf-undo],[data-rf-plan],[data-rf-all],[data-rf-how]');
-    if (!t || routeOf() !== 'refi') return;
-    if (t.matches('[data-rf-how]')) {
-      RFS.how = !t.closest('details').open; /* the summary toggles the details itself; remember it for the next render */
-      return;
-    }
-    ev.preventDefault();
-    if (t.matches('[data-rf-open]')) {
-      RFS.open[t.dataset.rfOpen] = !RFS.open[t.dataset.rfOpen];
-      return render();
-    }
-    if (t.matches('[data-rf-all]')) {
-      if (t.dataset.rfAll === 'moves') RFS.allMoves = !RFS.allMoves;
-      else RFS.allPulls = !RFS.allPulls;
-      return render();
-    }
-    if (t.getAttribute('aria-checked') === 'true') return;
-    const nm = (id) => (H(id) && H(id).addr) || 'Asset';
-    if (t.matches('[data-rf-due]')) {
-      const id = t.dataset.rfDue,
-        a = E.refiSetMethod(S, id, t.dataset.m);
-      if (!a.ok) return rfToast(a.reason);
-      safeCopy('before changing a refinance method');
-      logEv('refi-method', 'set a refinance to ' + t.dataset.m);
-      rfWrite([{ id, cashOut: a.cashOut }]);
-      save();
-      render();
-      return rfToast(nm(id) + ': ' + (t.dataset.m === 'cashout' ? 'cash-out refinance' : 'rate and term refinance') + ' when the loan comes due. Your plan is updated.');
-    }
-    if (t.matches('[data-rf-pull]')) {
-      const id = t.dataset.rfPull,
-        a = E.refiSetPull(S, id, t.dataset.m);
-      if (!a.ok) return rfToast(a.reason);
-      safeCopy('before changing how a purchase is paid for');
-      logEv('refi-pull', 'set a purchase to ' + t.dataset.m);
-      rfWrite(a.set);
-      save();
-      render();
-      const w = a.what;
-      return rfToast(
-        nm(id) +
-          ': ' +
-          (t.dataset.m === 'cashout'
-            ? 'paid for with a cash-out refinance of ' + nm(a.set[a.set.length - 1].id) + '.' + (w && w.before && w.after && w.before.nextMonth !== w.after.nextMonth && w.after.nextMonth != null ? ' The next purchase moves to ' + rfMon(w.after.nextMonth) + '.' : '')
-            : 'paid for with the line of credit again.') +
-          ' Your plan is updated.',
-      );
-    }
-    if (t.matches('[data-rf-undo]')) {
-      const id = t.dataset.rfUndo,
-        h = H(id);
-      if (!h || !h.cashOut) return;
-      safeCopy('before removing a cash-out refinance');
-      logEv('refi-undo', 'removed a cash-out refinance');
-      delete h.cashOut;
-      save();
-      render();
-      return rfToast(nm(id) + ': refinance removed. Your plan is back to before it.');
-    }
-    if (t.matches('[data-rf-plan]')) {
-      const id = t.dataset.rfPlan,
-        a = E.applyCashOut(S, id, { month: +t.dataset.m, ltv: +t.dataset.ltv || 75 });
-      if (!a.ok) return rfToast(a.reason);
-      safeCopy('before a cash-out refinance');
-      logEv('refi-apply', 'applied a cash-out refinance');
-      H(id).cashOut = a.cashOut;
-      save();
-      render();
-      return rfToast(nm(id) + ': cash-out refinance planned for ' + rfMon(+t.dataset.m) + '. Remove it under Cash-out refinances you planned.');
-    }
-  });
 })();

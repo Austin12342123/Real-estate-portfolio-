@@ -593,7 +593,9 @@
                     ? '#learn'
                     : p === 'timeline'
                       ? '#timeline'
-                      : '#';
+                      : p === 'refi' || p === 'money' /* REFI1 / MONEY1 pages: without these two the buttons fell back to '#' and the pages never opened */
+                        ? '#' + p
+                        : '#';
   const routeOf = () => {
     const h = location.hash.slice(1);
     return h === 'assumptions'
@@ -618,7 +620,9 @@
                   ? 'learn'
                   : h === 'timeline'
                     ? 'timeline'
-                    : '';
+                    : h === 'refi' || h === 'money'
+                      ? h
+                      : '';
   };
   const goto = (p) => {
     location.hash = hashOf(p);

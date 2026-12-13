@@ -1,8 +1,13 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'1e608e3b'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'3c52d5ef'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
   const INFO = {
+    money: { t: 'Records only', b: 'Your money accounts and the transfers between them are notes you keep. Recording one does not move real money and does not change your plan: the plan still uses your savings in Finances and the trust cash it works out itself. When a bank connection comes, a connected account will show the bank\'s own balance and transfers.' },
+    moneyrec: { t: 'Recording a transfer', b: 'Write down money you already moved between your accounts, or in from or out to anyone else. An account cannot go below $0 at any date, the same as a real bank, so record the money coming in first.', e: 'You moved $5,000 from Personal to Trust on Dec 10: From Personal, To Trust, $5,000, Dec 10.' },
+    moneyout: { t: 'Outside your accounts', b: 'Anyone who is not one of your accounts here: a paycheck coming in, a seller, a lender, a bill. A transfer between two of your accounts leaves your total the same; one in from or out to Outside changes it.' },
+    moneystart: { t: 'What it holds today', b: 'The balance the account has on the As of date. Transfers you record after that date add to it or take from it.' },
+    moneyplan: { t: 'Planned transfers from your plan', b: 'The cash-out refinances and credit line draws your plan makes, from the Refinances page. Pick the account each cash-out goes into and each line draw passes through. The amounts and dates come from your plan and follow every change you make to it.' },
     cfjump: { t: 'Cash flow drop', b: "A month where your monthly cash flow falls sharply from the month before: at least 10% and at least $200 a month. It is shown in red with the reason, such as a new loan payment when you buy, a sale, or a job ending. A smaller dip is normal and not listed.", e: 'Cash flow goes from $2,071 to $1,851 a month when a new home is bought: down $220, 11%.' },
     nextbuy: { t: 'Next buy', b: 'Months until the trust has saved the cash to close on the next planned asset in this category (down payment, closing costs and any rehab budget). Planned assets are funded in buy order.' },
     tllines: { t: 'Timeline lines', b: "Each box sits on the year the asset is bought. The dashed line is its loan until it is paid off. The hollow line runs until the trust can pay for the next buy. The solid line is the asset's cash flow a month in each year; it turns thin and red in years it loses money." },
