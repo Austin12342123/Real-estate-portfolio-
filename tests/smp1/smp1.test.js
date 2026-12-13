@@ -39,7 +39,8 @@ describe('SMP1: with a real asset every sample includes it at its buy position',
       const r = S.houses.find((h) => h.id === 'realhome');
       expect(r.status).toBe('owned'); expect(r.addr).toBe('12 Real St');
       expect(S.houses.filter((h) => h.id !== 'realhome').map((h) => h.id)).toEqual(base.houses.map((h) => h.id));
-      expect(Number.isFinite(E.plan(S).final) || true).toBe(true);
+      const pl = E.plan(S); /* SMP2: was `Number.isFinite(plan.final) || true` (vacuous; plan.final is an object). Now: the plan counts the extra asset and its figures are finite */
+      expect(Number.isFinite(pl.final.nw)).toBe(true); expect(pl.final.count).toBe(E.plan(base).final.count + 1);
     });
   }
   it('position: among owned assets oldest first (paid months); before every planned one', () => {
@@ -64,7 +65,8 @@ describe('SMP1: with a real asset every sample includes it at its buy position',
   });
   it('the plan counts the real asset (its rent and loan are in the sample)', () => {
     const S = E.sampleFor(E.seedBig, mine([real()])), pl = E.plan(S);
-    expect(pl.purchase.realhome === undefined || Number.isFinite(pl.purchase.realhome) || true).toBe(true);
+    expect(pl.purchase.realhome).toBe(0); /* SMP2: was `undefined || finite || true` (vacuous). An owned asset is already bought: purchase month 0 */
+    expect(pl.final.count).toBe(E.plan(E.seedBig()).final.count + 1);
     expect(E.plan(S).final).not.toEqual(E.plan(E.seedBig()).final);
   });
 });
@@ -100,5 +102,64 @@ describe('SMP1: no duplicates, real data untouched', () => {
     const c = E.sampleFor(E.seed, mine([real()])); /* the real one stays real next time */
     expect(E.realAssetsOf(c).map((h) => h.id)).toEqual(['realhome']);
     expect(E.sampleFor(E.seedBig, c).houses.some((h) => h.id === 'realhome')).toBe(true);
+  });
+});
+/* SMP2: assets the user adds while a sample is loaded are the user's own and must survive the next sample load (data-loss class bug). */
+describe('SMP2: assets added while a sample is loaded are never dropped', () => {
+  const addOwn = (S, o) => { const h = E.newHouse(Object.assign({ id: 'mine1', addr: '9 Mine Ct', status: 'owned', type: 'house', price: 120000, dp: 20, rate: 6, loanId: 'custom', rent: 1200, tax: 100, ins: 60, paid: 5 }, o)); E.register(S, h); S.houses.push(h); return h; };
+  it('an OWNED asset added inside sample A is still there after loading sample B, in buy order', () => {
+    const a = E.sampleFor(E.seed, mine([])); addOwn(a, {});
+    const b = E.sampleFor(E.seedBig, a);
+    expect(b.houses.filter((h) => h.addr === '9 Mine Ct').length).toBe(1);
+    const firstPlanned = b.houses.findIndex((h) => h.status !== 'owned');
+    expect(b.houses.findIndex((h) => h.id === 'mine1')).toBeLessThan(firstPlanned < 0 ? 1e9 : firstPlanned);
+    expect(b.houses.length).toBe(E.seedBig().houses.length + 1);
+  });
+  it('a PLANNED asset added inside sample A is still there after loading sample B, and stays planned (after the owned ones)', () => {
+    const a = E.sampleFor(E.seed, mine([real()])); addOwn(a, { id: 'mine2', addr: '3 Later Ln', status: 'planned', paid: 0 });
+    const b = E.sampleFor(E.seedBig, a);
+    const m = b.houses.find((h) => h.id === 'mine2');
+    expect(m && m.status).toBe('planned');
+    expect(b.houses.some((h) => h.id === 'realhome')).toBe(true);
+    expect(b.houses.length).toBe(E.seedBig().houses.length + 2);
+    expect(b.houses.slice(0, b.houses.findIndex((h) => h.status !== 'owned')).every((h) => h.status === 'owned')).toBe(true);
+  });
+  it('three loads in a row (A, B, A) never lose or duplicate the user assets', () => {
+    let s = E.sampleFor(E.seed, mine([real()]));
+    addOwn(s, {}); addOwn(s, { id: 'mine2', addr: '3 Later Ln', status: 'planned' });
+    s = E.sampleFor(E.seedBig, s); s = E.sampleFor(E.seedPlan, s); s = E.sampleFor(E.seed, s);
+    ['12 Real St', '9 Mine Ct', '3 Later Ln'].forEach((ad) => expect(s.houses.filter((h) => h.addr === ad).length).toBe(1));
+    expect(new Set(s.houses.map((h) => h.id)).size).toBe(s.houses.length);
+  });
+  it('a sample asset the user BOUGHT (planned in the sample, owned now) is theirs and survives the next load', () => {
+    const a = E.sampleFor(E.seedPlan, mine([])), pid = a.houses.find((h) => h.status === 'planned').id, addr = a.houses.find((h) => h.id === pid).addr;
+    a.houses.find((h) => h.id === pid).status = 'owned';
+    const b = E.sampleFor(E.seedBig, a);
+    expect(b.houses.filter((h) => h.addr === addr && h.status === 'owned').length).toBe(1);
+  });
+  it('sample assets (same sample reloaded) are replaced, not kept as the user\'s', () => {
+    const a = E.sampleFor(E.seed, mine([])); const b = E.sampleFor(E.seed, a);
+    expect(b.houses.length).toBe(E.seed().houses.length);
+  });
+  it('with no sample loaded (no sampleIds) a PLANNED asset is still not carried (only owned assets are real)', () => {
+    const S = E.sampleFor(E.seedBig, mine([E.newHouse({ id: 'plx', status: 'planned', addr: '1 Plan Rd' })]));
+    expect(S.houses.some((h) => h.id === 'plx')).toBe(false);
+  });
+});
+/* SMP2: S.sampleIds is part of the saved portfolio: it survives every save/restore path. */
+describe('SMP2: sampleIds persistence', () => {
+  const SCH = require('../../data/schema.js');
+  it('survives a JSON round trip (localStorage rep-v4, backup file text) and normalize', () => {
+    const a = E.sampleFor(E.seedBig, mine([real()]));
+    const back = E.normalize(JSON.parse(JSON.stringify(a)));
+    expect(back.sampleIds).toEqual(a.sampleIds);
+    expect(a.sampleIds.length).toBe(E.seedBig().houses.length);
+    expect(a.sampleIds).not.toContain('realhome');
+    expect(E.sampleFor(E.seed, back).houses.some((h) => h.id === 'realhome')).toBe(true);
+  });
+  it('survives the v22 schema round trip used by the on-device store (including each account\'s own copy)', () => {
+    const a1 = E.sampleFor(E.seedBig, mine([real()])), a2 = E.sampleFor(E.seed, mine([]));
+    [a1, a2].forEach((a) => { const r = SCH.fromV22(SCH.toV22(a, {})); expect(r.sampleIds).toEqual(a.sampleIds); });
+    expect(SCH.fromV22(SCH.toV22(a1, {})).sampleIds).not.toEqual(SCH.fromV22(SCH.toV22(a2, {})).sampleIds); /* the two accounts keep separate lists */
   });
 });

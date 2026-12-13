@@ -43,11 +43,19 @@
      A real asset already in the sample (same id or same address) is left as the sample has it. Each other real asset goes in at its place in the buy order: owned assets come first, oldest purchase first (h.paid = months since bought; a tie goes after the sample's own); the sample's planned assets keep their order after them.
      With no real assets the sample is returned unchanged (same object, no number moves). The sample's own cash, jobs and settings are kept; only assets are added. */
   const realAssetsOf = (S) => {
-    const own = (S && Array.isArray(S.sampleIds) && S.sampleIds) || []; /* S.sampleIds: the ids a loaded sample brought itself (set when a sample is loaded); those are the sample's, not the user's */
-    return ((S && S.houses) || []).filter((h) => h && h.status === 'owned' && own.indexOf(h.id) < 0);
+    /* S.sampleIds: the ids a loaded sample brought itself (set when a sample is loaded); S.sampleOwned: those of them that were already OWNED in the sample.
+       SMP2: what the person did inside a loaded sample is theirs: an asset they added (id not in sampleIds) and a sample asset they BOUGHT (planned in the sample, owned now) both count as theirs. Older saves have no sampleOwned: all of sampleIds is the sample's. */
+    const ids = (S && Array.isArray(S.sampleIds) && S.sampleIds) || [],
+      owned = Array.isArray(S && S.sampleOwned) ? S.sampleOwned : ids;
+    return ((S && S.houses) || []).filter((h) => h && h.status === 'owned' && owned.indexOf(h.id) < 0);
+  };
+  /* assets the person added to a LOADED sample and has not bought yet: carried to the next sample too, as planned, after everything else */
+  const addedPlannedOf = (S) => {
+    const ids = S && Array.isArray(S.sampleIds) ? S.sampleIds : null;
+    return ids ? ((S && S.houses) || []).filter((h) => h && h.status !== 'owned' && ids.indexOf(h.id) < 0) : [];
   };
   function withReal(sample, real) {
-    const list = Array.isArray(real) ? real : realAssetsOf(real);
+    const list = Array.isArray(real) ? real : realAssetsOf(real).concat(addedPlannedOf(real));
     if (!list.length || !sample || !Array.isArray(sample.houses)) return sample;
     const norm = (s) =>
       String(s || '')
@@ -57,10 +65,13 @@
       if (sample.houses.some((x) => x.id === r.id || (norm(r.addr) && norm(x.addr) === norm(r.addr)))) return;
       const h = JSON.parse(JSON.stringify(r));
       while (sample.houses.some((x) => x.id === h.id)) h.id += '-r';
-      h.status = 'owned';
-      h.target = '';
+      const keepPlanned = r.status !== 'owned'; /* SMP2: an asset the person added to a loaded sample and has not bought yet stays planned, at the end */
+      if (!keepPlanned) {
+        h.status = 'owned';
+        h.target = '';
+      }
       let at = sample.houses.length;
-      for (let i = 0; i < sample.houses.length; i++) {
+      for (let i = 0; i < sample.houses.length && !keepPlanned; i++) {
         const x = sample.houses[i];
         if (x.status !== 'owned' || (+x.paid || 0) < (+h.paid || 0)) {
           at = i;
@@ -76,9 +87,11 @@
   /* the sample a person loads: the seed plus their real assets; S.sampleIds lists what the sample itself brought */
   function sampleFor(seed, current) {
     const S = seed(),
-      mine = S.houses.map((h) => h.id);
+      mine = S.houses.map((h) => h.id),
+      mineOwned = S.houses.filter((h) => h.status === 'owned').map((h) => h.id);
     withReal(S, current);
     S.sampleIds = mine;
+    S.sampleOwned = mineOwned;
     return S;
   }
   const seedPlan = () => {

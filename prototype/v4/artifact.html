@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"4a1dbd42"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"4f57dc7c"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -1025,7 +1025,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'4f57dc7c'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -7653,11 +7653,19 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
      A real asset already in the sample (same id or same address) is left as the sample has it. Each other real asset goes in at its place in the buy order: owned assets come first, oldest purchase first (h.paid = months since bought; a tie goes after the sample's own); the sample's planned assets keep their order after them.
      With no real assets the sample is returned unchanged (same object, no number moves). The sample's own cash, jobs and settings are kept; only assets are added. */
   const realAssetsOf = (S) => {
-    const own = (S && Array.isArray(S.sampleIds) && S.sampleIds) || []; /* S.sampleIds: the ids a loaded sample brought itself (set when a sample is loaded); those are the sample's, not the user's */
-    return ((S && S.houses) || []).filter((h) => h && h.status === 'owned' && own.indexOf(h.id) < 0);
+    /* S.sampleIds: the ids a loaded sample brought itself (set when a sample is loaded); S.sampleOwned: those of them that were already OWNED in the sample.
+       SMP2: what the person did inside a loaded sample is theirs: an asset they added (id not in sampleIds) and a sample asset they BOUGHT (planned in the sample, owned now) both count as theirs. Older saves have no sampleOwned: all of sampleIds is the sample's. */
+    const ids = (S && Array.isArray(S.sampleIds) && S.sampleIds) || [],
+      owned = Array.isArray(S && S.sampleOwned) ? S.sampleOwned : ids;
+    return ((S && S.houses) || []).filter((h) => h && h.status === 'owned' && owned.indexOf(h.id) < 0);
+  };
+  /* assets the person added to a LOADED sample and has not bought yet: carried to the next sample too, as planned, after everything else */
+  const addedPlannedOf = (S) => {
+    const ids = S && Array.isArray(S.sampleIds) ? S.sampleIds : null;
+    return ids ? ((S && S.houses) || []).filter((h) => h && h.status !== 'owned' && ids.indexOf(h.id) < 0) : [];
   };
   function withReal(sample, real) {
-    const list = Array.isArray(real) ? real : realAssetsOf(real);
+    const list = Array.isArray(real) ? real : realAssetsOf(real).concat(addedPlannedOf(real));
     if (!list.length || !sample || !Array.isArray(sample.houses)) return sample;
     const norm = (s) =>
       String(s || '')
@@ -7667,10 +7675,13 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       if (sample.houses.some((x) => x.id === r.id || (norm(r.addr) && norm(x.addr) === norm(r.addr)))) return;
       const h = JSON.parse(JSON.stringify(r));
       while (sample.houses.some((x) => x.id === h.id)) h.id += '-r';
-      h.status = 'owned';
-      h.target = '';
+      const keepPlanned = r.status !== 'owned'; /* SMP2: an asset the person added to a loaded sample and has not bought yet stays planned, at the end */
+      if (!keepPlanned) {
+        h.status = 'owned';
+        h.target = '';
+      }
       let at = sample.houses.length;
-      for (let i = 0; i < sample.houses.length; i++) {
+      for (let i = 0; i < sample.houses.length && !keepPlanned; i++) {
         const x = sample.houses[i];
         if (x.status !== 'owned' || (+x.paid || 0) < (+h.paid || 0)) {
           at = i;
@@ -7686,9 +7697,11 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   /* the sample a person loads: the seed plus their real assets; S.sampleIds lists what the sample itself brought */
   function sampleFor(seed, current) {
     const S = seed(),
-      mine = S.houses.map((h) => h.id);
+      mine = S.houses.map((h) => h.id),
+      mineOwned = S.houses.filter((h) => h.status === 'owned').map((h) => h.id);
     withReal(S, current);
     S.sampleIds = mine;
+    S.sampleOwned = mineOwned;
     return S;
   }
   const seedPlan = () => {
@@ -16262,7 +16275,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'4f57dc7c'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -16462,7 +16475,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'4f57dc7c'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
