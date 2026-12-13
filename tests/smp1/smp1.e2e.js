@@ -59,11 +59,13 @@ const state = () => {
     ok(Array.isArray(ids1) && ids1.length === E.seedBig().houses.length && !ids1.includes('myreal'), tag + 'S.sampleIds lists the sample\'s assets, not yours');
     await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random() + '#assumptions'); await page.waitForTimeout(500);
     const st2 = await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.state)));
+    /* E-SMP3-1: sampleOwned must be DEFINED and non-empty (seedBig owns maple, cedar, auto); comparing two undefined values passed vacuously before */
+    ok(Array.isArray(st.sampleOwned) && st.sampleOwned.length > 0 && Array.isArray(st2.sampleOwned) && st2.sampleOwned.length > 0, tag + 'sampleOwned is defined and non-empty before and after the reload (' + JSON.stringify(st2.sampleOwned) + ')');
     ok(JSON.stringify(st2.sampleIds) === JSON.stringify(ids1) && JSON.stringify(st2.sampleOwned) === JSON.stringify(st.sampleOwned), tag + 'sampleIds and sampleOwned are the same after a reload');
-    await page.evaluate(() => { const S = window.__app.state; });
-    const st3 = await page.evaluate(async () => { const b = document.querySelector('[data-testid=load-stretch]'); return !!b; });
-    if (st3) {
-      for (let i = 0; i < 30; i++) { const b = await page.$('#app [data-coll][aria-expanded=false]'); if (!b) break; await b.click(); await page.waitForTimeout(30); }
+    for (let i = 0; i < 30; i++) { const b = await page.$('#app [data-coll][aria-expanded=false]'); if (!b) break; await b.click(); await page.waitForTimeout(30); }
+    const hasStretch = await page.evaluate(() => !!document.querySelector('[data-testid=load-stretch]'));
+    ok(hasStretch, tag + 'the Stretch sample button is there after the reload (the second-load check must not skip)');
+    if (hasStretch) {
       await page.click('[data-testid=load-stretch]'); await page.click('[data-stretch-yes]'); await page.waitForTimeout(250);
       const st4 = await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.state)));
       ok(st4.houses.filter((h) => h.id === 'myreal').length === 1 && st4.houses.length === E.seedStretch().houses.length + 1, tag + 'second sample load after a reload keeps your asset once (' + st4.houses.length + ')');

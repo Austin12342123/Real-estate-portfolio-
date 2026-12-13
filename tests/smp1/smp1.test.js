@@ -133,9 +133,10 @@ describe('SMP2: assets added while a sample is loaded are never dropped', () => 
   });
   it('a sample asset the user BOUGHT (planned in the sample, owned now) is theirs and survives the next load', () => {
     const a = E.sampleFor(E.seedPlan, mine([])), pid = a.houses.find((h) => h.status === 'planned').id, addr = a.houses.find((h) => h.id === pid).addr;
-    a.houses.find((h) => h.id === pid).status = 'owned';
+    a.houses.find((h) => h.id === pid).status = 'owned'; a.houses.find((h) => h.id === pid).rent = 4321;
     const b = E.sampleFor(E.seedBig, a);
     expect(b.houses.filter((h) => h.addr === addr && h.status === 'owned').length).toBe(1);
+    expect(b.houses.filter((h) => h.id === pid || h.addr === addr).map((h) => [h.status, h.rent])).toEqual([['owned', 4321]]); /* E-SMP3-1: the user's copy (rent 4321), not the sample's; fails if sampleOwned is ignored */
   });
   it('sample assets (same sample reloaded) are replaced, not kept as the user\'s', () => {
     const a = E.sampleFor(E.seed, mine([])); const b = E.sampleFor(E.seed, a);
@@ -161,5 +162,55 @@ describe('SMP2: sampleIds persistence', () => {
     const a1 = E.sampleFor(E.seedBig, mine([real()])), a2 = E.sampleFor(E.seed, mine([]));
     [a1, a2].forEach((a) => { const r = SCH.fromV22(SCH.toV22(a, {})); expect(r.sampleIds).toEqual(a.sampleIds); });
     expect(SCH.fromV22(SCH.toV22(a1, {})).sampleIds).not.toEqual(SCH.fromV22(SCH.toV22(a2, {})).sampleIds); /* the two accounts keep separate lists */
+  });
+});
+/* E-SMP3-1: the samples share ids and addresses (maple, cedar, ridge...). A sample asset the user BOUGHT and edited must survive loading another sample WITH the user's values,
+   replacing the new sample's own copy; a user-added asset whose address matches a sample asset wins over the sample's copy. Assets the user did not touch are still replaced. */
+describe('E-SMP3-1: a bought/edited sample asset survives loading any other sample with the user\'s values', () => {
+  const SEED4 = { seed: E.seed, seedBig: E.seedBig, seedPlan: E.seedPlan, seedStretch: E.seedStretch };
+  const norm = (s) => String(s || '').trim().toLowerCase();
+  for (const a of Object.keys(SEED4)) for (const b of Object.keys(SEED4)) {
+    it(a + ' -> ' + b + ': the first planned asset, bought with rent 4321, comes back once, owned, rent 4321', () => {
+      const A = E.sampleFor(SEED4[a], mine([]));
+      const h = A.houses.find((x) => x.status === 'planned');
+      h.status = 'owned'; h.rent = 4321;
+      const B = E.sampleFor(SEED4[b], A);
+      const hits = B.houses.filter((x) => x.id === h.id || norm(x.addr) === norm(h.addr));
+      expect(hits.length).toBe(1);
+      expect(hits[0].status).toBe('owned');
+      expect(hits[0].rent).toBe(4321);
+      expect(new Set(B.houses.map((x) => x.id)).size).toBe(B.houses.length);
+      /* and it stays the user's on the load after that (the carried id is not listed as the sample's) */
+      const C = E.sampleFor(SEED4[a], B), c = C.houses.filter((x) => x.id === h.id || norm(x.addr) === norm(h.addr));
+      expect(c.length).toBe(1); expect(c[0].status).toBe('owned'); expect(c[0].rent).toBe(4321);
+    });
+  }
+  it('a user-added OWNED asset with the address of a sample asset wins over the sample copy (one copy, the user\'s values)', () => {
+    const sa = E.seedBig().houses.find((x) => x.id === 'ridge');
+    const S = E.sampleFor(E.seedBig, mine([real({ id: 'myridge', addr: '  ' + sa.addr.toUpperCase(), rent: 2468 })]));
+    const hits = S.houses.filter((x) => norm(x.addr) === norm(sa.addr));
+    expect(hits.length).toBe(1); expect(hits[0].id).toBe('myridge'); expect(hits[0].rent).toBe(2468); expect(hits[0].status).toBe('owned');
+    expect(S.houses.length).toBe(E.seedBig().houses.length);
+    expect(S.sampleIds).not.toContain('myridge');
+  });
+  it('a user-added PLANNED asset (inside a loaded sample) with a sample address wins over the next sample\'s copy', () => {
+    const A = E.sampleFor(E.seed, mine([]));
+    const sa = E.seedBig().houses.find((x) => x.id === 'bridgeway');
+    const h = E.newHouse({ id: 'mybridge', addr: sa.addr, status: 'planned', type: 'house', price: 99000, rent: 1357 }); E.register(A, h); A.houses.push(h);
+    const B = E.sampleFor(E.seedBig, A), hits = B.houses.filter((x) => norm(x.addr) === norm(sa.addr));
+    expect(hits.length).toBe(1); expect(hits[0].id).toBe('mybridge'); expect(hits[0].rent).toBe(1357);
+  });
+  it('assets the user did not touch are still replaced by the new sample (sample values, sample status)', () => {
+    const A = E.sampleFor(E.seed, mine([])); A.houses.find((x) => x.id === 'ridge').rent = 4321; /* edited, not bought: replaced (disclosed assumption) */
+    const B = E.sampleFor(E.seedPlan, A), r = B.houses.find((x) => x.id === 'ridge');
+    expect(r.rent).toBe(E.seedPlan().houses.find((x) => x.id === 'ridge').rent);
+    expect(B.houses.length).toBe(E.seedPlan().houses.length);
+  });
+  it('sampleOwned survives a JSON round trip + normalize, defined and non-empty', () => {
+    const a = E.sampleFor(E.seedBig, mine([]));
+    const back = E.normalize(JSON.parse(JSON.stringify(a)));
+    expect(Array.isArray(back.sampleOwned)).toBe(true);
+    expect(back.sampleOwned.length).toBeGreaterThan(0);
+    expect(back.sampleOwned).toEqual(a.sampleOwned);
   });
 });

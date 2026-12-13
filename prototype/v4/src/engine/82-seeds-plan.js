@@ -40,7 +40,7 @@
     return S;
   }
   /* SMP1: every sample portfolio includes the user's REAL assets (the ones they own). Derived at view/load time on a fresh copy of the sample: the user's own portfolio and Saved snapshots are never touched, nothing is stored.
-     A real asset already in the sample (same id or same address) is left as the sample has it. Each other real asset goes in at its place in the buy order: owned assets come first, oldest purchase first (h.paid = months since bought; a tie goes after the sample's own); the sample's planned assets keep their order after them.
+     A real asset already in the sample (same id or same address) replaces the sample's copy (E-SMP3-1: the person's values win; it is put at its own buy-order place). Each other real asset goes in at its place in the buy order: owned assets come first, oldest purchase first (h.paid = months since bought; a tie goes after the sample's own); the sample's planned assets keep their order after them.
      With no real assets the sample is returned unchanged (same object, no number moves). The sample's own cash, jobs and settings are kept; only assets are added. */
   const realAssetsOf = (S) => {
     /* S.sampleIds: the ids a loaded sample brought itself (set when a sample is loaded); S.sampleOwned: those of them that were already OWNED in the sample.
@@ -62,7 +62,8 @@
         .trim()
         .toLowerCase();
     list.forEach((r) => {
-      if (sample.houses.some((x) => x.id === r.id || (norm(r.addr) && norm(x.addr) === norm(r.addr)))) return;
+      /* E-SMP3-1: the samples share ids and addresses (maple, cedar, ridge...). The person's copy is theirs (bought, edited, or added with that address): it REPLACES the sample's same-id / same-address copy, never the other way round. */
+      sample.houses = sample.houses.filter((x) => !(x.id === r.id || (norm(r.addr) && norm(x.addr) === norm(r.addr))));
       const h = JSON.parse(JSON.stringify(r));
       while (sample.houses.some((x) => x.id === h.id)) h.id += '-r';
       const keepPlanned = r.status !== 'owned'; /* SMP2: an asset the person added to a loaded sample and has not bought yet stays planned, at the end */
@@ -90,8 +91,10 @@
       mine = S.houses.map((h) => h.id),
       mineOwned = S.houses.filter((h) => h.status === 'owned').map((h) => h.id);
     withReal(S, current);
-    S.sampleIds = mine;
-    S.sampleOwned = mineOwned;
+    const kept = new Set(S.houses.map((h) => h.id)); /* E-SMP3-1: a sample asset replaced by the person's copy is no longer the sample's: not listed, so the next load keeps it as theirs */
+    const carried = new Set(Array.isArray(current) ? current.map((h) => h && h.id) : realAssetsOf(current).concat(addedPlannedOf(current)).map((h) => h.id));
+    S.sampleIds = mine.filter((id) => kept.has(id) && !carried.has(id));
+    S.sampleOwned = mineOwned.filter((id) => kept.has(id) && !carried.has(id));
     return S;
   }
   const seedPlan = () => {
