@@ -234,6 +234,8 @@
     mfOther,
     downAmt,
     mipMonthly,
+    loanLimitNote,
+    LOAN_LIMITS_2026,
     loansFor,
     applyLoan,
     newAsset,

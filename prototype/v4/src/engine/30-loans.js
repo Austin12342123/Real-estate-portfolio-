@@ -14,6 +14,39 @@
       L = loan(h);
     return (h.pmi || 0) > 0 && !((h.mipAnn || 0) > 0) && V > 0 && L > 0.8 * V + 0.5 && B > 0.78 * V ? (L * h.pmi) / 100 / 12 : 0;
   };
+  /* Loan limits 2026 (Austin 2026-12-13): a WARNING only, the loan maths never changes. Index = units - 1.
+     Conforming: FHFA news release 2025-11-25 (1 unit $832,750, high-cost ceiling $1,249,125) and CY2026 addendum (2-4 units). FHA: HUD Mortgagee Letter 2025-23 (floor = 65%, ceiling = 150% of $832,750). */
+  const LOAN_LIMITS_2026 = {
+    conf: [832750, 1066250, 1288800, 1601750],
+    ceil: [1249125, 1599375, 1933200, 2402625],
+    fhaFloor: [541287, 693050, 837700, 1041125],
+  };
+  const CONF_LOANS = ['conv30', 'conv15', 'conv40', 'mfConvOO', 'mfConvInv'],
+    FHA_LOANS = ['fha', 'k203', 'mfFha', 'mfK203'];
+  /* { kind: 'conf' | 'fhaFloor' | 'fhaCeil' | '', over, limit, ceiling, base, text } for a conforming or FHA loan on 1-4 units; null otherwise */
+  function loanLimitNote(h) {
+    if (!h || (h.type || 'house') !== 'house') return null;
+    const conf = CONF_LOANS.indexOf(h.loanId) >= 0,
+      fha = FHA_LOANS.indexOf(h.loanId) >= 0;
+    if (!conf && !fha) return null;
+    const u = h.kind === 'multi' ? Math.round(+h.units || 2) : 1;
+    if (u < 1 || u > 4) return null;
+    const L = Math.max(0, baseAmt(h) - downAmt(h)) /* the loan before a financed upfront premium */,
+      fmt = (n) => '$' + Math.round(n).toLocaleString('en-US'),
+      what = u === 1 ? 'one home' : u + ' units',
+      ceil = LOAN_LIMITS_2026.ceil[u - 1];
+    if (conf) {
+      const lim = LOAN_LIMITS_2026.conf[u - 1], over = L > lim;
+      return { kind: over ? 'conf' : '', over, limit: lim, ceiling: ceil, base: L,
+        text: over
+          ? 'This loan (' + fmt(L) + ') is over the 2026 limit for a regular loan on ' + what + ' (' + fmt(lim) + '). In most counties it would be a jumbo loan, with its own rules and usually a bigger down payment; some high-cost counties allow up to ' + fmt(ceil) + '. The numbers here still use the rate you typed.'
+          : 'Loan ' + fmt(L) + ', inside the 2026 limit for a regular loan on ' + what + ' (' + fmt(lim) + ').' };
+    }
+    const fl = LOAN_LIMITS_2026.fhaFloor[u - 1];
+    if (L > ceil) return { kind: 'fhaCeil', over: true, limit: ceil, ceiling: ceil, base: L, text: 'This loan (' + fmt(L) + ') is over the highest 2026 FHA limit for ' + what + ' anywhere (' + fmt(ceil) + '). FHA will not lend this much; pick another loan or a lower price.' };
+    if (L > fl) return { kind: 'fhaFloor', over: true, limit: fl, ceiling: ceil, base: L, text: 'This loan (' + fmt(L) + ') is over the 2026 FHA limit for ' + what + ' in lower-cost counties (' + fmt(fl) + '). It works only where the county limit is higher (up to ' + fmt(ceil) + '); check your county.' };
+    return { kind: '', over: false, limit: fl, ceiling: ceil, base: L, text: 'Loan ' + fmt(L) + ', inside the 2026 FHA limit for ' + what + ' in every county (' + fmt(fl) + ').' };
+  }
   const mipMonthly = (h) =>
     ((h.mipAnn || 0) > 0
       ? ((loan(h) / (1 + (h.mipUp || 0) / 100)) * h.mipAnn) / 100 / 12

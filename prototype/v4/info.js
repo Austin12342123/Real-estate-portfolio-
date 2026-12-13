@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'79f0cad2'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'9a689181'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -9,6 +9,8 @@
     brrrr: { t: 'BRRRR', b: 'Buy, rehab, rent, refinance, repeat. You buy a run-down property, fix it up, rent it out, refinance to pull your cash back out, then reuse that cash on the next one.' },
     tlpull: { t: 'Pull out (borrowing room)', b: "The borrowing room the trust has across every asset it holds in that year, after the lender's limit. A cash-out refinance or a draw on the line could free about this much. It is room, not cash you have." },
     tldrag: { t: 'Move a buy year', b: "Hold a box (press and hold on a phone), then drag it up or down to another year. A tip says whether the plan can buy it then. Releasing sets the asset's Not before (months) to the start of that year. On a keyboard, press Alt with the up or down arrow." },
+    pmi: { t: 'Mortgage insurance (PMI)', b: 'A monthly fee on a regular (conventional) loan when you put down less than 20%. It protects the lender, not you. The app charges this percent of the loan each year, split into monthly amounts, and stops it when the loan is paid down to 78% of the price, as federal law requires. Set it to 0 if your loan has none.', e: '0.5% a year on a $270,000 loan is $112.50 a month.' },
+    loanlimit: { t: 'Loan limits', b: 'Regular loans that Fannie Mae and Freddie Mac buy have a size limit, and so do FHA loans. For 2026 the regular limit for one home is $832,750 in most counties (up to $1,249,125 in high-cost ones). The FHA limit is $541,287 in lower-cost counties and up to $1,249,125 in high-cost ones. Bigger limits apply to 2 to 4 units. A bigger loan is a jumbo loan. The app only warns: it does not change the payment.', e: 'A $1,100,000 home with 20% down needs an $880,000 loan: over $832,750, so in most counties it is a jumbo loan.' },
     refi: { t: 'Loan comes due and refinance', b: "A loan that comes due before it is paid off has to be refinanced. At the due month the app refinances the balance at the refinance rate and term. Blank boxes use Settings." },
     debtcapbiz: { t: 'Max loan vs value (business)', b: "The most you can owe against a business you own, as a share of its value. The default is 50% of the business value, a conservative choice, not a lender rule." },
     housing: { t: 'Your own rent or mortgage', b: "What you pay each month to live where you live. Counted in your debt to income, and it rises each year at the cost increase rate." },
