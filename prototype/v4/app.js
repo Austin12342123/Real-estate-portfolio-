@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'82c03a37'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -7898,8 +7898,11 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   } catch (e) {} /* desktop: the asset page moves beside or under the list */
   /* D4-17: Back (and Forward) return to the page as it was left: the same sections open or closed and the same scroll position. Every history entry gets a small id (history.state); on leaving a page its open sections and scroll are remembered under that id, and coming back to that entry restores them. A fresh visit (a tap on a link) still opens folded at the top. */
   const navMem = new Map();
+  /* SW-HOME: each history entry also keeps md, how many Back steps lead to the main page (0 on the main page, -1 when unknown, e.g. a page opened from a link). The left-edge swipe uses it to go straight to the main page with history.go(-md), so the main page comes back as it was left and Back still works. */
   let navRid = 0,
     navCur = 0,
+    navMd = -1,
+    navBackAt = 0,
     navY = 0;
   try {
     history.scrollRestoration = 'manual';
@@ -7908,8 +7911,12 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   const navStamp = () => {
     try {
       const st = history.state;
-      if (st && st.rid) return st.rid;
-      history.replaceState({ rid: ++navRid }, '');
+      if (st && st.rid) {
+        navMd = typeof st.md === 'number' ? st.md : -1;
+        return st.rid;
+      }
+      navMd = !routeOf() ? 0 : navMd >= 0 ? navMd + 1 : -1;
+      history.replaceState({ rid: ++navRid, md: navMd }, '');
       return navRid;
     } catch (e) {
       return 0;
@@ -7917,14 +7924,16 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   };
   navCur = navStamp();
   window.addEventListener('hashchange', () => {
-    const left = navCur;
+    const left = navCur,
+      leftMd = navMd;
     if (left) navMem.set(left, { coll: Object.assign({}, UI.coll), view: UI.view, y: navY });
     let rid = 0;
     try {
       rid = (history.state && history.state.rid) || 0;
     } catch (e) {}
     const back = rid && navMem.has(rid) ? navMem.get(rid) : null;
-    navCur = back ? rid : navStamp();
+    navCur = navStamp(); /* an entry seen before keeps its id (and md); a new one gets both */
+    navBackAt = rid && leftMd >= 0 && navMd >= 0 && navMd < leftMd ? Date.now() : 0; /* this change was a Back (browser button or the browser's own edge swipe) */
     navRestore = back;
   });
   window.addEventListener('hashchange', () => {
@@ -11375,20 +11384,45 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { ACCT.force = true; acctRefresh('notices'); } });
     AC.passkey.supported().then((v) => { ACCT.ui.pk = v; });
   }
-  /* ---------- touch gestures: swipe right from the left edge = back; swipe down = close the keyboard ---------- */
+  /* ---------- touch gestures: swipe right from the left edge = main page; swipe down = close the keyboard ---------- */
+  /* SW-HOME (Austin, 12-14: "when I swipe left on any screen it should take me to the main page", "From the left edge"): a swipe from the left edge on any screen goes straight to the main page, not one step back. An open info sheet closes first. On the main page it does nothing. */
+  const EDGE = 24;
+  let homing = 0,
+    edgeT = null;
+  function goHome() {
+    if (!routeOf()) return;
+    homing = Date.now();
+    if (navMd > 0 && navMd < history.length)
+      history.go(-navMd); /* back to the main page's own history entry: it comes back as it was left */
+    else goto('');
+  }
   function swipeBack() {
     if (infoKey) {
       closeInfo();
       return;
     }
-    if (exEdit && routeOf() === 'add' && !UI.addOwned) {
-      exBack();
-      return;
-    }
-    if (!routeOf()) return;
-    if (navSeen > 0 && history.length > 1) history.back();
-    else goto('');
+    goHome();
   }
+  /* the browser's own left-edge swipe (Chrome and Safari on iPhone) goes one step back and takes the touch away from the page (touchcancel). When a Back lands on another screen right after a left-edge touch, carry on to the main page. An app swipe that missed the main page (unknown history) also ends there. */
+  window.addEventListener('hashchange', () => {
+    const now = Date.now(),
+      h0 = homing,
+      e0 = edgeT;
+    homing = 0;
+    if (!routeOf()) return;
+    if (h0 && now - h0 < 1500) return goto('');
+    if (e0 && navBackAt && now - e0.at < 6000) {
+      edgeT = null;
+      goHome();
+    }
+  });
+  const sideScrolled = (el) => {
+    for (; el && el !== document.body && el.nodeType === 1; el = el.parentElement) if (el.scrollLeft > 0) return true;
+    return false;
+  }; /* a box scrolled sideways keeps the swipe for its own scrolling */
+  app.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' && e.clientX <= EDGE && routeOf()) afSx = null;
+  }); /* a left-edge swipe in the Add steps goes to the main page instead of one step back (runs after the steps' own handler) */
   let sw = null,
     kb = null,
     pgSw = null;
@@ -11401,12 +11435,18 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       sw = null;
       kb = null;
       if (!t || e.touches.length !== 1) return;
+      edgeT = t.clientX <= EDGE && routeOf() ? { at: Date.now() } : null;
       if (
-        t.clientX <= 24 &&
+        t.clientX <= EDGE &&
         !drag &&
-        !(e.target.closest && e.target.closest('input,select,textarea,[type=range],.infopop'))
+        !(tlDrag && tlDrag.on) &&
+        !(
+          e.target.closest &&
+          e.target.closest('input,select,textarea,[type=range],.infopop,.calcpanel,svg.nw')
+        ) &&
+        !sideScrolled(e.target)
       )
-        sw = { x: t.clientX, y: t.clientY };
+        sw = { x: t.clientX, y: t.clientY, nav: navCur };
       if (!(e.target.closest && e.target.closest(FIELD))) kb = { y: t.clientY };
       pgSw =
         !routeOf() &&
@@ -11428,7 +11468,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     (e) => {
       const t = e.touches[0];
       if (!t) return;
-      if (sw && (Math.abs(t.clientY - sw.y) > 45 || drag)) sw = null;
+      if (sw && (Math.abs(t.clientY - sw.y) > 45 || drag || (tlDrag && tlDrag.on))) sw = null;
       if (pgSw && (Math.abs(t.clientY - pgSw.y) > 45 || drag)) pgSw = null;
       const a = document.activeElement;
       if (kb && a && a.matches && a.matches(FIELD) && t.clientY - kb.y > 28 && !drag) {
@@ -11442,7 +11482,17 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     'touchend',
     (e) => {
       const t = e.changedTouches[0];
-      if (sw && t && t.clientX - sw.x > 70 && Math.abs(t.clientY - sw.y) < 45 && !drag) swipeBack();
+      edgeT = null; /* the page kept the touch to its end, so the browser did not take it */
+      if (
+        sw &&
+        t &&
+        t.clientX - sw.x > 70 &&
+        Math.abs(t.clientY - sw.y) < 45 &&
+        !drag &&
+        !(tlDrag && tlDrag.on) &&
+        sw.nav === navCur /* the browser's own swipe already moved: the hashchange above finishes the trip */
+      )
+        swipeBack();
       else if (
         pgSw &&
         t &&
