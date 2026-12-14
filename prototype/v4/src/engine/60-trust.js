@@ -428,6 +428,11 @@
             num: left / dfm,
             mo: isFinite(leftM) ? Math.round(leftM * 10) / 10 : null,
             cm,
+            /* SFT1: the parts of the sum above, for the buy card's short how-line (display only; nothing here is worked out again) */
+            outf: outf / dfm,
+            pooled: !!pooled,
+            have: pooled || have0 === null ? null : have0 / dfm,
+            need: need / dfm,
             kind: 'nocashflow',
             text:
               left < 0

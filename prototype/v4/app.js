@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'67bb0b46'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2993,7 +2993,8 @@
     const ln = (k, cls, tid) => {
       const l = sf.lines[k],
         v = l.value;
-      return `<div class="f sfl" data-testid="${tid || 'sf-' + k}"><span class="lb">${esc(l.label)}<small class="dh">${esc(l.how)}</small></span><b class="${cls}" data-v="${Math.round(v)}">${sgnv(v)}${l.suf ? '<small>' + esc(l.suf) + '</small>' : ''}</b></div>`;
+      /* SFT1 (user, 12-14: "the text on this screen is unappealing"): label and figure share the top line and the figure never wraps; the suffix (months of cushion) and the how-line sit under it at the card's full width */
+      return `<div class="f sfl" data-testid="${tid || 'sf-' + k}"><span class="lb">${esc(l.label)}</span><b class="${cls}" data-v="${Math.round(v)}">${sgnv(v)}</b>${l.suf ? '<small class="sfsuf">' + esc(l.suf) + '</small>' : ''}<small class="dh">${esc(l.how)}</small></div>`;
     };
     let panel = '';
     if (sf) {

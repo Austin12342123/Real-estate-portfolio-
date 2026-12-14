@@ -218,7 +218,7 @@
           label: S.p && (S.p.emergencyMonths || 0) > 0 ? 'Your savings above the cushion' : 'Your savings',
           value: c.savings,
           how: c.pooled
-            ? 'savings fund only the first purchase; later ones come from the trust'
+            ? 'savings pay for the first purchase only; the trust pays for later ones'
             : S.p && (S.p.emergencyMonths || 0) > 0
               ? 'cash on hand above the ' + S.p.emergencyMonths + '-month cushion you set, plus job money saved by then'
               : 'cash on hand, plus job money saved by then',
@@ -229,8 +229,14 @@
             ? {
                 label: 'Cash after closing',
                 value: rc.num,
-                how: rc.how,
-                suf: rc.mo === null ? '' : ' = ' + rc.mo + ' mo of cushion' + (rc.cm > 0 ? ' (you want ' + rc.cm + ')' : ''),
+                /* SFT1: a short how-line for the buy card (the full sentence stays on the Can I buy this? check, rc.how) */
+                how:
+                  (rc.have !== null && rc.have !== undefined
+                    ? 'savings by then ' + fm(rc.have) + ' - cash to close ' + fm(rc.need) + ' = ' + fm(rc.num)
+                    : 'left after the trust pays to close') +
+                  (rc.outf > 0.5 ? '. A month of your costs (living, other debts, vehicles) is ' + fm(rc.outf) : '') +
+                  '. Assumes your job continues and this asset earns nothing yet',
+                suf: rc.mo === null ? '' : (rc.num < 0 ? 'cash runs out at closing' : rc.mo + ' months of cushion') + (rc.cm > 0 ? ' (you want ' + rc.cm + (rc.num < 0 ? ' months left' : '') + ')' : ''),
               }
             : null;
         })(),
@@ -317,7 +323,7 @@
             ' at ' +
             h.rate +
             '%' +
-            (type !== 'business' && (h.tax || h.ins || h.hoa) ? ' (property costs are not in this figure)' : ''),
+            (type !== 'business' && (h.tax || h.ins || h.hoa) ? '; tax, insurance and HOA not included' : ''),
         },
         available: {
           label: 'Cash flow available to carry it',

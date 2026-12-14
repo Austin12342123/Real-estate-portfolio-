@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"4a1dbd42"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"67bb0b46"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -924,7 +924,7 @@ input,select,textarea,pre,code,[contenteditable]{-webkit-user-select:text;user-s
 .mast{flex-wrap:wrap;row-gap:var(--gs)}.mast>.pagetabs{flex:1 1 100%;order:3;margin:0 max(0px,calc(100% - 420px)) 0 0}.mast .fd{display:none}
 @media(max-width:439px){.mast .fd{display:inline;font-size:var(--fm)}.mast .tl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.mast .txtbtn{min-width:44px;padding:0}}
 .note b.bad{color:var(--bad)}.note b.ok{color:var(--ok)}.note b.warn{color:var(--warn)}
-.sfp .sfl b{flex:0 1 auto;min-width:0;max-width:58%;overflow-wrap:anywhere}.sfp .sfl b small{display:block;font-weight:400;overflow-wrap:anywhere} /* BUY2: the Cash after closing line carries a months-of-cushion suffix; it wraps under the amount instead of pushing past the edge */
+.sfp .sfl{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--gm,12px);row-gap:2px;align-items:baseline}.sfp .sfl .lb{padding-right:0}.sfp .sfl b{white-space:nowrap;max-width:none;font-variant-numeric:tabular-nums}.sfp .sfl .sfsuf,.sfp .sfl .dh{grid-column:1/-1;display:block;line-height:1.35}.sfp .sfl .sfsuf{font-size:var(--fs);color:var(--ink);font-weight:600}.sfp .sfl .dh{font-size:var(--fs);font-weight:400;color:var(--mut)} /* SFT1 (was BUY2: the value column shrank to 58% and broke figures mid-number, "$262," / "000"): label | figure on one line, the figure never wraps; the months-of-cushion note and the how-line run under it at full width */
 .snapbox{margin-top:6px;border-top:1px solid var(--line);padding-top:4px} /* SP1: saved snapshot box (was an inline hard-coded colour; K33) */
 .calc-out,.calc-hist,.calc-in,.snapbox,.snapbox *{-webkit-user-select:text;user-select:text} /* TLY1/NS1: results a person copies (calculator answer, loan payment, saved snapshot figures) stay selectable */
 .nwyl{position:relative;display:inline-block;cursor:pointer;margin-right:var(--gxs)} /* NW2: the year label is the control; the select is invisible and its hit area is 44px tall */
@@ -1025,7 +1025,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'67bb0b46'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -4984,6 +4984,11 @@ fund[N.id] = {
             num: left / dfm,
             mo: isFinite(leftM) ? Math.round(leftM * 10) / 10 : null,
             cm,
+            /* SFT1: the parts of the sum above, for the buy card's short how-line (display only; nothing here is worked out again) */
+            outf: outf / dfm,
+            pooled: !!pooled,
+            have: pooled || have0 === null ? null : have0 / dfm,
+            need: need / dfm,
             kind: 'nocashflow',
             text:
               left < 0
@@ -6438,7 +6443,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           label: S.p && (S.p.emergencyMonths || 0) > 0 ? 'Your savings above the cushion' : 'Your savings',
           value: c.savings,
           how: c.pooled
-            ? 'savings fund only the first purchase; later ones come from the trust'
+            ? 'savings pay for the first purchase only; the trust pays for later ones'
             : S.p && (S.p.emergencyMonths || 0) > 0
               ? 'cash on hand above the ' + S.p.emergencyMonths + '-month cushion you set, plus job money saved by then'
               : 'cash on hand, plus job money saved by then',
@@ -6449,8 +6454,14 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             ? {
                 label: 'Cash after closing',
                 value: rc.num,
-                how: rc.how,
-                suf: rc.mo === null ? '' : ' = ' + rc.mo + ' mo of cushion' + (rc.cm > 0 ? ' (you want ' + rc.cm + ')' : ''),
+                /* SFT1: a short how-line for the buy card (the full sentence stays on the Can I buy this? check, rc.how) */
+                how:
+                  (rc.have !== null && rc.have !== undefined
+                    ? 'savings by then ' + fm(rc.have) + ' - cash to close ' + fm(rc.need) + ' = ' + fm(rc.num)
+                    : 'left after the trust pays to close') +
+                  (rc.outf > 0.5 ? '. A month of your costs (living, other debts, vehicles) is ' + fm(rc.outf) : '') +
+                  '. Assumes your job continues and this asset earns nothing yet',
+                suf: rc.mo === null ? '' : (rc.num < 0 ? 'cash runs out at closing' : rc.mo + ' months of cushion') + (rc.cm > 0 ? ' (you want ' + rc.cm + (rc.num < 0 ? ' months left' : '') + ')' : ''),
               }
             : null;
         })(),
@@ -6537,7 +6548,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             ' at ' +
             h.rate +
             '%' +
-            (type !== 'business' && (h.tax || h.ins || h.hoa) ? ' (property costs are not in this figure)' : ''),
+            (type !== 'business' && (h.tax || h.ins || h.hoa) ? '; tax, insurance and HOA not included' : ''),
         },
         available: {
           label: 'Cash flow available to carry it',
@@ -16262,7 +16273,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'67bb0b46'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -16462,7 +16473,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'67bb0b46'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -19457,7 +19468,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     const ln = (k, cls, tid) => {
       const l = sf.lines[k],
         v = l.value;
-      return `<div class="f sfl" data-testid="${tid || 'sf-' + k}"><span class="lb">${esc(l.label)}<small class="dh">${esc(l.how)}</small></span><b class="${cls}" data-v="${Math.round(v)}">${sgnv(v)}${l.suf ? '<small>' + esc(l.suf) + '</small>' : ''}</b></div>`;
+      /* SFT1 (user, 12-14: "the text on this screen is unappealing"): label and figure share the top line and the figure never wraps; the suffix (months of cushion) and the how-line sit under it at the card's full width */
+      return `<div class="f sfl" data-testid="${tid || 'sf-' + k}"><span class="lb">${esc(l.label)}</span><b class="${cls}" data-v="${Math.round(v)}">${sgnv(v)}</b>${l.suf ? '<small class="sfsuf">' + esc(l.suf) + '</small>' : ''}<small class="dh">${esc(l.how)}</small></div>`;
     };
     let panel = '';
     if (sf) {

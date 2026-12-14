@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'67bb0b46'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -3957,6 +3957,11 @@ fund[N.id] = {
             num: left / dfm,
             mo: isFinite(leftM) ? Math.round(leftM * 10) / 10 : null,
             cm,
+            /* SFT1: the parts of the sum above, for the buy card's short how-line (display only; nothing here is worked out again) */
+            outf: outf / dfm,
+            pooled: !!pooled,
+            have: pooled || have0 === null ? null : have0 / dfm,
+            need: need / dfm,
             kind: 'nocashflow',
             text:
               left < 0
@@ -5411,7 +5416,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           label: S.p && (S.p.emergencyMonths || 0) > 0 ? 'Your savings above the cushion' : 'Your savings',
           value: c.savings,
           how: c.pooled
-            ? 'savings fund only the first purchase; later ones come from the trust'
+            ? 'savings pay for the first purchase only; the trust pays for later ones'
             : S.p && (S.p.emergencyMonths || 0) > 0
               ? 'cash on hand above the ' + S.p.emergencyMonths + '-month cushion you set, plus job money saved by then'
               : 'cash on hand, plus job money saved by then',
@@ -5422,8 +5427,14 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             ? {
                 label: 'Cash after closing',
                 value: rc.num,
-                how: rc.how,
-                suf: rc.mo === null ? '' : ' = ' + rc.mo + ' mo of cushion' + (rc.cm > 0 ? ' (you want ' + rc.cm + ')' : ''),
+                /* SFT1: a short how-line for the buy card (the full sentence stays on the Can I buy this? check, rc.how) */
+                how:
+                  (rc.have !== null && rc.have !== undefined
+                    ? 'savings by then ' + fm(rc.have) + ' - cash to close ' + fm(rc.need) + ' = ' + fm(rc.num)
+                    : 'left after the trust pays to close') +
+                  (rc.outf > 0.5 ? '. A month of your costs (living, other debts, vehicles) is ' + fm(rc.outf) : '') +
+                  '. Assumes your job continues and this asset earns nothing yet',
+                suf: rc.mo === null ? '' : (rc.num < 0 ? 'cash runs out at closing' : rc.mo + ' months of cushion') + (rc.cm > 0 ? ' (you want ' + rc.cm + (rc.num < 0 ? ' months left' : '') + ')' : ''),
               }
             : null;
         })(),
@@ -5510,7 +5521,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             ' at ' +
             h.rate +
             '%' +
-            (type !== 'business' && (h.tax || h.ins || h.hoa) ? ' (property costs are not in this figure)' : ''),
+            (type !== 'business' && (h.tax || h.ins || h.hoa) ? '; tax, insurance and HOA not included' : ''),
         },
         available: {
           label: 'Cash flow available to carry it',
