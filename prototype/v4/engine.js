@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'1d6fcb92'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -14996,7 +14996,20 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       a = src && src.jobs && src.jobs.net;
     return a && a.length ? a[Math.max(0, Math.min(a.length - 1, Math.round(t || 0)))] || 0 : 0;
   };
+  /* E-PT1: the Planned page's total in today's terms (2026*): the planned assets the plan still holds at its end (the rows that show a monthly cash flow; a row sold during the plan shows its cash profit instead, a bought asset belongs to the Real page), plus today's job pay. It never follows the year the Home card shows: that year only moves the net worth card and its breakdown. */
+  const plannedToday = (S, pl) => {
+    const own = {};
+    S.houses.forEach((h) => {
+      if (h.status === 'owned') own[h.id] = 1;
+    });
+    const ids = (pl.snap || []).filter((x) => x.type !== 'cash' && !own[x.id]).map((x) => x.id),
+      o = todayTotals(S, pl, ids);
+    o.ids = ids;
+    o.total = o.cf + (S.p ? jobCfAt(pl, 0) : 0);
+    return o;
+  };
   const E = {
+    plannedToday,
     appraisalAuto,
     costBasisArv,
     CAP_RANGES,

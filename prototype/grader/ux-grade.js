@@ -1445,6 +1445,21 @@ exports.run = async function run(X) {
     await page.evaluate(() => { location.hash = '#timeline'; }); await page.waitForTimeout(400);
     P.t((await page.locator('[data-testid=timeline-page]').count()) === 1 && (await page.locator('[data-testid=tl-networth] svg.nw').count()) === 1, 'the Timeline page shows the net worth chart with the timeline', 0.5, '');
     return P; });
+  /* ================= J71 (E-PT1, Austin's in-app bug report 12-14): the Planned page's Portfolio total vs the engine, with the Home card on each of its year rules =================
+     Every other check pins rep-nw-year to 'This year' (boot.js, grade.js INIT), so the app's own default ('the year the last asset is bought') was never measured: there the total took its assets from that year
+     (two businesses the stretch sample sells later were counted as monthly cash flow) and the app's monitor raised total-mismatch (diff 14.94%). */
+  await jcheck('J71', 'Planned page Portfolio total matches the engine whatever year the Home card opens on (E-PT1): for the four samples and the rules This year, The year the last asset is bought and 5 years after, the total on screen equals the engine (Engine.Diag.plannedParts today) within 0.3% and the app\'s own monitor raises no total-mismatch', 6, 'load each sample with rep-nw-year {rule}; read [data-testid=total-cf]; window.__app.check()', async () => {
+    const P = new Parts(), mv = (t) => { const m = /([−\-+])?\s*\$([\d,]+(?:\.\d+)?)\s*([MB])?/.exec(String(t || '')); if (!m) return NaN; let v = parseFloat(m[2].replace(/,/g, '')); if (m[3] === 'M') v *= 1e6; else if (m[3] === 'B') v *= 1e9; return m[1] === '−' || m[1] === '-' ? -v : v; };
+    for (const k of ['seed', 'seedStretch', 'seedBig', 'seedStradella']) {
+      const s = withV(E[k]()); E.normalize(s); const ref = DG.plannedParts(s, E.planIn(clone(s), 'today')).today;
+      for (const rule of ['now', 'last', 'after']) {
+        await loadX(s, '#', { 'rep-nw-year': { rule, n: 5 } }); await page.waitForTimeout(250);
+        const d = await page.evaluate(() => { const t = document.querySelector('[data-testid=total-cf]'); return { txt: t ? t.textContent : null, codes: window.__app.check() }; });
+        const v = mv(d.txt), ok = isFinite(v) && Math.abs(v - ref) <= 1 + 0.003 * Math.abs(ref) && (d.codes || []).indexOf('total-mismatch') < 0;
+        P.t(ok, k + ' / ' + rule + ': total on screen ' + d.txt + ' vs engine ' + Math.round(ref) + (d.codes && d.codes.length ? ' (monitor: ' + d.codes.join(',') + ')' : ''), 0.5, JSON.stringify(d));
+      }
+    }
+    return P; });
 
 
   await ctx.close();
