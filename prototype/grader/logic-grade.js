@@ -1086,6 +1086,9 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
     return { pass: !bad.length, detail: bad.slice(0, 6).join('; ') };
   });
 }
+/* ---------------- L10.TE: every asset on its own on the Timeline Lines view (Austin 2026-12-14; grader/logic/timeline-each.js) ---------------- */
+{ const TE = require('./logic/timeline-each.js').checks(E); Object.keys(TE).forEach((id) => chk('L10', id, TE[id].name, 1, TE[id].fn)); }
+
 
 /* ---------------- score ---------------- */
 const score = {}; let total = 0;

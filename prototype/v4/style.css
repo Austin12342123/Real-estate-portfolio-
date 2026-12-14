@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"4a1dbd42"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"d6407732"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -812,6 +812,7 @@ button,.row,.seg button,.chip,.info{touch-action:manipulation}
 .tlp .box.on{background:var(--card);color:var(--ink);box-shadow:0 0 0 3px var(--ok)}
 .tlp .box .tbn{font-weight:700;font-size:var(--fs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .tlp .box .tbt{overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:var(--fxs);white-space:nowrap}
+.tlp .box.sm .tbn{font-size:var(--fxs)} /* TLE1: a name that would be cut at 13px shows at 12px (the app's smallest text) */
 .tlp .ln{position:absolute;z-index:1;width:4px;margin-left:-2px;border-radius:var(--gxs)}
 .tlp .ln.l1{background:repeating-linear-gradient(to bottom,var(--ink) 0 9px,transparent 9px 14px)}
 .tlp .ln.l2{background:none;width:9px;margin-left:-4px;border:3px solid var(--ok);border-bottom-width:0;border-radius:var(--gxs) var(--gxs) 0 0;box-sizing:border-box}

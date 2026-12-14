@@ -1,4 +1,4 @@
-/* TLY1 + NS1 e2e: each Timeline year can be collapsed and expanded (thin row, saved per device, survives reload, boxes still tappable, drag still maps to the right year); no text can be selected in the app chrome while inputs stay selectable. Run: NODE_PATH=$(npm root -g) node tests/timeline/e2e/fold.e2e.js */
+/* TLY1 + NS1 e2e (TLE1: expanded years are 44px per asset box): each Timeline year can be collapsed and expanded (thin row, saved per device, survives reload, boxes still tappable, drag still maps to the right year); no text can be selected in the app chrome while inputs stay selectable. Run: NODE_PATH=$(npm root -g) node tests/timeline/e2e/fold.e2e.js */
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const V4 = path.resolve(__dirname, '../../../prototype/v4');
@@ -19,22 +19,25 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const hts = () => page.evaluate(() => [...document.querySelectorAll('.tlp .yw')].map((e) => Math.round(e.getBoundingClientRect().height)));
     const canvasH = () => page.evaluate(() => Math.round(document.querySelector('.tlp .canvas').getBoundingClientRect().height));
     const h0 = await hts(), c0 = await canvasH(), n = h0.length;
-    ok(n > 2 && h0.every((x) => x === 44), t + 'all years start expanded (44px each) ' + h0.join(','));
+    /* TLE1: an expanded year is 44px for each asset box it holds (a year with several buys stacks one box per asset), 44px when it holds none */
+    const want = () => page.evaluate(() => { const rh = [...document.querySelectorAll('.tlp .rhit')], bx = [...document.querySelectorAll('.tlp .box')].map((b) => parseFloat(b.style.top)); return rh.map((r) => { const t0 = parseFloat(r.style.top), t1 = t0 + parseFloat(r.style.height); return 44 * Math.max(1, bx.filter((y) => y >= t0 - 0.5 && y < t1 - 0.5).length); }); });
+    const w0 = await want();
+    ok(n > 2 && h0.every((x, i) => x === w0[i]) && h0.some((x) => x > 44), t + 'all years start expanded (44px per asset bought that year) ' + h0.join(','));
     ok((await page.locator('[data-testid=tl-fold]').count()) === n, t + 'every year has a fold button');
     const folds = page.locator('[data-testid=tl-fold]');
     await folds.nth(1).click(); await folds.nth(2).click();
-    const h1 = await hts(); ok(h1[1] === 26 && h1[2] === 26 && h1[0] === 44, t + 'collapsed years are thin ' + h1.join(','));
-    ok((await canvasH()) === c0 - 36, t + 'the board shrinks by the collapsed rows (' + c0 + ' -> ' + (await canvasH()) + ')');
+    const h1 = await hts(); ok(h1[1] === 26 && h1[2] === 26 && h1[0] === h0[0], t + 'collapsed years are thin ' + h1.join(','));
+    ok((await canvasH()) === c0 - (h0[1] - 26) - (h0[2] - 26), t + 'the board shrinks by the collapsed rows (' + c0 + ' -> ' + (await canvasH()) + ')');
     ok((await page.locator('[data-testid=tl-fold]').nth(1).getAttribute('aria-expanded')) === 'false', t + 'aria-expanded is false when collapsed');
     // each year row and its canvas row stay aligned
     const aligned = await page.evaluate(() => { const y = [...document.querySelectorAll('.tlp .yw')], c = document.querySelector('.tlp .canvas').getBoundingClientRect().top, rh = [...document.querySelectorAll('.tlp .rhit')]; return rh.every((r, i) => Math.abs(r.getBoundingClientRect().top - y[i].getBoundingClientRect().top) < 1.5 && Math.abs(r.getBoundingClientRect().height - y[i].getBoundingClientRect().height) < 1.5); });
     ok(aligned, t + 'canvas rows line up with the year column');
     await page.waitForTimeout(600);
     await page.reload(); await page.waitForSelector('[data-testid=tl-box]');
-    const h2 = await hts(); ok(h2[1] === 26 && h2[2] === 26 && h2[0] === 44, t + 'collapsed years persist after reload ' + h2.join(','));
+    const h2 = await hts(); ok(h2[1] === 26 && h2[2] === 26 && h2[0] === h0[0], t + 'collapsed years persist after reload ' + h2.join(','));
     await page.locator('[data-testid=tl-box]').first().click(); ok((await page.locator('[data-testid=tl-box]').count()) > 0, t + 'boxes still tappable');
     await page.locator('[data-testid=tl-fold]').nth(1).click(); await page.locator('[data-testid=tl-fold]').nth(2).click();
-    const h3 = await hts(); ok(h3.every((x) => x === 44), t + 'expand restores 44px rows');
+    const h3 = await hts(); ok(h3.every((x, i) => x === h0[i]), t + 'expand restores the rows (44px per asset) ' + h3.join(','));
     // fold survives the live what-if refresh (SL1): fold a year, move a what-if slider, the year stays folded and the state is saved
     await page.locator('[data-testid=tl-fold]').nth(1).click();
     await page.locator('[data-testid=tl-box]').first().click(); if (await page.locator('[data-testid=tl-seg-details]').isVisible()) await page.click('[data-testid=tl-seg-details]');
@@ -43,7 +46,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     await sl.evaluate((el) => { el.value = String(Math.min(+el.max, +el.value + 2 * (+el.step || 1))); el.dispatchEvent(new Event('input', { bubbles: true })); });
     await page.waitForTimeout(400);
     if (await page.locator('[data-testid=tl-seg-lines]').isVisible()) await page.click('[data-testid=tl-seg-lines]');
-    const hw = await hts(); ok(hw[1] === 26 && hw[0] === 44, t + 'folded year stays folded after a what-if slider move ' + hw.join(','));
+    const hw = await hts(); ok(hw[1] === 26 && hw[0] >= 44 && hw[0] % 44 === 0, t + 'folded year stays folded after a what-if slider move ' + hw.join(','));
     ok(await page.evaluate(() => !!(JSON.parse(localStorage.getItem('rep-v4')).ui || {}).tlFold || JSON.stringify(localStorage).includes('tlFold')), t + 'fold state is saved on the device');
     await page.locator('[data-testid=tl-fold]').nth(1).click();
     // TLY1 review fixes: fold button is its own column (no overlap with the year button or any other tappable), keeps keyboard focus, text is not clipped
@@ -54,7 +57,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const fy = await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-tl-fold')), wy = await page.locator('[data-testid=tl-fold]').nth(3).getAttribute('data-tl-fold');
     ok(fy && fy === wy, t + 'keyboard focus stays on the same year\'s fold button after folding (' + fy + ')');
     await page.keyboard.press('Enter');
-    ok((await page.evaluate(() => document.activeElement.getAttribute('data-tl-fold'))) === wy && (await hts()).every((x) => x === 44 || x === 26), t + 'and after expanding again');
+    ok((await page.evaluate(() => document.activeElement.getAttribute('data-tl-fold'))) === wy && (await hts()).every((x) => x % 44 === 0 || x === 26), t + 'and after expanding again');
     // NS1: the calculator answer stays selectable (copyable)
     await page.goto(base + '/index.html?tl_coach=0'); await page.waitForSelector('[data-testid=calc-btn]');
     await page.click('[data-testid=calc-btn]'); await page.fill('[data-calc-expr]', '650*3');

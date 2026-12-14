@@ -51,6 +51,12 @@
   };
   const tlBase = () => RepTimeline.model(S, PLAN(S), TODAY0, tlBlocked(S, PLAN(S)), tlWide(S, PLAN(S)));
   const tlName = (r) => esc(r.name);
+  /* TLE1: the name a Timeline box shows: an address with its city and state ('704 Lost Creek Cir, Stone Mountain, GA 30088') shows its street part; the full name is in the box's title and the pane */
+  const tlShort = (r) => {
+    const n = String(r.name || ''),
+      c = n.indexOf(',');
+    return c >= 6 ? n.slice(0, c) : n;
+  };
   const tlWhen = (r) => (r.owned ? 'Owned' : r.buyMo === null ? '' : MON[r.buyMo] + ' ' + r.buyYear);
   const tlTip = (t, x) => {
     TLS.tips.push([t, x]);
@@ -136,7 +142,8 @@
   function tlLabels(M, pos, U, sel, geo) {
     const rects = [],
       out = [];
-    U.forEach((u, i) => rects.push({ x: pos[i].x, y: geo.top(u.year), w: geo.boxW, h: geo.rhY(u.year) }));
+    if (geo.boxes) geo.boxes.forEach((b) => rects.push(b)); /* TLE1: every drawn box, at its own width */
+    else U.forEach((u, i) => rects.push({ x: pos[i].x, y: geo.top(u.year), w: geo.boxW, h: geo.rhY(u.year) }));
     const place = (cls, x, y, txt, tipHtml) => {
       const w = txt.replace(/<[^>]*>/g, '').length * 7 + 18;
       for (const x0 of [x, x - w - 20, x + 40]) {
@@ -224,7 +231,8 @@
       rows = M.show - M.Y0 + 1,
       FOLD = UI.tlFold || {},
       folded = (y) => !!FOLD[y], /* TLY1: a collapsed year is a thin row (year and its cash flow only); saved per device in UI.tlFold */
-      rhY = (y) => (folded(y) ? TL_FOLDH : rowH),
+      STK = RepTimeline.stackOf(U, folded), /* TLE1: a year with several buys shows one box per asset, stacked, so its row is that many rows tall; collapsing it groups them again */
+      rhY = (y) => (folded(y) ? TL_FOLDH : rowH * (STK[y] || 1)),
       tops = [0];
     for (let y = M.Y0; y <= M.show; y++) tops.push(tops[tops.length - 1] + rhY(y));
     const top = (y) => tops[Math.max(0, Math.min(M.show - M.Y0 + 1, y - M.Y0))];
@@ -286,18 +294,32 @@
     const lim = avail;
     let h = `<div class="tlp" data-testid="timeline-page" data-pane="${TLS.pane}"><div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="tl-back">‹</button><h2>Timeline</h2></div>${hero}${sub}`;
     h += `<details class="tlkey" data-testid="tl-key"><summary class="chip">Show key</summary><div class="legend c-leg" data-testid="tl-legend"><span><i class="sw2 l1"></i>Loan, until paid off ${infoBtn('tllines')}</span><span><i class="sw2 l2"></i>Until you can buy the next one</span><span><i class="sw2 l3"></i>Cash flow a month, by year</span><span><i class="ptl"></i>Pull out (borrowing room) ${infoBtn('tlpull')}</span><span>⠿ Hold a box and drag up or down to move its buy year ${infoBtn('tldrag')}</span><span><button type="button" class="chip" data-tl-coach-show data-testid="tl-coach-show">Show the quick tour</button></span></div></details>`;
-    if (compact) h += '<p class="note c-note" data-testid="tl-compact-note">To fit the screen, only the box you pick shows its loan and cash flow lines.</p>';
+    if (compact) h += '<p class="note c-note" data-testid="tl-compact-note">To fit the screen, only the box you pick shows its loan and cash flow lines. A year with several buys lists each one; collapse the year (▾) to group them.</p>';
     h += `<section class="card" data-testid="tl-networth"><b>Net worth</b>${nwChart(M.wide)}</section>`; /* TT1: the net worth chart sits on the Timeline page too, from the same plan as the boxes (what-ifs included) */
     h += `<div class="tlseg" role="group" aria-label="Show"><button type="button" class="chip${TLS.pane ? '' : ' on'}" data-tl-pane="0" aria-pressed="${!TLS.pane}" data-testid="tl-seg-lines">Lines</button><button type="button" class="chip${TLS.pane ? ' on' : ''}" data-tl-pane="1" aria-pressed="${!!TLS.pane}" data-testid="tl-seg-details">Details</button></div>${M.none ? unSec : ''}<div class="tlsplit"><div class="tlbd">`;
     h += `<div class="board" id="tl-board" data-testid="tl-board"><div class="cgrid" style="grid-template-columns:minmax(0,1fr) ${yw}px"><div class="canvas" style="height:${tops[tops.length - 1]}px">`;
     if (TLS.year !== null && TLS.year >= M.Y0 && TLS.year <= M.show) h += `<div class="rsel" style="top:${top(TLS.year)}px;height:${rhY(TLS.year)}px"></div>`;
     for (let y = M.Y0; y <= M.show; y++) h += `<div class="rhit" data-tl-year="${y}" style="top:${top(y)}px;height:${rhY(y)}px" aria-hidden="true"></div><i class="rdiv" style="top:${top(y + 1) - 1}px"></i>`;
+    /* TLE1: every asset gets its own box (a year with several buys stacks them); only a COLLAPSED year shows them as one 'n assets' box, and tapping that box opens the year.
+       A box whose name would be cut short grows through free space in its year's row, right first, then left (RepTimeline.boxSpans); its lines still hang from its lane. */
+    const BX = [];
+    U.forEach((u, i) => {
+      const grp = u.ids.length > 1 && folded(u.year);
+      (grp ? [u.ids.indexOf(sel) >= 0 ? sel : u.ids[0]] : u.ids).forEach((id, k) => {
+        const r = M.assets[id],
+          nm = grp ? u.ids.length + ' assets' : tlShort(r),
+          tg = grp ? (u.ids.indexOf(sel) >= 0 ? tlShort(r) : '') : r.owned ? '✔ Owned' : '◷ ' + tlWhen(r);
+        /* need: the width the name (13px bold, about 8px a letter) and the date (12px, about 7px a letter) want, plus padding and border; need12: the name at 12px (the smallest text the app uses) */
+        BX.push({ u, i, id, k, grp, x: pos[i].x, year: u.year, need: Math.max(nm.length * 8, tg.length * 7) + 26, need12: Math.max(nm.length * 7.3, tg.length * 7) + 26 });
+      });
+    });
+    const busy = [];
+    U.forEach((u, i) => pos[i].L.forEach((l) => busy.push({ x: pos[i].x + off[l.k], from: u.year + 1, to: l.to })));
+    const BS = RepTimeline.boxSpans(BX, busy, { min: boxW, max: ph ? 220 : 260, lo: 0, lim: avail, gap: 8 }),
+      bTop = (b) => top(b.year) + b.k * rowH + (ph || folded(b.year) ? 0 : 3);
     U.forEach((u, i) => {
       const p = pos[i],
         isSel = u.ids.indexOf(sel) >= 0,
-        many = u.ids.length > 1,
-        bid = isSel ? sel : u.ids[0],
-        r0 = M.assets[u.ids[0]],
         dimc = !compact && !isSel ? ' dim' : '';
       h += `<div class="ug" data-ids="${u.ids.map(esc).join(' ')}">`;
       p.L.forEach((l) => {
@@ -322,12 +344,20 @@
         }
         h += `<i class="ln ${l.cls}${dimc}${l.off ? ' off' : ' en'}" style="left:${lx}px;top:${y1}px;height:${y2 - y1 + (l.off ? rhY(l.to) / 2 : 0)}px"></i>`;
       });
-      const name = many ? u.ids.length + ' assets' : tlName(r0),
-        tag = many ? (isSel ? tlName(M.assets[sel]) : '') : r0.owned ? '✔ Owned' : (r0.blocked ? '⚠ ' : '◷ ') + tlWhen(r0), /* A5: ⚠ = the Plan marks it Not possible */
-        drg = !many && !r0.owned ? ' data-tl-drag="1"' : '';
-      h += `</div><button class="box${isSel ? ' on' : ''}" data-tl-sel="${esc(bid)}"${drg} data-testid="tl-box"${folded(u.year) ? ' data-fold="1"' : ''}${!many && r0.blocked ? ' data-blocked="1"' : ''} aria-pressed="${isSel}" style="left:${p.x}px;top:${top(u.year) + (ph || folded(u.year) ? 0 : 3)}px;width:${boxW}px;height:${folded(u.year) ? TL_FOLDH - 2 : ph ? rowH : rowH - 6}px" title="${esc(r0.name)}${drg ? '. Hold and drag up or down to change the buy year, or press Alt with the up or down arrow.' : ''}">${drg ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="tbn">${name}</span><span class="tbt">${tag}</span></button>`;
+      h += '</div>';
+      BX.forEach((b, j) => {
+        if (b.i !== i) return;
+        const r = M.assets[b.id],
+          on = b.grp ? isSel : b.id === sel,
+          name = b.grp ? u.ids.length + ' assets' : esc(tlShort(r)),
+          sm = BS[j].w < b.need ? ' sm' : '', /* the name would be cut at 13px: show it at 12px, which fits most names */
+          tag = b.grp ? (isSel ? esc(tlShort(M.assets[sel])) : '') : r.owned ? '✔ Owned' : (r.blocked ? '⚠ ' : '◷ ') + tlWhen(r), /* A5: ⚠ = the Plan marks it Not possible */
+          drg = !b.grp && !r.owned ? ' data-tl-drag="1"' : '',
+          tip = b.grp ? u.ids.map((id) => M.assets[id].name).join(', ') + '. Tap to show each one.' : r.name + (drg ? '. Hold and drag up or down to change the buy year, or press Alt with the up or down arrow.' : '');
+        h += `<button class="box${on ? ' on' : ''}${sm}" data-tl-sel="${esc(b.id)}"${drg}${b.grp ? ` data-tl-open="${u.year}" data-testid="tl-box-group"` : ''} data-testid="tl-box"${folded(u.year) ? ' data-fold="1"' : ''}${!b.grp && r.blocked ? ' data-blocked="1"' : ''} aria-pressed="${on}"${b.grp ? ` aria-label="${u.ids.length} assets bought in ${u.year}. Show each one"` : ''} style="left:${BS[j].x}px;top:${bTop(b)}px;width:${BS[j].w}px;height:${folded(u.year) ? TL_FOLDH - 2 : ph ? rowH : rowH - 6}px" title="${esc(tip)}">${drg ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="tbn">${name}</span><span class="tbt">${tag}</span></button>`;
+      });
     });
-    h += tlLabels(M, pos, U, sel, { top, rowH, rhY, boxW, off, lim });
+    h += tlLabels(M, pos, U, sel, { top, rowH, rhY, boxW, off, lim, boxes: BX.map((b, j) => ({ x: BS[j].x, y: bTop(b), w: BS[j].w, h: folded(b.year) ? TL_FOLDH : rowH })) });
     h += `</div><div class="ycol${ph ? ' sm' : ''}">`;
     M.years.forEach((Y, i) => {
       const dcf = Y.cfM - (B.years[i] ? B.years[i].cfM : Y.cfM),
@@ -558,6 +588,15 @@
     }
     if (TLS.dragged) {
       TLS.dragged = false;
+      return true;
+    }
+    const og = t.closest('[data-tl-open]'); /* TLE1: a collapsed year's 'n assets' box opens the year, so each asset shows on its own */
+    if (og) {
+      UI.tlFold = Object.assign({}, UI.tlFold || {});
+      delete UI.tlFold[og.dataset.tlOpen];
+      save();
+      TLS.sel = og.dataset.tlSel;
+      render();
       return true;
     }
     const b = t.closest('[data-tl-sel]');
