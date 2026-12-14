@@ -977,6 +977,11 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
 { const JM = require('./logic/jobmoney.js').checks(E); Object.keys(JM).forEach((id) => chk('L9', id, JM[id].name, 1, JM[id].fn)); }
 /* ---------------- L10.C: consistency and validation (bug report part 2, group C + B3; grader/logic/consistency.js) ---------------- */
 { const CC = require('./logic/consistency.js').checks(E); Object.keys(CC).forEach((id) => chk('L10', id, CC[id].name, 1, CC[id].fn)); }
+/* ---------------- L9.SB: every loadable sample is a plan that can happen (Austin 2026-12-14; grader/logic/samples.js) ---------------- */
+{ const SB = require('./logic/samples.js'), res = SB.run(E), sold = (b) => / sold in month /.test(b), list = (f) => res.map((r) => r.blockers.filter(f).map((b) => r.name + ': ' + b)).reduce((a, b) => a.concat(b), []);
+  chk('L9', 'L9.SB1', 'SB1 (Austin: "there cannot be errors that prevent the plan from happening", e.g. a DSCR under 1.25): every loadable sample (realistic, stretch, $120M, $38.7M, default plan), alone and with a real owned home merged in, has no planned asset the lender would refuse (verdict no, DSCR under its loan minimum even within 0.05, loan over a program cap), no failing funding / debt-to-income / debt-vs-value / cash test and no asset the plan never buys; minor warnings (concentration, rich price, DSCR at the minimum) are allowed', 2, () => { const bad = list((b) => !sold(b)); return { pass: bad.length === 0, detail: bad.length + ' blocker(s) ' + bad.slice(0, 6).join(' | ') }; });
+  chk('L9', 'L9.SB2', 'SB1 (Austin: "every sold asset needs to have a positive profit"): in every loadable sample, alone and with a real owned home, every asset sold inside the plan sells at a cash profit after tax above $0 in month dollars, today\'s dollars and future dollars', 1, () => { const bad = list(sold); return { pass: bad.length === 0, detail: bad.length + ' sale(s) at no profit ' + bad.slice(0, 6).join(' | ') }; });
+}
 
 
 /* ---------------- L13: loan types (B2) and the cash-out refinance what-if (B1) ---------------- */

@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'19ed6803'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -5775,9 +5775,9 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       test: 'load-stretch',
       title: 'Stretch: 607 Siena Way',
       name: 'stretch scenario (607 Siena Way)',
-      sub: 'Stretch scenario: buys 607 Siena Way, Bel Air ($135M) in month 170',
+      sub: 'Stretch scenario: buys 607 Siena Way, Bel Air ($135M) in month 167',
       seed: () => E.seedStretch(),
-      what: 'It buys 607 Siena Way, Bel Air, for $135M in month 170 and needs 21-25% yearly business growth.',
+      what: 'It buys 607 Siena Way, Bel Air, for $135M in month 167 and needs 21-25% yearly business growth.',
     },
     {
       k: 'big',
