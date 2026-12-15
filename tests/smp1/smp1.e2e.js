@@ -54,6 +54,22 @@ const state = () => {
     const saved = await page.evaluate(() => { try { return JSON.parse(localStorage.getItem('rep-v4-saved') || '[]'); } catch (e) { return null; } });
     const rec = saved && saved.find((r) => /before/.test(r.name));
     ok(!!rec && rec.state.houses.length === 1 && rec.state.houses[0].id === 'myreal' && rec.state.houses[0].addr === '77 Real Ave' && rec.state.houses[0].rent === 1800, tag + 'your previous portfolio is filed in Saved, unchanged ' + (rec ? '' : JSON.stringify(Object.keys(await page.evaluate(() => Object.assign({}, localStorage))))));
+    /* SMP2: sampleIds survive a reload (rep-v4 / IndexedDB), and a second sample load keeps the real asset exactly once */
+    const ids1 = st.sampleIds;
+    ok(Array.isArray(ids1) && ids1.length === E.seedBig().houses.length && !ids1.includes('myreal'), tag + 'S.sampleIds lists the sample\'s assets, not yours');
+    await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random() + '#assumptions'); await page.waitForTimeout(500);
+    const st2 = await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.state)));
+    /* E-SMP3-1: sampleOwned must be DEFINED and non-empty (seedBig owns maple, cedar, auto); comparing two undefined values passed vacuously before */
+    ok(Array.isArray(st.sampleOwned) && st.sampleOwned.length > 0 && Array.isArray(st2.sampleOwned) && st2.sampleOwned.length > 0, tag + 'sampleOwned is defined and non-empty before and after the reload (' + JSON.stringify(st2.sampleOwned) + ')');
+    ok(JSON.stringify(st2.sampleIds) === JSON.stringify(ids1) && JSON.stringify(st2.sampleOwned) === JSON.stringify(st.sampleOwned), tag + 'sampleIds and sampleOwned are the same after a reload');
+    for (let i = 0; i < 30; i++) { const b = await page.$('#app [data-coll][aria-expanded=false]'); if (!b) break; await b.click(); await page.waitForTimeout(30); }
+    const hasStretch = await page.evaluate(() => !!document.querySelector('[data-testid=load-stretch]'));
+    ok(hasStretch, tag + 'the Stretch sample button is there after the reload (the second-load check must not skip)');
+    if (hasStretch) {
+      await page.click('[data-testid=load-stretch]'); await page.click('[data-stretch-yes]'); await page.waitForTimeout(250);
+      const st4 = await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.state)));
+      ok(st4.houses.filter((h) => h.id === 'myreal').length === 1 && st4.houses.length === E.seedStretch().houses.length + 1, tag + 'second sample load after a reload keeps your asset once (' + st4.houses.length + ')');
+    }
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), tag + 'no horizontal scroll after loading');
     ok(errs.length === 0, tag + 'no page errors ' + errs.join('|'));
     await ctx.close();
