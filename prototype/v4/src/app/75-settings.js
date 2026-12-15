@@ -14,9 +14,9 @@
       test: 'load-stretch',
       title: 'Stretch: 607 Siena Way',
       name: 'stretch scenario (607 Siena Way)',
-      sub: 'Stretch scenario: buys 607 Siena Way, Bel Air ($135M) in month 170',
+      sub: 'Stretch scenario: buys 607 Siena Way, Bel Air ($135M) in month 167',
       seed: () => E.seedStretch(),
-      what: 'It buys 607 Siena Way, Bel Air, for $135M in month 170 and needs 21-25% yearly business growth.',
+      what: 'It buys 607 Siena Way, Bel Air, for $135M in month 167 and needs 21-25% yearly business growth.',
     },
     {
       k: 'big',
