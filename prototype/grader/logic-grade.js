@@ -572,6 +572,24 @@ chk('L9', 'L9.7', 'A purchase happens only when the pool can pay: at the purchas
         if (!heldByAbove && p1.head + p1.cash >= tr.need - 1e-3) { bad++; ex = 'one month earlier was affordable ' + h.id + ' ready ' + tr.ready; } } }); }
   return { pass: bad === 0 && n > 100, detail: bad + ' violations in ' + n + ' pooled purchases ' + ex };
 });
+/* E-PT1 (Austin's in-app bug report, 12-14: total-equals-rows FAIL, screen total vs engine 14.94%, stretch sample, Home card on 'the year the last asset is bought'): the Planned page's Portfolio total
+   took its assets from the year chosen on the Home card (NW1) instead of the plan-end set its rows show, so two businesses sold later (shown as cash profit rows) were counted as monthly cash flow. */
+chk('L9', 'L9.pt1', 'Planned page total (E-PT1): E.plannedToday is the planned assets the plan still holds at its end, in today\'s terms, plus today\'s job pay; it equals the sum of those rows and the diagnostics reference on all four samples, counts no sold or bought asset, and the page\'s Portfolio total, Total monthly payments and DSCR come from it (never from the year the Home card shows)', 2, () => {
+  if (typeof E.plannedToday !== 'function') return { pass: false, detail: 'E.plannedToday missing' };
+  const bad = [];
+  for (const k of ['seed', 'seedStretch', 'seedBig', 'seedStradella']) {
+    const s = E.normalize(JSON.parse(JSON.stringify(E[k]()))), pl = E.planIn(JSON.parse(JSON.stringify(s)), 'today'), pt = E.plannedToday(s, pl), ref = E.Diag.plannedParts(s, pl).today;
+    const own = {}; s.houses.forEach((h) => { if (h.status === 'owned') own[h.id] = 1; });
+    const rows = pt.ids.reduce((a, id) => a + E.todayTotals(s, pl, [id]).cf, 0), soldIn = pt.ids.filter((id) => pl.exits && pl.exits[id]), ownIn = pt.ids.filter((id) => own[id]);
+    if (Math.abs(pt.cf - rows) > 1) bad.push(k + ': cf ' + Math.round(pt.cf) + ' != rows ' + Math.round(rows));
+    if (Math.abs(pt.total - ref) > 1 + 0.003 * Math.abs(ref)) bad.push(k + ': total ' + Math.round(pt.total) + ' != diag ' + Math.round(ref));
+    if (soldIn.length || ownIn.length) bad.push(k + ': ' + soldIn.length + ' sold / ' + ownIn.length + ' bought assets counted');
+  }
+  const src = APP.slice(APP.indexOf('Portfolio total'));
+  const usesPlan = /tdPlan = E\.plannedToday\(S, pl\)/.test(APP) && /cfPlanTot = S\.p \? totCf\(tdPlan\.cf, pl, 0\) : tdPlan\.cf - vn\.cost/.test(APP) && /kpi-monthly', 'Total monthly payments', \$f\(tdPlan\.payment\)/.test(APP) && /kpi-dscr', 'DSCR', tdPlan\.dscr/.test(APP);
+  if (!usesPlan) bad.push('app: the Portfolio total / payments / DSCR are not taken from E.plannedToday');
+  return { pass: !bad.length && src.length > 0, detail: bad.join('; ') || 'all four samples agree; the page reads E.plannedToday' };
+});
 chk('L9', 'L9.8', 'Profit goes to the asset\'s own loan: with nothing left to buy, the loan balance every month equals an independent recursion where the whole cash flow after the payment is paid as extra principal (30 random single-asset cases)', 1.5, () => {
   let bad = 0, ex = ''; for (let k = 0; k < 30; k++) { const h = A('house', 'conv30', { id: 'a', status: 'owned', price: U(150, 500) * 1000, rate: U(4, 9), term: 360, paid: Math.round(U(0, 80)), rent: U(3500, 6000), tax: 100, ins: 50, hoa: 0, growth: 0, extra: pick([0, 200]) });
     const S = mkP({ vac: 0, mgmt: 0, maint: 0, autoPay: true, planYears: 30 }, {}, [h]), pl = E.plan(S), P = E.payment(h), i = h.rate / 1200, noi = h.rent - 150, X = h.extra; let B = E.balToday(h);
