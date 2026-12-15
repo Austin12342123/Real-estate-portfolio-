@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'67bb0b46'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'cf469fea'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -5833,7 +5833,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 28000,
             capexMonths: 4,
-            liftValue: 14,
+            liftValue: 30,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 42,
@@ -5848,6 +5848,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 500,
             growth: 5,
             buyIn: 18,
+            dp: 30,
           }),
           A('house', 'conv30', {
             id: 'birch',
@@ -5859,7 +5860,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 30000,
             capexMonths: 4,
-            liftValue: 12,
+            liftValue: 25,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 56,
@@ -5867,12 +5868,13 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           A('business', 'sba7a', {
             id: 'bridgeway',
             addr: 'Bridgeway Software',
-            price: 9000000,
+            price: 5550000,
             rent: 120000,
             growth: 24.78,
             buyIn: 24,
             exit: 'sell',
             exitMonth: 228,
+            dp: 10,
           }),
           A('business', 'bankbiz', {
             id: 'freight',
@@ -5901,6 +5903,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 900,
             growth: 5,
             buyIn: 36,
+            dp: 30,
           }),
           A('business', 'sba7a', {
             id: 'keystone',
@@ -5925,10 +5928,10 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 25000,
             capexMonths: 3,
-            liftValue: 15,
+            liftValue: 30,
             liftIncome: 9,
             exit: 'sell',
-            exitMonth: 76,
+            exitMonth: 100,
           }),
           A('business', 'sba7a', {
             id: 'apex',
@@ -5952,6 +5955,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 1800,
             growth: 5,
             buyIn: 60,
+            dp: 30,
           }),
           A('business', 'bankbiz', {
             id: 'meridian',
@@ -5983,6 +5987,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             liftIncome: 14,
             exit: 'sell',
             exitMonth: 150,
+            dp: 30,
           }),
           A('house', 'conv30', {
             id: 'linden',
@@ -6021,6 +6026,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 2400,
             growth: 5,
             buyIn: 120,
+            dp: 30,
           }),
           A('house', 'cashh', {
             id: 'siena',
@@ -6099,7 +6105,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 28000,
             capexMonths: 4,
-            liftValue: 14,
+            liftValue: 30,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 42,
@@ -6114,6 +6120,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 305,
             growth: 5,
             buyIn: 18,
+            dp: 30,
           }),
           A('house', 'conv30', {
             id: 'birch',
@@ -6125,7 +6132,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 30000,
             capexMonths: 4,
-            liftValue: 12,
+            liftValue: 25,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 56,
@@ -6139,6 +6146,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             buyIn: 24,
             exit: 'sell',
             exitMonth: 228,
+            dp: 25,
           }),
           A('business', 'bankbiz', {
             id: 'freight',
@@ -6167,6 +6175,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 549,
             growth: 5,
             buyIn: 36,
+            dp: 30,
           }),
           A('business', 'sba7a', {
             id: 'keystone',
@@ -6191,10 +6200,10 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 25000,
             capexMonths: 3,
-            liftValue: 15,
+            liftValue: 30,
             liftIncome: 9,
             exit: 'sell',
-            exitMonth: 76,
+            exitMonth: 112,
           }),
           A('business', 'sba7a', {
             id: 'apex',
@@ -6218,6 +6227,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 1098,
             growth: 5,
             buyIn: 60,
+            dp: 30,
           }),
           A('business', 'bankbiz', {
             id: 'meridian',
@@ -6249,6 +6259,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             liftIncome: 14,
             exit: 'sell',
             exitMonth: 150,
+            dp: 30,
           }),
           A('house', 'conv30', {
             id: 'linden',
@@ -6287,6 +6298,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 1464,
             growth: 5,
             buyIn: 120,
+            dp: 30,
           }),
           A('house', 'cashh', {
             id: 'estate',
@@ -6365,7 +6377,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 28000,
             capexMonths: 4,
-            liftValue: 14,
+            liftValue: 30,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 42,
@@ -6391,7 +6403,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 30000,
             capexMonths: 4,
-            liftValue: 12,
+            liftValue: 25,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 56,
@@ -6405,6 +6417,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             buyIn: 24,
             exit: 'sell',
             exitMonth: 228,
+            dp: 40,
           }),
           A('business', 'bankbiz', {
             id: 'freight',
@@ -6433,6 +6446,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 824,
             growth: 5,
             buyIn: 36,
+            dp: 20,
           }),
           A('business', 'sba7a', {
             id: 'keystone',
@@ -6457,10 +6471,10 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 25000,
             capexMonths: 3,
-            liftValue: 15,
+            liftValue: 30,
             liftIncome: 9,
             exit: 'sell',
-            exitMonth: 76,
+            exitMonth: 140,
           }),
           A('business', 'sellerb', {
             id: 'apex',
@@ -6484,6 +6498,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 1647,
             growth: 5,
             buyIn: 60,
+            dp: 30,
           }),
           A('business', 'sellerb', {
             id: 'meridian',
@@ -6553,6 +6568,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 2196,
             growth: 5,
             buyIn: 120,
+            dp: 30,
           }),
           A('house', 'cashh', {
             id: 'stradella',
@@ -15007,7 +15023,20 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       a = src && src.jobs && src.jobs.net;
     return a && a.length ? a[Math.max(0, Math.min(a.length - 1, Math.round(t || 0)))] || 0 : 0;
   };
+  /* E-PT1: the Planned page's total in today's terms (2026*): the planned assets the plan still holds at its end (the rows that show a monthly cash flow; a row sold during the plan shows its cash profit instead, a bought asset belongs to the Real page), plus today's job pay. It never follows the year the Home card shows: that year only moves the net worth card and its breakdown. */
+  const plannedToday = (S, pl) => {
+    const own = {};
+    S.houses.forEach((h) => {
+      if (h.status === 'owned') own[h.id] = 1;
+    });
+    const ids = (pl.snap || []).filter((x) => x.type !== 'cash' && !own[x.id]).map((x) => x.id),
+      o = todayTotals(S, pl, ids);
+    o.ids = ids;
+    o.total = o.cf + (S.p ? jobCfAt(pl, 0) : 0);
+    return o;
+  };
   const E = {
+    plannedToday,
     appraisalAuto,
     costBasisArv,
     CAP_RANGES,
