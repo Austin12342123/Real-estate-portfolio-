@@ -56,9 +56,11 @@ exports.run = async function run(X) {
     const down = (h) => base(h) * h.dp / 100;
     const loan = (h) => Math.max(0, base(h) - down(h)) * (1 + (h.mipUp || 0) / 100);
     const pay = (h) => { const L = loan(h); if (L <= 0) return 0; const i = h.rate / 1200; return h.io ? L * i : (i ? L * i / (1 - Math.pow(1 + i, -h.term)) : L / h.term); };
-    const mip = (h) => ((h.mipAnn || 0) > 0 ? loan(h) / (1 + (h.mipUp || 0) / 100) * h.mipAnn / 100 / 12 : 0);
     const age0 = (h) => (h.status === 'owned' ? Math.max(0, h.paid || 0) : 0);
     const bal0 = (h) => { let b = loan(h); if (h.io) return b; const i = h.rate / 1200, P = pay(h); for (let k = 0; k < age0(h); k++) b = Math.max(0, b * (1 + i) - P); return b; };
+    /* E-ACC-9 (Austin approved PMI 2026-12-13): conventional PMI = pmi %/yr of the original loan while the loan started above 80% of the value and the balance B is above 78% of it (CFPB) */
+    const pmiAt = (h, B) => ((h.pmi || 0) > 0 && !((h.mipAnn || 0) > 0) && loan(h) > 0.8 * base(h) + 0.5 && B > 0.78 * base(h) ? loan(h) * h.pmi / 100 / 12 : 0);
+    const mip = (h) => ((h.mipAnn || 0) > 0 ? loan(h) / (1 + (h.mipUp || 0) / 100) * h.mipAnn / 100 / 12 : 0) + pmiAt(h, bal0(h));
     const val = (S, h, k) => { const cm = Math.max(0, h.capexMonths || 0); return +h.arv > 0 && k >= cm ? h.arv * Math.pow(1 + gr(S, h) / 100, (k - cm) / 12) : h.price * Math.pow(1 + gr(S, h) / 100, (age0(h) + k) / 12); };
     const cl = (S, h) => (h.closingPct == null || !isFinite(+h.closingPct) ? S.g.closing : +h.closingPct);
     const tgt = (S, h) => S.houses.find((x) => x.id === h.target);
@@ -71,7 +73,7 @@ exports.run = async function run(X) {
       for (let k = 0; k < months; k++) { if (k === mrem) { i = (S.g.refiRate != null ? S.g.refiRate : E.GDEF.refiRate) / 1200; const rn = S.g.refiTerm != null ? S.g.refiTerm : E.GDEF.refiTerm; P = i ? b * i / (1 - Math.pow(1 + i, -rn)) : b / rn; } pm.push(b > 0.005 ? P : 0); b = b > 0.005 ? Math.max(0, b * (1 + i) - P - X) : 0; bal.push(b); } return { bal, pm }; };
     const capOf = (S, h) => (h.type === 'business' ? S.g.capBiz : S.g.cap);
     /* cash flow saved in month k: it grows with the asset's income (same rate as its value); no loan payment once the loan is gone */
-    const savedAt = (S, h, sm, k) => Math.max(0, noi(S, h) * Math.pow(1 + gr(S, h) / 100, k / 12) - sm.pm[k] - (sm.bal[k] > 0.005 && (h.mipAnn || 0) > 0 ? sm.bal[k] / (1 + (h.mipUp || 0) / 100) * h.mipAnn / 100 / 12 : 0));
+    const savedAt = (S, h, sm, k) => Math.max(0, noi(S, h) * Math.pow(1 + gr(S, h) / 100, k / 12) - sm.pm[k] - (sm.bal[k] > 0.005 && (h.mipAnn || 0) > 0 ? sm.bal[k] / (1 + (h.mipUp || 0) / 100) * h.mipAnn / 100 / 12 : 0) - (sm.bal[k] > 0.005 ? pmiAt(h, sm.bal[k]) : 0));
     const loc = (S, h, X) => { if (!tgt(S, h)) return Infinity; const D = need(S, h), sm = sim(S, h, X, 601); let cum = 0;
       for (let k = 0; k <= 600; k++) { const head = capOf(S, h) / 100 * (1 - S.g.haircut / 100) * val(S, h, k) - sm.bal[k] - (h.liens || 0); if (Math.max(0, head) + cum >= D) return k; /* appraisal cut off the value (logic audit L3.1) */ cum += savedAt(S, h, sm, k); } return Infinity; };
     const noi = (S, h) => { if (h.type === 'business') return h.rent; const reimb = Math.min(100, Math.max(0, +h.nnn || 0)) / 100 * (h.tax + h.ins + h.hoa), egi = (h.rent + reimb) * (1 - S.g.vac / 100); return egi - (h.tax + h.ins + h.hoa + S.g.maint / 100 * h.price / 12 + S.g.mgmt / 100 * egi); };
