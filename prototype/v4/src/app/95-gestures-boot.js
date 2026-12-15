@@ -1,17 +1,42 @@
-  /* ---------- touch gestures: swipe right from the left edge = back; swipe down = close the keyboard ---------- */
+  /* ---------- touch gestures: swipe right from the left edge = main page; swipe down = close the keyboard ---------- */
+  /* SW-HOME (Austin, 12-14: "when I swipe left on any screen it should take me to the main page", "From the left edge"): a swipe from the left edge on any screen goes straight to the main page, not one step back. An open info sheet closes first. On the main page it does nothing. */
+  const EDGE = 24;
+  let homing = 0,
+    edgeT = null;
+  function goHome() {
+    if (!routeOf()) return;
+    homing = Date.now();
+    if (navMd > 0 && navMd < history.length)
+      history.go(-navMd); /* back to the main page's own history entry: it comes back as it was left */
+    else goto('');
+  }
   function swipeBack() {
     if (infoKey) {
       closeInfo();
       return;
     }
-    if (exEdit && routeOf() === 'add' && !UI.addOwned) {
-      exBack();
-      return;
-    }
-    if (!routeOf()) return;
-    if (navSeen > 0 && history.length > 1) history.back();
-    else goto('');
+    goHome();
   }
+  /* the browser's own left-edge swipe (Chrome and Safari on iPhone) goes one step back and takes the touch away from the page (touchcancel). When a Back lands on another screen right after a left-edge touch, carry on to the main page. An app swipe that missed the main page (unknown history) also ends there. */
+  window.addEventListener('hashchange', () => {
+    const now = Date.now(),
+      h0 = homing,
+      e0 = edgeT;
+    homing = 0;
+    if (!routeOf()) return;
+    if (h0 && now - h0 < 1500) return goto('');
+    if (e0 && navBackAt && now - e0.at < 6000) {
+      edgeT = null;
+      goHome();
+    }
+  });
+  const sideScrolled = (el) => {
+    for (; el && el !== document.body && el.nodeType === 1; el = el.parentElement) if (el.scrollLeft > 0) return true;
+    return false;
+  }; /* a box scrolled sideways keeps the swipe for its own scrolling */
+  app.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' && e.clientX <= EDGE && routeOf()) afSx = null;
+  }); /* a left-edge swipe in the Add steps goes to the main page instead of one step back (runs after the steps' own handler) */
   let sw = null,
     kb = null,
     pgSw = null;
@@ -24,12 +49,18 @@
       sw = null;
       kb = null;
       if (!t || e.touches.length !== 1) return;
+      edgeT = t.clientX <= EDGE && routeOf() ? { at: Date.now() } : null;
       if (
-        t.clientX <= 24 &&
+        t.clientX <= EDGE &&
         !drag &&
-        !(e.target.closest && e.target.closest('input,select,textarea,[type=range],.infopop'))
+        !(tlDrag && tlDrag.on) &&
+        !(
+          e.target.closest &&
+          e.target.closest('input,select,textarea,[type=range],.infopop,.calcpanel,svg.nw')
+        ) &&
+        !sideScrolled(e.target)
       )
-        sw = { x: t.clientX, y: t.clientY };
+        sw = { x: t.clientX, y: t.clientY, nav: navCur };
       if (!(e.target.closest && e.target.closest(FIELD))) kb = { y: t.clientY };
       pgSw =
         !routeOf() &&
@@ -51,7 +82,7 @@
     (e) => {
       const t = e.touches[0];
       if (!t) return;
-      if (sw && (Math.abs(t.clientY - sw.y) > 45 || drag)) sw = null;
+      if (sw && (Math.abs(t.clientY - sw.y) > 45 || drag || (tlDrag && tlDrag.on))) sw = null;
       if (pgSw && (Math.abs(t.clientY - pgSw.y) > 45 || drag)) pgSw = null;
       const a = document.activeElement;
       if (kb && a && a.matches && a.matches(FIELD) && t.clientY - kb.y > 28 && !drag) {
@@ -65,7 +96,17 @@
     'touchend',
     (e) => {
       const t = e.changedTouches[0];
-      if (sw && t && t.clientX - sw.x > 70 && Math.abs(t.clientY - sw.y) < 45 && !drag) swipeBack();
+      edgeT = null; /* the page kept the touch to its end, so the browser did not take it */
+      if (
+        sw &&
+        t &&
+        t.clientX - sw.x > 70 &&
+        Math.abs(t.clientY - sw.y) < 45 &&
+        !drag &&
+        !(tlDrag && tlDrag.on) &&
+        sw.nav === navCur /* the browser's own swipe already moved: the hashchange above finishes the trip */
+      )
+        swipeBack();
       else if (
         pgSw &&
         t &&
