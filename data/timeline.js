@@ -149,5 +149,47 @@
       })
       .filter(Boolean);
   }
-  return { model, whyNot, debtRows, clock, partOf, partRange, partName, PARTS };
+  /* TLE1 (Austin, Dec 14: "I should be able to individually see every asset on this screen ... or at least expand a year"): pure Lines-view geometry, no DOM, no money.
+     stackOf(units, folded) -> {year: n}: how many asset boxes stand on top of each other in a year's row. A year that holds several buys (a unit with several ids, which the
+     model makes only when the plan is compact) shows one box per asset, so its row is n rows tall; a collapsed year shows them as one '3 assets' box again (n = 1). */
+  function stackOf(units, folded) {
+    const o = {};
+    (units || []).forEach((u) => {
+      const n = folded && folded(u.year) ? 1 : u.ids.length;
+      o[u.year] = Math.max(o[u.year] || 1, n);
+    });
+    return o;
+  }
+  /* boxSpans(boxes, busy, opts) -> one {x, w} per box (x = its left edge, w = its width). Every box keeps at least opts.min at its own lane x (its lines hang from there).
+     A box whose name would be cut short (need = the width its name and date want) grows, up to opts.max, through free space in its year's row: first to the right, then to
+     the left. Free means: no other box in that year (boxes: {x, year, need}) and no line that runs on past that year (busy: {x, from, to}, a line at x from year 'from'
+     to year 'to'). A line that ENDS in this year's row (a 'until you can buy the next one' line ending at this very buy) may run into the box: it then ends at the box.
+     A box never goes past opts.lo / opts.lim (the board's left and right edges) and keeps opts.gap from what stops it. Names stay readable on a phone. */
+  function boxSpans(boxes, busy, opts) {
+    const min = opts.min,
+      max = Math.max(min, opts.max || min),
+      gap = opts.gap === undefined ? 8 : opts.gap,
+      lo = opts.lo === undefined ? 0 : opts.lo,
+      lim = opts.lim;
+    return boxes.map((b, i) => {
+      const want = Math.max(min, Math.min(max, Math.ceil(b.need || 0)));
+      if (want <= min) return { x: b.x, w: min };
+      let R = lim,
+        L = lo;
+      boxes.forEach((o, j) => {
+        if (j === i || o.year !== b.year) return;
+        if (o.x > b.x && o.x < R) R = o.x;
+        if (o.x < b.x && o.x + min > L) L = o.x + min; /* a box to the left keeps its own min width */
+      });
+      (busy || []).forEach((l) => {
+        if (!(b.year >= l.from && b.year < l.to)) return;
+        if (l.x > b.x + min - 1 && l.x < R) R = l.x;
+        if (l.x < b.x && l.x + 6 > L) L = l.x + 6; /* 6 = half a line's width plus a hair */
+      });
+      const right = Math.max(b.x + min, Math.min(b.x + want, Math.floor(R - gap))),
+        left = Math.min(b.x, Math.max(right - want, Math.ceil(L + gap)));
+      return { x: left, w: right - left };
+    });
+  }
+  return { model, whyNot, debtRows, clock, partOf, partRange, partName, PARTS, stackOf, boxSpans };
 });
