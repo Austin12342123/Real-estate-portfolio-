@@ -169,7 +169,7 @@
                     ? `<div class="mdw"><div class="mdl">${main()}</div><div class="mdd" data-testid="md-detail">${house(H(route.slice(2)))}</div></div>`
                     : house(H(route.slice(2)))
                   : main();
-    if (undo && (route === '' || (undo.order && (route === 'order' || route.startsWith('h/')))))
+    if (undo && (route === '' || (undo.order && (route === 'order' || route.startsWith('h/'))) || (undo.stay && route.startsWith('h/'))))
       host.insertAdjacentHTML(
         'beforeend',
         `<div class="toast" role="status" aria-live="polite" data-testid="undo-banner"><span class="tmsg">${undo.text ? esc(undo.text) : 'Removed ' + esc(undo.label) + '.'}</span>${undo.snap ? '<button class="chip link" data-undo>Undo</button>' : ''}<button class="tx" data-undo-dismiss aria-label="Dismiss this message">×</button></div>`,

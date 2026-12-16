@@ -562,15 +562,24 @@
     if (bo) {
       const hh = H(bo),
         v0 = String(e.target.value || '');
-      if (
-        hh &&
-        hh.status === 'owned' &&
-        (v0 === '' || (/^\d{4}-\d{2}-\d{2}$/.test(v0) && isFinite(Date.parse(v0)) && v0 <= isoToday()))
-      ) {
-        hh.boughtOn = v0 || null;
-        save();
+      if (hh && hh.status === 'owned') {
+        /* DATE1: a day from 1900 to today (E.dateOk); anything else is not saved and the page says so */
+        const ok = v0 === '' || E.dateOk(v0, isoToday());
+        UI.boughtBad = ok ? null : bo;
+        if (ok) {
+          const snap = JSON.stringify(S),
+            was = hh.boughtOn;
+          hh.boughtOn = v0 || null;
+          if (was !== hh.boughtOn) setUndo({ text: (hh.addr || 'Asset') + ': bought on ' + (hh.boughtOn || 'not recorded') + '. No money moved.', label: hh.addr || 'Asset', snap, stay: true /* DATE1: shown on the asset page */ });
+          save();
+        }
         render();
       }
+      return;
+    }
+    const vb = e.target.dataset.vbought;
+    if (vb) {
+      vehBought(vb, String(e.target.value || '')); /* DATE1: a vehicle's bought-on day */
       return;
     }
     const mg = e.target.dataset.merge;

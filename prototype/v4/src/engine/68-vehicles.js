@@ -39,6 +39,7 @@
       kind: kinds.indexOf(o.kind) >= 0 ? o.kind : kinds[0] || '',
       coll: o.coll === true,
       miles: blank(o.miles) ? null : vnum(o.miles, 0, 1e6, null),
+      boughtOn: dateOk(o.boughtOn) ? o.boughtOn : null /* DATE1: the day it was bought (sets 'Years you have owned it'); additive, old saves have none */,
       ver: 2,
     };
   };

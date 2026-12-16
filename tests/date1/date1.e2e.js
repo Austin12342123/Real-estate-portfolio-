@@ -1,0 +1,152 @@
+/* DATE1 e2e (Austin 12-16): "On every asset there should be a way to change the date the asset it bought."
+   For every asset kind and state of the audit (prototype/agents/plans/date1.md): find the date control, change the date, reload, check the
+   new date and its effect on the plan (independent oracle: months counted here from the picked month/year, compared with E.plan run in node
+   on the stored portfolio), at 320/390/820 px, light and dark, no sideways scroll, new buttons >= 44 px tall.
+   Run: NODE_PATH=/opt/node-tools/node_modules PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node tests/date1/date1.e2e.js */
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const V4 = path.resolve(process.env.V4 || path.join(__dirname, '../../prototype/v4'));
+const E = require(path.join(V4, 'engine.js'));
+const DATA_V = +/const DATA_V = (\d+)/.exec(fs.readFileSync(path.join(V4, 'app.js'), 'utf8'))[1];
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const srv = http.createServer((q, r) => { const f = path.join(V4, path.normalize(decodeURIComponent(q.url.split('?')[0])).replace(/^(\.\.[\/\\])+/, '')); if (!f.startsWith(V4) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end('nf'); } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }); fs.createReadStream(f).pipe(r); });
+let fails = 0, passes = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' + m); fails++; } else { passes++; if (process.env.VERBOSE) console.log('PASS ' + m); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const NOW = new Date(), TY = NOW.getFullYear(), TM = NOW.getMonth();
+const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const TODAY = iso(NOW);
+/* independent month oracle: whole months from y-m-d to today, by plain date stepping */
+const oracleMonths = (s) => { const [y, m, d] = s.split('-').map(Number); let n = 0; for (;;) { const t = new Date(y, m - 1 + n + 1, 1); const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); t.setDate(Math.min(d, last)); if (iso(t) > TODAY) return n; n++; } };
+/* the portfolio: every kind (home, multi-family home, commercial, business) planned and owned, one planned home sold later in the plan */
+const seed = () => {
+  const S = E.seedPlan(); if (!S.p) S.p = E.samplePersonal(); S.v = DATA_V;
+  const hs = S.houses, byType = (t, k) => hs.filter((h) => h.type === t)[k];
+  const own = [byType('house', 0), byType('commercial', 0), byType('business', 0)];
+  own.forEach((h) => { h.status = 'owned'; h.paid = 0; h.boughtOn = null; });
+  byType('house', 2).kind = 'multi';
+  const sold = byType('house', 4); sold.exit = 'sell'; sold.exitMonth = 200;
+  return S;
+};
+const S0 = seed();
+const ids = (() => { const hs = S0.houses, by = (t, k) => hs.filter((h) => h.type === t)[k].id; return {
+  planned: { home: by('house', 3), multi: by('house', 2), commercial: by('commercial', 2), business: by('business', 2), 'home sold later': by('house', 4) },
+  owned: { home: by('house', 0), commercial: by('commercial', 0), business: by('business', 0) } }; })();
+(async () => {
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + srv.address().port;
+  const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  const views = (process.env.DATE1_VIEWS || '320,390,820').split(',').map(Number);
+  for (const w of views) for (const scheme of ['light', 'dark']) {
+    const t = w + ' ' + scheme + ': ';
+    const ctx = await browser.newContext({ viewport: { width: w, height: 760 }, colorScheme: scheme }), page = await ctx.newPage(), errs = []; page.on('pageerror', (e) => errs.push(String(e)));
+    await page.goto(base + '/manifest.webmanifest?x=' + Math.random());
+    await page.evaluate(([s, v]) => { localStorage.clear(); localStorage.setItem('rep-v4', JSON.stringify(s)); localStorage.setItem('rep-v4-vehicles', JSON.stringify({ v: 1, on: true, items: [v] })); }, [S0, E.vehClean({ id: 'car1', type: 'car', name: 'Family car', price: 30000, owned: 0 })]);
+    const load = async (hash) => { await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random() + (hash || '')); await page.waitForSelector('#app *'); await page.evaluate((th) => document.documentElement.setAttribute('data-theme', th), scheme); await sleep(150); };
+    const st = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__app.state)));
+    const H = async (id) => (await st()).houses.find((h) => h.id === id);
+    const layout = async (label, sel) => {
+      ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), t + label + ': no sideways scroll');
+      const small = await page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((b) => b.offsetParent).map((b) => b.getBoundingClientRect()).filter((r) => r.height < 44 - 0.5).length, sel);
+      ok(small === 0, t + label + ': every new button / date box is at least 44 px tall (' + small + ' smaller)');
+    };
+    /* ---- planned: the Buy date panel on the asset page ---- */
+    for (const [kind, id] of Object.entries(ids.planned)) {
+      const L = 'planned ' + kind;
+      await load('#house-' + id);
+      const panel = page.locator('[data-testid=tl-when][data-bd-id="' + id + '"]');
+      ok(await panel.count() === 1, t + L + ': the asset page has the Buy date panel');
+      if (!(await panel.count())) continue;
+      await panel.locator('summary').click(); await sleep(80);
+      ok(/picked by the app/.test(await page.locator('[data-testid=bd-mark]').innerText()), t + L + ': marked as picked by the app before any change');
+      const auto = E.plan(await st()).purchase[id];
+      /* a date 9 months after the plan's own month: the money is there, so the plan buys it exactly then */
+      const tgt = auto + 9, y = TY + Math.floor((TM + tgt) / 12), m = (TM + tgt) % 12;
+      await panel.locator('[data-testid=tl-yearsel]').selectOption(String(y)); await sleep(120);
+      await page.locator('[data-testid=tl-when][data-bd-id="' + id + '"] [data-testid=tl-month]').selectOption(String(m)); await sleep(120);
+      await page.locator('[data-testid=tl-when][data-bd-id="' + id + '"] [data-testid=tl-day-15]').click(); await sleep(120);
+      let h = await H(id);
+      const want = (y - TY) * 12 + (m - TM);
+      ok(h.buyIn === want && h.buyPart === 'mid', t + L + ': picked ' + MON[m] + ' ' + y + ' day 15 -> buyIn ' + h.buyIn + ' (oracle ' + want + '), part ' + h.buyPart);
+      ok(await page.locator('[data-testid=undo-banner]').count() === 1, t + L + ': the pick can be undone');
+      await load('#house-' + id);
+      h = await H(id);
+      const pl = E.plan(await st());
+      ok(h.buyIn === want && h.buyPart === 'mid', t + L + ': the date survives a reload');
+      ok(pl.purchase[id] === want, t + L + ': the plan buys it in the picked month (plan ' + pl.purchase[id] + ', picked ' + want + ')');
+      const sum = await page.locator('[data-testid=tl-when][data-bd-id="' + id + '"] summary').innerText();
+      ok(sum.indexOf(MON[m] + ' ' + y) >= 0 && /set by you/.test(await page.locator('[data-testid=bd-mark]').innerText()), t + L + ': marked as your date, ' + MON[m] + ' ' + y + ' (' + sum + ')');
+      await page.locator('[data-testid=tl-when][data-bd-id="' + id + '"] summary').click(); await sleep(80);
+      await layout(L, '[data-testid=bd-auto], [data-testid=tl-when] summary, [data-testid=tl-month], [data-testid=tl-yearsel]');
+      /* an early date the money cannot meet: kept, and the page says so */
+      if (kind === 'business' && auto > 2) {
+        await page.locator('[data-testid=tl-when][data-bd-id="' + id + '"] [data-testid=tl-yearsel]').selectOption(String(TY + Math.floor((TM + 1) / 12))); await sleep(100);
+        await page.locator('[data-testid=tl-when][data-bd-id="' + id + '"] [data-testid=tl-month]').selectOption(String((TM + 1) % 12)); await sleep(120);
+        const h1 = await H(id), p1 = E.plan(await st()).purchase[id];
+        ok(h1.buyIn === 1 && p1 > 1, t + L + ': an early date is kept (buyIn ' + h1.buyIn + ') and the plan buys when the money is there (' + p1 + ')');
+        ok(/The money is not there by then/.test(await page.locator('[data-testid=tl-when][data-bd-id="' + id + '"] [data-testid=bd-say]').innerText()), t + L + ': the page says the date cannot be met and is kept');
+      }
+      /* Let the app pick, Undo, then pick again */
+      await page.locator('[data-testid=tl-when][data-bd-id="' + id + '"] [data-testid=bd-auto]').click(); await sleep(120);
+      h = await H(id);
+      ok(h.buyIn === 0 && !('buyPart' in h), t + L + ': Let the app pick -> automatic again');
+      ok(E.plan(await st()).purchase[id] === auto, t + L + ': the plan picks its own month again (' + auto + ')');
+      await page.locator('[data-testid=undo-banner] [data-undo]').click(); await sleep(150);
+      ok((await H(id)).buyIn > 0, t + L + ': Undo brings the user date back');
+    }
+    /* ---- owned (Real): Bought on ---- */
+    for (const [kind, id] of Object.entries(ids.owned)) {
+      const L = 'owned ' + kind;
+      await load('#house-' + id);
+      const inp = page.locator('[data-testid=bought-on-input]');
+      ok(await inp.count() === 1, t + L + ': the asset page has Bought on');
+      if (!(await inp.count())) continue;
+      const d = '2019-03-10';
+      await inp.fill(d); await inp.dispatchEvent('change'); await sleep(150);
+      ok((await H(id)).boughtOn === d, t + L + ': Bought on saved');
+      const say = page.locator('[data-testid=bought-on-say]');
+      ok(+(await say.getAttribute('data-months')) === oracleMonths(d), t + L + ': owned months shown = oracle ' + oracleMonths(d));
+      ok(/moves no money/.test(await say.innerText()) && (await H(id)).paid === 0, t + L + ': changing the date moves no money (Months already paid still 0)');
+      await layout(L, '[data-testid=bought-on-paid], [data-testid=bought-on-input]');
+      await page.locator('[data-testid=bought-on-paid]').click(); await sleep(150);
+      ok((await H(id)).paid === oracleMonths(d), t + L + ': one tap sets Months already paid to ' + oracleMonths(d));
+      await load('#house-' + id);
+      ok((await H(id)).boughtOn === d && (await page.locator('[data-testid=bought-on-input]').inputValue()) === d, t + L + ': the date survives a reload');
+      await page.evaluate(() => { const i = document.querySelector('[data-testid=bought-on-input]'); i.min = ''; i.value = '1899-05-01'; i.dispatchEvent(new Event('change', { bubbles: true })); }); /* the native picker refuses it; a typed or pasted value can still arrive */ await sleep(150);
+      ok((await H(id)).boughtOn === d && (await page.locator('[data-testid=bought-on-bad]').count()) === 1, t + L + ': a date before 1900 is not saved and the page says so');
+    }
+    /* ---- vehicle: Bought on sets Years you have owned it ---- */
+    await load('#');
+    await page.waitForSelector('[data-testid=cat-vehicles]');
+    if ((await page.locator('[data-testid=cat-header-vehicles]').getAttribute('aria-expanded')) === 'false') await page.locator('[data-testid=cat-header-vehicles]').click();
+    await page.locator('[data-testid=veh-toggle]').first().click(); await sleep(150);
+    const vin = page.locator('[data-testid=veh-bought-input]');
+    ok(await vin.count() === 1, t + 'vehicle: the editor has Bought on');
+    if (await vin.count()) {
+      const d = '2022-06-01';
+      await vin.fill(d); await vin.dispatchEvent('change'); await sleep(150);
+      const v = JSON.parse(await page.evaluate(() => localStorage.getItem('rep-v4-vehicles'))).items[0];
+      ok(v.boughtOn === d && Math.abs(v.owned - Math.round(oracleMonths(d) / 12 * 100) / 100) < 1e-9, t + 'vehicle: date saved, years owned ' + v.owned + ' (oracle ' + (oracleMonths(d) / 12).toFixed(2) + ')');
+      await layout('vehicle', '[data-testid=veh-bought-input]');
+      await load('#');
+      const v2 = JSON.parse(await page.evaluate(() => localStorage.getItem('rep-v4-vehicles'))).items[0];
+      ok(v2.boughtOn === d, t + 'vehicle: the date survives a reload');
+    }
+    /* ---- Timeline: the same panel, with the mark ---- */
+    const pid = ids.planned.home;
+    await load('#timeline'); await page.waitForSelector('[data-testid=tl-box]');
+    if (w < 900 && (await page.locator('[data-testid=tl-seg-details]').count())) await page.click('[data-testid=tl-seg-details]');
+    await page.evaluate((id) => { const b = document.querySelector('[data-testid=tl-box][data-tl-sel="' + id + '"]'); if (b) b.click(); }, pid); await sleep(200);
+    const tw = page.locator('[data-testid=tl-when]');
+    if (await tw.count()) {
+      ok(/set by you/.test(await page.locator('[data-testid=bd-mark]').innerText()), t + 'timeline: the Buy date panel says the date is the user\'s (set on the asset page)');
+      await tw.locator('summary').click(); await sleep(80);
+      ok(await page.locator('[data-testid=bd-say]').count() === 1, t + 'timeline: the plain sentence is in the panel');
+      await layout('timeline', '[data-testid=bd-auto], [data-testid=tl-when] summary');
+    } else ok(false, t + 'timeline: Buy date panel found');
+    ok(errs.length === 0, t + 'no page errors ' + errs.slice(0, 2).join(' | '));
+    await ctx.close();
+  }
+  await browser.close(); srv.close();
+  console.log((fails ? 'DATE1 e2e FAIL ' : 'DATE1 e2e OK ') + passes + ' passed, ' + fails + ' failed');
+  process.exit(fails ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(2); });

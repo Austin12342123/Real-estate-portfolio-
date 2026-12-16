@@ -10,6 +10,20 @@
       render();
       return;
     }
+    const bpd = t.closest('[data-bought-paid]');
+    if (bpd) {
+      /* DATE1: Months already paid set to the months since the Bought on day (one tap, can be undone) */
+      const hh = H(bpd.dataset.boughtPaid);
+      if (hh && hh.status === 'owned' && hh.boughtOn) {
+        const snap = JSON.stringify(S),
+          n = E.monthsSince(hh.boughtOn, isoToday());
+        setField('h.' + hh.id + '.paid', String(n));
+        setUndo({ text: (hh.addr || 'Asset') + ': Months already paid set to ' + Math.round(+hh.paid || 0) + '.', label: hh.addr || 'Asset', snap, stay: true /* DATE1: shown on the asset page */ });
+        save();
+        render();
+      }
+      return;
+    }
     if (timelineClick(t)) return;
     if (t.dataset.copyprompt !== undefined) {
       const m = document.getElementById('cpm');
