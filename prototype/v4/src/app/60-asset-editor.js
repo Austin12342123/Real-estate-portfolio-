@@ -1,4 +1,24 @@
   /* ---------- house page ---------- */
+  /* AS1: what the area rents for (E.areaRent: HUD FY2027 Section 8 limit, Census 2020-2024 median), next to this home's own rent. Shown only when a zip, county or state is known; it never changes the rent. */
+  function areaRentsCard(h, multi, mf) {
+    const beds = multi ? 2 : undefined, R = E.areaRent(h, beds);
+    if (!R.ok) return '';
+    const own = multi ? (mf ? mf.rentUnit : h.rent) : h.rent, bd = R.beds >= 5 ? '5+' : String(R.beds),
+      where = R.place.zip ? 'zip code ' + R.place.zip : R.place.fips ? R.place.county + ', GA' : R.place.kind === 'city' || R.place.kind === 'state' ? R.place.label : R.place.stateName /* a street with no zip, or the State box */,
+      row = (lab, val, id) => `<div class="f"><span class="lb">${esc(lab)}</span><b data-testid="${id}">${$f(val)}/mo</b></div>`;
+    let rows = '', cmp = '';
+    if (R.hud) {
+      rows += row('Section 8 limit (HUD ' + R.hud.year + ')', R.hud.limit, 'arent-hud');
+      if (R.hud.limitFrom === 'zip' && R.hud.fmr !== R.hud.limit) rows += row('HUD rent for the ' + R.hud.fmrAreaShort + ' area', R.hud.fmr, 'arent-fmr');
+    }
+    if (R.census) rows += row('Census median rent, ' + R.census.label + (R.census.topCoded ? ' (or more)' : ''), R.census.median, 'arent-acs');
+    if (own > 0 && R.hud) {
+      const d = Math.round(own - R.hud.limit);
+      cmp = `<p class="note" data-testid="arent-cmp">${multi ? 'Your average rent per unit' : 'Your rent'} of ${$f(own)} is ${d === 0 ? 'the same as' : $f(Math.abs(d)) + (d > 0 ? ' above' : ' below')} the Section 8 limit${d > 0 ? ', so a voucher would not cover all of it' : ''}.</p>`;
+    }
+    const range = R.hud && R.hud.zipLow !== R.hud.zipHigh ? `<p class="note">This zip code lies in ${R.hud.zipAreas} HUD areas; their limits run ${$f(R.hud.zipLow)} to ${$f(R.hud.zipHigh)}. The lowest is shown.</p>` : '';
+    return `<section class="card" data-testid="asset-area-rents"><b>Area rents, ${esc(bd)} bed${bd === '1' ? '' : 's'}${multi ? ' per unit' : ''} in ${esc(where)}</b>${R.bedsAssumed || multi ? `<p class="note">${multi ? 'Shown for a 2-bed unit.' : 'Shown for 3 beds: the beds are not set on this home.'}</p>` : ''}${rows}${cmp}${range}<p class="note">The Section 8 limit is about the most a housing voucher pays here (housing authorities set 90% to 110% of it). The Census median is what renters paid, utilities included, averaged over ${R.census ? R.census.years : '2020-2024'}.${R.missing ? ' ' + esc(R.missing) : ''}</p></section>`;
+  }
   function house(h) {
     const pl = PLAN(S),
       v = pl.V[h.id],
@@ -418,6 +438,7 @@
       const ar = h.area && h.addr === h.area.name, zu = ar ? E.zillowUrl({ area: E.parseArea(h.area.text || h.area.short || '') }) : E.zillowUrl({ url: h.listingUrl });
       return `<section class="card" data-testid="asset-zillow"><b>${ar ? 'Area only: ' + esc(h.area.label) : 'From a Zillow listing'}</b>${ar ? '<p class="note">No street address yet. Once you pick a home, type its address in the name box at the top.</p>' : ''}<a class="chip link" href="${esc(zu)}" target="_blank" rel="noopener noreferrer" data-testid="asset-zillow-link">${ar ? 'Homes for sale in ' + esc(h.area.short) + ' on Zillow' : 'Open the listing on Zillow'} ↗</a></section>`;
     })() : ''}
+    ${type === 'house' ? areaRentsCard(h, multi, mf) : ''}
     <section class="card"><div class="kg">${kpi(
       'h-payment',
       exS ? 'Payment while held' : 'Payment now',

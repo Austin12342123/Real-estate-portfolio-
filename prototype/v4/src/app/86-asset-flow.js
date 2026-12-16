@@ -257,7 +257,19 @@
       return `<p class="note">${esc(l)}</p>` + (o.length <= 5 ? `<div class="seg">${o.map((x) => `<button class="${sel === x ? 'on' : ''}" aria-pressed="${sel === x}" data-dkchip="${key}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : `<div>${o.map((x) => `<button class="chip${sel === x ? ' link' : ''}" aria-pressed="${sel === x}" data-dkchip="${key}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`);
     }).join('');
     const lv = afLive(c);
-    return `${c.merged ? '<p class="note">Rate and length</p>' : ''}${chips}${afInputs(c)}${lv ? `<p class="note" data-dklive>${esc(lv)}</p>` : ''}${afHelp(c) ? `<p class="note">${esc(afHelp(c))}</p>` : ''}`;
+    return `${c.merged ? '<p class="note">Rate and length</p>' : ''}${chips}${afInputs(c)}${lv ? `<p class="note" data-dklive>${esc(lv)}</p>` : ''}${afHelp(c) ? `<p class="note">${esc(afHelp(c))}</p>` : ''}${afRentBox(c)}`;
+  }
+  /* AS1: on the rent card (a home) and the rent-per-unit card (multi-family), what the area rents for (E.areaRent) and chips that fill the rent box; nothing is saved until Add */
+  function afRentBox(c) {
+    const k = afKind();
+    if (!((c.id === 'rent' && k === 'single') || (c.id === 'unitmix' && k === 'multi'))) return '';
+    const R = E.areaRent(AF.inp['addr:0'] || '', k === 'single' ? parseFloat(AF.chip.home0) || 4 /* the home card shows 4 until another is picked */ : 2);
+    if (!R.ok) return '';
+    const f = c.id + ':0', bd = R.beds >= 5 ? '5+' : String(R.beds), where = R.place.zip ? 'zip code ' + R.place.zip : R.place.fips ? R.place.county + ', GA' : R.place.kind === 'city' || R.place.kind === 'state' ? R.place.label : R.place.stateName /* a street with no zip, or the State box */;
+    const parts = [], chips = [];
+    if (R.census) { parts.push('Census median ' + $f(R.census.median) + (R.census.topCoded ? ' or more' : '') + (R.census.level !== (R.place.zip ? 'zip' : R.place.fips ? 'county' : 'state') ? ' (' + R.census.label + ')' : '') + ', ' + R.census.years); chips.push(['Use the Census median, ' + $f(R.census.median), R.census.median, 'dk-arent-acs']); }
+    if (R.hud) { parts.push('Section 8 limit ' + $f(R.hud.limit) + ', HUD ' + R.hud.year); chips.push(['Use the Section 8 limit, ' + $f(R.hud.limit), R.hud.limit, 'dk-arent-hud']); }
+    return `<div data-dkrent data-testid="dk-area-rents"><p class="note">Area rents for ${esc(bd)} bed${bd === '1' ? '' : 's'}${k === 'multi' ? ' (per unit, shown for 2 beds)' : ''} in ${esc(where)}: ${esc(parts.join('; '))}.</p><div>${chips.map(([l, v, id]) => `<button type="button" class="chip link" data-dkuse="${f}" data-v="${v}" data-testid="${id}">${esc(l)}</button>`).join('')}</div></div>`;
   }
   function afIssueBox() {
     if (!AF.tried) return '';
@@ -364,6 +376,7 @@
     if (t.closest('[data-dkmoreloans]')) { AF.moreLoans = true; render(); return; }
     if (t.closest('[data-dkreopen]')) { AF.loanOpen = true; render(); return; }
     if ((n = t.closest('[data-dkjump]'))) { const i = afPath().findIndex((x) => x.id === n.dataset.dkjump); if (i >= 0) { AF.fromReview = true; afGo(i, 'left'); AF.fromReview = true; } return; }
+    if ((n = t.closest('[data-dkuse]'))) { AF.inp[n.dataset.dkuse] = n.dataset.v; render(); return; } /* AS1: fill the rent box from the area rents */
     if (t.closest('[data-dkaicopy]')) return afAiCopy();
     if (t.closest('[data-dkreplyopen]')) { AF.replyOpen = !AF.replyOpen; AF.replyMsg = ''; render(); const ta = AF.replyOpen && app.querySelector('[data-dkreply]'); if (ta) ta.focus(); return; }
     if (t.closest('[data-dkreadreply]')) { const ta = app.querySelector('[data-dkreply]'); return afReadReply(ta ? ta.value : AF.replyText); }
