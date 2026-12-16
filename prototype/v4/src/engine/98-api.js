@@ -193,6 +193,7 @@
     TAXY,
     loanPath,
     capOf,
+    coCapOf,
     revOf,
     marginOf,
     reimbOf,

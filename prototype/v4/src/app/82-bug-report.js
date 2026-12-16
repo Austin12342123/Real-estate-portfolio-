@@ -467,7 +467,7 @@
   window.addEventListener('storage', (e) => {
     /* another tab saved the portfolio: say so now, before this page edits anything (this page's saves are skipped from here on) */
     try {
-      if (e.key !== KEY || !e.newValue || e.newValue === LASTJS) return;
+      if (e.key !== lsKey(KEY) || !e.newValue || e.newValue === LASTJS) return; /* INT3: the prefixed key under Account 2 / sign-in */
       const o = JSON.parse(e.newValue);
       if (o && Array.isArray(o.houses) && !STALE) {
         STALE = true;

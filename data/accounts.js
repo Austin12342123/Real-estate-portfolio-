@@ -42,7 +42,7 @@
     const pre = prefixOf(uid), map = (k) => (isAppKey(k) ? pre + k : k);
     const mine = () => { const o = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.indexOf(pre) === 0) o.push(k.slice(pre.length)); else if (k && !isAppKey(k) && k.indexOf('rep-') !== 0) o.push(k); } return o; };
     return {
-      getItem: (k) => ls.getItem(map(k)), setItem: (k, v) => ls.setItem(map(k), v), removeItem: (k) => ls.removeItem(map(k)),
+      getItem: (k) => ls.getItem(map(k)), setItem: (k, v) => ls.setItem(map(k), v), removeItem: (k) => ls.removeItem(map(k)), realKey: map /* INT3: the key a storage event from another tab carries */,
       key: (i) => mine()[i] === undefined ? null : mine()[i], get length() { return mine().length; }, clear() { mine().forEach((k) => ls.removeItem(map(k))); },
     };
   }

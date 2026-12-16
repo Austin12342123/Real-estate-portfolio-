@@ -1,0 +1,36 @@
+ok   A0 a ledger with 2 accounts and 1 transfer is stored
+FAIL A1 the backup text carries the money ledger (2 accounts, 1 transfer) s":300,"mfOther":0,"mgmtPct":null,"maintPct":null,"boughtOn":null,"jobPay":null,"cushion":null,"comp":null,"addr":"704 Lost Creek Cir, Stone Mountain, GA 30088","price":140000,"rent":1887,"tax":173,"ins":200,"hoa":0,"nnn":0,"sellCost":6,"revenue":null,"margin":null,"managerPct":null,"mgmtSrc":null,"mgmtDismissed":false,"created":1797400821767}],"saved":[],"openOn":"planned","exOv":{"v":1,"ov":{}}}
+ok   A2 the account-delete backup file is written from backupJson (so it carries the ledger too)
+FAIL A3 backup -> clear -> restore keeps every account and transfer {"empty":{"accounts":[],"transfers":[]},"after":{"accounts":[],"transfers":[]}}
+FAIL A4 the Money accounts page shows the restored accounts without a reload shown 0
+ok   A5 the restored ledger survives a reload
+FAIL A6 an old backup without money keeps the ledger already on the device {"accounts":[],"transfers":[]}
+FAIL A7 a backup with its own ledger restores it; the ledger it replaced is kept (rep-v4-money-prev) {"rep":{"accounts":[],"transfers":[]},"prev":null}
+ok   A8 no page errors
+FAIL B1 under Account 2 a ledger saved in another tab shows on the open Money page (storage key rep-acct2:rep-v4-money) {"s2":true,"before":0,"after":0}
+ok   B2 no page errors
+ok   C1 the service worker controls the page
+FAIL C2 no cache entry carries a query string (shared text is not kept in CacheStorage) with ?: http://127.0.0.1:35921/index.html?title=Home&text=secret-one&url=https%3A%2F%2Fwww.zillow.com%2Fhomedetails%2F1-Main-St-Acworth-GA-30101%2F1_zpid%2F , http://127.0.0.1:35921/index.html?title=Home&text=secret-two&url=https%3A%2F%2Fwww.zillow.com%2Fhomedetails%2F1-Main-St-Acworth-GA-30101%2F1_zpid%2F
+FAIL C3 index.html is cached once http://127.0.0.1:35921/index.html , http://127.0.0.1:35921/index.html?title=Home&text=secret-one&url=https%3A%2F%2Fwww.zillow.com%2Fhomedetails%2F1-Main-St-Acworth-GA-30101%2F1_zpid%2F , http://127.0.0.1:35921/index.html?title=Home&text=secret-two&url=https%3A%2F%2Fwww.zillow.com%2Fhomedetails%2F1-Main-St-Acworth-GA-30101%2F1_zpid%2F
+ok   C4 offline, a share URL still opens the app from the cache
+FAIL D1 the deck address card has an (i) for areaaddr nextbuy
+FAIL D1 the deck address card has an (i) for zillowbox nextbuy
+FAIL D1 the deck address card has an (i) for sharein nextbuy
+FAIL D2 share-in says plainly: Android / Chrome installed app only; on iPhone paste the link into the address box 
+FAIL D3 the (i) areaaddr opens with its title no button
+FAIL D3 the (i) zillowbox opens with its title no button
+FAIL D3 the (i) sharein opens with its title no button
+ok   D4 no page errors
+ok   E0 the page shows loans that come due
+FAIL E1 cedar: rate and term closing costs = 2% of the new loan (2210) {"costs":0,"bal":110493.46014555049}
+FAIL E2 cedar: break-even months = costs / monthly saving, "never" with no saving {"beWant":null,"saving":-125.2264038654946}
+FAIL E1 maple: rate and term closing costs = 2% of the new loan (2160) {"costs":0,"bal":108015.21546942988}
+FAIL E2 maple: break-even months = costs / monthly saving, "never" with no saving {"beWant":null,"saving":-73.56455057719279}
+FAIL E3 no purchase is funded by a business cash-out above the business cap (50%) [{"src":"auto","ltv":75,"ok":true}]
+ok   E4 the page never offers Precision Auto Care at 75% of its value
+ok   E5 no page errors
+FAIL F1 light: a disabled method button keeps text contrast >= 4.5 (2.15) {"cr":2.1505316768154454,"op":0.55,"fg":[150.55,153.6,160.25],"bg":[227,224,218]}
+FAIL F2 light: it is not faded with opacity (a token colour instead) opacity 0.55
+FAIL F1 dark: a disabled method button keeps text contrast >= 4.5 (2.42) {"cr":2.4240648004040932,"op":0.55,"fg":[93.30000000000001,94.85000000000001,98.95],"bg":[35,36,39]}
+FAIL F2 dark: it is not faded with opacity (a token colour instead) opacity 0.55
+FAILED 11/35

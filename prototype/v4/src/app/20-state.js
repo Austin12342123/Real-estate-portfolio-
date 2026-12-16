@@ -552,10 +552,29 @@
     logEv('safety', reason + (r ? ': copy filed' : ': copy could not be stored'));
     return !!r;
   }
+  /* INT3 (E-INT3-2): the real storage key of an app key. Under Account 2 or a sign-in the page's localStorage is a look-alike that stores 'rep-v4-money' as
+     'rep-acct2:rep-v4-money' or 'rep-<uid>:rep-v4-money'; a storage event from another tab carries that real key, so a listener compares against lsKey(k), never k. */
+  const lsKey = (k) => {
+    try {
+      const ls = localStorage;
+      return ls && typeof ls.realKey === 'function' ? ls.realKey(k) : k;
+    } catch (e) {
+      return k;
+    }
+  };
+  /* INT3 (E-INT3-1): the money accounts ledger (MONEY1, its own key rep-v4-money) goes into every backup too, read from storage so it is the one really kept */
+  const moneyForBackup = () => {
+    try {
+      const M = RepData.money.load(localStorage);
+      return M.accounts.length || M.transfers.length || Object.keys(M.picks).length ? { money: M } : {};
+    } catch (e) {
+      return {};
+    }
+  };
   const backupJson = () =>
     JSON.stringify(
-      Object.assign({}, S, { saved: SAVED, openOn: UI.openOn }, EXED ? { exOv: E.exExport() } : {}, VEH.items.length ? { vehicles: VEH.items } : {}),
-    ); /* the backup is the working portfolio plus the saved list and the start-page choice */
+      Object.assign({}, S, { saved: SAVED, openOn: UI.openOn }, EXED ? { exOv: E.exExport() } : {}, VEH.items.length ? { vehicles: VEH.items } : {}, moneyForBackup()),
+    ); /* the backup is the working portfolio plus the saved list, the start-page choice, the vehicles and the money accounts */
   const stamp = () => {
     const d = new Date();
     return (

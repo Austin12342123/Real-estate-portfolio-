@@ -143,7 +143,7 @@
   });
 
   window.addEventListener('storage', (e) => {
-    if (!EXED || (e.key !== null && e.key !== E.EXKEY)) return;
+    if (!EXED || (e.key !== null && e.key !== lsKey(E.EXKEY))) return; /* INT3: the prefixed key under Account 2 / sign-in */
     try {
       E.exLoad(localStorage);
     } catch (x) {}

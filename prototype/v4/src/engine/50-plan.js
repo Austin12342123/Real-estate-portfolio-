@@ -197,7 +197,8 @@
       }
       /* B1: an APPLIED cash-out refinance (h.cashOut = { after, ltv, rate, term, costPct }; after = months since the asset's start) replaces this loan in month `after`: new loan = ltv % of the value then, the old balance is paid off, the costs are paid, and what is left goes to the trust's cash (COUT, added in step 1). No cashOut = this branch never runs. */
       const co = h.cashOut;
-      if (co && age === Math.round(co.after) && age >= 1 && B > 0.005 && !L.co) {
+      if (co && age === Math.round(co.after) && age >= 1 && B > 0.005 && !L.co && !(+co.ltv > coCapOf(S, h) + 1e-9)) {
+        /* INT3 (E-INT3-5): a business record above Settings > Max loan vs value (business) is skipped, like one that brings no cash; the Refinances page says so */
         const nl = (co.ltv / 100) * valAt(S, h, age),
           cash = nl - B - (co.costPct / 100) * nl;
         if (nl > B && cash > 0) {

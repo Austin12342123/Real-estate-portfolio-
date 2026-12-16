@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'18e832d1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'ea80cc24'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -1147,6 +1147,9 @@
       cat: mfCat(n, !!h.pack),
     };
   }
+  /* INT3 (E-INT3-5): the most a cash-out refinance may lend against this asset, % of its value. A business: Settings > Max loan vs value (business) (default 50%), the
+     plan's lender rule for a loan not backed by real estate. Real estate: no extra limit here (the Timeline allows up to 95%; Max loan vs value keeps capping the line). */
+  const coCapOf = (S, h) => ((h.type || 'house') === 'business' ? capOf(S, h) : Infinity);
   const capOf = (S, h) =>
     (h.type || 'house') === 'business'
       ? isFinite(+S.g.capBiz)
@@ -1823,7 +1826,8 @@
       }
       /* B1: an APPLIED cash-out refinance (h.cashOut = { after, ltv, rate, term, costPct }; after = months since the asset's start) replaces this loan in month `after`: new loan = ltv % of the value then, the old balance is paid off, the costs are paid, and what is left goes to the trust's cash (COUT, added in step 1). No cashOut = this branch never runs. */
       const co = h.cashOut;
-      if (co && age === Math.round(co.after) && age >= 1 && B > 0.005 && !L.co) {
+      if (co && age === Math.round(co.after) && age >= 1 && B > 0.005 && !L.co && !(+co.ltv > coCapOf(S, h) + 1e-9)) {
+        /* INT3 (E-INT3-5): a business record above Settings > Max loan vs value (business) is skipped, like one that brings no cash; the Refinances page says so */
         const nl = (co.ltv / 100) * valAt(S, h, age),
           cash = nl - B - (co.costPct / 100) * nl;
         if (nl > B && cash > 0) {
@@ -3423,7 +3427,8 @@ fund[N.id] = {
     if (!isFinite(p0)) return { ok: false, reason: 'This asset is not bought in the plan, so there is nothing to refinance yet.' };
     const month = Math.max(0, Math.round(o.month != null && isFinite(+o.month) ? +o.month : p0 + 6)),
       num = (v, d) => (v != null && v !== '' && isFinite(+v) ? +v : d),
-      ltv = num(o.ltv, 75),
+      cap = coCapOf(S, h) /* INT3 (E-INT3-5): a business may not cash out above Settings > Max loan vs value (business); Infinity for real estate */,
+      ltv = num(o.ltv, Math.min(75, cap)),
       rate = num(o.rate, refiRateOf(S, h)),
       term = Math.max(1, Math.round(num(o.term, refiTermOf(S, h)))),
       costPct = num(o.costPct, 2),
@@ -3441,8 +3446,11 @@ fund[N.id] = {
       cfBefore = a.cf,
       oldPay = a.income - a.cf, /* the loan payment and interest-only line interest the plan charges this asset this month */
       cfAfter = cfBefore + oldPay - newPay,
-      r = { ok: proceeds > 0, id, month, ltv, rate, term, costPct, reinvest, value, payoff, newLoan, costs, proceeds, oldPay, newPay, cfBefore, cfAfter, cfDelta: cfAfter - cfBefore, next: null };
-    if (!(proceeds > 0)) {
+      overCap = ltv > cap + 1e-9,
+      r = { ok: proceeds > 0 && !overCap, id, month, ltv, cap: isFinite(cap) ? cap : null, overCap, rate, term, costPct, reinvest, value, payoff, newLoan, costs, proceeds, oldPay, newPay, cfBefore, cfAfter, cfDelta: cfAfter - cfBefore, next: null };
+    if (overCap) {
+      r.reason = 'A new loan of ' + ltv + '% of the value is more than your limit of ' + cap + '% for a business (Settings: Max loan vs value (business)).';
+    } else if (!(proceeds > 0)) {
       r.reason = 'At ' + ltv + '% of the value the new loan (' + Math.round(newLoan) + ') does not repay the old loan (' + Math.round(payoff) + ') and the costs, so no cash comes out.';
     }
     /* The plan funds each purchase from the pool: borrowing room (cap% x (1 - appraisal cut) x value - debt, per asset, never below 0) plus cash. A cash-out refinance turns room into cash (the debt goes up by the same amount) and costs money,
@@ -3493,7 +3501,7 @@ fund[N.id] = {
         r = cashOutRefi(S, h.id, Object.assign({}, o, { month, _pl: pl, light: true })),
         v = view(S, h),
         invested = v.invested + (h.finCapex ? 0 : +h.capex || 0),
-        row = { id: h.id, name: h.addr || 'Untitled asset', month, ok: !!r.ok, invested, proceeds: r.proceeds, cashLeft: null, coc: -Infinity, cfAfter: r.cfAfter, reason: r.reason || '' };
+        row = { id: h.id, name: h.addr || 'Untitled asset', month, ltv: r.ltv, ok: !!r.ok, invested, proceeds: r.proceeds, cashLeft: null, coc: -Infinity, cfAfter: r.cfAfter, reason: r.reason || '' };
       if (r.ok) {
         row.cashLeft = Math.max(0, invested - r.proceeds);
         row.coc = row.cashLeft > 0.005 ? ((r.cfAfter * 12) / row.cashLeft) * 100 : Infinity;
@@ -3554,6 +3562,10 @@ fund[N.id] = {
     cashout: { id: 'cashout', name: 'Cash-out', short: 'Borrow more than you owe. The new loan pays off the old one and the rest comes to you as cash.' },
     line: { id: 'line', name: 'Line of credit', short: 'Draw what you need from a line secured by your properties. You pay interest on what you drew and pay it down when cash comes in.' },
   };
+  /* INT3 (E-INT3-5): the default new loan of a cash-out: REFI_LTV, but never above a business's lender cap (Settings: Max loan vs value (business), default 50%) */
+  const refiLtvOf = (S, h) => Math.min(REFI_LTV, coCapOf(S, h));
+  /* months of payment savings that pay back the closing costs; null = never (the payment does not go down) */
+  const refiBreakEven = (costs, saving) => (isFinite(saving) && saving > 0.005 && isFinite(costs) ? Math.max(0, Math.ceil(costs / saving - 1e-9)) : null);
   /* why a loan comes due: a line of credit's draw period ends, an interest-only period ends, or a balloon is due */
   const refiWhy = (h) => (h.loanId === 'heloc' ? 'draw' : h.io ? 'io' : 'balloon');
   const REFI_WHY = { draw: 'The draw period of the line ends', io: 'The interest-only period ends', balloon: 'The balloon payment comes due' };
@@ -3602,10 +3614,15 @@ fund[N.id] = {
               term = refiTermOf(S, h),
               payBefore = prev ? prev.income - prev.cf : NaN,
               payRT = a.income - a.cf,
-              rt = { method: 'rateterm', ok: true, newLoan: balance, costs: 0, cash: 0, rate, term, newPay: amort(balance, rate / 1200, term), payAfter: payRT, cfAfter: a.cf },
-              ltv = coDue ? +co.ltv : REFI_LTV,
+              /* INT3 (E-INT3-5): rate and term now shows its closing costs (REFI_COST % of the new loan, the same estimate as a cash-out) and the months to earn them back.
+                 The plan still rolls the balance over with no costs (REFI1 default), so these costs are an estimate shown on the page (inPlan false), not charged in the plan. */
+              rtCosts = (REFI_COST / 100) * balance,
+              rt = { method: 'rateterm', ok: true, newLoan: balance, costs: rtCosts, costPct: REFI_COST, inPlan: false, cash: 0, rate, term, newPay: amort(balance, rate / 1200, term), payAfter: payRT, cfAfter: a.cf, saving: payBefore - payRT, breakEven: refiBreakEven(rtCosts, payBefore - payRT) },
+              ltv = coDue ? +co.ltv : refiLtvOf(S, h),
               cr = cashOutRefi(B.S, h.id, { month: t, ltv, rate: coDue ? +co.rate : rate, term: coDue ? +co.term : term, costPct: coDue ? +co.costPct : REFI_COST, _pl: B.pl, light: true }),
               cx = { method: 'cashout', ok: !!cr.ok, ltv, newLoan: cr.newLoan, costs: cr.costs, cash: cr.ok ? cr.proceeds : 0, rate: cr.rate, term: cr.term, newPay: cr.newPay, payAfter: cr.ok ? payRT - cr.oldPay + cr.newPay : NaN, cfAfter: cr.ok ? cr.cfAfter : NaN, reason: cr.reason || '' };
+            cx.saving = cx.ok ? payBefore - cx.payAfter : NaN;
+            cx.breakEven = cx.ok ? refiBreakEven(cx.costs, cx.saving) : null;
             if (cx.ok && (h.mipAnn || 0) > 0) Object.assign(cx, { ok: false, reason: 'This loan carries mortgage insurance (FHA). The plan does not model a cash-out refinance of it.' });
             if (cx.ok && dueAge < 1) Object.assign(cx, { ok: false, reason: 'The loan comes due this month, too soon to plan a cash-out refinance here.' });
             const method = coDue ? 'cashout' : 'rateterm',
@@ -3677,7 +3694,7 @@ fund[N.id] = {
         lender = 'Lender of ' + e.name;
       if (!(c.newLoan > 0)) return;
       moves.push({ id: base + '-payoff', month: e.month, kind: 'refi-payoff', assetId: e.id, from: { kind: 'lender', name: 'New lender' }, to: { kind: 'lender', name: lender }, amount: e.balance, status: 'planned', account: null });
-      if (c.costs > 0.5) moves.push({ id: base + '-costs', month: e.month, kind: 'refi-costs', assetId: e.id, from: { kind: 'lender', name: 'New lender' }, to: { kind: 'costs', name: 'Closing costs' }, amount: c.costs, status: 'planned', account: null });
+      if (c.costs > 0.5 && c.inPlan !== false) moves.push({ id: base + '-costs', month: e.month, kind: 'refi-costs', assetId: e.id, from: { kind: 'lender', name: 'New lender' }, to: { kind: 'costs', name: 'Closing costs' }, amount: c.costs, status: 'planned', account: null });
       if (c.cash > 0.5) moves.push({ id: base + '-cash', month: e.month, kind: 'refi-cash', assetId: e.id, from: { kind: 'lender', name: 'New lender' }, to: { kind: 'account', name: "Your plan's cash" }, amount: c.cash, status: 'planned', account: null });
     });
     const pulls = refiPulls(S, pl, planOf);
@@ -3689,7 +3706,7 @@ fund[N.id] = {
     /* ideas: assets that could cash out, best return on the cash left in first; none with a refinance already planned, none with mortgage insurance */
     const ideas = o.ideas === false
       ? []
-      : rankRefi(S, { _pl: pl, ltv: REFI_LTV })
+      : rankRefi(S, { _pl: pl }) /* INT3: each asset at REFI_LTV or its lender cap, whichever is lower */
           .filter((x) => x.ok && !(S.houses.find((h) => h.id === x.id) || {}).cashOut && !((S.houses.find((h) => h.id === x.id) || {}).mipAnn > 0))
           .slice(0, o.ideaN || 5);
     /* the credit line: the plan borrows against its properties for down payments (the part of each asset's debt that is not its own loan or liens) */
@@ -3722,7 +3739,7 @@ fund[N.id] = {
         later: later.length,
         refinanced: events.reduce((s, e) => s + (e.balance || 0), 0),
         cash: events.reduce((s, e) => s + ((e.kind === 'due' ? e.chosen.cash : e.cash) || 0), 0),
-        costs: events.reduce((s, e) => s + ((e.kind === 'due' ? e.chosen.costs : e.costs) || 0), 0),
+        costs: events.reduce((s, e) => s + ((e.kind === 'due' ? (e.chosen.inPlan === false ? 0 : e.chosen.costs) : e.costs) || 0), 0) /* costs the plan pays (a rate and term estimate is not in it) */,
         next: events.find((e) => e.month >= 0) || null,
       };
     return { events, later, pulls, ideas, line, moves, sum, methods: REFI_METHODS, ltv: REFI_LTV, costPct: REFI_COST, seasoning: REFI_SEASON, T: pl.T, planM: pl.planM };
@@ -3749,7 +3766,7 @@ fund[N.id] = {
     if (!isFinite(p0)) return { ok: false, reason: 'This asset is not bought in the plan.' };
     const a = applyCashOut(C, id, {
       month: p0 + dueAge,
-      ltv: o.ltv != null && isFinite(+o.ltv) ? +o.ltv : REFI_LTV,
+      ltv: o.ltv != null && isFinite(+o.ltv) ? +o.ltv : refiLtvOf(C, hc),
       rate: o.rate != null && isFinite(+o.rate) ? +o.rate : refiRateOf(C, hc),
       term: o.term != null && isFinite(+o.term) ? +o.term : refiTermOf(C, hc),
       costPct: o.costPct != null && isFinite(+o.costPct) ? +o.costPct : REFI_COST,
@@ -3788,7 +3805,7 @@ fund[N.id] = {
         const s0 = startB(x);
         if (x.id === h.id || !isFinite(s0) || t - s0 < REFI_SEASON || x.cashOut || (x.mipAnn || 0) > 0) return;
         if (!pb.assetsAt(t).some((a) => a.id === x.id)) return; /* sold or merged by then */
-        const r = cashOutRefi(Sb, x.id, { month: t, ltv: REFI_LTV, costPct: REFI_COST, _pl: pb, light: true });
+        const r = cashOutRefi(Sb, x.id, { month: t, ltv: refiLtvOf(Sb, x), costPct: REFI_COST, _pl: pb, light: true });
         if (r.ok) cands.push({ id: x.id, name: x.addr || 'Untitled asset', r });
       });
       const cover = cands.filter((c) => c.r.proceeds >= D - 0.5).sort((a, b) => b.r.cfDelta - a.r.cfDelta),
@@ -3858,7 +3875,7 @@ fund[N.id] = {
       src = srcId && C.houses.find((x) => x.id === srcId);
     if (!src) return { ok: false, reason: u.options.cashout.reason || 'No property can cash out for this purchase.' };
     if (src.cashOut) return { ok: false, reason: (src.addr || 'That property') + ' already has a refinance planned. Undo it first.' };
-    const a = applyCashOut(C, srcId, { month: u.month, ltv: o.ltv != null && isFinite(+o.ltv) ? +o.ltv : REFI_LTV, costPct: REFI_COST, rate: o.rate, term: o.term });
+    const a = applyCashOut(C, srcId, { month: u.month, ltv: o.ltv != null && isFinite(+o.ltv) ? +o.ltv : refiLtvOf(C, src), costPct: REFI_COST, rate: o.rate, term: o.term });
     if (!a.ok) return { ok: false, reason: a.reason };
     const rec = Object.assign({}, a.cashOut, { for: buyId }),
       set = [];
@@ -15758,6 +15775,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     TAXY,
     loanPath,
     capOf,
+    coCapOf,
     revOf,
     marginOf,
     reimbOf,

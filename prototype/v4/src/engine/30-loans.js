@@ -136,6 +136,9 @@
       cat: mfCat(n, !!h.pack),
     };
   }
+  /* INT3 (E-INT3-5): the most a cash-out refinance may lend against this asset, % of its value. A business: Settings > Max loan vs value (business) (default 50%), the
+     plan's lender rule for a loan not backed by real estate. Real estate: no extra limit here (the Timeline allows up to 95%; Max loan vs value keeps capping the line). */
+  const coCapOf = (S, h) => ((h.type || 'house') === 'business' ? capOf(S, h) : Infinity);
   const capOf = (S, h) =>
     (h.type || 'house') === 'business'
       ? isFinite(+S.g.capBiz)

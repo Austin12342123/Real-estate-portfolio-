@@ -904,12 +904,14 @@
     if (t.dataset.importYes !== undefined) {
       safeCopy('before restoring a backup');
       logEv('import', 'backup restored');
-      const bk = { saved: pendingImport.saved, openOn: pendingImport.openOn, exOv: pendingImport.exOv, vehicles: pendingImport.vehicles };
+      const bk = { saved: pendingImport.saved, openOn: pendingImport.openOn, exOv: pendingImport.exOv, vehicles: pendingImport.vehicles, money: pendingImport.money };
       S = E.normalize(pendingImport);
       delete S.saved;
       delete S.openOn;
       delete S.exOv;
       delete S.vehicles;
+      delete S.money;
+      if (bk.money && typeof bk.money === 'object') mnRestore(bk.money); /* INT3: an old backup without money accounts leaves the ledger on this device alone */
       if (Array.isArray(bk.vehicles)) {
         VEH.items = E.vehList(bk.vehicles);
         vehSave();

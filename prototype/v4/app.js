@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'18e832d1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'ea80cc24'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -759,7 +759,7 @@
     const pre = prefixOf(uid), map = (k) => (isAppKey(k) ? pre + k : k);
     const mine = () => { const o = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.indexOf(pre) === 0) o.push(k.slice(pre.length)); else if (k && !isAppKey(k) && k.indexOf('rep-') !== 0) o.push(k); } return o; };
     return {
-      getItem: (k) => ls.getItem(map(k)), setItem: (k, v) => ls.setItem(map(k), v), removeItem: (k) => ls.removeItem(map(k)),
+      getItem: (k) => ls.getItem(map(k)), setItem: (k, v) => ls.setItem(map(k), v), removeItem: (k) => ls.removeItem(map(k)), realKey: map /* INT3: the key a storage event from another tab carries */,
       key: (i) => mine()[i] === undefined ? null : mine()[i], get length() { return mine().length; }, clear() { mine().forEach((k) => ls.removeItem(map(k))); },
     };
   }
@@ -1099,7 +1099,7 @@
   function shim(ls) {
     const map = (k) => (isAppKey(k) ? PREFIX + k : k);
     const mine = () => { const o = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k == null) continue; if (k.indexOf(PREFIX) === 0) o.push(k.slice(PREFIX.length)); else if (!isAppKey(k)) o.push(k); } return o; };
-    return { getItem: (k) => ls.getItem(map(k)), setItem: (k, v) => ls.setItem(map(k), v), removeItem: (k) => ls.removeItem(map(k)), key: (i) => (mine()[i] === undefined ? null : mine()[i]), get length() { return mine().length; }, clear() { mine().forEach((k) => ls.removeItem(map(k))); } };
+    return { getItem: (k) => ls.getItem(map(k)), setItem: (k, v) => ls.setItem(map(k), v), removeItem: (k) => ls.removeItem(map(k)), realKey: map /* INT3: the key a storage event from another tab carries */, key: (i) => (mine()[i] === undefined ? null : mine()[i]), get length() { return mine().length; }, clear() { mine().forEach((k) => ls.removeItem(map(k))); } };
   }
   const keysOf = (ls) => { const o = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.indexOf(PREFIX) === 0) o.push(k); } return o; };
   /* removes Account 2's keys and nothing else */
@@ -2718,10 +2718,29 @@
     logEv('safety', reason + (r ? ': copy filed' : ': copy could not be stored'));
     return !!r;
   }
+  /* INT3 (E-INT3-2): the real storage key of an app key. Under Account 2 or a sign-in the page's localStorage is a look-alike that stores 'rep-v4-money' as
+     'rep-acct2:rep-v4-money' or 'rep-<uid>:rep-v4-money'; a storage event from another tab carries that real key, so a listener compares against lsKey(k), never k. */
+  const lsKey = (k) => {
+    try {
+      const ls = localStorage;
+      return ls && typeof ls.realKey === 'function' ? ls.realKey(k) : k;
+    } catch (e) {
+      return k;
+    }
+  };
+  /* INT3 (E-INT3-1): the money accounts ledger (MONEY1, its own key rep-v4-money) goes into every backup too, read from storage so it is the one really kept */
+  const moneyForBackup = () => {
+    try {
+      const M = RepData.money.load(localStorage);
+      return M.accounts.length || M.transfers.length || Object.keys(M.picks).length ? { money: M } : {};
+    } catch (e) {
+      return {};
+    }
+  };
   const backupJson = () =>
     JSON.stringify(
-      Object.assign({}, S, { saved: SAVED, openOn: UI.openOn }, EXED ? { exOv: E.exExport() } : {}, VEH.items.length ? { vehicles: VEH.items } : {}),
-    ); /* the backup is the working portfolio plus the saved list and the start-page choice */
+      Object.assign({}, S, { saved: SAVED, openOn: UI.openOn }, EXED ? { exOv: E.exExport() } : {}, VEH.items.length ? { vehicles: VEH.items } : {}, moneyForBackup()),
+    ); /* the backup is the working portfolio plus the saved list, the start-page choice, the vehicles and the money accounts */
   const stamp = () => {
     const d = new Date();
     return (
@@ -8302,7 +8321,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   window.addEventListener('storage', (e) => {
     /* another tab saved the portfolio: say so now, before this page edits anything (this page's saves are skipped from here on) */
     try {
-      if (e.key !== KEY || !e.newValue || e.newValue === LASTJS) return;
+      if (e.key !== lsKey(KEY) || !e.newValue || e.newValue === LASTJS) return; /* INT3: the prefixed key under Account 2 / sign-in */
       const o = JSON.parse(e.newValue);
       if (o && Array.isArray(o.houses) && !STALE) {
         STALE = true;
@@ -8744,7 +8763,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     } else if (k === 'coLtv' || k === 'coRate' || k === 'coTermY') {
       /* REFI1: the boxes of a planned cash-out refinance (Refinances page) edit its record on the asset; nothing to edit without one */
       if (!h.cashOut) return false;
-      if (k === 'coLtv') h.cashOut.ltv = Math.min(95, Math.max(1, n));
+      if (k === 'coLtv') h.cashOut.ltv = Math.min(95, E.coCapOf(S, h), Math.max(1, n)); /* INT3: a business never above Settings > Max loan vs value (business) */
       else if (k === 'coRate') h.cashOut.rate = Math.min(30, Math.max(0, n));
       else h.cashOut.term = Math.min(480, Math.max(12, Math.round(n * 12)));
     } else if (k === 'rate') {
@@ -9195,7 +9214,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   }
   function afBody(c) {
     if (c.kind === 'review') return afReview();
-    const q = `<h3>${esc(afQ(c))}${c.info ? infoBtn(c.id === 'loan' ? 'loanoption' : 'repairs') : ''}</h3>`;
+    const q = `<h3>${esc(afQ(c))}${c.info ? infoBtn(c.id === 'loan' ? 'loanoption' : 'repairs') : c.id === 'addr' ? infoBtn('areaaddr') /* INT3: street, or only a state, county or zip code */ : ''}</h3>`;
     if (c.kind === 'mc') {
       const rateOpen = c.withRate && AF.ans.loan && afLoanName() !== 'Cash' && !AF.loanOpen;
       if (rateOpen) {
@@ -9405,7 +9424,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       ? `<label class="f" for="dk-reply" style="display:block"><span class="lb">The AI's reply</span><textarea id="dk-reply" rows="4" data-dkreply data-testid="dk-reply" placeholder="Paste the reply here" ${AF.replyMsg && !AF.replyOk ? 'aria-invalid="true"' : ''}>${esc(AF.replyText)}</textarea></label><button type="button" class="btn plain" data-dkreadreply data-testid="dk-reply-read">Fill in from the reply</button>`
       : '';
     const shown = AF.aiShow ? `<textarea readonly rows="5" data-testid="dk-ai-text" aria-label="Text for the AI" style="width:100%">${esc(E.aiPrompt(afKnown()))}</textarea>` : '';
-    return `<div data-dkarea data-testid="dk-zbox">${note ? `<p class="note" data-testid="dk-area-note">${esc(note)}</p>` : ''}<p class="note">Find it on Zillow: open the search, or copy what you typed for any AI with a web browser, then paste its reply back here to fill in the cards.</p><div><a class="chip link" href="${esc(z)}" target="_blank" rel="noopener noreferrer" data-testid="dk-zillow">${esc(zl)} ↗</a><button type="button" class="chip link" data-dkaicopy data-testid="dk-ai-copy">Copy for any AI</button><button type="button" class="chip link" data-dkreplyopen aria-expanded="${AF.replyOpen}" data-testid="dk-reply-open">Paste the AI's reply</button></div>${AF.aiMsg ? `<p class="note" role="status" data-testid="dk-ai-msg">${esc(AF.aiMsg)}</p>` : ''}${shown}${reply}${AF.replyMsg ? `<p class="${AF.replyOk ? 'note' : 'warnbox'}" role="${AF.replyOk ? 'status' : 'alert'}" data-testid="dk-reply-msg">${esc(AF.replyMsg)}</p>` : ''}</div>`;
+    return `<div data-dkarea data-testid="dk-zbox">${note ? `<p class="note" data-testid="dk-area-note">${esc(note)}</p>` : ''}<p class="note">Find it on Zillow: open the search, or copy what you typed for any AI with a web browser, then paste its reply back here to fill in the cards. ${infoBtn('zillowbox')}</p><p class="note" data-testid="dk-sharein">Sharing a listing straight into this app works only in the installed app on Android. On iPhone, paste the link into the address box. ${infoBtn('sharein')}</p><div><a class="chip link" href="${esc(z)}" target="_blank" rel="noopener noreferrer" data-testid="dk-zillow">${esc(zl)} ↗</a><button type="button" class="chip link" data-dkaicopy data-testid="dk-ai-copy">Copy for any AI</button><button type="button" class="chip link" data-dkreplyopen aria-expanded="${AF.replyOpen}" data-testid="dk-reply-open">Paste the AI's reply</button></div>${AF.aiMsg ? `<p class="note" role="status" data-testid="dk-ai-msg">${esc(AF.aiMsg)}</p>` : ''}${shown}${reply}${AF.replyMsg ? `<p class="${AF.replyOk ? 'note' : 'warnbox'}" role="${AF.replyOk ? 'status' : 'alert'}" data-testid="dk-reply-msg">${esc(AF.replyMsg)}</p>` : ''}</div>`;
   }
   function afAiCopy() {
     const text = E.aiPrompt(afKnown()), done = (msg, show) => { AF.aiMsg = msg; AF.aiShow = show; const zb = app.querySelector('[data-dkarea]'); if (zb) zb.outerHTML = afZBox(); const ta = show && app.querySelector('[data-testid=dk-ai-text]'); if (ta) { ta.focus(); ta.select(); } };
@@ -11382,12 +11401,14 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     if (t.dataset.importYes !== undefined) {
       safeCopy('before restoring a backup');
       logEv('import', 'backup restored');
-      const bk = { saved: pendingImport.saved, openOn: pendingImport.openOn, exOv: pendingImport.exOv, vehicles: pendingImport.vehicles };
+      const bk = { saved: pendingImport.saved, openOn: pendingImport.openOn, exOv: pendingImport.exOv, vehicles: pendingImport.vehicles, money: pendingImport.money };
       S = E.normalize(pendingImport);
       delete S.saved;
       delete S.openOn;
       delete S.exOv;
       delete S.vehicles;
+      delete S.money;
+      if (bk.money && typeof bk.money === 'object') mnRestore(bk.money); /* INT3: an old backup without money accounts leaves the ledger on this device alone */
       if (Array.isArray(bk.vehicles)) {
         VEH.items = E.vehList(bk.vehicles);
         vehSave();
@@ -12040,6 +12061,27 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   };
   const mnKind = (k) => (MD.KINDS[k] || MD.KINDS.other).label;
   const mnOpen = () => MLEDG.accounts.filter((a) => !a.closedAt);
+  /* INT3 (E-INT3-1): a backup's ledger replaces this device's only when they differ, and the ledger it replaces is kept in rep-v4-money-prev (one copy, never shown,
+     so a wrong restore can be undone by hand). A backup without money never reaches here, so it leaves the ledger alone. */
+  function mnRestore(o) {
+    const next = MD.norm(o),
+      cur = MD.load(localStorage);
+    if (JSON.stringify(next) === JSON.stringify(cur)) return true;
+    if (cur.accounts.length || cur.transfers.length) {
+      try {
+        localStorage.setItem(MD.KEY + '-prev', JSON.stringify(cur));
+      } catch (e) {
+        logEv('storage', 'money accounts safety copy not stored');
+      }
+    }
+    if (!MD.save(localStorage, next)) {
+      logEv('storage', 'money accounts not restored');
+      return false;
+    }
+    MLEDG = MD.load(localStorage);
+    logEv('import', 'money accounts restored: ' + next.accounts.length + ' accounts, ' + next.transfers.length + ' records');
+    return true;
+  }
   function mnSave(what) {
     if (MD.save(localStorage, MLEDG)) return true;
     logEv('storage', 'money accounts not stored: ' + what);
@@ -12278,7 +12320,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   });
   /* another tab changed the ledger: read it again so this page never writes over it */
   window.addEventListener('storage', (e) => {
-    if (e.key !== MD.KEY) return;
+    if (e.key !== null && e.key !== lsKey(MD.KEY)) return; /* INT3: the prefixed key under Account 2 / sign-in; null = the other tab cleared storage */
     MLEDG = MD.load(localStorage);
     if (routeOf() === 'money' || routeOf() === 'refi') render();
   });
@@ -12325,13 +12367,16 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       ${rfSeg('due', e.id, e.method, [['rateterm', 'Rate and term'], ['cashout', 'Cash-out', cx.ok]])}`;
     b += rfRow('Owed then', $f(e.balance)) + rfRow('Worth then', $f(e.value)) + rfRow('Owed vs worth', isFinite(e.ltvNow) ? r(e.ltvNow, 1) + '%' : '—', '', 'refiltv');
     b += rfRow('New loan', $f(c.newLoan)) + rfRow('Rate and term', r(c.rate, 2) + '%, ' + rfYears(c.term));
-    if (e.method === 'cashout') b += rfRow('Closing costs', $f(c.costs)) + rfRow('Cash to your plan', $f(c.cash), 'ok');
+    if (e.method === 'cashout') b += rfRow('Closing costs', $f(c.costs), '', 'reficost') + rfRow('Cash to your plan', $f(c.cash), 'ok');
+    else b += rfRow('Closing costs (estimate)', $f(c.costs), '', 'reficost'); /* INT3: REFI_COST % of the new loan; the plan itself rolls the balance over without them */
     b += rfRow('Loan payment a month', isFinite(e.payBefore) ? rfTo(e.payBefore, c.payAfter) : $f(c.payAfter)) + rfRow('Cash flow a month', isFinite(e.cfBefore) ? rfTo(e.cfBefore, c.cfAfter, true) : $s(c.cfAfter), cfc(c.cfAfter));
+    b += rfRow('Break-even', c.breakEven === null || c.breakEven === undefined ? 'never (the payment does not go down)' : c.breakEven + ' month' + (c.breakEven === 1 ? '' : 's'), c.breakEven === null || c.breakEven === undefined ? 'warn' : '', 'reficost');
+    if (e.method !== 'cashout') b += `<p class="note" data-testid="rf-rt-costs">The plan rolls the balance into the new loan and does not count these closing costs yet. Plan for about ${$f(c.costs)} in ${rfMon(e.month)}.</p>`;
     /* the other method in one line, so the two can be compared without switching */
     const o = e.method === 'cashout' ? rt : cx;
     b +=
       e.method === 'cashout'
-        ? `<p class="note" data-testid="rf-alt">Rate and term instead: no cash out, no closing costs in the plan, cash flow ${$s(o.cfAfter)} a month.</p>`
+        ? `<p class="note" data-testid="rf-alt">Rate and term instead: no cash out, about ${$f(o.costs)} of closing costs (not counted in the plan), cash flow ${$s(o.cfAfter)} a month.</p>`
         : cx.ok
           ? `<p class="note" data-testid="rf-alt">Cash-out instead, at ${r(cx.ltv, 0)}% of the value: ${$f(cx.cash)} to your plan after ${$f(cx.costs)} of costs, cash flow ${$s(cx.cfAfter)} a month.</p>`
           : `<p class="note" data-testid="rf-alt">Cash-out is not possible here. ${esc(cx.reason)}</p>`;
@@ -12416,8 +12461,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       : `<section class="card"><p class="note" data-testid="rf-pull-none">No purchase in your plan borrows against your properties. Each one is paid from cash.</p></section>`;
     if (planned.length) b += `<div class="sec">Cash-out refinances you planned</div>${planned.map(rfPlanned).join('')}`;
     if (R.ideas.length)
-      b += `<div class="sec">Could cash out ${infoBtn('brrrr')}</div><section class="card" data-testid="rf-ideas"><p class="note">A cash-out ${R.seasoning} months after buying, at ${R.ltv}% of the value. Best return on the cash you leave in first.</p><ul class="rfmv">${R.ideas
-        .map((x) => `<li><span><b>${esc(x.name)}</b><span class="note">${rfMon(x.month)} · ${$f(x.proceeds)} out · ${x.cashLeft > 0.5 ? $f(x.cashLeft) + ' left in, ' + (isFinite(x.coc) ? r(x.coc, 1) + '% a year' : '') : 'all your cash back'}</span></span><button type="button" class="chip" data-rf-plan="${esc(x.id)}" data-m="${x.month}" data-ltv="${R.ltv}" data-testid="rf-plan-it">Plan it</button></li>`)
+      b += `<div class="sec">Could cash out ${infoBtn('brrrr')}</div><section class="card" data-testid="rf-ideas"><p class="note">A cash-out ${R.seasoning} months after buying, at ${R.ltv}% of the value (a business at most your business limit in Settings). Best return on the cash you leave in first.</p><ul class="rfmv">${R.ideas
+        .map((x) => `<li><span><b>${esc(x.name)}</b><span class="note">${rfMon(x.month)} · ${$f(x.proceeds)} out · ${x.cashLeft > 0.5 ? $f(x.cashLeft) + ' left in, ' + (isFinite(x.coc) ? r(x.coc, 1) + '% a year' : '') : 'all your cash back'}</span></span><button type="button" class="chip" data-rf-plan="${esc(x.id)}" data-m="${x.month}" data-ltv="${x.ltv || R.ltv}" data-testid="rf-plan-it">Plan it</button></li>`)
         .join('')}</ul></section>`;
     const Ln = R.line;
     b += `<div class="sec">Your credit line ${infoBtn('refiline')}</div><section class="card" data-testid="rf-line">${rfRow('Line rate', r(Ln.rate, 2) + '%')}${rfRow('Owed on it now', $f(Ln.now))}${rfRow('Most owed', Ln.peak > 0.5 ? $f(Ln.peak) + ', ' + rfMon(Ln.peakMonth) : $f(0))}${rfRow('Owed when the plan ends', $f(Ln.end))}
@@ -12657,7 +12702,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   });
 
   window.addEventListener('storage', (e) => {
-    if (!EXED || (e.key !== null && e.key !== E.EXKEY)) return;
+    if (!EXED || (e.key !== null && e.key !== lsKey(E.EXKEY))) return; /* INT3: the prefixed key under Account 2 / sign-in */
     try {
       E.exLoad(localStorage);
     } catch (x) {}

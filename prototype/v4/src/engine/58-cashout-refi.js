@@ -14,7 +14,8 @@
     if (!isFinite(p0)) return { ok: false, reason: 'This asset is not bought in the plan, so there is nothing to refinance yet.' };
     const month = Math.max(0, Math.round(o.month != null && isFinite(+o.month) ? +o.month : p0 + 6)),
       num = (v, d) => (v != null && v !== '' && isFinite(+v) ? +v : d),
-      ltv = num(o.ltv, 75),
+      cap = coCapOf(S, h) /* INT3 (E-INT3-5): a business may not cash out above Settings > Max loan vs value (business); Infinity for real estate */,
+      ltv = num(o.ltv, Math.min(75, cap)),
       rate = num(o.rate, refiRateOf(S, h)),
       term = Math.max(1, Math.round(num(o.term, refiTermOf(S, h)))),
       costPct = num(o.costPct, 2),
@@ -32,8 +33,11 @@
       cfBefore = a.cf,
       oldPay = a.income - a.cf, /* the loan payment and interest-only line interest the plan charges this asset this month */
       cfAfter = cfBefore + oldPay - newPay,
-      r = { ok: proceeds > 0, id, month, ltv, rate, term, costPct, reinvest, value, payoff, newLoan, costs, proceeds, oldPay, newPay, cfBefore, cfAfter, cfDelta: cfAfter - cfBefore, next: null };
-    if (!(proceeds > 0)) {
+      overCap = ltv > cap + 1e-9,
+      r = { ok: proceeds > 0 && !overCap, id, month, ltv, cap: isFinite(cap) ? cap : null, overCap, rate, term, costPct, reinvest, value, payoff, newLoan, costs, proceeds, oldPay, newPay, cfBefore, cfAfter, cfDelta: cfAfter - cfBefore, next: null };
+    if (overCap) {
+      r.reason = 'A new loan of ' + ltv + '% of the value is more than your limit of ' + cap + '% for a business (Settings: Max loan vs value (business)).';
+    } else if (!(proceeds > 0)) {
       r.reason = 'At ' + ltv + '% of the value the new loan (' + Math.round(newLoan) + ') does not repay the old loan (' + Math.round(payoff) + ') and the costs, so no cash comes out.';
     }
     /* The plan funds each purchase from the pool: borrowing room (cap% x (1 - appraisal cut) x value - debt, per asset, never below 0) plus cash. A cash-out refinance turns room into cash (the debt goes up by the same amount) and costs money,
@@ -84,7 +88,7 @@
         r = cashOutRefi(S, h.id, Object.assign({}, o, { month, _pl: pl, light: true })),
         v = view(S, h),
         invested = v.invested + (h.finCapex ? 0 : +h.capex || 0),
-        row = { id: h.id, name: h.addr || 'Untitled asset', month, ok: !!r.ok, invested, proceeds: r.proceeds, cashLeft: null, coc: -Infinity, cfAfter: r.cfAfter, reason: r.reason || '' };
+        row = { id: h.id, name: h.addr || 'Untitled asset', month, ltv: r.ltv, ok: !!r.ok, invested, proceeds: r.proceeds, cashLeft: null, coc: -Infinity, cfAfter: r.cfAfter, reason: r.reason || '' };
       if (r.ok) {
         row.cashLeft = Math.max(0, invested - r.proceeds);
         row.coc = row.cashLeft > 0.005 ? ((r.cfAfter * 12) / row.cashLeft) * 100 : Infinity;

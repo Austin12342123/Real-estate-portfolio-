@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"18e832d1"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"ea80cc24"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -996,7 +996,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .rfnm{display:flex;flex-direction:column;min-width:0;flex:1}.rfnm b{overflow-wrap:anywhere}.rfnm .note{margin:2px 0 0}
 .rfr{display:flex;align-items:center;justify-content:space-between;gap:var(--gm);min-height:36px;border-top:1px solid var(--line);font-size:var(--fs)}.rfr:first-of-type{border-top:0}.rfr>span{min-width:0}.rfr>b{text-align:right;white-space:nowrap}
 .rfr b.ok{color:var(--ok)}.rfr b.bad{color:var(--bad)}.rfr b.warn{color:var(--warn)}
-.rfseg{margin:var(--gm) 0}.rfseg button[aria-disabled=true]{opacity:.55}
+.rfseg{margin:var(--gm) 0}.rfseg button[aria-disabled=true]{color:var(--mut);cursor:not-allowed} /* INT3 (E-INT3-6): the muted text token, not opacity (.55 gave 2.2:1) */
 .rfin{margin-top:var(--gs);border-top:1px solid var(--line)}
 .rflead{margin:0 0 var(--gm);font-size:var(--fm);line-height:1.35}
 .rfsum .kg{grid-template-columns:repeat(3,minmax(0,1fr))}

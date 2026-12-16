@@ -34,6 +34,27 @@
   };
   const mnKind = (k) => (MD.KINDS[k] || MD.KINDS.other).label;
   const mnOpen = () => MLEDG.accounts.filter((a) => !a.closedAt);
+  /* INT3 (E-INT3-1): a backup's ledger replaces this device's only when they differ, and the ledger it replaces is kept in rep-v4-money-prev (one copy, never shown,
+     so a wrong restore can be undone by hand). A backup without money never reaches here, so it leaves the ledger alone. */
+  function mnRestore(o) {
+    const next = MD.norm(o),
+      cur = MD.load(localStorage);
+    if (JSON.stringify(next) === JSON.stringify(cur)) return true;
+    if (cur.accounts.length || cur.transfers.length) {
+      try {
+        localStorage.setItem(MD.KEY + '-prev', JSON.stringify(cur));
+      } catch (e) {
+        logEv('storage', 'money accounts safety copy not stored');
+      }
+    }
+    if (!MD.save(localStorage, next)) {
+      logEv('storage', 'money accounts not restored');
+      return false;
+    }
+    MLEDG = MD.load(localStorage);
+    logEv('import', 'money accounts restored: ' + next.accounts.length + ' accounts, ' + next.transfers.length + ' records');
+    return true;
+  }
   function mnSave(what) {
     if (MD.save(localStorage, MLEDG)) return true;
     logEv('storage', 'money accounts not stored: ' + what);
@@ -272,7 +293,7 @@
   });
   /* another tab changed the ledger: read it again so this page never writes over it */
   window.addEventListener('storage', (e) => {
-    if (e.key !== MD.KEY) return;
+    if (e.key !== null && e.key !== lsKey(MD.KEY)) return; /* INT3: the prefixed key under Account 2 / sign-in; null = the other tab cleared storage */
     MLEDG = MD.load(localStorage);
     if (routeOf() === 'money' || routeOf() === 'refi') render();
   });

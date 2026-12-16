@@ -32,7 +32,10 @@ describe('overview', () => {
       expect(e.method).toBe('rateterm');
       expect(e.balance).toBeGreaterThan(0);
       expect(e.options.rateterm.newLoan).toBeCloseTo(e.balance, 0);
-      expect(e.options.cashout.newLoan).toBeGreaterThan(e.balance);
+      /* EXPECTATION CHANGE (INT3, E-INT3-5): was newLoan > balance for every loan; a business is now priced at its lender cap (Settings business limit, 50%),
+         where the new loan can be smaller than what it owes, so then the cash-out is refused with a reason. Homes (cap 85%) keep the old expectation. */
+      if (e.type === 'business') expect(e.options.cashout.ok ? e.options.cashout.newLoan > e.balance : e.options.cashout.reason.length > 0).toBe(true);
+      else expect(e.options.cashout.newLoan).toBeGreaterThan(e.balance);
       expect(e.month).toBeLessThanOrEqual(R.T);
     }
     expect(R.sum.due).toBe(due.length);
@@ -104,5 +107,75 @@ describe('choosing a method', () => {
     expect(E.refiSetMethod(s, 'nope', 'cashout').ok).toBe(false);
     expect(E.refiSetPull(s, 'nope', 'cashout').ok).toBe(false);
     expect(JSON.stringify(s)).toBe(before);
+  });
+});
+
+/* INT3 (grade B of v114, E-INT3-5): rate and term closing costs + break-even, and the lender cap on a business cash-out. Expected values are recomputed here from the
+   amortization formula and the stated rules (2% of the new loan; break-even = costs / monthly saving, rounded up; never when the payment does not go down). */
+const pmt = (L, ratePct, n) => { const i = ratePct / 1200; return i ? (L * i) / (1 - Math.pow(1 + i, -n)) : L / n; };
+describe('INT3 rate and term costs and break-even', () => {
+  it('a balloon refinanced at a lower rate: costs 2% of the balance, break-even = ceil(costs / saving) from the payment formula', () => {
+    const s = seed(), h = s.houses.find((x) => x.id === 'maple');
+    h.mat = 84; h.refiRate = 4; h.refiTerm = 360;
+    const e = E.refiOverview(s).events.find((x) => x.id === 'maple' && x.kind === 'due');
+    expect(e).toBeTruthy();
+    const rt = e.options.rateterm, oldPay = E.payment(h), newPay = pmt(e.balance, 4, 360), costs = 0.02 * e.balance;
+    expect(rt.costs).toBeCloseTo(costs, 6);
+    expect(rt.newPay).toBeCloseTo(newPay, 6);
+    expect(rt.inPlan).toBe(false);
+    expect(e.payBefore - rt.payAfter).toBeCloseTo(oldPay - newPay, 2); /* the plan's own payment change equals the formula's */
+    expect(rt.breakEven).toBe(Math.ceil(costs / (oldPay - newPay)));
+    expect(rt.breakEven).toBe(4); /* worked example: $1,727.31 / $523.14 a month = 3.3 -> 4 months */
+  });
+  it('interest-only loans that end: homes get a higher level payment (never breaks even); the 9.5% business saves at the 7.5% refinance rate', () => {
+    const s = withDue(), R = E.refiOverview(s);
+    const due = R.events.filter((e) => e.kind === 'due');
+    expect(due.length).toBe(3);
+    for (const e of due) {
+      const h = s.houses.find((x) => x.id === e.id), ioPay = E.payment(h) /* the interest-only payment the plan charges (on the loan amount; extra payments lower the balance, not the payment) */, newPay = pmt(e.balance, s.g.refiRate, s.g.refiTerm), costs = 0.02 * e.balance;
+      expect(e.options.rateterm.costs).toBeCloseTo(costs, 6);
+      expect(e.payBefore - e.options.rateterm.payAfter).toBeCloseTo(ioPay - newPay, 2);
+      expect(e.options.rateterm.breakEven).toBe(ioPay - newPay > 0.005 ? Math.ceil(costs / (ioPay - newPay)) : null);
+    }
+    expect(due.find((e) => e.id === 'maple').options.rateterm.breakEven).toBe(null);
+    expect(due.find((e) => e.id === 'auto').options.rateterm.breakEven).toBeGreaterThan(0);
+  });
+  it('the estimate is not charged in the plan: no cost record and summary costs leave it out', () => {
+    const R = E.refiOverview(withDue());
+    expect(R.moves.some((m) => m.kind === 'refi-costs' && R.events.find((e) => e.id === m.assetId && e.kind === 'due' && e.method === 'rateterm'))).toBe(false);
+    expect(R.sum.costs).toBe(0);
+  });
+});
+describe('INT3 lender cap on cash-outs', () => {
+  it('no business is a cash-out source above Settings business cap (50%); Precision Auto Care is offered at 50% at most', () => {
+    const s = seed(), R = E.refiOverview(s);
+    const biz = s.houses.filter((h) => h.type === 'business').map((h) => h.id);
+    for (const u of R.pulls) if (biz.includes(u.options.cashout.srcId)) expect(u.options.cashout.ltv).toBeLessThanOrEqual(s.g.capBiz);
+    for (const x of R.ideas) if (biz.includes(x.id)) expect(x.ltv).toBeLessThanOrEqual(s.g.capBiz);
+  });
+  it('a cash-out above the cap is refused with the Settings name, and Apply refuses it', () => {
+    const s = seed(), r = E.cashOutRefi(s, 'auto', { month: 6, ltv: 75 });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/Max loan vs value \(business\)/);
+    expect(E.applyCashOut(s, 'auto', { month: 6, ltv: 75 }).ok).toBe(false);
+    s.g.capBiz = 80; /* the person raises the limit: the same cash-out is allowed if cash comes out */
+    const r2 = E.cashOutRefi(s, 'auto', { month: 6, ltv: 75 });
+    expect(r2.overCap).toBe(false);
+  });
+  it('a stored record above the cap is skipped by the plan (same as no record) and the page says why', () => {
+    const s = seed(), base = E.plan(s);
+    const h = s.houses.find((x) => x.id === 'auto');
+    h.cashOut = { after: 6, ltv: 75, rate: 7.5, term: 300, costPct: 2 };
+    const pl = E.plan(s);
+    expect(pl.series.nw[pl.planM]).toBeCloseTo(base.series.nw[base.planM], 6);
+    const ev = E.refiOverview(s).events.find((e) => e.id === 'auto' && e.kind === 'cashout');
+    expect(ev.ok).toBe(false);
+    expect(ev.reason).toMatch(/more than your limit of 50%/);
+  });
+  it('real estate keeps its 75% default and the Timeline range up to 95% (the business limit applies to businesses only)', () => {
+    const s = seed(), r = E.cashOutRefi(s, 'maple', { month: 6 });
+    expect(r.ltv).toBe(75);
+    expect(r.overCap).toBe(false);
+    expect(E.cashOutRefi(s, 'maple', { month: 30, ltv: 90 }).overCap).toBe(false);
   });
 });

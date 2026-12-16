@@ -170,6 +170,8 @@ exports.run = async function run(X) {
       await visit(page, sampleS(), '#refi', async (pg) => { const t = pg.locator('[data-testid=rf-pull-toggle]').first(); if (await t.count()) { await t.click(); await pg.waitForTimeout(80); } });
       await visit(page, sampleS(), '#money');
       await visit(page, sampleS(), '#money', async (pg) => { await pg.click('[data-testid=mn-starter]'); await pg.waitForTimeout(150); await pg.click('[data-testid=mn-add]'); await pg.waitForTimeout(80); });
+      /* INT3: the Add deck's address card (AS2): the area step, the Zillow box and share-in each carry an (i) */
+      await visit(page, sampleS(), '#add', async (pg) => { const o = pg.locator('[data-testid=dk-open]'); if (await o.count()) { await o.click(); await pg.waitForTimeout(150); } for (const t of ['Single-family home', 'Planning to buy']) { const sel = `[data-dkpick="${t}"]`; await pg.waitForSelector(sel, { timeout: 3000 }).catch(() => {}); if (await pg.locator(sel).count()) { await pg.click(sel); await pg.waitForTimeout(250); } } await pg.waitForSelector('#dkcard[data-card=addr]', { timeout: 3000 }).catch(() => {}); });
       const HP1_KEPT = ['outsidecash', 'concentration', 'lasts']; /* HP1: their rows left Health, but docs/cut-list-v2.tsv pins their popup text (H4), so they stay in the glossary */
       const never = Object.keys(INFO).filter((k) => !seenKeys.has(k) && !HP1_KEPT.includes(k));
       P.t(never.length === 0, 'no orphan glossary entries: every definition can be opened from some page (' + Object.keys(INFO).length + ' entries)', 3, never.length + ' never shown: ' + never.join(', '));
