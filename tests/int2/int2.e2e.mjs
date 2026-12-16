@@ -274,6 +274,21 @@ if (want('F')) {
   await ctx.close();
 }
 
+/* G K46 header gutter (REFI1 added Refinances to the header): at every phone / split width the header buttons stay inside the --gpage gutter (20 px under 600, 32 px from 600) */
+if (want('G')) {
+  const { ctx, p, errs } = await mk(320, 'light', { isMobile: true, hasTouch: true });
+  const bad = [];
+  for (const scheme of ['light', 'dark']) for (const w of [320, 340, 359, 360, 375, 390, 414, 430, 440, 480, 507, 529, 530, 545, 560, 599, 600, 678]) {
+    await p.emulateMedia({ colorScheme: scheme }); await p.setViewportSize({ width: w, height: 1024 }); await go(p, '#');
+    const r = await p.evaluate(() => { const hb = document.querySelector('.mast .hb'); if (!hb) return null; const q = hb.getBoundingClientRect(); return { L: q.left, R: innerWidth - q.right }; });
+    const need = w < 600 ? 20 : 32;
+    if (!r || r.L < need - 1.5 || r.R < need - 1.5) bad.push(scheme[0] + w + ':' + (r ? Math.round(r.L) + '/' + Math.round(r.R) : 'no header'));
+  }
+  ok('G the header buttons keep the side gutter at 320-678 px', !bad.length, bad.join(' '));
+  ok('G no page errors', !errs.length, errs.join(' | '));
+  await ctx.close();
+}
+
 console.log('requests to the network: ' + net.length + (net.length ? ' ' + [...new Set(net)].slice(0, 5).join(' ') : ''));
 ok('nothing was fetched from the network', !net.length, [...new Set(net)].join(' '));
 await b.close();

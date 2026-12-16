@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"fdc3a20b"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"18e832d1"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -891,7 +891,7 @@ input,select,textarea,pre,code,[contenteditable]{-webkit-user-select:text;user-s
 .cmp caption.byr{caption-side:top;text-align:left;font-size:.78rem;color:var(--mut);padding:0 0 6px}
 /* RN1: page tabs live inside the header (second row, left-aligned); Finances is a $ button on narrow phones; calculator panel */
 .mast{flex-wrap:wrap;row-gap:var(--gs)}.mast>.pagetabs{flex:1 1 100%;order:3;margin:0 max(0px,calc(100% - 420px)) 0 0}.mast .fd{display:none}
-@media(max-width:439px){.mast .fd{display:inline;font-size:var(--fm)}.mast .tl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.mast .txtbtn{min-width:44px;padding:0}}
+@media(max-width:529px){.mast .fd{display:inline;font-size:var(--fm)}.mast .tl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.mast .txtbtn{min-width:44px;padding:0}}
 .note b.bad{color:var(--bad)}.note b.ok{color:var(--ok)}.note b.warn{color:var(--warn)}
 .sfp .sfl{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--gm,12px);row-gap:2px;align-items:baseline}.sfp .sfl .lb{padding-right:0}.sfp .sfl b{white-space:nowrap;max-width:none;font-variant-numeric:tabular-nums}.sfp .sfl .sfsuf,.sfp .sfl .dh{grid-column:1/-1;display:block;line-height:1.35}.sfp .sfl .sfsuf{font-size:var(--fs);color:var(--ink);font-weight:600}.sfp .sfl .dh{font-size:var(--fs);font-weight:400;color:var(--mut)} /* SFT1 (was BUY2: the value column shrank to 58% and broke figures mid-number, "$262," / "000"): label | figure on one line, the figure never wraps; the months-of-cushion note and the how-line run under it at full width */
 .snapbox{margin-top:6px;border-top:1px solid var(--line);padding-top:4px} /* SP1: saved snapshot box (was an inline hard-coded colour; K33) */
@@ -1008,6 +1008,8 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 /* MONEY1: money accounts page and the account pickers on Refinances */
 .mncard .rfhd>b.num{margin-left:auto;white-space:nowrap}.mnform h3{margin:0 0 6px}.mnform select,.rfmv select{max-width:100%}
 .rfmv li>.chip{flex:none;white-space:nowrap} /* INT2: "Plan it" broke into two lines at 320 px */
+/* INT2 (K46): REFI1 added a third text button (Refinances) to the header. Labels now fold to icons below 530 px (was 440: Reorder + Finances + Refinances with labels is 470 px and ran 50 px past the edge at 440 and 3 px into the gutter at 507), and under 360 px the six 44 px buttons sit 2 px apart (6 x 44 + 5 x 4 = 284 > the 280 px inside a 320 px screen's --gpage gutters). */
+@media(max-width:359px){.mast .hb{gap:calc(var(--gxs) / 2)}}
 .mnform label.f .iw:has(input[type=date]){width:auto} /* INT2: a date needs the 150px every other date field has (the year was cut off at 320 px) */ /* INT2: the selects are the app's .loansel (no second box inside the field) */
 .mnrow{display:flex;flex-wrap:wrap;gap:var(--gm);margin-top:8px}.mnlead{margin:8px 0 0}.mnhist li .mnx{flex:none}
 .rfmv li.rfpick,.mnplan li{flex-wrap:wrap}.rfmv li.rfpick select,.mnplan li select{flex:1 1 100%;margin:0 0 8px}

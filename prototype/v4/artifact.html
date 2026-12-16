@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"fdc3a20b"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"18e832d1"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -923,7 +923,7 @@ input,select,textarea,pre,code,[contenteditable]{-webkit-user-select:text;user-s
 .cmp caption.byr{caption-side:top;text-align:left;font-size:.78rem;color:var(--mut);padding:0 0 6px}
 /* RN1: page tabs live inside the header (second row, left-aligned); Finances is a $ button on narrow phones; calculator panel */
 .mast{flex-wrap:wrap;row-gap:var(--gs)}.mast>.pagetabs{flex:1 1 100%;order:3;margin:0 max(0px,calc(100% - 420px)) 0 0}.mast .fd{display:none}
-@media(max-width:439px){.mast .fd{display:inline;font-size:var(--fm)}.mast .tl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.mast .txtbtn{min-width:44px;padding:0}}
+@media(max-width:529px){.mast .fd{display:inline;font-size:var(--fm)}.mast .tl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.mast .txtbtn{min-width:44px;padding:0}}
 .note b.bad{color:var(--bad)}.note b.ok{color:var(--ok)}.note b.warn{color:var(--warn)}
 .sfp .sfl{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--gm,12px);row-gap:2px;align-items:baseline}.sfp .sfl .lb{padding-right:0}.sfp .sfl b{white-space:nowrap;max-width:none;font-variant-numeric:tabular-nums}.sfp .sfl .sfsuf,.sfp .sfl .dh{grid-column:1/-1;display:block;line-height:1.35}.sfp .sfl .sfsuf{font-size:var(--fs);color:var(--ink);font-weight:600}.sfp .sfl .dh{font-size:var(--fs);font-weight:400;color:var(--mut)} /* SFT1 (was BUY2: the value column shrank to 58% and broke figures mid-number, "$262," / "000"): label | figure on one line, the figure never wraps; the months-of-cushion note and the how-line run under it at full width */
 .snapbox{margin-top:6px;border-top:1px solid var(--line);padding-top:4px} /* SP1: saved snapshot box (was an inline hard-coded colour; K33) */
@@ -1040,6 +1040,8 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 /* MONEY1: money accounts page and the account pickers on Refinances */
 .mncard .rfhd>b.num{margin-left:auto;white-space:nowrap}.mnform h3{margin:0 0 6px}.mnform select,.rfmv select{max-width:100%}
 .rfmv li>.chip{flex:none;white-space:nowrap} /* INT2: "Plan it" broke into two lines at 320 px */
+/* INT2 (K46): REFI1 added a third text button (Refinances) to the header. Labels now fold to icons below 530 px (was 440: Reorder + Finances + Refinances with labels is 470 px and ran 50 px past the edge at 440 and 3 px into the gutter at 507), and under 360 px the six 44 px buttons sit 2 px apart (6 x 44 + 5 x 4 = 284 > the 280 px inside a 320 px screen's --gpage gutters). */
+@media(max-width:359px){.mast .hb{gap:calc(var(--gxs) / 2)}}
 .mnform label.f .iw:has(input[type=date]){width:auto} /* INT2: a date needs the 150px every other date field has (the year was cut off at 320 px) */ /* INT2: the selects are the app's .loansel (no second box inside the field) */
 .mnrow{display:flex;flex-wrap:wrap;gap:var(--gm);margin-top:8px}.mnlead{margin:8px 0 0}.mnhist li .mnx{flex:none}
 .rfmv li.rfpick,.mnplan li{flex-wrap:wrap}.rfmv li.rfpick select,.mnplan li select{flex:1 1 100%;margin:0 0 8px}
@@ -1048,7 +1050,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'fdc3a20b'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'18e832d1'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -16925,7 +16927,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'fdc3a20b'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'18e832d1'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -17137,7 +17139,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'fdc3a20b'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'18e832d1'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
