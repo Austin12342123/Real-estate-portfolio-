@@ -20,6 +20,9 @@
   let VSIG = null,
     VEHL = null;
   const vehSync = () => {
+    VEH.items.forEach((v) => {
+      if (v.boughtOn) v.owned = E.vehOwnedNow(v, isoToday()); /* E-DATE1-3: counted from Bought on every day, never frozen at the day the date was picked */
+    });
     const sig = VEH.on ? JSON.stringify(VEH.items) : '';
     if (sig !== VSIG) {
       VSIG = sig;
@@ -40,7 +43,12 @@
     } else {
       const n = parseFloat(String(s).replace(/,/g, '').replace(/[^0-9.\-eE+]/g, ''));
       if (isNaN(n) || ['price', 'down', 'rate', 'termY', 'ins', 'upkeep', 'dep', 'owned', 'age', 'miles'].indexOf(k) < 0) return false;
+      const was = v[k];
       v[k] = n;
+      if (k === 'owned' && v.boughtOn && Math.abs(n - was) > 0.004) {
+        v.boughtOn = null; /* E-DATE1-3: a typed Years you have owned it is kept only without a date, so typing it clears the date (the page says so) */
+        vehTyped = id;
+      }
       Object.assign(v, E.vehClean(v));
     }
     vehSave();
@@ -60,17 +68,18 @@
   /* DATE1: a vehicle's bought-on day. It sets 'Years you have owned it' (whole months / 12), which sets its worth today and its loan left; the page says so. Vehicles are always owned. */
   const vehMinDate = () => TODAY0.getFullYear() - 80 + '-01-01';
   const vehBoughtRow = (v) => {
-    const fromDate = v.boughtOn ? Math.round((E.monthsSince(v.boughtOn, isoToday()) / 12) * 100) / 100 : null,
+    const fromDate = v.boughtOn ? E.vehOwnedNow(v, isoToday()) : null,
       say = vehBad === v.id
         ? 'That date is not saved: pick a day from ' + vehMinDate().slice(0, 4) + ' to today.'
         : !v.boughtOn
-          ? 'Date not recorded. Picking it sets Years you have owned it.'
-          : Math.abs(fromDate - v.owned) > 0.05
-            ? 'Years you have owned it (' + v.owned + ') was typed and does not match this date (' + fromDate + '). Pick the date again to use it.'
-            : 'Owned ' + fromDate + ' years (since ' + esc(v.boughtOn) + '): this sets its worth today and the loan left below.';
+          ? vehTyped === v.id
+            ? 'You typed Years you have owned it, so the Bought on date was cleared. Pick a date to count from it again.'
+            : 'Date not recorded. Picking it sets Years you have owned it.'
+          : 'Owned ' + fromDate + ' years (since ' + esc(v.boughtOn) + ', counted again every day): this sets its worth today and the loan left below.';
     return `<div class="f" data-testid="veh-bought-on"><span class="lb">Bought on</span><span class="iw"><input type="date" data-vbought="${v.id}" value="${v.boughtOn || ''}" min="${vehMinDate()}" max="${isoToday()}" aria-label="Bought on" data-testid="veh-bought-input"></span></div><p class="note" data-testid="veh-bought-say">${say}</p>`;
   };
-  let vehBad = null;
+  let vehBad = null,
+    vehTyped = null;
   function vehBought(id, v0) {
     const v = vehById(id);
     if (!v) return;
@@ -78,7 +87,8 @@
     vehBad = ok ? null : id;
     if (ok) {
       v.boughtOn = v0 || null;
-      if (v.boughtOn) v.owned = Math.round((E.monthsSince(v.boughtOn, isoToday()) / 12) * 100) / 100;
+      if (v.boughtOn) v.owned = E.vehOwnedNow(v, isoToday());
+      vehTyped = null;
       vehSave();
       vehSync();
     }

@@ -291,6 +291,7 @@
     VEH_TYPES,
     vehType,
     vehClean,
+    vehOwnedNow,
     dateOk,
     monthsSince,
     buyDate,

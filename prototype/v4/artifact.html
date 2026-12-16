@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"553ac325"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"879c7c24"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -1058,7 +1058,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'553ac325'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'879c7c24'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -6443,6 +6443,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       ver: 2,
     };
   };
+  /* E-DATE1-3: years owned today. With a Bought on date it is counted from that date on every day (whole months / 12, 2 decimals), so it never goes stale; with no date the typed number is kept. */
+  const vehOwnedNow = (v, todayIso) => (v && v.boughtOn && todayIso && dateOk(v.boughtOn) ? Math.round((monthsSince(v.boughtOn, todayIso) / 12) * 100) / 100 : v ? v.owned : 0);
   const vehList = (a) => (Array.isArray(a) ? a.filter((x) => x && typeof x === 'object').slice(0, 200).map(vehClean) : []);
   const vehNew = (type, id) => vehClean({ id, type, name: vehType(type).label });
   /* VH3: automatic value loss. Yearly rates in % [year 1..5, each of years 6-10, each of year 11 on] and the lowest worth as % of the NEW price. Researched table; no network, no AI at runtime. */
@@ -7056,6 +7058,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         dateOk(h.boughtOn) /* DATE1: 1900-01-01 or later, a real day */
           ? h.boughtOn
           : null; /* the day the user marked it bought (YYYY-MM-DD); old owned assets have none: the page says 'date not recorded' */
+      if (!(h.buyNow === true && h.status !== 'owned' && h.buyIn === 0)) delete h.buyNow; /* E-DATE1-4: 'this month is my date' only means something on a planned asset with buyIn 0 */
       /* BUY2: the "Job money saved up" box is gone (it replaced the plan's own savings and froze them). A stored value is never lost: a nonzero one becomes ONE note on the asset (fixed id, so it is added once); 0 or empty carries no information and is dropped. */
       if ('jobSavedOverride' in h) {
         const jv = +h.jobSavedOverride;
@@ -7202,29 +7205,31 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     return S;
   };
   /* DATE1: the date controls on every asset. A bought-on day is a YYYY-MM-DD from 1900-01-01 to today (todayIso, the device's day). */
-  const dateOk = (s, todayIso) => {
+  /* E-DATE1-9: function declarations (hoisted), because vehClean in 68-vehicles uses them and sits earlier in the bundle */
+  function dateOk(s, todayIso) {
     if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s) || s < '1900-01-01' || (todayIso && s > todayIso)) return false;
     const [y, m, d] = s.split('-').map(Number),
       t = new Date(Date.UTC(y, m - 1, d));
     return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
-  };
+  }
   /* whole months from a bought-on day to today (a month counts once its day of the month is reached; the 31st counts on the last day of a shorter month) */
-  const monthsSince = (iso, todayIso) => {
+  function monthsSince(iso, todayIso) {
     const [y0, m0, d0] = iso.split('-').map(Number),
       [y1, m1, d1] = todayIso.split('-').map(Number),
       last1 = new Date(Date.UTC(y1, m1, 0)).getUTCDate();
     let n = (y1 - y0) * 12 + (m1 - m0);
     if (d1 < Math.min(d0, last1)) n--;
     return Math.max(0, n);
-  };
-  /* a planned asset's buy date. buyIn > 0 = the user's date (set on the asset page, in the Timeline Buy date panel or by a Timeline drag): the plan never moves it and buys no sooner; when the money is not there by then it buys later and the date is kept (met = false). buyIn 0 = the app picks (as soon as the money is there). */
+  }
+  /* a planned asset's buy date. buyIn > 0 = the user's date (set on the asset page, in the Timeline Buy date panel or by a Timeline drag): the plan never moves it and buys no sooner; when the money is not there by then it buys later and the date is kept (met = false). buyIn 0 = the app picks (as soon as the money is there), unless buyNow is true (E-DATE1-4: the user picked THIS month; additive flag, old saves have none, so their buyIn 0 still means the app picks). */
   const buyDate = (S, id, pl) => {
     const h = (S.houses || []).find((x) => x.id === id);
     if (!h) return null;
     const want = Math.max(0, Math.round(+h.buyIn || 0)),
       m = pl && pl.purchase ? pl.purchase[id] : undefined,
       month = isFinite(m) ? m : null;
-    return { userSet: want > 0, want, month, met: want === 0 || (month !== null && month <= want) };
+    const userSet = want > 0 || h.buyNow === true;
+    return { userSet, want, month, met: !userSet || (month !== null && month <= want) };
   };
   /* 'Let the app pick': back to automatic */
   const buyDateAuto = (S, id) => {
@@ -7232,6 +7237,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     if (!h || h.status === 'owned') return false;
     h.buyIn = 0;
     delete h.buyPart;
+    delete h.buyNow;
     return true;
   };
   const seedStretch = () => {
@@ -17009,6 +17015,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     VEH_TYPES,
     vehType,
     vehClean,
+    vehOwnedNow,
     dateOk,
     monthsSince,
     buyDate,
@@ -17036,7 +17043,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'553ac325'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'879c7c24'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -17252,7 +17259,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'553ac325'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'879c7c24'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -20877,6 +20884,9 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
   let VSIG = null,
     VEHL = null;
   const vehSync = () => {
+    VEH.items.forEach((v) => {
+      if (v.boughtOn) v.owned = E.vehOwnedNow(v, isoToday()); /* E-DATE1-3: counted from Bought on every day, never frozen at the day the date was picked */
+    });
     const sig = VEH.on ? JSON.stringify(VEH.items) : '';
     if (sig !== VSIG) {
       VSIG = sig;
@@ -20897,7 +20907,12 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     } else {
       const n = parseFloat(String(s).replace(/,/g, '').replace(/[^0-9.\-eE+]/g, ''));
       if (isNaN(n) || ['price', 'down', 'rate', 'termY', 'ins', 'upkeep', 'dep', 'owned', 'age', 'miles'].indexOf(k) < 0) return false;
+      const was = v[k];
       v[k] = n;
+      if (k === 'owned' && v.boughtOn && Math.abs(n - was) > 0.004) {
+        v.boughtOn = null; /* E-DATE1-3: a typed Years you have owned it is kept only without a date, so typing it clears the date (the page says so) */
+        vehTyped = id;
+      }
       Object.assign(v, E.vehClean(v));
     }
     vehSave();
@@ -20917,17 +20932,18 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
   /* DATE1: a vehicle's bought-on day. It sets 'Years you have owned it' (whole months / 12), which sets its worth today and its loan left; the page says so. Vehicles are always owned. */
   const vehMinDate = () => TODAY0.getFullYear() - 80 + '-01-01';
   const vehBoughtRow = (v) => {
-    const fromDate = v.boughtOn ? Math.round((E.monthsSince(v.boughtOn, isoToday()) / 12) * 100) / 100 : null,
+    const fromDate = v.boughtOn ? E.vehOwnedNow(v, isoToday()) : null,
       say = vehBad === v.id
         ? 'That date is not saved: pick a day from ' + vehMinDate().slice(0, 4) + ' to today.'
         : !v.boughtOn
-          ? 'Date not recorded. Picking it sets Years you have owned it.'
-          : Math.abs(fromDate - v.owned) > 0.05
-            ? 'Years you have owned it (' + v.owned + ') was typed and does not match this date (' + fromDate + '). Pick the date again to use it.'
-            : 'Owned ' + fromDate + ' years (since ' + esc(v.boughtOn) + '): this sets its worth today and the loan left below.';
+          ? vehTyped === v.id
+            ? 'You typed Years you have owned it, so the Bought on date was cleared. Pick a date to count from it again.'
+            : 'Date not recorded. Picking it sets Years you have owned it.'
+          : 'Owned ' + fromDate + ' years (since ' + esc(v.boughtOn) + ', counted again every day): this sets its worth today and the loan left below.';
     return `<div class="f" data-testid="veh-bought-on"><span class="lb">Bought on</span><span class="iw"><input type="date" data-vbought="${v.id}" value="${v.boughtOn || ''}" min="${vehMinDate()}" max="${isoToday()}" aria-label="Bought on" data-testid="veh-bought-input"></span></div><p class="note" data-testid="veh-bought-say">${say}</p>`;
   };
-  let vehBad = null;
+  let vehBad = null,
+    vehTyped = null;
   function vehBought(id, v0) {
     const v = vehById(id);
     if (!v) return;
@@ -20935,7 +20951,8 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     vehBad = ok ? null : id;
     if (ok) {
       v.boughtOn = v0 || null;
-      if (v.boughtOn) v.owned = Math.round((E.monthsSince(v.boughtOn, isoToday()) / 12) * 100) / 100;
+      if (v.boughtOn) v.owned = E.vehOwnedNow(v, isoToday());
+      vehTyped = null;
       vehSave();
       vehSync();
     }
@@ -23827,7 +23844,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       ${exportOpen ? `<textarea readonly rows="5" id="bkout" aria-label="Backup data" data-testid="backup-text">${esc(backupJson())}</textarea><button class="btn plain" data-copybackup>Copy backup</button><p class="note" id="cbm">Save this text somewhere safe, such as a note or file. Paste it below to restore.</p>` : ''}
       <label class="btn plain filebtn">Restore from backup file<input type="file" accept="application/json,.json,text/plain" hidden id="imp" aria-label="Choose backup file" data-testid="import-file"></label>
       <textarea rows="2" id="bkin" aria-label="Or paste backup text" placeholder="…or paste backup text here">${esc(bkText)}</textarea><button class="btn plain" data-restore-text>Restore from pasted text</button>
-      ${pendingImport ? confirmBox('Replace your portfolio, saved list and settings with this backup? Your accounts and money records already on this device are kept.', 'data-import-yes', 'Yes, replace') : ''}
+      ${pendingImport ? confirmBox('Replace your ' + ['portfolio', 'saved list', 'settings'].concat(Array.isArray(pendingImport.vehicles) ? ['vehicles'] : [], EXED && pendingImport.exOv && typeof pendingImport.exOv === 'object' ? ['example edits'] : []).reduce((a, x, i, l) => a + (i ? (i === l.length - 1 ? ' and ' : ', ') : '') + x, '') + ' with this backup? Your accounts and money records already on this device are kept.', 'data-import-yes', 'Yes, replace') /* E-DATE1-5: names everything the restore replaces (vehicles and example edits only when the backup carries them; an old backup leaves them alone) */ : ''}
       <p class="note">${(() => {
         try {
           const t = localStorage.getItem('rep-v4-backup');
@@ -24215,6 +24232,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       return;
     }
     h.buyIn = v.n;
+    delete h.buyNow;
     save();
     TLS.sel = id;
     const was = tlBoxPos();
@@ -24466,10 +24484,11 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const c = RepTimeline.clock(TODAY0),
       d = E.buyDate(S, id, PLAN(S)),
       m = d.userSet ? d.want : d.month !== null ? d.month : 0;
-    return { id, d, buyMonth: m, buyYear: c.yearOf(m), buyMo: c.monthOf(m), planWhen: d.month === null ? '' : MON[c.monthOf(d.month)] + ' ' + c.yearOf(d.month) };
+    return { id, d, none: !d.userSet && d.month === null /* E-DATE1-6: the plan cannot buy it at all: the panel says so instead of showing this month */, buyMonth: m, buyYear: c.yearOf(m), buyMo: c.monthOf(m), planWhen: d.month === null ? '' : MON[c.monthOf(d.month)] + ' ' + c.yearOf(d.month) };
   }
   /* the plain sentence under the panel: whose date it is and whether the money is there by then */
   function bdSay(b) {
+    if (b.none) return 'The app picks this date, but the money is not there within the plan, so it cannot buy it. Pick a month or a day to set your own.';
     if (!b.d.userSet) return 'The app picks this date: as soon as the money is there' + (b.planWhen ? ' (' + b.planWhen + ')' : '') + '. Pick a month or a day to set your own.';
     return 'Your date: no sooner than ' + MON[b.buyMo] + ' ' + b.buyYear + '. The plan keeps it and never moves it.' + (b.d.met ? '' : b.d.month === null ? ' The money is not there within the plan, so it cannot buy it yet; your date is kept.' : ' The money is not there by then, so the plan buys it in ' + b.planWhen + '; your date is kept.');
   }
@@ -24485,11 +24504,13 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       snap = JSON.stringify(S),
       onAsset = routeOf() !== 'timeline';
     h.buyIn = Math.max(0, c.indexOf(y, m));
+    if (h.buyIn === 0) h.buyNow = true; /* E-DATE1-4: this month is a date the user picked, not 'the app picks' (buyIn 0 alone keeps its old meaning) */
+    else delete h.buyNow;
     h.buyPart = RepTimeline.PARTS.indexOf(part || h.buyPart) >= 0 ? part || h.buyPart : 'early';
     const wasOpen = !!(document.querySelector('[data-testid=tl-when]') || {}).open; /* D4-4: the panel stays open (and the tapped day keeps focus) after a pick */
     const r2 = bdRow(id),
       pr = RepTimeline.partRange(h.buyPart, y, m),
-      msg = (h.addr || 'Asset') + ': ' + MON[m] + ' ' + y + ', ' + h.buyPart + ' (' + pr[0] + 'th to ' + pr[1] + 'th). The plan buys it ' + (r2 && r2.planWhen ? r2.planWhen : 'later') + '.';
+      msg = (h.addr || 'Asset') + ': ' + MON[m] + ' ' + y + ', ' + h.buyPart + ' (' + ordn(pr[0]) + ' to ' + ordn(pr[1]) + '). The plan buys it ' + (r2 && r2.planWhen ? r2.planWhen : 'later') + '.';
     if (onAsset) setUndo({ text: msg, label: h.addr || 'Asset', snap, stay: true /* DATE1: shown on the asset page */ });
     save();
     render();
@@ -24532,7 +24553,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const rg = RepTimeline.partRange(part, r.buyYear, r.buyMo || 0),
       nm = { early: 'Early', mid: 'Mid', late: 'Late' },
       mine = r.d.userSet;
-    return `<p class="note" data-testid="bd-mark" data-bd-user="${mine ? 1 : 0}">${mine ? 'Buy date set by you. The plan keeps it.' : 'Buy date picked by the app.'}</p><details class="tlwhen" data-testid="tl-when" data-bd-id="${esc(r.id)}" data-bd-user="${mine ? 1 : 0}"><summary class="chip">Buy date: ${MON[r.buyMo]} ${r.buyYear}, ${part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div>${tlCalHtml(r, part)}<div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note" data-testid="tl-when-note">${nm[part]} means the ${ordn(rg[0])} to ${part === 'late' ? 'the end of the month' : 'the ' + ordn(rg[1])}. The plan can still buy it later if the money is not there yet.</p><p class="note" data-testid="bd-say">${bdSay(r)}</p>${mine ? `<button type="button" class="chip" data-bd-auto="${esc(r.id)}" data-testid="bd-auto">Let the app pick</button>` : ''}</details>`;
+    return `<p class="note" data-testid="bd-mark" data-bd-user="${mine ? 1 : 0}">${mine ? 'Buy date set by you. The plan keeps it.' : 'Buy date picked by the app.'}</p><details class="tlwhen" data-testid="tl-when" data-bd-id="${esc(r.id)}" data-bd-user="${mine ? 1 : 0}"><summary class="chip">Buy date: ${r.none ? 'not within the plan' : MON[r.buyMo] + ' ' + r.buyYear + ', ' + part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div>${tlCalHtml(r, part)}<div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note" data-testid="tl-when-note">${nm[part]} means the ${ordn(rg[0])} to ${part === 'late' ? 'the end of the month' : 'the ' + ordn(rg[1])}. The plan can still buy it later if the money is not there yet.</p><p class="note" data-testid="bd-say">${bdSay(r)}</p>${mine ? `<button type="button" class="chip" data-bd-auto="${esc(r.id)}" data-testid="bd-auto">Let the app pick</button>` : ''}</details>`;
   }
   /* the picked year: cash flow, cash and net worth from the plan, and the debt at the end of that year with each loan's due month */
   function tlYearPane(M) {
@@ -24625,7 +24646,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       tr = (M.pl || PLAN(S)).trust[sel];
     const row = (k, v, i, c) => `<div class="tlrow"><span>${k}${i ? ' ' + infoBtn(i) : ''}</span><b class="num${c ? ' ' + c : ''}">${v}</b></div>`;
     const cf = r.cfM[M.show] || 0;
-    let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${r.blocked ? '<div class="warnbox" data-testid="tl-blocked">⚠ The Plan marks this asset Not possible (see Can I buy this? on its page). It is shown here, not dropped.</div>' : ''}${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.held ? ' (held to your date)' : +hh.buyIn > 0 ? ' (your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf), '', cfc(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
+    let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${r.blocked ? '<div class="warnbox" data-testid="tl-blocked">⚠ The Plan marks this asset Not possible (see Can I buy this? on its page). It is shown here, not dropped.</div>' : ''}${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.held ? ' (held to your date)' : +hh.buyIn > 0 || hh.buyNow === true ? ' (your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf), '', cfc(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
     if (!r.owned)
       h += `<details class="tlwi" data-testid="tl-whatif"><summary class="chip">What if? (does not change your portfolio)</summary>${TL_WI.map((w) => tlSlider(r, w)).join('')}<button type="button" class="chip" data-tl-reset data-testid="tl-reset2">Reset what-ifs</button></details>`;
     if (!r.owned) h += tlWhenPicker(r);
@@ -24748,6 +24769,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const mo = document.getElementById('tl-mo'),
       yr = document.getElementById('tl-yr');
     tlPick(+mo.value, +yr.value, null);
+    const back = document.getElementById(t.id); /* E-DATE1-7: the boxes are drawn again; keyboard focus goes back to the box that was changed (not to the page) */
+    if (back) back.focus({ preventScroll: true });
   });
   /* refinance boxes: update the result and the ranking in place (the box being typed in is never replaced) */
   function tlRfRefresh() {
@@ -26134,6 +26157,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     else if (k === 'growth') h.growth = Math.min(100, Math.max(-50, n));
     else if (k === 'closingPct') h.closingPct = Math.min(20, Math.max(0, n));
     else h[k] = Math.max(0, n);
+    if (k === 'buyIn') delete h.buyNow; /* E-DATE1-4: a typed 'Not before (months)' is the date (0 = the app picks, as before) */
     if (k === 'comp' && wasAuto) reArv(h);
     if (k === 'capex' && wasAuto) {
       if (h.capex > 0) {

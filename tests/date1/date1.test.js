@@ -107,3 +107,47 @@ describe('DATE1 buy dates (planned assets): a user-set date stays put', () => {
     expect(T.houses[2].buyPart).toBe('late');
   });
 });
+
+/* Review fixes (E-DATE1-3 .. E-DATE1-9): each case below failed on f063976 */
+describe('DATE1 review fixes', () => {
+  it('E-DATE1-3: a vehicle with a Bought on date has its years owned counted from the date on every day (not frozen when the date was set)', () => {
+    const v = E.vehClean({ id: 'a', type: 'car', owned: 4.5, boughtOn: '2022-06-01' });
+    expect(E.vehOwnedNow(v, '2026-12-16')).toBe(4.5);
+    expect(E.vehOwnedNow(v, '2027-02-16')).toBe(4.67); /* 56 whole months */
+    const typed = E.vehClean({ id: 'b', type: 'car', owned: 3.25 });
+    expect(E.vehOwnedNow(typed, '2027-02-16')).toBe(3.25); /* no date: the typed number is kept */
+    const fut = E.vehClean({ id: 'c', type: 'car', owned: 1, boughtOn: '2026-12-10' });
+    expect(E.vehOwnedNow(fut, '2026-12-16')).toBe(0);
+  });
+  it('E-DATE1-4: the current month picked by the user is the user\'s date (buyNow), old saves with buyIn 0 stay automatic', () => {
+    const S = seed(),
+      h = S.houses[6];
+    expect(E.buyDate(S, h.id, E.plan(S)).userSet).toBe(false); /* old meaning kept */
+    h.buyIn = 0;
+    h.buyNow = true;
+    const pl = E.plan(S),
+      d = E.buyDate(S, h.id, pl);
+    expect(d.userSet).toBe(true);
+    expect(d.want).toBe(0);
+    expect(d.met).toBe(pl.purchase[h.id] === 0);
+    const T = E.normalize(JSON.parse(JSON.stringify(S)));
+    expect(T.houses[6].buyNow).toBe(true); /* survives a reload / backup */
+    expect(E.buyDateAuto(T, h.id)).toBe(true);
+    expect('buyNow' in T.houses[6]).toBe(false);
+    const U = seed();
+    U.houses[6].buyIn = 12;
+    U.houses[6].buyNow = true; /* a later month: the flag means nothing and is dropped */
+    U.houses[0].status = 'owned';
+    U.houses[0].buyNow = true;
+    E.normalize(U);
+    expect('buyNow' in U.houses[6]).toBe(false);
+    expect('buyNow' in U.houses[0]).toBe(false);
+  });
+  it('E-DATE1-9: dateOk and monthsSince are function declarations (vehClean in 68-vehicles uses them before 72-normalize runs)', () => {
+    const fs = require('fs'),
+      src = fs.readFileSync(V4 + 'engine.js', 'utf8');
+    expect(/function dateOk\s*\(/.test(src)).toBe(true);
+    expect(/function monthsSince\s*\(/.test(src)).toBe(true);
+    expect(/const (dateOk|monthsSince)\s*=/.test(src)).toBe(false);
+  });
+});

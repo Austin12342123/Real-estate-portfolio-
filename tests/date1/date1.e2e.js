@@ -38,7 +38,7 @@ const ids = (() => { const hs = S0.houses, by = (t, k) => hs.filter((h) => h.typ
   const views = (process.env.DATE1_VIEWS || '320,390,820').split(',').map(Number);
   /* ---- K5 / K13 / K46 regression (int6 full run 20261216T104323-29831): the closed Buy date panel on an asset page must not lay out its
      calendar over the text below it, and must not reach the screen edge in a split view. Same method as design-grade K5 (Range client rects of every text node) and K46 (min left / max right). ---- */
-  {
+  if (process.env.DATE1_ONLY !== 'review') {
     const mf = () => { const S = E.seedPlan(); if (!S.p) S.p = E.samplePersonal(); S.v = DATA_V; S.houses.push(E.newAsset('house', 'mfSbl', Object.assign({ id: 'mfx', addr: 'Fifty Unit Building', status: 'planned', fresh: false, kind: 'multi', units: 50 }, E.mfDefaults(50, false))), E.newAsset('house', 'mfBlanket', Object.assign({ id: 'mfy', addr: 'Pack Of Five', status: 'planned', fresh: false, kind: 'multi', units: 5, pack: true }, E.mfDefaults(5, true)))); return S; };
     const overlaps = () => { const rects = []; const wk = document.createTreeWalker(document.getElementById('app'), NodeFilter.SHOW_TEXT); let n; while ((n = wk.nextNode())) { if (!n.textContent.trim() || !n.parentElement || n.parentElement.closest('svg,.chint')) continue; const cs = getComputedStyle(n.parentElement); if (cs.visibility === 'hidden' || cs.display === 'none') continue; let clip = null; for (let e = n.parentElement; e && e.id !== 'app'; e = e.parentElement) { if (getComputedStyle(e).overflowY !== 'visible') { clip = e.getBoundingClientRect(); break; } } const rg = document.createRange(); rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.width > 1 && q.height > 4 && (!clip || q.bottom <= clip.bottom + 1)) rects.push({ l: q.left, t: q.top, r: q.right, b: q.bottom, s: n.textContent.trim().slice(0, 18), p: n.parentElement }); }
       const bad = []; for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) { const a = rects[i], b = rects[j]; if (a.p === b.p) continue; const ox = Math.min(a.r, b.r) - Math.max(a.l, b.l), oy = Math.min(a.b, b.b) - Math.max(a.t, b.t); if (ox > 2 && oy > 3) bad.push(a.s + ' x ' + b.s); } return bad.slice(0, 4); };
@@ -58,6 +58,76 @@ const ids = (() => { const hs = S0.houses, by = (t, k) => hs.filter((h) => h.typ
       await ctx.close();
     }
   }
+  /* ---- Review fixes E-DATE1-3 .. E-DATE1-8 (independent reviewer of DATE1, 12-16). Each check failed on f063976. ---- */
+  {
+    const t = 'review: ';
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await ctx.newPage(), errs = []; page.on('pageerror', (e) => errs.push(String(e)));
+    const st = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__app.state)));
+    const H = async (id) => (await st()).houses.find((h) => h.id === id);
+    const go = async (q, hash) => { await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random() + q + hash); await page.waitForSelector('#app *'); await sleep(150); };
+    await page.goto(base + '/manifest.webmanifest?x=' + Math.random());
+    /* E-DATE1-3: years owned follows Bought on as the days pass (mocked clock moved forward two months) */
+    const car = E.vehClean({ id: 'car1', type: 'car', name: 'Family car', price: 30000, owned: 4.5, boughtOn: '2022-06-01' });
+    await page.evaluate(([s, v]) => { localStorage.clear(); localStorage.setItem('rep-v4', JSON.stringify(s)); localStorage.setItem('rep-v4-vehicles', JSON.stringify({ v: 1, on: true, items: [v] })); }, [S0, car]);
+    const openVeh = async () => { await page.waitForSelector('[data-testid=cat-vehicles]'); if ((await page.locator('[data-testid=cat-header-vehicles]').getAttribute('aria-expanded')) === 'false') await page.locator('[data-testid=cat-header-vehicles]').click(); await page.locator('[data-testid=veh-toggle]').first().click(); await sleep(150); };
+    await go('&today=2027-02-16', '#'); await openVeh();
+    const say = (await page.locator('[data-testid=veh-bought-say]').innerText().catch(() => '')) || '';
+    ok(!/typed/.test(say) && /4\.67/.test(say), t + 'vehicle bought 2022-06-01, today 2027-02-16: years owned is counted from the date (4.67), not the frozen 4.5 (' + say + ')');
+    ok((await page.locator('[data-p="v.car1.owned"]').inputValue().catch(() => '')) === '4.67', t + 'vehicle: the Years you have owned it box shows 4.67');
+    const worth = +((await page.locator('[data-testid=veh-sum] .bkr').first().innerText().catch(() => '')).replace(/[^0-9]/g, '')), want = E.vehCalc(Object.assign({}, car, { owned: Math.round((56 / 12) * 100) / 100 }), 0).value; /* whole months / 12, 2 decimals (the box's number) */
+    ok(Math.abs(worth - want) < 2, t + 'vehicle: worth today uses 4.67 years owned (' + worth + ' vs engine ' + Math.round(want) + ')');
+    await page.locator('[data-p="v.car1.owned"]').fill('2'); await page.locator('[data-p="v.car1.owned"]').press('Enter'); await sleep(200);
+    const v2 = JSON.parse(await page.evaluate(() => localStorage.getItem('rep-v4-vehicles'))).items[0];
+    ok(v2.owned === 2 && v2.boughtOn === null, t + 'vehicle: typing Years you have owned it clears the date, the typed number is kept (owned ' + v2.owned + ', boughtOn ' + v2.boughtOn + ')');
+    /* E-DATE1-4/6/7: the current month on the Buy date panel is the user's date; focus stays on the box; 1st not 1th */
+    const pid = ids.planned.home, sel = (x) => '[data-testid=tl-when][data-bd-id="' + pid + '"] [data-testid=' + x + ']';
+    await go('', '#house-' + pid);
+    await page.locator('[data-testid=tl-when][data-bd-id="' + pid + '"] summary').click(); await sleep(80);
+    await page.locator(sel('tl-yearsel')).selectOption(String(TY + 1)); await sleep(150);
+    ok(await page.evaluate(() => document.activeElement && document.activeElement.id) === 'tl-yr', t + 'after a Year change the focus stays on the Year box (E-DATE1-7)');
+    await page.locator(sel('tl-yearsel')).selectOption(String(TY)); await sleep(150);
+    await page.locator(sel('tl-month')).selectOption(String(TM)); await sleep(150);
+    ok(await page.evaluate(() => document.activeElement && document.activeElement.id) === 'tl-mo', t + 'after a Month change the focus stays on the Month box (E-DATE1-7)');
+    let h = await H(pid);
+    ok(h.buyIn === 0 && h.buyNow === true, t + 'picking this month (' + MON[TM] + ' ' + TY + ') is stored as the user\'s date (buyIn ' + h.buyIn + ', buyNow ' + h.buyNow + ')');
+    ok(/set by you/.test(await page.locator('[data-testid=bd-mark]').innerText()), t + 'picking this month: the panel says set by you, not picked by the app');
+    await page.locator(sel('tl-part-late')).click(); await sleep(150);
+    h = await H(pid);
+    const sum1 = await page.locator('[data-testid=tl-when][data-bd-id="' + pid + '"] summary').innerText();
+    ok(h.buyIn === 0 && h.buyPart === 'late' && sum1.indexOf(MON[TM] + ' ' + TY) >= 0, t + 'the next pick (Late) stays in ' + MON[TM] + ' ' + TY + ' (' + sum1 + ', buyIn ' + h.buyIn + ')');
+    await page.locator(sel('tl-day-1')).click(); await sleep(150);
+    const ub = await page.locator('[data-testid=undo-banner]').innerText().catch(() => '');
+    ok(/1st to 10th/.test(ub) && !/\b1th\b/.test(ub), t + 'the message says 1st to 10th, never 1th (E-DATE1-8): ' + ub.slice(0, 120));
+    await go('', '#house-' + pid);
+    ok((await H(pid)).buyNow === true && /set by you/.test(await page.locator('[data-testid=bd-mark]').innerText()), t + 'this month as the user\'s date survives a reload');
+    await page.locator('[data-testid=tl-when][data-bd-id="' + pid + '"] summary').click(); await sleep(80);
+    await page.locator(sel('bd-auto')).click(); await sleep(150);
+    h = await H(pid);
+    ok(h.buyIn === 0 && !('buyNow' in h) && /picked by the app/.test(await page.locator('[data-testid=bd-mark]').innerText()), t + 'Let the app pick clears it (automatic again)');
+    /* E-DATE1-6: a planned asset the plan cannot buy at all shows 'not within the plan', not this month */
+    const S2 = JSON.parse(JSON.stringify(S0)), last = S2.houses.filter((x) => x.status === 'planned').slice(-1)[0];
+    last.price = 9e11; last.buyIn = 0;
+    ok(!isFinite(E.plan(E.normalize(JSON.parse(JSON.stringify(S2)))).purchase[last.id]), t + 'oracle: the plan cannot buy the 900-billion asset');
+    await page.evaluate((s) => localStorage.setItem('rep-v4', JSON.stringify(s)), S2);
+    await go('', '#house-' + last.id);
+    const sum2 = await page.locator('[data-testid=tl-when][data-bd-id="' + last.id + '"] summary').innerText().catch(() => '');
+    ok(/not within the plan/i.test(sum2) && !/\b(19|20)\d\d\b/.test(sum2), t + 'an asset the plan cannot buy says not within the plan, not a date (' + sum2 + ')');
+    /* E-DATE1-5: the restore question names everything the backup replaces */
+    await page.evaluate((s) => localStorage.setItem('rep-v4', JSON.stringify(s)), S0);
+    await go('', '#assumptions');
+    for (let i = 0; i < 30; i++) { const b = await page.$('#app [data-coll][aria-expanded=false]'); if (!b) break; await b.click(); await page.waitForTimeout(30); }
+    const bk = Object.assign({}, S0, { vehicles: [car], exOv: { v: 1, ov: {} } });
+    await page.fill('#bkin', JSON.stringify(bk)); await page.click('[data-restore-text]'); await sleep(150);
+    const q = await page.evaluate(() => { const b = document.querySelector('[data-import-yes]'); let e = b; for (let i = 0; i < 4 && e && !/Replace/.test(e.innerText); i++) e = e.parentElement; return e ? e.innerText : ''; });
+    ok(/vehicles/.test(q) && /example edits/.test(q) && /accounts and money records already on this device are kept/.test(q), t + 'restore asks to replace the vehicles and example edits too, and keeps accounts and money records (' + q.replace(/\s+/g, ' ').slice(0, 200) + ')');
+    const bk2 = Object.assign({}, S0); await page.click('[data-ask-cancel]').catch(() => {}); await sleep(80);
+    await page.fill('#bkin', JSON.stringify(bk2)); await page.click('[data-restore-text]'); await sleep(150);
+    const q2 = await page.evaluate(() => { const b = document.querySelector('[data-import-yes]'); let e = b; for (let i = 0; i < 4 && e && !/Replace/.test(e.innerText); i++) e = e.parentElement; return e ? e.innerText : ''; });
+    ok(!/vehicles/.test(q2) && !/example edits/.test(q2), t + 'an old backup without vehicles or example edits does not say it replaces them (they stay on this device)');
+    ok(errs.length === 0, t + 'no page errors ' + errs.slice(0, 2).join(' | '));
+    await ctx.close();
+  }
+  if (process.env.DATE1_ONLY === 'review') { await browser.close(); srv.close(); console.log((fails ? 'DATE1 e2e FAIL ' : 'DATE1 e2e OK ') + passes + ' passed, ' + fails + ' failed'); process.exit(fails ? 1 : 0); }
   for (const w of views) for (const scheme of ['light', 'dark']) {
     const t = w + ' ' + scheme + ': ';
     const ctx = await browser.newContext({ viewport: { width: w, height: 760 }, colorScheme: scheme }), page = await ctx.newPage(), errs = []; page.on('pageerror', (e) => errs.push(String(e)));
