@@ -52,7 +52,7 @@
             growth: 4,
             capex: 28000,
             capexMonths: 4,
-            liftValue: 14,
+            liftValue: 30,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 42,
@@ -67,6 +67,7 @@
             hoa: 500,
             growth: 5,
             buyIn: 18,
+            dp: 30,
           }),
           A('house', 'conv30', {
             id: 'birch',
@@ -78,7 +79,7 @@
             growth: 4,
             capex: 30000,
             capexMonths: 4,
-            liftValue: 12,
+            liftValue: 25,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 56,
@@ -86,12 +87,13 @@
           A('business', 'sba7a', {
             id: 'bridgeway',
             addr: 'Bridgeway Software',
-            price: 9000000,
+            price: 5550000,
             rent: 120000,
             growth: 24.78,
             buyIn: 24,
             exit: 'sell',
             exitMonth: 228,
+            dp: 10,
           }),
           A('business', 'bankbiz', {
             id: 'freight',
@@ -120,6 +122,7 @@
             hoa: 900,
             growth: 5,
             buyIn: 36,
+            dp: 30,
           }),
           A('business', 'sba7a', {
             id: 'keystone',
@@ -144,10 +147,10 @@
             growth: 4,
             capex: 25000,
             capexMonths: 3,
-            liftValue: 15,
+            liftValue: 30,
             liftIncome: 9,
             exit: 'sell',
-            exitMonth: 76,
+            exitMonth: 100,
           }),
           A('business', 'sba7a', {
             id: 'apex',
@@ -171,6 +174,7 @@
             hoa: 1800,
             growth: 5,
             buyIn: 60,
+            dp: 30,
           }),
           A('business', 'bankbiz', {
             id: 'meridian',
@@ -202,6 +206,7 @@
             liftIncome: 14,
             exit: 'sell',
             exitMonth: 150,
+            dp: 30,
           }),
           A('house', 'conv30', {
             id: 'linden',
@@ -240,6 +245,7 @@
             hoa: 2400,
             growth: 5,
             buyIn: 120,
+            dp: 30,
           }),
           A('house', 'cashh', {
             id: 'siena',
@@ -318,7 +324,7 @@
             growth: 4,
             capex: 28000,
             capexMonths: 4,
-            liftValue: 14,
+            liftValue: 30,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 42,
@@ -333,6 +339,7 @@
             hoa: 305,
             growth: 5,
             buyIn: 18,
+            dp: 30,
           }),
           A('house', 'conv30', {
             id: 'birch',
@@ -344,7 +351,7 @@
             growth: 4,
             capex: 30000,
             capexMonths: 4,
-            liftValue: 12,
+            liftValue: 25,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 56,
@@ -358,6 +365,7 @@
             buyIn: 24,
             exit: 'sell',
             exitMonth: 228,
+            dp: 25,
           }),
           A('business', 'bankbiz', {
             id: 'freight',
@@ -386,6 +394,7 @@
             hoa: 549,
             growth: 5,
             buyIn: 36,
+            dp: 30,
           }),
           A('business', 'sba7a', {
             id: 'keystone',
@@ -410,10 +419,10 @@
             growth: 4,
             capex: 25000,
             capexMonths: 3,
-            liftValue: 15,
+            liftValue: 30,
             liftIncome: 9,
             exit: 'sell',
-            exitMonth: 76,
+            exitMonth: 112,
           }),
           A('business', 'sba7a', {
             id: 'apex',
@@ -437,6 +446,7 @@
             hoa: 1098,
             growth: 5,
             buyIn: 60,
+            dp: 30,
           }),
           A('business', 'bankbiz', {
             id: 'meridian',
@@ -468,6 +478,7 @@
             liftIncome: 14,
             exit: 'sell',
             exitMonth: 150,
+            dp: 30,
           }),
           A('house', 'conv30', {
             id: 'linden',
@@ -506,6 +517,7 @@
             hoa: 1464,
             growth: 5,
             buyIn: 120,
+            dp: 30,
           }),
           A('house', 'cashh', {
             id: 'estate',
@@ -584,7 +596,7 @@
             growth: 4,
             capex: 28000,
             capexMonths: 4,
-            liftValue: 14,
+            liftValue: 30,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 42,
@@ -610,7 +622,7 @@
             growth: 4,
             capex: 30000,
             capexMonths: 4,
-            liftValue: 12,
+            liftValue: 25,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 56,
@@ -624,6 +636,7 @@
             buyIn: 24,
             exit: 'sell',
             exitMonth: 228,
+            dp: 40,
           }),
           A('business', 'bankbiz', {
             id: 'freight',
@@ -652,6 +665,7 @@
             hoa: 824,
             growth: 5,
             buyIn: 36,
+            dp: 20,
           }),
           A('business', 'sba7a', {
             id: 'keystone',
@@ -676,10 +690,10 @@
             growth: 4,
             capex: 25000,
             capexMonths: 3,
-            liftValue: 15,
+            liftValue: 30,
             liftIncome: 9,
             exit: 'sell',
-            exitMonth: 76,
+            exitMonth: 140,
           }),
           A('business', 'sellerb', {
             id: 'apex',
@@ -703,6 +717,7 @@
             hoa: 1647,
             growth: 5,
             buyIn: 60,
+            dp: 30,
           }),
           A('business', 'sellerb', {
             id: 'meridian',
@@ -772,6 +787,7 @@
             hoa: 2196,
             growth: 5,
             buyIn: 120,
+            dp: 30,
           }),
           A('house', 'cashh', {
             id: 'stradella',

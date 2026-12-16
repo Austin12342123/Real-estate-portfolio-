@@ -571,8 +571,11 @@
   } catch (e) {} /* desktop: the asset page moves beside or under the list */
   /* D4-17: Back (and Forward) return to the page as it was left: the same sections open or closed and the same scroll position. Every history entry gets a small id (history.state); on leaving a page its open sections and scroll are remembered under that id, and coming back to that entry restores them. A fresh visit (a tap on a link) still opens folded at the top. */
   const navMem = new Map();
+  /* SW-HOME: each history entry also keeps md, how many Back steps lead to the main page (0 on the main page, -1 when unknown, e.g. a page opened from a link). The left-edge swipe uses it to go straight to the main page with history.go(-md), so the main page comes back as it was left and Back still works. */
   let navRid = 0,
     navCur = 0,
+    navMd = -1,
+    navBackAt = 0,
     navY = 0;
   try {
     history.scrollRestoration = 'manual';
@@ -581,8 +584,12 @@
   const navStamp = () => {
     try {
       const st = history.state;
-      if (st && st.rid) return st.rid;
-      history.replaceState({ rid: ++navRid }, '');
+      if (st && st.rid) {
+        navMd = typeof st.md === 'number' ? st.md : -1;
+        return st.rid;
+      }
+      navMd = !routeOf() ? 0 : navMd >= 0 ? navMd + 1 : -1;
+      history.replaceState({ rid: ++navRid, md: navMd }, '');
       return navRid;
     } catch (e) {
       return 0;
@@ -590,14 +597,16 @@
   };
   navCur = navStamp();
   window.addEventListener('hashchange', () => {
-    const left = navCur;
+    const left = navCur,
+      leftMd = navMd;
     if (left) navMem.set(left, { coll: Object.assign({}, UI.coll), view: UI.view, y: navY });
     let rid = 0;
     try {
       rid = (history.state && history.state.rid) || 0;
     } catch (e) {}
     const back = rid && navMem.has(rid) ? navMem.get(rid) : null;
-    navCur = back ? rid : navStamp();
+    navCur = navStamp(); /* an entry seen before keeps its id (and md); a new one gets both */
+    navBackAt = rid && leftMd >= 0 && navMd >= 0 && navMd < leftMd ? Date.now() : 0; /* this change was a Back (browser button or the browser's own edge swipe) */
     navRestore = back;
   });
   window.addEventListener('hashchange', () => {

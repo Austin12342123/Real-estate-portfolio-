@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'27374d63'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'92d6e503'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -3957,6 +3957,11 @@ fund[N.id] = {
             num: left / dfm,
             mo: isFinite(leftM) ? Math.round(leftM * 10) / 10 : null,
             cm,
+            /* SFT1: the parts of the sum above, for the buy card's short how-line (display only; nothing here is worked out again) */
+            outf: outf / dfm,
+            pooled: !!pooled,
+            have: pooled || have0 === null ? null : have0 / dfm,
+            need: need / dfm,
             kind: 'nocashflow',
             text:
               left < 0
@@ -5411,7 +5416,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           label: S.p && (S.p.emergencyMonths || 0) > 0 ? 'Your savings above the cushion' : 'Your savings',
           value: c.savings,
           how: c.pooled
-            ? 'savings fund only the first purchase; later ones come from the trust'
+            ? 'savings pay for the first purchase only; the trust pays for later ones'
             : S.p && (S.p.emergencyMonths || 0) > 0
               ? 'cash on hand above the ' + S.p.emergencyMonths + '-month cushion you set, plus job money saved by then'
               : 'cash on hand, plus job money saved by then',
@@ -5422,8 +5427,14 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             ? {
                 label: 'Cash after closing',
                 value: rc.num,
-                how: rc.how,
-                suf: rc.mo === null ? '' : ' = ' + rc.mo + ' mo of cushion' + (rc.cm > 0 ? ' (you want ' + rc.cm + ')' : ''),
+                /* SFT1: a short how-line for the buy card (the full sentence stays on the Can I buy this? check, rc.how) */
+                how:
+                  (rc.have !== null && rc.have !== undefined
+                    ? 'savings by then ' + fm(rc.have) + ' - cash to close ' + fm(rc.need) + ' = ' + fm(rc.num)
+                    : 'left after the trust pays to close') +
+                  (rc.outf > 0.5 ? '. A month of your costs (living, other debts, vehicles) is ' + fm(rc.outf) : '') +
+                  '. Assumes your job continues and this asset earns nothing yet',
+                suf: rc.mo === null ? '' : (rc.num < 0 ? 'cash runs out at closing' : rc.mo + ' months of cushion') + (rc.cm > 0 ? ' (you want ' + rc.cm + (rc.num < 0 ? ' months left' : '') + ')' : ''),
               }
             : null;
         })(),
@@ -5510,7 +5521,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             ' at ' +
             h.rate +
             '%' +
-            (type !== 'business' && (h.tax || h.ins || h.hoa) ? ' (property costs are not in this figure)' : ''),
+            (type !== 'business' && (h.tax || h.ins || h.hoa) ? '; tax, insurance and HOA not included' : ''),
         },
         available: {
           label: 'Cash flow available to carry it',
@@ -5822,7 +5833,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 28000,
             capexMonths: 4,
-            liftValue: 14,
+            liftValue: 30,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 42,
@@ -5837,6 +5848,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 500,
             growth: 5,
             buyIn: 18,
+            dp: 30,
           }),
           A('house', 'conv30', {
             id: 'birch',
@@ -5848,7 +5860,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 30000,
             capexMonths: 4,
-            liftValue: 12,
+            liftValue: 25,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 56,
@@ -5856,12 +5868,13 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           A('business', 'sba7a', {
             id: 'bridgeway',
             addr: 'Bridgeway Software',
-            price: 9000000,
+            price: 5550000,
             rent: 120000,
             growth: 24.78,
             buyIn: 24,
             exit: 'sell',
             exitMonth: 228,
+            dp: 10,
           }),
           A('business', 'bankbiz', {
             id: 'freight',
@@ -5890,6 +5903,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 900,
             growth: 5,
             buyIn: 36,
+            dp: 30,
           }),
           A('business', 'sba7a', {
             id: 'keystone',
@@ -5914,10 +5928,10 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 25000,
             capexMonths: 3,
-            liftValue: 15,
+            liftValue: 30,
             liftIncome: 9,
             exit: 'sell',
-            exitMonth: 76,
+            exitMonth: 100,
           }),
           A('business', 'sba7a', {
             id: 'apex',
@@ -5941,6 +5955,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 1800,
             growth: 5,
             buyIn: 60,
+            dp: 30,
           }),
           A('business', 'bankbiz', {
             id: 'meridian',
@@ -5972,6 +5987,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             liftIncome: 14,
             exit: 'sell',
             exitMonth: 150,
+            dp: 30,
           }),
           A('house', 'conv30', {
             id: 'linden',
@@ -6010,6 +6026,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 2400,
             growth: 5,
             buyIn: 120,
+            dp: 30,
           }),
           A('house', 'cashh', {
             id: 'siena',
@@ -6088,7 +6105,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 28000,
             capexMonths: 4,
-            liftValue: 14,
+            liftValue: 30,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 42,
@@ -6103,6 +6120,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 305,
             growth: 5,
             buyIn: 18,
+            dp: 30,
           }),
           A('house', 'conv30', {
             id: 'birch',
@@ -6114,7 +6132,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 30000,
             capexMonths: 4,
-            liftValue: 12,
+            liftValue: 25,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 56,
@@ -6128,6 +6146,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             buyIn: 24,
             exit: 'sell',
             exitMonth: 228,
+            dp: 25,
           }),
           A('business', 'bankbiz', {
             id: 'freight',
@@ -6156,6 +6175,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 549,
             growth: 5,
             buyIn: 36,
+            dp: 30,
           }),
           A('business', 'sba7a', {
             id: 'keystone',
@@ -6180,10 +6200,10 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 25000,
             capexMonths: 3,
-            liftValue: 15,
+            liftValue: 30,
             liftIncome: 9,
             exit: 'sell',
-            exitMonth: 76,
+            exitMonth: 112,
           }),
           A('business', 'sba7a', {
             id: 'apex',
@@ -6207,6 +6227,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 1098,
             growth: 5,
             buyIn: 60,
+            dp: 30,
           }),
           A('business', 'bankbiz', {
             id: 'meridian',
@@ -6238,6 +6259,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             liftIncome: 14,
             exit: 'sell',
             exitMonth: 150,
+            dp: 30,
           }),
           A('house', 'conv30', {
             id: 'linden',
@@ -6276,6 +6298,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 1464,
             growth: 5,
             buyIn: 120,
+            dp: 30,
           }),
           A('house', 'cashh', {
             id: 'estate',
@@ -6354,7 +6377,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 28000,
             capexMonths: 4,
-            liftValue: 14,
+            liftValue: 30,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 42,
@@ -6380,7 +6403,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 30000,
             capexMonths: 4,
-            liftValue: 12,
+            liftValue: 25,
             liftIncome: 8,
             exit: 'sell',
             exitMonth: 56,
@@ -6394,6 +6417,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             buyIn: 24,
             exit: 'sell',
             exitMonth: 228,
+            dp: 40,
           }),
           A('business', 'bankbiz', {
             id: 'freight',
@@ -6422,6 +6446,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 824,
             growth: 5,
             buyIn: 36,
+            dp: 20,
           }),
           A('business', 'sba7a', {
             id: 'keystone',
@@ -6446,10 +6471,10 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             growth: 4,
             capex: 25000,
             capexMonths: 3,
-            liftValue: 15,
+            liftValue: 30,
             liftIncome: 9,
             exit: 'sell',
-            exitMonth: 76,
+            exitMonth: 140,
           }),
           A('business', 'sellerb', {
             id: 'apex',
@@ -6473,6 +6498,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 1647,
             growth: 5,
             buyIn: 60,
+            dp: 30,
           }),
           A('business', 'sellerb', {
             id: 'meridian',
@@ -6542,6 +6568,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             hoa: 2196,
             growth: 5,
             buyIn: 120,
+            dp: 30,
           }),
           A('house', 'cashh', {
             id: 'stradella',
@@ -6623,27 +6650,39 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     return S;
   }
   /* SMP1: every sample portfolio includes the user's REAL assets (the ones they own). Derived at view/load time on a fresh copy of the sample: the user's own portfolio and Saved snapshots are never touched, nothing is stored.
-     A real asset already in the sample (same id or same address) is left as the sample has it. Each other real asset goes in at its place in the buy order: owned assets come first, oldest purchase first (h.paid = months since bought; a tie goes after the sample's own); the sample's planned assets keep their order after them.
+     A real asset already in the sample (same id or same address) replaces the sample's copy (E-SMP3-1: the person's values win; it is put at its own buy-order place). Each other real asset goes in at its place in the buy order: owned assets come first, oldest purchase first (h.paid = months since bought; a tie goes after the sample's own); the sample's planned assets keep their order after them.
      With no real assets the sample is returned unchanged (same object, no number moves). The sample's own cash, jobs and settings are kept; only assets are added. */
   const realAssetsOf = (S) => {
-    const own = (S && Array.isArray(S.sampleIds) && S.sampleIds) || []; /* S.sampleIds: the ids a loaded sample brought itself (set when a sample is loaded); those are the sample's, not the user's */
-    return ((S && S.houses) || []).filter((h) => h && h.status === 'owned' && own.indexOf(h.id) < 0);
+    /* S.sampleIds: the ids a loaded sample brought itself (set when a sample is loaded); S.sampleOwned: those of them that were already OWNED in the sample.
+       SMP2: what the person did inside a loaded sample is theirs: an asset they added (id not in sampleIds) and a sample asset they BOUGHT (planned in the sample, owned now) both count as theirs. Older saves have no sampleOwned: all of sampleIds is the sample's. */
+    const ids = (S && Array.isArray(S.sampleIds) && S.sampleIds) || [],
+      owned = Array.isArray(S && S.sampleOwned) ? S.sampleOwned : ids;
+    return ((S && S.houses) || []).filter((h) => h && h.status === 'owned' && owned.indexOf(h.id) < 0);
+  };
+  /* assets the person added to a LOADED sample and has not bought yet: carried to the next sample too, as planned, after everything else */
+  const addedPlannedOf = (S) => {
+    const ids = S && Array.isArray(S.sampleIds) ? S.sampleIds : null;
+    return ids ? ((S && S.houses) || []).filter((h) => h && h.status !== 'owned' && ids.indexOf(h.id) < 0) : [];
   };
   function withReal(sample, real) {
-    const list = Array.isArray(real) ? real : realAssetsOf(real);
+    const list = Array.isArray(real) ? real : realAssetsOf(real).concat(addedPlannedOf(real));
     if (!list.length || !sample || !Array.isArray(sample.houses)) return sample;
     const norm = (s) =>
       String(s || '')
         .trim()
         .toLowerCase();
     list.forEach((r) => {
-      if (sample.houses.some((x) => x.id === r.id || (norm(r.addr) && norm(x.addr) === norm(r.addr)))) return;
+      /* E-SMP3-1: the samples share ids and addresses (maple, cedar, ridge...). The person's copy is theirs (bought, edited, or added with that address): it REPLACES the sample's same-id / same-address copy, never the other way round. */
+      sample.houses = sample.houses.filter((x) => !(x.id === r.id || (norm(r.addr) && norm(x.addr) === norm(r.addr))));
       const h = JSON.parse(JSON.stringify(r));
       while (sample.houses.some((x) => x.id === h.id)) h.id += '-r';
-      h.status = 'owned';
-      h.target = '';
+      const keepPlanned = r.status !== 'owned'; /* SMP2: an asset the person added to a loaded sample and has not bought yet stays planned, at the end */
+      if (!keepPlanned) {
+        h.status = 'owned';
+        h.target = '';
+      }
       let at = sample.houses.length;
-      for (let i = 0; i < sample.houses.length; i++) {
+      for (let i = 0; i < sample.houses.length && !keepPlanned; i++) {
         const x = sample.houses[i];
         if (x.status !== 'owned' || (+x.paid || 0) < (+h.paid || 0)) {
           at = i;
@@ -6659,9 +6698,13 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   /* the sample a person loads: the seed plus their real assets; S.sampleIds lists what the sample itself brought */
   function sampleFor(seed, current) {
     const S = seed(),
-      mine = S.houses.map((h) => h.id);
+      mine = S.houses.map((h) => h.id),
+      mineOwned = S.houses.filter((h) => h.status === 'owned').map((h) => h.id);
     withReal(S, current);
-    S.sampleIds = mine;
+    const kept = new Set(S.houses.map((h) => h.id)); /* E-SMP3-1: a sample asset replaced by the person's copy is no longer the sample's: not listed, so the next load keeps it as theirs */
+    const carried = new Set(Array.isArray(current) ? current.map((h) => h && h.id) : realAssetsOf(current).concat(addedPlannedOf(current)).map((h) => h.id));
+    S.sampleIds = mine.filter((id) => kept.has(id) && !carried.has(id));
+    S.sampleOwned = mineOwned.filter((id) => kept.has(id) && !carried.has(id));
     return S;
   }
   const seedPlan = () => {
@@ -15030,7 +15073,20 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       a = src && src.jobs && src.jobs.net;
     return a && a.length ? a[Math.max(0, Math.min(a.length - 1, Math.round(t || 0)))] || 0 : 0;
   };
+  /* E-PT1: the Planned page's total in today's terms (2026*): the planned assets the plan still holds at its end (the rows that show a monthly cash flow; a row sold during the plan shows its cash profit instead, a bought asset belongs to the Real page), plus today's job pay. It never follows the year the Home card shows: that year only moves the net worth card and its breakdown. */
+  const plannedToday = (S, pl) => {
+    const own = {};
+    S.houses.forEach((h) => {
+      if (h.status === 'owned') own[h.id] = 1;
+    });
+    const ids = (pl.snap || []).filter((x) => x.type !== 'cash' && !own[x.id]).map((x) => x.id),
+      o = todayTotals(S, pl, ids);
+    o.ids = ids;
+    o.total = o.cf + (S.p ? jobCfAt(pl, 0) : 0);
+    return o;
+  };
   const E = {
+    plannedToday,
     appraisalAuto,
     costBasisArv,
     CAP_RANGES,

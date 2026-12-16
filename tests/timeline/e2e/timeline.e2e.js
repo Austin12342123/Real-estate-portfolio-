@@ -31,7 +31,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     await page.waitForSelector('[data-testid=timeline-page]');
     ok((await page.evaluate(() => location.hash)) === '#timeline', tag + 'route is #timeline');
     const n = await page.locator('[data-testid=tl-box]').count();
-    ok(n > 0 && n <= S.houses.length, tag + 'boxes drawn (' + n + ' of ' + S.houses.length + ' assets; same-year buys share a box when there are many)');
+    ok(n > 0 && n <= S.houses.length, tag + 'boxes drawn (' + n + ' of ' + S.houses.length + ' assets; TLE1: every bought asset has its own box)');
     ok((await page.locator('[data-testid=tl-year]').count()) > 5, tag + 'year column rows');
     ok((await page.locator('[data-testid=tl-pane]').count()) === 1, tag + 'selected asset pane');
     const before = await page.locator('[data-testid=tl-pane] h3').innerText();

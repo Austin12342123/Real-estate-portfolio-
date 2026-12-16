@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'27374d63'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'92d6e503'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -671,7 +671,49 @@
       })
       .filter(Boolean);
   }
-  return { model, whyNot, debtRows, clock, partOf, partRange, partName, PARTS };
+  /* TLE1 (Austin, Dec 14: "I should be able to individually see every asset on this screen ... or at least expand a year"): pure Lines-view geometry, no DOM, no money.
+     stackOf(units, folded) -> {year: n}: how many asset boxes stand on top of each other in a year's row. A year that holds several buys (a unit with several ids, which the
+     model makes only when the plan is compact) shows one box per asset, so its row is n rows tall; a collapsed year shows them as one '3 assets' box again (n = 1). */
+  function stackOf(units, folded) {
+    const o = {};
+    (units || []).forEach((u) => {
+      const n = folded && folded(u.year) ? 1 : u.ids.length;
+      o[u.year] = Math.max(o[u.year] || 1, n);
+    });
+    return o;
+  }
+  /* boxSpans(boxes, busy, opts) -> one {x, w} per box (x = its left edge, w = its width). Every box keeps at least opts.min at its own lane x (its lines hang from there).
+     A box whose name would be cut short (need = the width its name and date want) grows, up to opts.max, through free space in its year's row: first to the right, then to
+     the left. Free means: no other box in that year (boxes: {x, year, need}) and no line that runs on past that year (busy: {x, from, to}, a line at x from year 'from'
+     to year 'to'). A line that ENDS in this year's row (a 'until you can buy the next one' line ending at this very buy) may run into the box: it then ends at the box.
+     A box never goes past opts.lo / opts.lim (the board's left and right edges) and keeps opts.gap from what stops it. Names stay readable on a phone. */
+  function boxSpans(boxes, busy, opts) {
+    const min = opts.min,
+      max = Math.max(min, opts.max || min),
+      gap = opts.gap === undefined ? 8 : opts.gap,
+      lo = opts.lo === undefined ? 0 : opts.lo,
+      lim = opts.lim;
+    return boxes.map((b, i) => {
+      const want = Math.max(min, Math.min(max, Math.ceil(b.need || 0)));
+      if (want <= min) return { x: b.x, w: min };
+      let R = lim,
+        L = lo;
+      boxes.forEach((o, j) => {
+        if (j === i || o.year !== b.year) return;
+        if (o.x > b.x && o.x < R) R = o.x;
+        if (o.x < b.x && o.x + min > L) L = o.x + min; /* a box to the left keeps its own min width */
+      });
+      (busy || []).forEach((l) => {
+        if (!(b.year >= l.from && b.year < l.to)) return;
+        if (l.x > b.x + min - 1 && l.x < R) R = l.x;
+        if (l.x < b.x && l.x + 6 > L) L = l.x + 6; /* 6 = half a line's width plus a hair */
+      });
+      const right = Math.max(b.x + min, Math.min(b.x + want, Math.floor(R - gap))),
+        left = Math.min(b.x, Math.max(right - want, Math.ceil(L + gap)));
+      return { x: left, w: right - left };
+    });
+  }
+  return { model, whyNot, debtRows, clock, partOf, partRange, partName, PARTS, stackOf, boxSpans };
 });
 /* Accounts client (card ACC1a). Browser global RepData.accounts, or require() in node.
    EVERY network call goes through createClient({ url, anonKey, fetch }), so the app and the tests can point it at the real Supabase project or at the local
@@ -2993,7 +3035,8 @@
     const ln = (k, cls, tid) => {
       const l = sf.lines[k],
         v = l.value;
-      return `<div class="f sfl" data-testid="${tid || 'sf-' + k}"><span class="lb">${esc(l.label)}<small class="dh">${esc(l.how)}</small></span><b class="${cls}" data-v="${Math.round(v)}">${sgnv(v)}${l.suf ? '<small>' + esc(l.suf) + '</small>' : ''}</b></div>`;
+      /* SFT1 (user, 12-14: "the text on this screen is unappealing"): label and figure share the top line and the figure never wraps; the suffix (months of cushion) and the how-line sit under it at the card's full width */
+      return `<div class="f sfl" data-testid="${tid || 'sf-' + k}"><span class="lb">${esc(l.label)}</span><b class="${cls}" data-v="${Math.round(v)}">${sgnv(v)}</b>${l.suf ? '<small class="sfsuf">' + esc(l.suf) + '</small>' : ''}<small class="dh">${esc(l.how)}</small></div>`;
     };
     let panel = '';
     if (sf) {
@@ -4367,7 +4410,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
           pl,
           ownedAll.map((h) => h.id),
         ).nw + vn.nw; /* net worth NOW: bought assets + savings (one engine function, same as the Real page) + vehicles */
-    const cfPlanTot = S.p ? totCf(td.cf, pl, 0) : td.cf - vn.cost; /* BUY2: vehicles are already inside the job part (E.jobCfAt takes the vehicle cost off) */
+    const tdPlan = E.plannedToday(S, pl) /* E-PT1: the Portfolio total, Total monthly payments and DSCR are the planned assets the plan holds at its end (the rows below), in today's terms; they never follow the year the net worth card shows (td does, for the breakdown) */,
+      cfPlanTot = S.p ? totCf(tdPlan.cf, pl, 0) : tdPlan.cf - vn.cost; /* BUY2: vehicles are already inside the job part (E.jobCfAt takes the vehicle cost off) */
     const nwF = nws.m > 0 ? E.nwAtMonth(S, pl, nws.m) : null /* NW1: figures at the chosen year (null = today, the unchanged default) */;
     const plSn = pl.snap.filter((x) => x.type !== 'cash'),
       isOwnSn = (x) => S.houses.some((h) => h.id === x.id && h.status === 'owned'),
@@ -4401,8 +4445,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
           v = pe ? (isToday() ? pe.cfAfter : pe.cfAfter / E.dfac(S, pe.month)) : null;
         /* progress = the AFTER-TAX cash flow at plan end, always in today's dollars (2026*) */ return `<p class="plantarget" data-testid="cf-target"><b data-testid="cf-target-label">After-tax cash flow target $1.3M/mo (2026*)</b>${v === null || !isFinite(v) ? '' : `<span class="note" data-testid="cf-progress" data-pct="${Math.round((v / E.CF_TARGET) * 100)}"> Plan end, after tax: ${$f(v)}/mo, ${Math.round((v / E.CF_TARGET) * 100)}% of the target</span>`}</p>`;
       })()}<div class="kg">
-      ${kpi('kpi-monthly', 'Total monthly payments', $f(td.payment), cfPlanTot < -0.5 ? 'Negative income' : 'Positive total income', '', 0, '')}
-      ${kpi('kpi-dscr', 'DSCR', td.dscr !== null ? r(td.dscr, 2) : '—', cfPlanTot < -0.5 ? 'Negative income' : 'Positive total income', td.dscr !== null && td.dscr < 1 ? 'bad' : '', 1)}</div>
+      ${kpi('kpi-monthly', 'Total monthly payments', $f(tdPlan.payment), cfPlanTot < -0.5 ? 'Negative income' : 'Positive total income', '', 0, '')}
+      ${kpi('kpi-dscr', 'DSCR', tdPlan.dscr !== null ? r(tdPlan.dscr, 2) : '—', cfPlanTot < -0.5 ? 'Negative income' : 'Positive total income', tdPlan.dscr !== null && tdPlan.dscr < 1 ? 'bad' : '', 1)}</div>
       ${(() => {
         const pp = S.p || {},
           inf = +pp.inflation || 0,
@@ -5775,9 +5819,9 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       test: 'load-stretch',
       title: 'Stretch: 607 Siena Way',
       name: 'stretch scenario (607 Siena Way)',
-      sub: 'Stretch scenario: buys 607 Siena Way, Bel Air ($135M) in month 170',
+      sub: 'Stretch scenario: buys 607 Siena Way, Bel Air ($135M) in month 167',
       seed: () => E.seedStretch(),
-      what: 'It buys 607 Siena Way, Bel Air, for $135M in month 170 and needs 21-25% yearly business growth.',
+      what: 'It buys 607 Siena Way, Bel Air, for $135M in month 167 and needs 21-25% yearly business growth.',
     },
     {
       k: 'big',
@@ -6351,6 +6395,12 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   };
   const tlBase = () => RepTimeline.model(S, PLAN(S), TODAY0, tlBlocked(S, PLAN(S)), tlWide(S, PLAN(S)));
   const tlName = (r) => esc(r.name);
+  /* TLE1: the name a Timeline box shows: an address with its city and state ('704 Lost Creek Cir, Stone Mountain, GA 30088') shows its street part; the full name is in the box's title and the pane */
+  const tlShort = (r) => {
+    const n = String(r.name || ''),
+      c = n.indexOf(',');
+    return c >= 6 ? n.slice(0, c) : n;
+  };
   const tlWhen = (r) => (r.owned ? 'Owned' : r.buyMo === null ? '' : MON[r.buyMo] + ' ' + r.buyYear);
   const tlTip = (t, x) => {
     TLS.tips.push([t, x]);
@@ -6436,7 +6486,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   function tlLabels(M, pos, U, sel, geo) {
     const rects = [],
       out = [];
-    U.forEach((u, i) => rects.push({ x: pos[i].x, y: geo.top(u.year), w: geo.boxW, h: geo.rhY(u.year) }));
+    if (geo.boxes) geo.boxes.forEach((b) => rects.push(b)); /* TLE1: every drawn box, at its own width */
+    else U.forEach((u, i) => rects.push({ x: pos[i].x, y: geo.top(u.year), w: geo.boxW, h: geo.rhY(u.year) }));
     const place = (cls, x, y, txt, tipHtml) => {
       const w = txt.replace(/<[^>]*>/g, '').length * 7 + 18;
       for (const x0 of [x, x - w - 20, x + 40]) {
@@ -6524,7 +6575,8 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       rows = M.show - M.Y0 + 1,
       FOLD = UI.tlFold || {},
       folded = (y) => !!FOLD[y], /* TLY1: a collapsed year is a thin row (year and its cash flow only); saved per device in UI.tlFold */
-      rhY = (y) => (folded(y) ? TL_FOLDH : rowH),
+      STK = RepTimeline.stackOf(U, folded), /* TLE1: a year with several buys shows one box per asset, stacked, so its row is that many rows tall; collapsing it groups them again */
+      rhY = (y) => (folded(y) ? TL_FOLDH : rowH * (STK[y] || 1)),
       tops = [0];
     for (let y = M.Y0; y <= M.show; y++) tops.push(tops[tops.length - 1] + rhY(y));
     const top = (y) => tops[Math.max(0, Math.min(M.show - M.Y0 + 1, y - M.Y0))];
@@ -6586,18 +6638,32 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     const lim = avail;
     let h = `<div class="tlp" data-testid="timeline-page" data-pane="${TLS.pane}"><div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="tl-back">‹</button><h2>Timeline</h2></div>${hero}${sub}`;
     h += `<details class="tlkey" data-testid="tl-key"><summary class="chip">Show key</summary><div class="legend c-leg" data-testid="tl-legend"><span><i class="sw2 l1"></i>Loan, until paid off ${infoBtn('tllines')}</span><span><i class="sw2 l2"></i>Until you can buy the next one</span><span><i class="sw2 l3"></i>Cash flow a month, by year</span><span><i class="ptl"></i>Pull out (borrowing room) ${infoBtn('tlpull')}</span><span>⠿ Hold a box and drag up or down to move its buy year ${infoBtn('tldrag')}</span><span><button type="button" class="chip" data-tl-coach-show data-testid="tl-coach-show">Show the quick tour</button></span></div></details>`;
-    if (compact) h += '<p class="note c-note" data-testid="tl-compact-note">To fit the screen, only the box you pick shows its loan and cash flow lines.</p>';
+    if (compact) h += '<p class="note c-note" data-testid="tl-compact-note">To fit the screen, only the box you pick shows its loan and cash flow lines. A year with several buys lists each one; collapse the year (▾) to group them.</p>';
     h += `<section class="card" data-testid="tl-networth"><b>Net worth</b>${nwChart(M.wide)}</section>`; /* TT1: the net worth chart sits on the Timeline page too, from the same plan as the boxes (what-ifs included) */
     h += `<div class="tlseg" role="group" aria-label="Show"><button type="button" class="chip${TLS.pane ? '' : ' on'}" data-tl-pane="0" aria-pressed="${!TLS.pane}" data-testid="tl-seg-lines">Lines</button><button type="button" class="chip${TLS.pane ? ' on' : ''}" data-tl-pane="1" aria-pressed="${!!TLS.pane}" data-testid="tl-seg-details">Details</button></div>${M.none ? unSec : ''}<div class="tlsplit"><div class="tlbd">`;
     h += `<div class="board" id="tl-board" data-testid="tl-board"><div class="cgrid" style="grid-template-columns:minmax(0,1fr) ${yw}px"><div class="canvas" style="height:${tops[tops.length - 1]}px">`;
     if (TLS.year !== null && TLS.year >= M.Y0 && TLS.year <= M.show) h += `<div class="rsel" style="top:${top(TLS.year)}px;height:${rhY(TLS.year)}px"></div>`;
     for (let y = M.Y0; y <= M.show; y++) h += `<div class="rhit" data-tl-year="${y}" style="top:${top(y)}px;height:${rhY(y)}px" aria-hidden="true"></div><i class="rdiv" style="top:${top(y + 1) - 1}px"></i>`;
+    /* TLE1: every asset gets its own box (a year with several buys stacks them); only a COLLAPSED year shows them as one 'n assets' box, and tapping that box opens the year.
+       A box whose name would be cut short grows through free space in its year's row, right first, then left (RepTimeline.boxSpans); its lines still hang from its lane. */
+    const BX = [];
+    U.forEach((u, i) => {
+      const grp = u.ids.length > 1 && folded(u.year);
+      (grp ? [u.ids.indexOf(sel) >= 0 ? sel : u.ids[0]] : u.ids).forEach((id, k) => {
+        const r = M.assets[id],
+          nm = grp ? u.ids.length + ' assets' : tlShort(r),
+          tg = grp ? (u.ids.indexOf(sel) >= 0 ? tlShort(r) : '') : r.owned ? '✔ Owned' : '◷ ' + tlWhen(r);
+        /* need: the width the name (13px bold, about 8px a letter) and the date (12px, about 7px a letter) want, plus padding and border; need12: the name at 12px (the smallest text the app uses) */
+        BX.push({ u, i, id, k, grp, x: pos[i].x, year: u.year, need: Math.max(nm.length * 8, tg.length * 7) + 26, need12: Math.max(nm.length * 7.3, tg.length * 7) + 26 });
+      });
+    });
+    const busy = [];
+    U.forEach((u, i) => pos[i].L.forEach((l) => busy.push({ x: pos[i].x + off[l.k], from: u.year + 1, to: l.to })));
+    const BS = RepTimeline.boxSpans(BX, busy, { min: boxW, max: ph ? 220 : 260, lo: 0, lim: avail, gap: 8 }),
+      bTop = (b) => top(b.year) + b.k * rowH + (ph || folded(b.year) ? 0 : 3);
     U.forEach((u, i) => {
       const p = pos[i],
         isSel = u.ids.indexOf(sel) >= 0,
-        many = u.ids.length > 1,
-        bid = isSel ? sel : u.ids[0],
-        r0 = M.assets[u.ids[0]],
         dimc = !compact && !isSel ? ' dim' : '';
       h += `<div class="ug" data-ids="${u.ids.map(esc).join(' ')}">`;
       p.L.forEach((l) => {
@@ -6622,12 +6688,20 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
         }
         h += `<i class="ln ${l.cls}${dimc}${l.off ? ' off' : ' en'}" style="left:${lx}px;top:${y1}px;height:${y2 - y1 + (l.off ? rhY(l.to) / 2 : 0)}px"></i>`;
       });
-      const name = many ? u.ids.length + ' assets' : tlName(r0),
-        tag = many ? (isSel ? tlName(M.assets[sel]) : '') : r0.owned ? '✔ Owned' : (r0.blocked ? '⚠ ' : '◷ ') + tlWhen(r0), /* A5: ⚠ = the Plan marks it Not possible */
-        drg = !many && !r0.owned ? ' data-tl-drag="1"' : '';
-      h += `</div><button class="box${isSel ? ' on' : ''}" data-tl-sel="${esc(bid)}"${drg} data-testid="tl-box"${folded(u.year) ? ' data-fold="1"' : ''}${!many && r0.blocked ? ' data-blocked="1"' : ''} aria-pressed="${isSel}" style="left:${p.x}px;top:${top(u.year) + (ph || folded(u.year) ? 0 : 3)}px;width:${boxW}px;height:${folded(u.year) ? TL_FOLDH - 2 : ph ? rowH : rowH - 6}px" title="${esc(r0.name)}${drg ? '. Hold and drag up or down to change the buy year, or press Alt with the up or down arrow.' : ''}">${drg ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="tbn">${name}</span><span class="tbt">${tag}</span></button>`;
+      h += '</div>';
+      BX.forEach((b, j) => {
+        if (b.i !== i) return;
+        const r = M.assets[b.id],
+          on = b.grp ? isSel : b.id === sel,
+          name = b.grp ? u.ids.length + ' assets' : esc(tlShort(r)),
+          sm = BS[j].w < b.need ? ' sm' : '', /* the name would be cut at 13px: show it at 12px, which fits most names */
+          tag = b.grp ? (isSel ? esc(tlShort(M.assets[sel])) : '') : r.owned ? '✔ Owned' : (r.blocked ? '⚠ ' : '◷ ') + tlWhen(r), /* A5: ⚠ = the Plan marks it Not possible */
+          drg = !b.grp && !r.owned ? ' data-tl-drag="1"' : '',
+          tip = b.grp ? u.ids.map((id) => M.assets[id].name).join(', ') + '. Tap to show each one.' : r.name + (drg ? '. Hold and drag up or down to change the buy year, or press Alt with the up or down arrow.' : '');
+        h += `<button class="box${on ? ' on' : ''}${sm}" data-tl-sel="${esc(b.id)}"${drg}${b.grp ? ` data-tl-open="${u.year}" data-testid="tl-box-group"` : ''} data-testid="tl-box"${folded(u.year) ? ' data-fold="1"' : ''}${!b.grp && r.blocked ? ' data-blocked="1"' : ''} aria-pressed="${on}"${b.grp ? ` aria-label="${u.ids.length} assets bought in ${u.year}. Show each one"` : ''} style="left:${BS[j].x}px;top:${bTop(b)}px;width:${BS[j].w}px;height:${folded(u.year) ? TL_FOLDH - 2 : ph ? rowH : rowH - 6}px" title="${esc(tip)}">${drg ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="tbn">${name}</span><span class="tbt">${tag}</span></button>`;
+      });
     });
-    h += tlLabels(M, pos, U, sel, { top, rowH, rhY, boxW, off, lim });
+    h += tlLabels(M, pos, U, sel, { top, rowH, rhY, boxW, off, lim, boxes: BX.map((b, j) => ({ x: BS[j].x, y: bTop(b), w: BS[j].w, h: folded(b.year) ? TL_FOLDH : rowH })) });
     h += `</div><div class="ycol${ph ? ' sm' : ''}">`;
     M.years.forEach((Y, i) => {
       const dcf = Y.cfM - (B.years[i] ? B.years[i].cfM : Y.cfM),
@@ -6858,6 +6932,15 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     }
     if (TLS.dragged) {
       TLS.dragged = false;
+      return true;
+    }
+    const og = t.closest('[data-tl-open]'); /* TLE1: a collapsed year's 'n assets' box opens the year, so each asset shows on its own */
+    if (og) {
+      UI.tlFold = Object.assign({}, UI.tlFold || {});
+      delete UI.tlFold[og.dataset.tlOpen];
+      save();
+      TLS.sel = og.dataset.tlSel;
+      render();
       return true;
     }
     const b = t.closest('[data-tl-sel]');
@@ -7898,8 +7981,11 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   } catch (e) {} /* desktop: the asset page moves beside or under the list */
   /* D4-17: Back (and Forward) return to the page as it was left: the same sections open or closed and the same scroll position. Every history entry gets a small id (history.state); on leaving a page its open sections and scroll are remembered under that id, and coming back to that entry restores them. A fresh visit (a tap on a link) still opens folded at the top. */
   const navMem = new Map();
+  /* SW-HOME: each history entry also keeps md, how many Back steps lead to the main page (0 on the main page, -1 when unknown, e.g. a page opened from a link). The left-edge swipe uses it to go straight to the main page with history.go(-md), so the main page comes back as it was left and Back still works. */
   let navRid = 0,
     navCur = 0,
+    navMd = -1,
+    navBackAt = 0,
     navY = 0;
   try {
     history.scrollRestoration = 'manual';
@@ -7908,8 +7994,12 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   const navStamp = () => {
     try {
       const st = history.state;
-      if (st && st.rid) return st.rid;
-      history.replaceState({ rid: ++navRid }, '');
+      if (st && st.rid) {
+        navMd = typeof st.md === 'number' ? st.md : -1;
+        return st.rid;
+      }
+      navMd = !routeOf() ? 0 : navMd >= 0 ? navMd + 1 : -1;
+      history.replaceState({ rid: ++navRid, md: navMd }, '');
       return navRid;
     } catch (e) {
       return 0;
@@ -7917,14 +8007,16 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   };
   navCur = navStamp();
   window.addEventListener('hashchange', () => {
-    const left = navCur;
+    const left = navCur,
+      leftMd = navMd;
     if (left) navMem.set(left, { coll: Object.assign({}, UI.coll), view: UI.view, y: navY });
     let rid = 0;
     try {
       rid = (history.state && history.state.rid) || 0;
     } catch (e) {}
     const back = rid && navMem.has(rid) ? navMem.get(rid) : null;
-    navCur = back ? rid : navStamp();
+    navCur = navStamp(); /* an entry seen before keeps its id (and md); a new one gets both */
+    navBackAt = rid && leftMd >= 0 && navMd >= 0 && navMd < leftMd ? Date.now() : 0; /* this change was a Back (browser button or the browser's own edge swipe) */
     navRestore = back;
   });
   window.addEventListener('hashchange', () => {
@@ -11379,20 +11471,45 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { ACCT.force = true; acctRefresh('notices'); } });
     AC.passkey.supported().then((v) => { ACCT.ui.pk = v; });
   }
-  /* ---------- touch gestures: swipe right from the left edge = back; swipe down = close the keyboard ---------- */
+  /* ---------- touch gestures: swipe right from the left edge = main page; swipe down = close the keyboard ---------- */
+  /* SW-HOME (Austin, 12-14: "when I swipe left on any screen it should take me to the main page", "From the left edge"): a swipe from the left edge on any screen goes straight to the main page, not one step back. An open info sheet closes first. On the main page it does nothing. */
+  const EDGE = 24;
+  let homing = 0,
+    edgeT = null;
+  function goHome() {
+    if (!routeOf()) return;
+    homing = Date.now();
+    if (navMd > 0 && navMd < history.length)
+      history.go(-navMd); /* back to the main page's own history entry: it comes back as it was left */
+    else goto('');
+  }
   function swipeBack() {
     if (infoKey) {
       closeInfo();
       return;
     }
-    if (exEdit && routeOf() === 'add' && !UI.addOwned) {
-      exBack();
-      return;
-    }
-    if (!routeOf()) return;
-    if (navSeen > 0 && history.length > 1) history.back();
-    else goto('');
+    goHome();
   }
+  /* the browser's own left-edge swipe (Chrome and Safari on iPhone) goes one step back and takes the touch away from the page (touchcancel). When a Back lands on another screen right after a left-edge touch, carry on to the main page. An app swipe that missed the main page (unknown history) also ends there. */
+  window.addEventListener('hashchange', () => {
+    const now = Date.now(),
+      h0 = homing,
+      e0 = edgeT;
+    homing = 0;
+    if (!routeOf()) return;
+    if (h0 && now - h0 < 1500) return goto('');
+    if (e0 && navBackAt && now - e0.at < 6000) {
+      edgeT = null;
+      goHome();
+    }
+  });
+  const sideScrolled = (el) => {
+    for (; el && el !== document.body && el.nodeType === 1; el = el.parentElement) if (el.scrollLeft > 0) return true;
+    return false;
+  }; /* a box scrolled sideways keeps the swipe for its own scrolling */
+  app.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' && e.clientX <= EDGE && routeOf()) afSx = null;
+  }); /* a left-edge swipe in the Add steps goes to the main page instead of one step back (runs after the steps' own handler) */
   let sw = null,
     kb = null,
     pgSw = null;
@@ -11405,12 +11522,18 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
       sw = null;
       kb = null;
       if (!t || e.touches.length !== 1) return;
+      edgeT = t.clientX <= EDGE && routeOf() ? { at: Date.now() } : null;
       if (
-        t.clientX <= 24 &&
+        t.clientX <= EDGE &&
         !drag &&
-        !(e.target.closest && e.target.closest('input,select,textarea,[type=range],.infopop'))
+        !(tlDrag && tlDrag.on) &&
+        !(
+          e.target.closest &&
+          e.target.closest('input,select,textarea,[type=range],.infopop,.calcpanel,svg.nw')
+        ) &&
+        !sideScrolled(e.target)
       )
-        sw = { x: t.clientX, y: t.clientY };
+        sw = { x: t.clientX, y: t.clientY, nav: navCur };
       if (!(e.target.closest && e.target.closest(FIELD))) kb = { y: t.clientY };
       pgSw =
         !routeOf() &&
@@ -11432,7 +11555,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     (e) => {
       const t = e.touches[0];
       if (!t) return;
-      if (sw && (Math.abs(t.clientY - sw.y) > 45 || drag)) sw = null;
+      if (sw && (Math.abs(t.clientY - sw.y) > 45 || drag || (tlDrag && tlDrag.on))) sw = null;
       if (pgSw && (Math.abs(t.clientY - pgSw.y) > 45 || drag)) pgSw = null;
       const a = document.activeElement;
       if (kb && a && a.matches && a.matches(FIELD) && t.clientY - kb.y > 28 && !drag) {
@@ -11446,7 +11569,17 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     'touchend',
     (e) => {
       const t = e.changedTouches[0];
-      if (sw && t && t.clientX - sw.x > 70 && Math.abs(t.clientY - sw.y) < 45 && !drag) swipeBack();
+      edgeT = null; /* the page kept the touch to its end, so the browser did not take it */
+      if (
+        sw &&
+        t &&
+        t.clientX - sw.x > 70 &&
+        Math.abs(t.clientY - sw.y) < 45 &&
+        !drag &&
+        !(tlDrag && tlDrag.on) &&
+        sw.nav === navCur /* the browser's own swipe already moved: the hashchange above finishes the trip */
+      )
+        swipeBack();
       else if (
         pgSw &&
         t &&

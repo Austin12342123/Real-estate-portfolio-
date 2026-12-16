@@ -62,9 +62,29 @@ exports.run = async function run(X) {
     await touch(line(8, 400, 170, 410)); await page.waitForTimeout(150); const h1 = await hash(); P.t(/^#?$/.test(h1) && (await page.locator('[data-testid=summary]').count()) === 1, 'edge swipe right returns to the Portfolio (browser history back)', 3, h1);
     await touch(line(8, 400, 170, 410)); await page.waitForTimeout(100); P.t(/^#?$/.test(await hash()) && (await page.locator('[data-testid=summary]').count()) === 1, 'on the Portfolio itself the swipe does nothing (no exit from the app)', 1);
     await page.evaluate(() => { location.hash = '#assumptions'; }); await page.waitForTimeout(100); await page.evaluate(() => { location.hash = '#add'; }); await page.waitForTimeout(100);
-    await touch(line(10, 500, 180, 505)); await page.waitForTimeout(150); P.t((await hash()) === '#assumptions', 'back goes one step in history (Add -> Assumptions)', 1.5, await hash());
+    await touch(line(10, 500, 180, 505)); await page.waitForTimeout(250); P.t(/^#?$/.test(await hash()), 'SW-HOME: from Add (opened after Assumptions) the swipe goes to the main page, not one step back to Assumptions', 1.5, await hash());
     await load(sample(), '#house-cedar'); await touch(line(5, 350, 150, 350, 6)); await page.waitForTimeout(150); P.t(/^#?$/.test(await hash()), 'a page opened from a link (no earlier page) goes to the Portfolio', 2, await hash());
     await load(sample(), '#house-maple'); await page.click('[data-info]'); await page.waitForTimeout(80); await touch(line(8, 300, 170, 305)); await page.waitForTimeout(100); P.t((await page.locator('[data-testid=info-pop]').count()) === 0 && (await hash()) === '#house-maple', 'with an info popover open, swipe back closes the popover first', 0.5);
+    return P; });
+
+  /* ---------------------------------------------------------------- I1h left-edge swipe = main page (SW-HOME) */
+  /* SW-HOME (user, 12-14: "when I swipe left on any screen it should take me to the main page", "From the left edge") */
+  await icheck('I1h', 'Left-edge swipe on any screen goes straight to the main page (history kept, no extra entries); after the browser\'s own edge swipe (one step back) the app carries on to the main page; the Add steps do not step back; nothing on the main page', 8, 'CDP touch swipes on timeline, asset page, finances, Add steps; browser back during an edge touch', async () => {
+    const P = new Parts(); const go = async (h) => { await page.evaluate((x) => { location.hash = x; }, h); await page.waitForTimeout(120); };
+    const main = async () => /^#?$/.test(await hash()) && (await page.locator('[data-testid=summary]').count()) === 1;
+    await load(sample()); const L0 = await page.evaluate(() => history.length);
+    await go('#timeline'); await go('#house-maple'); await touch(line(8, 400, 170, 410)); await page.waitForTimeout(300);
+    const L1 = await page.evaluate(() => history.length); P.t(await main(), 'timeline -> asset page: one swipe lands on the main page', 2, await hash());
+    P.t(L1 === L0 + 2, 'it went back to the main page\'s own history entry (no new entry pushed)', 1, L0 + ' -> ' + L1);
+    await page.evaluate(() => history.forward()); await page.waitForTimeout(200); P.t((await hash()) === '#timeline', 'Forward still reaches the screen you left (history kept)', 0.5, await hash());
+    await load(sample()); await go('#finances'); await go('#order'); await go('#house-maple');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 6, y: 400 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    await page.evaluate(() => history.back()); await page.waitForTimeout(400); P.t(await main(), "the browser's own edge swipe (touch taken away, then one step back) still ends on the main page", 2, await hash());
+    await load(sample()); await go('#finances'); await go('#house-maple'); await page.evaluate(() => history.back()); await page.waitForTimeout(250); P.t((await hash()) === '#finances', 'the browser Back button alone still goes one step', 1, await hash());
+    await load(sample()); await go('#add'); const deck = await page.$('#dkcard');
+    if (deck) { await page.click('[data-testid=dk-ft] [data-dknav="1"]').catch(() => {}); await page.waitForTimeout(150); }
+    await touch(line(8, 420, 180, 425)); await page.waitForTimeout(300); P.t(await main(), 'on the Add steps the left-edge swipe goes to the main page (the steps\' own swipe does not step back first)', 1, await hash());
+    await touch(line(8, 400, 170, 410)); await page.waitForTimeout(200); P.t(await main(), 'on the main page it does nothing', 0.5, await hash());
     return P; });
 
   /* ---------------------------------------------------------------- I2 long-press drag */
@@ -360,8 +380,28 @@ exports.run = async function run(X) {
     async function goHashI(h) { await page.evaluate((h) => { location.hash = h; }, h); await page.waitForTimeout(100); }
     async function setCash(n) { await goHashI('#finances'); if (!(await page.$('[data-p="p.cash"]'))) await page.click('[data-coll=fin-cash]'); /* design v6: Your cash and expenses is a collapsed group, opened like a user would */ await page.waitForSelector('[data-p="p.cash"]'); await page.fill('[data-p="p.cash"]', String(n)); await page.keyboard.press('Enter'); await page.waitForTimeout(150); } });
 
+  /* SFT1 (user, 12-14, phone screenshot: "The text on this screen is unappealing. Fix it"): the buy card's figures broke mid-number ("$262," / "000", "$4,3" / "61") and the cushion note stacked one word per line in a 58%-wide value column */
+  await icheck('I12t', "Buy card text: on 'What it takes to buy this' every figure stays on one line, the months-of-cushion note and each how-line run under the row at the card's full width, and nothing overflows, at 320 / 390 px", 3, 'Playwright', async () => {
+    const P = new Parts(), S = sfState(1e6); S.p.living = 3000; S.p.emergencyMonths = 4; await load(E.normalize(S), '#house-b1'); await page.waitForSelector('[data-testid=shortfall-panel]');
+    const bad = [];
+    for (const w of [320, 390]) {
+      await page.setViewportSize({ width: w, height: 844 }); await page.evaluate(() => { location.hash = '#'; }); await page.waitForTimeout(80); await page.evaluate(() => { location.hash = '#house-b1'; }); await page.waitForTimeout(150);
+      const m = await page.evaluate(() => [...document.querySelectorAll('[data-testid=shortfall-panel] .sfl')].map((row) => {
+        const b = row.querySelector(':scope > b'), rr = row.getBoundingClientRect(), lh = parseFloat(getComputedStyle(b).lineHeight) || parseFloat(getComputedStyle(b).fontSize) * 1.3;
+        const wide = [...row.querySelectorAll(':scope > .dh, :scope > .sfsuf')].map((e) => e.getBoundingClientRect().width / rr.width);
+        return { id: row.dataset.testid, txt: b.textContent, h: b.getBoundingClientRect().height, lh, inB: b.querySelectorAll('small').length, wide, over: b.getBoundingClientRect().right > rr.right + 1, hasHow: !!row.querySelector(':scope > .dh') };
+      }));
+      m.forEach((x) => { if (x.h > x.lh * 1.5) bad.push(w + ' ' + x.id + ' figure "' + x.txt + '" wraps (' + Math.round(x.h) + 'px, line ' + Math.round(x.lh) + ')'); if (x.inB) bad.push(w + ' ' + x.id + ' note inside the figure'); if (!x.hasHow) bad.push(w + ' ' + x.id + ' no how-line under the row'); if (x.wide.some((r) => r < 0.95)) bad.push(w + ' ' + x.id + ' note narrower than the row ' + x.wide.map((r) => r.toFixed(2)).join('/')); if (x.over) bad.push(w + ' ' + x.id + ' figure past the edge'); });
+      if (!m.some((x) => x.id === 'sf-afterClose')) bad.push(w + ' no Cash after closing row');
+    }
+    const suf = await page.locator('[data-testid=sf-afterClose] .sfsuf').count() ? (await page.locator('[data-testid=sf-afterClose] .sfsuf').innerText()).trim() : '';
+    await page.setViewportSize({ width: 390, height: 844 });
+    P.t(bad.length === 0, 'every figure on one line, notes at full width, nothing past the edge at 320 / 390', 2, bad.join(' | '));
+    P.t(/^(cash runs out at closing \(you want 4 months left\)|[\d.]+ months of cushion \(you want 4\))$/.test(suf), "the Cash after closing note reads '<n> months of cushion (you want 4)' or 'cash runs out at closing (you want 4 months left)'", 1, suf);
+    return P; });
+
   try { await ctx.close(); } catch (e) {}
-  const order = ['I1', 'I2', 'I3', 'I4', 'I5', 'I6', 'I7', 'I8', 'I9', 'I10', 'I11', 'I12', 'I13']; checks.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  const order = ['I1', 'I1h', 'I2', 'I3', 'I4', 'I5', 'I6', 'I7', 'I8', 'I9', 'I10', 'I11', 'I12', 'I13']; checks.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   const earned = checks.reduce((s, c) => s + c.earned, 0), max = checks.reduce((s, c) => s + c.points, 0);
   return { earned: Math.round(earned * 100) / 100, max, checks };
 };

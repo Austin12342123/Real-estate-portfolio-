@@ -572,6 +572,24 @@ chk('L9', 'L9.7', 'A purchase happens only when the pool can pay: at the purchas
         if (!heldByAbove && p1.head + p1.cash >= tr.need - 1e-3) { bad++; ex = 'one month earlier was affordable ' + h.id + ' ready ' + tr.ready; } } }); }
   return { pass: bad === 0 && n > 100, detail: bad + ' violations in ' + n + ' pooled purchases ' + ex };
 });
+/* E-PT1 (Austin's in-app bug report, 12-14: total-equals-rows FAIL, screen total vs engine 14.94%, stretch sample, Home card on 'the year the last asset is bought'): the Planned page's Portfolio total
+   took its assets from the year chosen on the Home card (NW1) instead of the plan-end set its rows show, so two businesses sold later (shown as cash profit rows) were counted as monthly cash flow. */
+chk('L9', 'L9.pt1', 'Planned page total (E-PT1): E.plannedToday is the planned assets the plan still holds at its end, in today\'s terms, plus today\'s job pay; it equals the sum of those rows and the diagnostics reference on all four samples, counts no sold or bought asset, and the page\'s Portfolio total, Total monthly payments and DSCR come from it (never from the year the Home card shows)', 2, () => {
+  if (typeof E.plannedToday !== 'function') return { pass: false, detail: 'E.plannedToday missing' };
+  const bad = [];
+  for (const k of ['seed', 'seedStretch', 'seedBig', 'seedStradella']) {
+    const s = E.normalize(JSON.parse(JSON.stringify(E[k]()))), pl = E.planIn(JSON.parse(JSON.stringify(s)), 'today'), pt = E.plannedToday(s, pl), ref = E.Diag.plannedParts(s, pl).today;
+    const own = {}; s.houses.forEach((h) => { if (h.status === 'owned') own[h.id] = 1; });
+    const rows = pt.ids.reduce((a, id) => a + E.todayTotals(s, pl, [id]).cf, 0), soldIn = pt.ids.filter((id) => pl.exits && pl.exits[id]), ownIn = pt.ids.filter((id) => own[id]);
+    if (Math.abs(pt.cf - rows) > 1) bad.push(k + ': cf ' + Math.round(pt.cf) + ' != rows ' + Math.round(rows));
+    if (Math.abs(pt.total - ref) > 1 + 0.003 * Math.abs(ref)) bad.push(k + ': total ' + Math.round(pt.total) + ' != diag ' + Math.round(ref));
+    if (soldIn.length || ownIn.length) bad.push(k + ': ' + soldIn.length + ' sold / ' + ownIn.length + ' bought assets counted');
+  }
+  const src = APP.slice(APP.indexOf('Portfolio total'));
+  const usesPlan = /tdPlan = E\.plannedToday\(S, pl\)/.test(APP) && /cfPlanTot = S\.p \? totCf\(tdPlan\.cf, pl, 0\) : tdPlan\.cf - vn\.cost/.test(APP) && /kpi-monthly', 'Total monthly payments', \$f\(tdPlan\.payment\)/.test(APP) && /kpi-dscr', 'DSCR', tdPlan\.dscr/.test(APP);
+  if (!usesPlan) bad.push('app: the Portfolio total / payments / DSCR are not taken from E.plannedToday');
+  return { pass: !bad.length && src.length > 0, detail: bad.join('; ') || 'all four samples agree; the page reads E.plannedToday' };
+});
 chk('L9', 'L9.8', 'Profit goes to the asset\'s own loan: with nothing left to buy, the loan balance every month equals an independent recursion where the whole cash flow after the payment is paid as extra principal (30 random single-asset cases)', 1.5, () => {
   let bad = 0, ex = ''; for (let k = 0; k < 30; k++) { const h = A('house', 'conv30', { id: 'a', status: 'owned', price: U(150, 500) * 1000, rate: U(4, 9), term: 360, paid: Math.round(U(0, 80)), rent: U(3500, 6000), tax: 100, ins: 50, hoa: 0, growth: 0, extra: pick([0, 200]) });
     const S = mkP({ vac: 0, mgmt: 0, maint: 0, autoPay: true, planYears: 30 }, {}, [h]), pl = E.plan(S), P = E.payment(h), i = h.rate / 1200, noi = h.rent - 150, X = h.extra; let B = E.balToday(h);
@@ -977,6 +995,11 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
 { const JM = require('./logic/jobmoney.js').checks(E); Object.keys(JM).forEach((id) => chk('L9', id, JM[id].name, 1, JM[id].fn)); }
 /* ---------------- L10.C: consistency and validation (bug report part 2, group C + B3; grader/logic/consistency.js) ---------------- */
 { const CC = require('./logic/consistency.js').checks(E); Object.keys(CC).forEach((id) => chk('L10', id, CC[id].name, 1, CC[id].fn)); }
+/* ---------------- L9.SB: every loadable sample is a plan that can happen (Austin 2026-12-14; grader/logic/samples.js) ---------------- */
+{ const SB = require('./logic/samples.js'), res = SB.run(E), sold = (b) => / sold in month /.test(b), list = (f) => res.map((r) => r.blockers.filter(f).map((b) => r.name + ': ' + b)).reduce((a, b) => a.concat(b), []);
+  chk('L9', 'L9.SB1', 'SB1 (Austin: "there cannot be errors that prevent the plan from happening", e.g. a DSCR under 1.25): every loadable sample (realistic, stretch, $120M, $38.7M, default plan), alone and with a real owned home merged in, has no planned asset the lender would refuse (verdict no, DSCR under its loan minimum even within 0.05, loan over a program cap), no failing funding / debt-to-income / debt-vs-value / cash test and no asset the plan never buys; minor warnings (concentration, rich price, DSCR at the minimum) are allowed', 2, () => { const bad = list((b) => !sold(b)); return { pass: bad.length === 0, detail: bad.length + ' blocker(s) ' + bad.slice(0, 6).join(' | ') }; });
+  chk('L9', 'L9.SB2', 'SB1 (Austin: "every sold asset needs to have a positive profit"): in every loadable sample, alone and with a real owned home, every asset sold inside the plan sells at a cash profit after tax above $0 in month dollars, today\'s dollars and future dollars', 1, () => { const bad = list(sold); return { pass: bad.length === 0, detail: bad.length + ' sale(s) at no profit ' + bad.slice(0, 6).join(' | ') }; });
+}
 
 
 /* ---------------- L13: loan types (B2) and the cash-out refinance what-if (B1) ---------------- */
@@ -1086,6 +1109,9 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
     return { pass: !bad.length, detail: bad.slice(0, 6).join('; ') };
   });
 }
+/* ---------------- L10.TE: every asset on its own on the Timeline Lines view (Austin 2026-12-14; grader/logic/timeline-each.js) ---------------- */
+{ const TE = require('./logic/timeline-each.js').checks(E); Object.keys(TE).forEach((id) => chk('L10', id, TE[id].name, 1, TE[id].fn)); }
+
 
 /* ---------------- score ---------------- */
 const score = {}; let total = 0;

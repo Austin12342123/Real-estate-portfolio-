@@ -41,7 +41,20 @@
       a = src && src.jobs && src.jobs.net;
     return a && a.length ? a[Math.max(0, Math.min(a.length - 1, Math.round(t || 0)))] || 0 : 0;
   };
+  /* E-PT1: the Planned page's total in today's terms (2026*): the planned assets the plan still holds at its end (the rows that show a monthly cash flow; a row sold during the plan shows its cash profit instead, a bought asset belongs to the Real page), plus today's job pay. It never follows the year the Home card shows: that year only moves the net worth card and its breakdown. */
+  const plannedToday = (S, pl) => {
+    const own = {};
+    S.houses.forEach((h) => {
+      if (h.status === 'owned') own[h.id] = 1;
+    });
+    const ids = (pl.snap || []).filter((x) => x.type !== 'cash' && !own[x.id]).map((x) => x.id),
+      o = todayTotals(S, pl, ids);
+    o.ids = ids;
+    o.total = o.cf + (S.p ? jobCfAt(pl, 0) : 0);
+    return o;
+  };
   const E = {
+    plannedToday,
     appraisalAuto,
     costBasisArv,
     CAP_RANGES,
