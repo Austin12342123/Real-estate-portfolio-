@@ -36,6 +36,28 @@ const ids = (() => { const hs = S0.houses, by = (t, k) => hs.filter((h) => h.typ
   await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + srv.address().port;
   const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
   const views = (process.env.DATE1_VIEWS || '320,390,820').split(',').map(Number);
+  /* ---- K5 / K13 / K46 regression (int6 full run 20261216T104323-29831): the closed Buy date panel on an asset page must not lay out its
+     calendar over the text below it, and must not reach the screen edge in a split view. Same method as design-grade K5 (Range client rects of every text node) and K46 (min left / max right). ---- */
+  {
+    const mf = () => { const S = E.seedPlan(); if (!S.p) S.p = E.samplePersonal(); S.v = DATA_V; S.houses.push(E.newAsset('house', 'mfSbl', Object.assign({ id: 'mfx', addr: 'Fifty Unit Building', status: 'planned', fresh: false, kind: 'multi', units: 50 }, E.mfDefaults(50, false))), E.newAsset('house', 'mfBlanket', Object.assign({ id: 'mfy', addr: 'Pack Of Five', status: 'planned', fresh: false, kind: 'multi', units: 5, pack: true }, E.mfDefaults(5, true)))); return S; };
+    const overlaps = () => { const rects = []; const wk = document.createTreeWalker(document.getElementById('app'), NodeFilter.SHOW_TEXT); let n; while ((n = wk.nextNode())) { if (!n.textContent.trim() || !n.parentElement || n.parentElement.closest('svg,.chint')) continue; const cs = getComputedStyle(n.parentElement); if (cs.visibility === 'hidden' || cs.display === 'none') continue; let clip = null; for (let e = n.parentElement; e && e.id !== 'app'; e = e.parentElement) { if (getComputedStyle(e).overflowY !== 'visible') { clip = e.getBoundingClientRect(); break; } } const rg = document.createRange(); rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.width > 1 && q.height > 4 && (!clip || q.bottom <= clip.bottom + 1)) rects.push({ l: q.left, t: q.top, r: q.right, b: q.bottom, s: n.textContent.trim().slice(0, 18), p: n.parentElement }); }
+      const bad = []; for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) { const a = rects[i], b = rects[j]; if (a.p === b.p) continue; const ox = Math.min(a.r, b.r) - Math.max(a.l, b.l), oy = Math.min(a.b, b.b) - Math.max(a.t, b.t); if (ox > 2 && oy > 3) bad.push(a.s + ' x ' + b.s); } return bad.slice(0, 4); };
+    const edges = () => { let l = 1e9, r = -1e9; document.querySelectorAll('[data-testid=bd-mark], [data-testid=tl-when], [data-testid=tl-when] *').forEach((e) => /* the panel only: a pre-existing 'Not yet' tag (asset-buy-no) sits 11 px from the right edge on int5 too */ { const cs = getComputedStyle(e); if (cs.position === 'fixed' || cs.display === 'none' || cs.visibility === 'hidden') return; const q = e.getBoundingClientRect(); if (q.width < 1 || q.height < 1) return; l = Math.min(l, q.left); r = Math.max(r, q.right); }); return { l, r: innerWidth - r }; };
+    for (const [w, hgt] of [[320, 844], [390, 844], [430, 844], [320, 1024]]) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: hgt } }), page = await ctx.newPage();
+      await page.goto(base + '/manifest.webmanifest?x=' + Math.random()); await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('rep-v4', JSON.stringify(s)); }, mf());
+      for (const id of ['mfx', 'mfy']) {
+        await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random() + '#house-' + id); await page.waitForSelector('#app *');
+        for (let i = 0; i < 30; i++) { const b = await page.$('#app [data-coll][aria-expanded=false]'); if (!b) break; await b.click(); await page.waitForTimeout(30); }
+        ok(await page.locator('[data-testid=tl-when]').count() === 1, w + 'x' + hgt + ' ' + id + ': the Buy date panel is on the page');
+        const bad = await page.evaluate(overlaps);
+        ok(!bad.length, w + 'x' + hgt + ' ' + id + ': closed Buy date panel: no two lines of text overlap (K5) ' + bad.join(' | '));
+        const g = await page.evaluate(edges);
+        ok(g.l >= 18.5 && g.r >= 18.5, w + 'x' + hgt + ' ' + id + ': the Buy date panel touches no screen edge (K46): ' + Math.round(g.l) + '/' + Math.round(g.r));
+      }
+      await ctx.close();
+    }
+  }
   for (const w of views) for (const scheme of ['light', 'dark']) {
     const t = w + ' ' + scheme + ': ';
     const ctx = await browser.newContext({ viewport: { width: w, height: 760 }, colorScheme: scheme }), page = await ctx.newPage(), errs = []; page.on('pageerror', (e) => errs.push(String(e)));
