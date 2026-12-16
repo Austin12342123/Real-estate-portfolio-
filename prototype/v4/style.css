@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"56dd8010"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"105c0819"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -1015,3 +1015,4 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .rfmv li.rfpick,.mnplan li{flex-wrap:wrap}.rfmv li.rfpick select,.mnplan li select{flex:1 1 100%;margin:0 0 8px}
 .bkv>.bwide{grid-column:1/-1}.bkv>.bwide dd{font-weight:600;font-size:var(--fs);line-height:1.35}.bmore{width:100%;min-height:44px;margin:var(--gm) 0 0;color:var(--acc)} /* BA12b: a not-yet card's buy-time sentence takes the card's width; 'Show the N left out' / 'Show more' */
 /* end design system v10 */
+.bmore[aria-busy=true]{color:var(--mut);cursor:progress} /* INT5 (E-INT5-4): 'Show more' while the buy months are worked out: aria-disabled keeps the focus on it; the muted text token says it is busy */

@@ -235,6 +235,7 @@
     applyCashOut,
     rankRefi,
     refiOverview,
+    coOverCap,
     refiSetMethod,
     refiSetPull,
     refiPulls,

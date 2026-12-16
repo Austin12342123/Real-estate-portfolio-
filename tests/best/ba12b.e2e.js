@@ -4,7 +4,7 @@
    (3) E-BA12B-3: under Soonest bought the not-affordable cards are in buy-month order (the ones the plan can never buy last);
    (4) E-BA12B-4: the page does not freeze when a scan finishes (PerformanceObserver longtask): the task that draws the finished list < 100 ms, and no task while the left-out buy months are worked out (scan end -> list drawn) >= 200 ms.
    (5) E-BA12B-5: the month-year on every card is checked against an independent oracle: the page is loaded with ?today=2026-11-15, so month m is MON[(10 + m) % 12] + ' ' + (2026 + floor((10 + m) / 12)).
-   Run: NODE_PATH=$(npm root -g) PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node tests/best/ba12b.e2e.js  (SHOTS=dir for screenshots, ONLY=freeze|left|soon to run one part) */
+   Run: NODE_PATH=$(npm root -g) PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node tests/best/ba12b.e2e.js  (SHOTS=dir for screenshots, ONLY=freeze|left|soon|focus to run one part) */
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const V4 = path.resolve(__dirname, '../../prototype/v4');
@@ -108,6 +108,28 @@ const leftCount = async (page) => { const t = await page.locator('[data-testid=b
         ok(un.length === n && !bad.length && (await page.locator('[data-testid=best-left-more]').count()) === 0, tag + 'after the tap: ' + un.length + ' cards, each with its buy time ' + JSON.stringify(bad.slice(0, 2)));
         const g = await geoOf(page);
         ok(g.over <= 0 && !g.tap.length, tag + 'Atlanta: no overflow, taps >= 44 ' + JSON.stringify(g));
+      }
+    }
+    /* INT5 (E-INT5-4): 'Show more' keeps the keyboard focus: while the buy months are worked out the focus stays on the button (never the page body), then it moves to the
+       first new card's Add button. Sampled every animation frame from the tap until the list is drawn. */
+    if (!ONLY || ONLY === 'focus') {
+      await open(page, base, plan(), { sort: 'networth', type: 'commercial', price: 'hi', region: 'Phoenix AZ', loan: 'auto' });
+      for (let k = 0; k < 2; k++) {
+        const btn = page.locator('[data-testid=best-left-more]');
+        if (!(await btn.count())) break;
+        const from = await page.locator('[data-testid=best-unaff] [data-testid=best-add]').count();
+        await btn.focus();
+        await page.evaluate(() => {
+          window.__fs = [];
+          const d = () => { const a = document.activeElement, adds = [...document.querySelectorAll('[data-testid=best-unaff] [data-testid=best-add]')]; return !a || a === document.body ? 'BODY' : a.dataset && a.dataset.testid === 'best-left-more' ? 'btn' : adds.indexOf(a) >= 0 ? 'card' + adds.indexOf(a) : a.tagName + ':' + (a.dataset && a.dataset.testid); };
+          const loop = () => { window.__fs.push(d()); if (window.__fs.length < 4000) window.__fsr = requestAnimationFrame(loop); };
+          loop();
+        });
+        await page.keyboard.press('Enter');
+        await SETTLED(page); await page.waitForTimeout(100);
+        const fs2 = await page.evaluate(() => { cancelAnimationFrame(window.__fsr); return window.__fs; });
+        const uniq = [...new Set(fs2)], okSet = uniq.every((x) => x === 'btn' || x === 'card' + from), last = fs2[fs2.length - 1];
+        ok(okSet && last === 'card' + from, tag + 'E-INT5-4 Show more (tap ' + (k + 1) + '): focus stays on the button, then the first new card (card' + from + '); seen ' + JSON.stringify(uniq) + ' last ' + last);
       }
     }
     ok(!errs.length, tag + 'no page errors ' + errs.slice(0, 2).join(' | '));

@@ -172,7 +172,7 @@
     if (undo && (route === '' || (undo.order && (route === 'order' || route.startsWith('h/')))))
       host.insertAdjacentHTML(
         'beforeend',
-        `<div class="toast" role="status" aria-live="polite" data-testid="undo-banner"><span class="tmsg">${undo.text ? esc(undo.text) : 'Removed ' + esc(undo.label) + '.'}</span><button class="chip link" data-undo>Undo</button><button class="tx" data-undo-dismiss aria-label="Dismiss this message">×</button></div>`,
+        `<div class="toast" role="status" aria-live="polite" data-testid="undo-banner"><span class="tmsg">${undo.text ? esc(undo.text) : 'Removed ' + esc(undo.label) + '.'}</span>${undo.snap ? '<button class="chip link" data-undo>Undo</button>' : ''}<button class="tx" data-undo-dismiss aria-label="Dismiss this message">×</button></div>`,
       ); /* a floating note that never moves the page; it goes away by itself after 10 seconds */
     if (route.startsWith('h/') && !UI.seenLegend) {
       UI.seenLegend = true;

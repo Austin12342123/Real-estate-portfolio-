@@ -1,0 +1,20 @@
+== mutation m1
+ FAIL  tests/refi/refi.test.js > overview > a loan whose interest-only period ends inside the plan shows as a refinance, with both methods priced
+ FAIL  tests/refi/refi.test.js > INT3 lender cap on cash-outs > no business is a cash-out source above Settings business cap (50%); Precision Auto Care is offered, at 50% at most
+ FAIL  tests/refi/refi.test.js > INT3 lender cap on cash-outs > choosing Cash-out for that purchase writes a business record at the limit, never 75%
+      Tests  3 failed | 15 passed (18)
+== mutation m2
+ FAIL  tests/refi/refi.test.js > overview > a loan whose interest-only period ends inside the plan shows as a refinance, with both methods priced
+ FAIL  tests/refi/refi.test.js > INT3 lender cap on cash-outs > no business is a cash-out source above Settings business cap (50%); Precision Auto Care is offered, at 50% at most
+ FAIL  tests/refi/refi.test.js > INT3 lender cap on cash-outs > choosing Cash-out for that purchase writes a business record at the limit, never 75%
+ FAIL  tests/refi/refi.test.js > INT3 lender cap on cash-outs > a cash-out above the cap is refused with the Settings name, and Apply refuses it
+ FAIL  tests/refi/refi.test.js > INT3 lender cap on cash-outs > a stored record above the cap is skipped by the plan (same as no record) and the page says why
+ FAIL  tests/refi/refi.test.js > INT5 cash-outs the plan skips for the business limit > lists a business record above the limit with its name, asked % and limit, and nothing else
+ FAIL  tests/refi/refi.test.js > INT5 cash-outs the plan skips for the business limit > the list matches what the plan does: a listed record changes nothing in the plan
+      Tests  7 failed | 11 passed (18)
+== (claim corrected by the run below) the v115 test text misses m1 (refiLtvOf removed: no business source at all in the seed plan, the loop is empty) and catches m2 only because the seed offers Precision Auto Care at 75% once the cap is gone
+== v115 test text under m1
+      Tests  1 passed | 14 skipped (15)
+== v115 test text under m2
+ FAIL  tests/refi/refi.test.js > INT3 lender cap on cash-outs > no business is a cash-out source above Settings business cap (50%); Precision Auto Care is offered at 50% at most
+      Tests  1 failed | 14 skipped (15)

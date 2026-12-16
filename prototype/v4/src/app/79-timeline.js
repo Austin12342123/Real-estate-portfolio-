@@ -292,7 +292,7 @@
       pos.forEach((p) => (p.x = 8 + p.li * (boxW + 8)));
     }
     const lim = avail;
-    let h = `<div class="tlp" data-testid="timeline-page" data-pane="${TLS.pane}"><div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="tl-back">‹</button><h2>Timeline</h2></div>${hero}${sub}`;
+    let h = `<div class="tlp" data-testid="timeline-page" data-pane="${TLS.pane}"><div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="tl-back">‹</button><h2>Timeline</h2></div>${hero}${sub}${coCapNote()}`;
     h += `<details class="tlkey" data-testid="tl-key"><summary class="chip">Show key</summary><div class="legend c-leg" data-testid="tl-legend"><span><i class="sw2 l1"></i>Loan, until paid off ${infoBtn('tllines')}</span><span><i class="sw2 l2"></i>Until you can buy the next one</span><span><i class="sw2 l3"></i>Cash flow a month, by year</span><span><i class="ptl"></i>Pull out (borrowing room) ${infoBtn('tlpull')}</span><span>⠿ Hold a box and drag up or down to move its buy year ${infoBtn('tldrag')}</span><span><button type="button" class="chip" data-tl-coach-show data-testid="tl-coach-show">Show the quick tour</button></span></div></details>`;
     if (compact) h += '<p class="note c-note" data-testid="tl-compact-note">To fit the screen, only the box you pick shows its loan and cash flow lines. A year with several buys lists each one; collapse the year (▾) to group them.</p>';
     h += `<section class="card" data-testid="tl-networth"><b>Net worth</b>${nwChart(M.wide)}</section>`; /* TT1: the net worth chart sits on the Timeline page too, from the same plan as the boxes (what-ifs included) */
@@ -461,7 +461,7 @@
     const h = H(r.id),
       c = h.cashOut,
       start = r.owned ? 0 : r.buyMonth;
-    return `<div class="tlwi" data-testid="tl-refi-applied"><div class="tlrow"><span>Cash-out refinance applied</span><b class="num">${tlMonthName(start + c.after)}</b></div><div class="tlrow"><span>New loan</span><b class="num">${r1(c.ltv)}% of the value, ${r1(c.rate)}% over ${Math.round(c.term / 12)} years</b></div><p class="note">Your plan uses this refinance now: this asset's loan is replaced in that month and the cash goes to the trust.</p><button type="button" class="chip" data-tl-rf-undo data-testid="tl-refi-undo">Undo refinance</button></div>`;
+    return `<div class="tlwi" data-testid="tl-refi-applied"><div class="tlrow"><span>Cash-out refinance applied</span><b class="num">${tlMonthName(start + c.after)}</b></div><div class="tlrow"><span>New loan</span><b class="num">${r1(c.ltv)}% of the value, ${r1(c.rate)}% over ${Math.round(c.term / 12)} years</b></div>${+c.ltv > E.coCapOf(S, h) + 1e-9 ? `<div class="warnbox" data-testid="tl-refi-skipped">⚠ Your plan skips this refinance: ${r1(c.ltv)}% is more than your business limit of ${r1(E.coCapOf(S, h))}% (Settings: Max loan vs value (business)). The loan stays as it is.</div>` : `<p class="note">Your plan uses this refinance now: this asset's loan is replaced in that month and the cash goes to the trust.</p>`}<button type="button" class="chip" data-tl-rf-undo data-testid="tl-refi-undo">Undo refinance</button></div>`;
   }
   function tlRefiApply() {
     const id = TLS.sel,

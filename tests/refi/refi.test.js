@@ -9,6 +9,16 @@ const E = require(process.env.ENGINE_PATH || path.join(__dirname, '../../prototy
 const clone = (s) => JSON.parse(JSON.stringify(s));
 const seed = () => E.normalize(E.seed());
 /* three owned or early houses switched to 5-year interest-only loans, so their loans come due inside the plan */
+/* INT5: a plan where an owned business can cash out (see the INT3 lender cap block) */
+const bizSource = () => {
+  const s = seed();
+  s.houses = s.houses.filter((h) => ['auto', 'birch', 'linden'].includes(h.id));
+  s.houses.find((h) => h.id === 'auto').dp = 75;
+  const b = s.houses.find((h) => h.id === 'birch');
+  Object.assign(b, { buyIn: 12, price: 1200000, rent: 10800 });
+  s.p.cash = 0;
+  return s;
+};
 const withDue = () => {
   const s = seed();
   s.houses.slice(0, 3).forEach((h) => { h.io = true; h.term = 60; });
@@ -32,10 +42,16 @@ describe('overview', () => {
       expect(e.method).toBe('rateterm');
       expect(e.balance).toBeGreaterThan(0);
       expect(e.options.rateterm.newLoan).toBeCloseTo(e.balance, 0);
-      /* EXPECTATION CHANGE (INT3, E-INT3-5): was newLoan > balance for every loan; a business is now priced at its lender cap (Settings business limit, 50%),
-         where the new loan can be smaller than what it owes, so then the cash-out is refused with a reason. Homes (cap 85%) keep the old expectation. */
-      if (e.type === 'business') expect(e.options.cashout.ok ? e.options.cashout.newLoan > e.balance : e.options.cashout.reason.length > 0).toBe(true);
-      else expect(e.options.cashout.newLoan).toBeGreaterThan(e.balance);
+      /* EXPECTATION CHANGE (INT3, E-INT3-5): was newLoan > balance for every loan; a business is now priced at its lender cap (Settings: Max loan vs value (business), 50%),
+         where the new loan can be smaller than what it owes, so then the cash-out is refused for that reason. Real estate has no such cap here: it keeps the 75% default and
+         the old expectation. INT5 (E-INT5-2) tightened the business branch: was 'any non-empty reason'; now the loan size must be the business limit and a refusal must be
+         the cash reason (the new loan does not repay the old one) or the limit reason, nothing else. */
+      if (e.type === 'business') {
+        const cx = e.options.cashout, s0 = withDue();
+        expect(cx.ltv).toBe(Math.min(75, s0.g.capBiz));
+        if (cx.ok) expect(cx.newLoan).toBeGreaterThan(e.balance);
+        else expect(cx.reason).toMatch(/^At \d+(\.\d+)?% of the value the new loan \(\d+\) does not repay the old loan \(\d+\) and the costs|more than your limit of \d+(\.\d+)?% for a business/);
+      } else expect(e.options.cashout.newLoan).toBeGreaterThan(e.balance);
       expect(e.month).toBeLessThanOrEqual(R.T);
     }
     expect(R.sum.due).toBe(due.length);
@@ -147,11 +163,28 @@ describe('INT3 rate and term costs and break-even', () => {
   });
 });
 describe('INT3 lender cap on cash-outs', () => {
-  it('no business is a cash-out source above Settings business cap (50%); Precision Auto Care is offered at 50% at most', () => {
-    const s = seed(), R = E.refiOverview(s);
+  /* INT5 (E-INT5-2): the seed plan never offers a business as a source (0 of 4 pulls, 0 of 5 ideas), so the check was empty. bizSource() is a plan where the owned
+     business CAN cash out: Precision Auto Care with 75% down (owes about a quarter of its value), no savings, and a $1.2M home bought in month 12 that must borrow.
+     Proven by mutation (int5 hand-back): refiLtvOf -> REFI_LTV makes the business vanish as a source (cashOutRefi refuses 75%); coCapOf -> Infinity offers it at 75%. */
+  it('no business is a cash-out source above Settings business cap (50%); Precision Auto Care is offered, at 50% at most', () => {
+    const s = bizSource(), R = E.refiOverview(s);
     const biz = s.houses.filter((h) => h.type === 'business').map((h) => h.id);
-    for (const u of R.pulls) if (biz.includes(u.options.cashout.srcId)) expect(u.options.cashout.ltv).toBeLessThanOrEqual(s.g.capBiz);
-    for (const x of R.ideas) if (biz.includes(x.id)) expect(x.ltv).toBeLessThanOrEqual(s.g.capBiz);
+    const bp = R.pulls.filter((u) => biz.includes(u.options.cashout.srcId)), bi = R.ideas.filter((x) => biz.includes(x.id));
+    expect(bp.map((u) => u.options.cashout.srcId)).toContain('auto');
+    expect(bi.map((x) => x.id)).toContain('auto');
+    for (const u of bp) { expect(u.options.cashout.ok).toBe(true); expect(u.options.cashout.ltv).toBeLessThanOrEqual(s.g.capBiz); expect(u.options.cashout.ltv).toBe(s.g.capBiz); }
+    for (const x of bi) { expect(x.ltv).toBeLessThanOrEqual(s.g.capBiz); expect(x.ltv).toBe(s.g.capBiz); }
+    for (const u of R.pulls) if (!biz.includes(u.options.cashout.srcId) && u.options.cashout.ok) expect(u.options.cashout.ltv).toBe(75);
+    /* the seed plan, kept as before: nothing above the cap there either */
+    const s2 = seed(), R2 = E.refiOverview(s2), b2 = s2.houses.filter((h) => h.type === 'business').map((h) => h.id);
+    for (const u of R2.pulls) if (b2.includes(u.options.cashout.srcId)) expect(u.options.cashout.ltv).toBeLessThanOrEqual(s2.g.capBiz);
+    for (const x of R2.ideas) if (b2.includes(x.id)) expect(x.ltv).toBeLessThanOrEqual(s2.g.capBiz);
+  });
+  it('choosing Cash-out for that purchase writes a business record at the limit, never 75%', () => {
+    const s = bizSource(), u = E.refiOverview(s).pulls.find((x) => x.options.cashout.srcId === 'auto');
+    const r = E.refiSetPull(s, u.id, 'cashout');
+    expect(r.ok).toBe(true);
+    expect(r.set.find((x) => x.id === 'auto').cashOut.ltv).toBe(s.g.capBiz);
   });
   it('a cash-out above the cap is refused with the Settings name, and Apply refuses it', () => {
     const s = seed(), r = E.cashOutRefi(s, 'auto', { month: 6, ltv: 75 });
@@ -177,5 +210,27 @@ describe('INT3 lender cap on cash-outs', () => {
     expect(r.ltv).toBe(75);
     expect(r.overCap).toBe(false);
     expect(E.cashOutRefi(s, 'maple', { month: 30, ltv: 90 }).overCap).toBe(false);
+  });
+});
+
+/* INT5 (grade B+ of v115, E-INT5-1): a stored business cash-out above the business limit is skipped by the plan (v115); every page that shows the plan names it.
+   coOverCap lists each such record with the limit used, so the pages say the same thing. Display only: the plan numbers are the v115 ones. */
+describe('INT5 cash-outs the plan skips for the business limit', () => {
+  it('lists a business record above the limit with its name, asked % and limit, and nothing else', () => {
+    const s = seed();
+    expect(E.coOverCap(s)).toEqual([]);
+    s.houses.find((x) => x.id === 'auto').cashOut = { after: 6, ltv: 75, rate: 7.5, term: 300, costPct: 2 };
+    s.houses.find((x) => x.id === 'maple').cashOut = { after: 30, ltv: 90, rate: 7.5, term: 300, costPct: 2 }; /* real estate: no business limit */
+    const L = E.coOverCap(s);
+    expect(L).toEqual([{ id: 'auto', name: 'Precision Auto Care', ltv: 75, cap: 50 }]);
+    s.g.capBiz = 80;
+    expect(E.coOverCap(s)).toEqual([]);
+  });
+  it('the list matches what the plan does: a listed record changes nothing in the plan', () => {
+    const s = seed(), base = E.plan(s);
+    s.houses.find((x) => x.id === 'auto').cashOut = { after: 6, ltv: 75, rate: 7.5, term: 300, costPct: 2 };
+    expect(E.coOverCap(s).length).toBe(1);
+    const pl = E.plan(s);
+    expect(pl.series.nw[pl.planM]).toBeCloseTo(base.series.nw[base.planM], 6);
   });
 });

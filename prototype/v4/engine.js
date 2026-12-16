@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'56dd8010'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'105c0819'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -3564,6 +3564,12 @@ fund[N.id] = {
   };
   /* INT3 (E-INT3-5): the default new loan of a cash-out: REFI_LTV, but never above a business's lender cap (Settings: Max loan vs value (business), default 50%) */
   const refiLtvOf = (S, h) => Math.min(REFI_LTV, coCapOf(S, h));
+  /* INT5 (E-INT5-1): the stored cash-out records the plan skips because they ask for more than the business limit (the same test as the plan, 50-plan.js B1), so every page
+     that shows the plan can name them: [{ id, name, ltv (asked), cap (the limit used) }]. Read only; the plan numbers do not change. */
+  const coOverCap = (S) =>
+    (S.houses || [])
+      .filter((h) => h.cashOut && +h.cashOut.ltv > coCapOf(S, h) + 1e-9)
+      .map((h) => ({ id: h.id, name: h.addr || 'Untitled asset', ltv: +h.cashOut.ltv, cap: coCapOf(S, h) }));
   /* months of payment savings that pay back the closing costs; null = never (the payment does not go down) */
   const refiBreakEven = (costs, saving) => (isFinite(saving) && saving > 0.005 && isFinite(costs) ? Math.max(0, Math.ceil(costs / saving - 1e-9)) : null);
   /* why a loan comes due: a line of credit's draw period ends, an interest-only period ends, or a balloon is due */
@@ -3678,6 +3684,7 @@ fund[N.id] = {
           cfBefore: cr.cfBefore,
           cfAfter: cr.cfAfter,
           reason: cr.reason || '',
+          overCap: !!cr.overCap /* INT5: refused for the business limit (the page links to Settings) */,
           method: 'cashout',
           replacesDue: dueAge !== null && coAge < dueAge ? p0 + dueAge : null /* the loan would have come due later; the cash-out replaces it first */,
           for: typeof co.for === 'string' && co.for ? co.for : null /* a cash-out that pays for a purchase (chosen in pulls) */,
@@ -15854,6 +15861,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     applyCashOut,
     rankRefi,
     refiOverview,
+    coOverCap,
     refiSetMethod,
     refiSetPull,
     refiPulls,

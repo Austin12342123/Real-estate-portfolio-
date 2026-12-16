@@ -27,6 +27,12 @@
   };
   /* INT3 (E-INT3-5): the default new loan of a cash-out: REFI_LTV, but never above a business's lender cap (Settings: Max loan vs value (business), default 50%) */
   const refiLtvOf = (S, h) => Math.min(REFI_LTV, coCapOf(S, h));
+  /* INT5 (E-INT5-1): the stored cash-out records the plan skips because they ask for more than the business limit (the same test as the plan, 50-plan.js B1), so every page
+     that shows the plan can name them: [{ id, name, ltv (asked), cap (the limit used) }]. Read only; the plan numbers do not change. */
+  const coOverCap = (S) =>
+    (S.houses || [])
+      .filter((h) => h.cashOut && +h.cashOut.ltv > coCapOf(S, h) + 1e-9)
+      .map((h) => ({ id: h.id, name: h.addr || 'Untitled asset', ltv: +h.cashOut.ltv, cap: coCapOf(S, h) }));
   /* months of payment savings that pay back the closing costs; null = never (the payment does not go down) */
   const refiBreakEven = (costs, saving) => (isFinite(saving) && saving > 0.005 && isFinite(costs) ? Math.max(0, Math.ceil(costs / saving - 1e-9)) : null);
   /* why a loan comes due: a line of credit's draw period ends, an interest-only period ends, or a balloon is due */
@@ -141,6 +147,7 @@
           cfBefore: cr.cfBefore,
           cfAfter: cr.cfAfter,
           reason: cr.reason || '',
+          overCap: !!cr.overCap /* INT5: refused for the business limit (the page links to Settings) */,
           method: 'cashout',
           replacesDue: dueAge !== null && coAge < dueAge ? p0 + dueAge : null /* the loan would have come due later; the cash-out replaces it first */,
           for: typeof co.for === 'string' && co.for ? co.for : null /* a cash-out that pays for a purchase (chosen in pulls) */,

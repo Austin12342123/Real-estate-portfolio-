@@ -1,0 +1,24 @@
+ok   A1 dashboard: a notice names the skipped business cash-out, the % asked, the limit used and the Settings box to change
+ok   A1 Timeline: a notice names the skipped business cash-out, the % asked, the limit used and the Settings box to change
+ok   A1 Refinances: a notice names the skipped business cash-out, the % asked, the limit used and the Settings box to change
+ok   A2 dashboard: the notice sits right above Health
+ok   A3 a business cash-out within the limit shows no notice
+ok   A4 no page errors
+ok   B0 the business cash-out record is at the limit (50)
+ok   B1 typing 75 for a business: the box shows 50, the value used
+ok   B2 and a note says why (the business limit, 50%, in Settings)
+ok   B3 a lasting line under the business boxes says the limit and where to change it
+ok   B4 Could cash out: the business idea says 50% and plans at 50 (engine 50)
+ok   B5 Could cash out: the note names both loan sizes it uses (75% real estate, 50% business)
+ok   B6 no page errors
+ok   C0 a ledger with 2 accounts and 1 transfer is stored
+ok   C1 the restore prompt says the accounts and money records on this device are kept
+ok   C2 a backup with money: {} keeps the device ledger (2 accounts, 1 transfer) and says so
+ok   C2 a backup with money: [] keeps the device ledger (2 accounts, 1 transfer) and says so
+ok   C2 a backup with money: {accounts:'x'} keeps the device ledger (2 accounts, 1 transfer) and says so
+ok   C2 a backup with money: {accounts:[], transfers:[]} keeps the device ledger (2 accounts, 1 transfer) and says so
+ok   C3 a backup with its own ledger does not replace the device's ledger; the person is told the backup's money records were not restored
+ok   C4 an empty device ledger takes the backup's (1 account); what was stored is kept in rep-v4-money-prev
+ok   C5 no page errors
+
+22/22 passed

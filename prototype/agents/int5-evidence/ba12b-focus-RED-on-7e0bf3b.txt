@@ -1,0 +1,10 @@
+FAIL 320: E-INT5-4 Show more (tap 1): focus stays on the button, then the first new card (card5); seen ["btn","BODY","card5"] last card5
+FAIL 320: E-INT5-4 Show more (tap 2): focus stays on the button, then the first new card (card15); seen ["btn","BODY","card15"] last card15
+PASS 320: no page errors 
+FAIL 390: E-INT5-4 Show more (tap 1): focus stays on the button, then the first new card (card5); seen ["btn","BODY","card5"] last card5
+FAIL 390: E-INT5-4 Show more (tap 2): focus stays on the button, then the first new card (card15); seen ["btn","BODY","card15"] last card15
+PASS 390: no page errors 
+FAIL 820: E-INT5-4 Show more (tap 1): focus stays on the button, then the first new card (card5); seen ["btn","BODY","card5"] last card5
+FAIL 820: E-INT5-4 Show more (tap 2): focus stays on the button, then the first new card (card15); seen ["btn","BODY","card15"] last card15
+PASS 820: no page errors 
+FAILED 6

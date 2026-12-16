@@ -394,7 +394,7 @@
       const cap = R.capped ? ` · Showing the best ${R.scanned} of ${R.pool} matching examples (the filters narrow it down)` : '';
       /* BA12b (E-BA12B-1): every example left out can be listed, 10 at a time, each card with when the plan could buy it */
       const rest = L.length - X.length,
-        more = rest > 0 ? `<button type="button" class="btn ghost bmore" data-bestleftmore data-testid="best-left-more"${BEST.leftBusy ? ' disabled aria-busy="true"' : ''}>${BEST.leftBusy ? 'Working out when your plan could buy them...' : X.length ? 'Show ' + Math.min(10, rest) + ' more · ' + rest + ' left' : 'Show the ' + L.length + ' left out'}</button>` : '';
+        more = rest > 0 ? `<button type="button" class="btn ghost bmore" data-bestleftmore data-testid="best-left-more"${BEST.leftBusy ? ' aria-disabled="true" aria-busy="true"' : ''}>${BEST.leftBusy ? 'Working out when your plan could buy them...' : X.length ? 'Show ' + Math.min(10, rest) + ' more · ' + rest + ' left' : 'Show the ' + L.length + ' left out'}</button>` : '';
       const how = BEST.sort === 'soonest' ? ' They are in the order your plan could buy them; the ones it can never buy are last.' : '';
       body = R.none && !X.length && !more
         ? `<section class="card" data-testid="best-none"><b>Nothing fits right now</b><p class="note" data-testid="best-none-why" style="margin:4px 0 0">${esc(R.none)}</p></section>`
@@ -452,6 +452,9 @@
       if (!need.length) return show();
       BEST.leftBusy = true;
       render();
+      /* INT5 (E-INT5-4): the button stays focusable while busy (aria-disabled, not disabled), so the keyboard focus stays on it instead of falling to the page body */
+      const bb = app.querySelector('[data-testid=best-left-more]');
+      if (bb) bb.focus();
       bestMonths(need, null, () => {
         BEST.leftBusy = false;
         show();

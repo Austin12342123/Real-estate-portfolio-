@@ -679,7 +679,7 @@
       return;
     }
     if (t.dataset.undo !== undefined) {
-      if (undo) {
+      if (undo && undo.snap) {
         logEv('undo', 'undo');
         S = E.normalize(JSON.parse(undo.snap));
         S.v = DATA_V;
@@ -911,7 +911,7 @@
       delete S.exOv;
       delete S.vehicles;
       delete S.money;
-      if (bk.money && typeof bk.money === 'object') mnRestore(bk.money); /* INT3: an old backup without money accounts leaves the ledger on this device alone */
+      const mnr = bk.money !== undefined ? mnRestore(bk.money) : 'none'; /* INT3: an old backup without money accounts leaves the ledger on this device alone; INT5: so does any backup when the device has one */
       if (Array.isArray(bk.vehicles)) {
         VEH.items = E.vehList(bk.vehicles);
         vehSave();
@@ -937,6 +937,7 @@
       pendingImport = null;
       bkText = ''; /* the pasted text was used: do not leave the old backup in the box (a failed read still keeps it, D4) */
       notice = '';
+      setUndo(MN_RESTORE_MSG[mnr] ? { text: MN_RESTORE_MSG[mnr], label: 'money records' } : null); /* INT5 (E-INT5-3): a plain note, no Undo (no snap) */
       save();
       goto('');
       render();

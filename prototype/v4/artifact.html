@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"56dd8010"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"105c0819"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -1047,11 +1047,12 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .rfmv li.rfpick,.mnplan li{flex-wrap:wrap}.rfmv li.rfpick select,.mnplan li select{flex:1 1 100%;margin:0 0 8px}
 .bkv>.bwide{grid-column:1/-1}.bkv>.bwide dd{font-weight:600;font-size:var(--fs);line-height:1.35}.bmore{width:100%;min-height:44px;margin:var(--gm) 0 0;color:var(--acc)} /* BA12b: a not-yet card's buy-time sentence takes the card's width; 'Show the N left out' / 'Show more' */
 /* end design system v10 */
+.bmore[aria-busy=true]{color:var(--mut);cursor:progress} /* INT5 (E-INT5-4): 'Show more' while the buy months are worked out: aria-disabled keeps the focus on it; the muted text token says it is busy */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'56dd8010'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'105c0819'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -4617,6 +4618,12 @@ fund[N.id] = {
   };
   /* INT3 (E-INT3-5): the default new loan of a cash-out: REFI_LTV, but never above a business's lender cap (Settings: Max loan vs value (business), default 50%) */
   const refiLtvOf = (S, h) => Math.min(REFI_LTV, coCapOf(S, h));
+  /* INT5 (E-INT5-1): the stored cash-out records the plan skips because they ask for more than the business limit (the same test as the plan, 50-plan.js B1), so every page
+     that shows the plan can name them: [{ id, name, ltv (asked), cap (the limit used) }]. Read only; the plan numbers do not change. */
+  const coOverCap = (S) =>
+    (S.houses || [])
+      .filter((h) => h.cashOut && +h.cashOut.ltv > coCapOf(S, h) + 1e-9)
+      .map((h) => ({ id: h.id, name: h.addr || 'Untitled asset', ltv: +h.cashOut.ltv, cap: coCapOf(S, h) }));
   /* months of payment savings that pay back the closing costs; null = never (the payment does not go down) */
   const refiBreakEven = (costs, saving) => (isFinite(saving) && saving > 0.005 && isFinite(costs) ? Math.max(0, Math.ceil(costs / saving - 1e-9)) : null);
   /* why a loan comes due: a line of credit's draw period ends, an interest-only period ends, or a balloon is due */
@@ -4731,6 +4738,7 @@ fund[N.id] = {
           cfBefore: cr.cfBefore,
           cfAfter: cr.cfAfter,
           reason: cr.reason || '',
+          overCap: !!cr.overCap /* INT5: refused for the business limit (the page links to Settings) */,
           method: 'cashout',
           replacesDue: dueAge !== null && coAge < dueAge ? p0 + dueAge : null /* the loan would have come due later; the cash-out replaces it first */,
           for: typeof co.for === 'string' && co.for ? co.for : null /* a cash-out that pays for a purchase (chosen in pulls) */,
@@ -16907,6 +16915,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     applyCashOut,
     rankRefi,
     refiOverview,
+    coOverCap,
     refiSetMethod,
     refiSetPull,
     refiPulls,
@@ -16985,7 +16994,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'56dd8010'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'105c0819'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -17201,7 +17210,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'56dd8010'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'105c0819'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -20650,6 +20659,14 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
       };
     return { cls: 'ok', word: 'Possible', why: '' };
   }
+  /* INT5 (E-INT5-1): a planned cash-out refinance the plan skips because it asks for more than the business limit (E.coOverCap, the plan's own test). Shown on the dashboard
+     (above Health), the Timeline and the Refinances page, so a money change is never silent: the asset, the % asked, the limit used, and where to change either one. Display only. */
+  const coCapNote = (onRefi) => {
+    const L = E.coOverCap(S);
+    if (!L.length) return '';
+    const one = (x) => `<div data-testid="co-cap-item" data-id="${esc(x.id)}">${esc(x.name)} asks for a new loan of ${r(x.ltv, 1)}% of its value, more than your business limit of ${r(x.cap, 1)}%.</div>`;
+    return `<div class="warnbox" role="status" data-testid="co-cap-note"><b>${L.length === 1 ? 'Your plan skips 1 planned cash-out refinance.' : 'Your plan skips ' + L.length + ' planned cash-out refinances.'}</b>${L.map(one).join('')}<p class="note">The plan keeps ${L.length === 1 ? 'that loan' : 'those loans'} as ${L.length === 1 ? 'it is' : 'they are'} and no cash comes out. To use it, lower the new loan on the Refinances page or raise Max loan vs value (business) in Settings.</p><button type="button" class="chip link" data-go="settings">Open Settings</button>${onRefi ? '' : '<button type="button" class="chip link" data-go="refi">Open Refinances</button>'}</div>`;
+  };
   /* TL1b: plain words for why a planned asset has no buy month (display only; every number is the engine's: RepTimeline.whyNot reads pl.trust[id].need / .best and the plan years). Used by the Timeline section, the Planned notice and the row label. */
   const whyWords = (w) => {
     if (!w) return 'The plan cannot fund it.';
@@ -22081,6 +22098,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         return `<button type="button" class="chip link chkbtn" data-coll="afford" aria-expanded="${ao}" data-testid="afford-details">Details ${ao ? '▾' : '▸'}</button><div class="fold" data-testid="afford-body"${ao ? '' : ' hidden'}><p class="plan-line${extraCash > 0.5 ? ' warn' : ''}" data-testid="plan-headline">${headline}</p></div>`;
       })()}</section>
     ${unfundedNote}
+    ${coCapNote()}
     ${checks}
     <section class="card foldc" data-testid="more-figures">${(() => {
       CDEF.more = true;
@@ -23730,7 +23748,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       ${exportOpen ? `<textarea readonly rows="5" id="bkout" aria-label="Backup data" data-testid="backup-text">${esc(backupJson())}</textarea><button class="btn plain" data-copybackup>Copy backup</button><p class="note" id="cbm">Save this text somewhere safe, such as a note or file. Paste it below to restore.</p>` : ''}
       <label class="btn plain filebtn">Restore from backup file<input type="file" accept="application/json,.json,text/plain" hidden id="imp" aria-label="Choose backup file" data-testid="import-file"></label>
       <textarea rows="2" id="bkin" aria-label="Or paste backup text" placeholder="…or paste backup text here">${esc(bkText)}</textarea><button class="btn plain" data-restore-text>Restore from pasted text</button>
-      ${pendingImport ? confirmBox('Replace all current data with this backup?', 'data-import-yes', 'Yes, replace') : ''}
+      ${pendingImport ? confirmBox('Replace your portfolio, saved list and settings with this backup? Your accounts and money records already on this device are kept.', 'data-import-yes', 'Yes, replace') : ''}
       <p class="note">${(() => {
         try {
           const t = localStorage.getItem('rep-v4-backup');
@@ -24279,7 +24297,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       pos.forEach((p) => (p.x = 8 + p.li * (boxW + 8)));
     }
     const lim = avail;
-    let h = `<div class="tlp" data-testid="timeline-page" data-pane="${TLS.pane}"><div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="tl-back">‹</button><h2>Timeline</h2></div>${hero}${sub}`;
+    let h = `<div class="tlp" data-testid="timeline-page" data-pane="${TLS.pane}"><div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="tl-back">‹</button><h2>Timeline</h2></div>${hero}${sub}${coCapNote()}`;
     h += `<details class="tlkey" data-testid="tl-key"><summary class="chip">Show key</summary><div class="legend c-leg" data-testid="tl-legend"><span><i class="sw2 l1"></i>Loan, until paid off ${infoBtn('tllines')}</span><span><i class="sw2 l2"></i>Until you can buy the next one</span><span><i class="sw2 l3"></i>Cash flow a month, by year</span><span><i class="ptl"></i>Pull out (borrowing room) ${infoBtn('tlpull')}</span><span>⠿ Hold a box and drag up or down to move its buy year ${infoBtn('tldrag')}</span><span><button type="button" class="chip" data-tl-coach-show data-testid="tl-coach-show">Show the quick tour</button></span></div></details>`;
     if (compact) h += '<p class="note c-note" data-testid="tl-compact-note">To fit the screen, only the box you pick shows its loan and cash flow lines. A year with several buys lists each one; collapse the year (▾) to group them.</p>';
     h += `<section class="card" data-testid="tl-networth"><b>Net worth</b>${nwChart(M.wide)}</section>`; /* TT1: the net worth chart sits on the Timeline page too, from the same plan as the boxes (what-ifs included) */
@@ -24448,7 +24466,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const h = H(r.id),
       c = h.cashOut,
       start = r.owned ? 0 : r.buyMonth;
-    return `<div class="tlwi" data-testid="tl-refi-applied"><div class="tlrow"><span>Cash-out refinance applied</span><b class="num">${tlMonthName(start + c.after)}</b></div><div class="tlrow"><span>New loan</span><b class="num">${r1(c.ltv)}% of the value, ${r1(c.rate)}% over ${Math.round(c.term / 12)} years</b></div><p class="note">Your plan uses this refinance now: this asset's loan is replaced in that month and the cash goes to the trust.</p><button type="button" class="chip" data-tl-rf-undo data-testid="tl-refi-undo">Undo refinance</button></div>`;
+    return `<div class="tlwi" data-testid="tl-refi-applied"><div class="tlrow"><span>Cash-out refinance applied</span><b class="num">${tlMonthName(start + c.after)}</b></div><div class="tlrow"><span>New loan</span><b class="num">${r1(c.ltv)}% of the value, ${r1(c.rate)}% over ${Math.round(c.term / 12)} years</b></div>${+c.ltv > E.coCapOf(S, h) + 1e-9 ? `<div class="warnbox" data-testid="tl-refi-skipped">⚠ Your plan skips this refinance: ${r1(c.ltv)}% is more than your business limit of ${r1(E.coCapOf(S, h))}% (Settings: Max loan vs value (business)). The loan stays as it is.</div>` : `<p class="note">Your plan uses this refinance now: this asset's loan is replaced in that month and the cash goes to the trust.</p>`}<button type="button" class="chip" data-tl-rf-undo data-testid="tl-refi-undo">Undo refinance</button></div>`;
   }
   function tlRefiApply() {
     const id = TLS.sel,
@@ -25014,7 +25032,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     if (undo && (route === '' || (undo.order && (route === 'order' || route.startsWith('h/')))))
       host.insertAdjacentHTML(
         'beforeend',
-        `<div class="toast" role="status" aria-live="polite" data-testid="undo-banner"><span class="tmsg">${undo.text ? esc(undo.text) : 'Removed ' + esc(undo.label) + '.'}</span><button class="chip link" data-undo>Undo</button><button class="tx" data-undo-dismiss aria-label="Dismiss this message">×</button></div>`,
+        `<div class="toast" role="status" aria-live="polite" data-testid="undo-banner"><span class="tmsg">${undo.text ? esc(undo.text) : 'Removed ' + esc(undo.label) + '.'}</span>${undo.snap ? '<button class="chip link" data-undo>Undo</button>' : ''}<button class="tx" data-undo-dismiss aria-label="Dismiss this message">×</button></div>`,
       ); /* a floating note that never moves the page; it goes away by itself after 10 seconds */
     if (route.startsWith('h/') && !UI.seenLegend) {
       UI.seenLegend = true;
@@ -27175,13 +27193,26 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         el.value = String(n2);
       }
     }
+    /* INT5 (E-INT5-1): a cash-out's 'New loan vs value' is kept within 1 to 95%, and a business within Settings > Max loan vs value (business): the box shows the value used and says why */
+    const coM = !blank && isFinite(n) && /^h\.([^.]+)\.coLtv$/.exec(p),
+      coH = coM && H(coM[1]);
+    if (coH && coH.cashOut) {
+      const cap = E.coCapOf(S, coH),
+        hi = Math.min(95, cap),
+        q = Math.min(hi, Math.max(1, n));
+      if (q !== n) {
+        n2 = q;
+        el.value = String(q);
+        mnote = n > hi ? (cap < 95 ? 'Set to ' + q + '%: a business can borrow at most ' + q + '% of its value (Settings: Max loan vs value (business))' : 'Set to ' + q + '%, the most a cash-out can borrow') : 'Set to ' + q + '%, the least a cash-out can borrow';
+      }
+    }
     const prc = pctOf(el);
     const had = !!calcHint || !!document.querySelector('#app .chint'),
       flipLo = blank ? null : loanFlip(p, n2);
     clearHintDom();
     const changed = liveCommit(el, true),
       txt = blank ? '' : fmtBox(el, n2, editGood && editGood.p === p ? editGood.text : '');
-    if (mnote) showNote(p, mnote);
+    if (mnote) showNote(p, mnote, !!coH);
     if (changed && prc && prc.ok) showNote(p, prc.note + (flipLo ? ' Loan is now Custom.' : ''), true);
     else if (changed && flipLo) showNote(p, 'Loan is now Custom');
     if (el.value !== txt) el.value = txt;
@@ -27713,7 +27744,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       const cap = R.capped ? ` · Showing the best ${R.scanned} of ${R.pool} matching examples (the filters narrow it down)` : '';
       /* BA12b (E-BA12B-1): every example left out can be listed, 10 at a time, each card with when the plan could buy it */
       const rest = L.length - X.length,
-        more = rest > 0 ? `<button type="button" class="btn ghost bmore" data-bestleftmore data-testid="best-left-more"${BEST.leftBusy ? ' disabled aria-busy="true"' : ''}>${BEST.leftBusy ? 'Working out when your plan could buy them...' : X.length ? 'Show ' + Math.min(10, rest) + ' more · ' + rest + ' left' : 'Show the ' + L.length + ' left out'}</button>` : '';
+        more = rest > 0 ? `<button type="button" class="btn ghost bmore" data-bestleftmore data-testid="best-left-more"${BEST.leftBusy ? ' aria-disabled="true" aria-busy="true"' : ''}>${BEST.leftBusy ? 'Working out when your plan could buy them...' : X.length ? 'Show ' + Math.min(10, rest) + ' more · ' + rest + ' left' : 'Show the ' + L.length + ' left out'}</button>` : '';
       const how = BEST.sort === 'soonest' ? ' They are in the order your plan could buy them; the ones it can never buy are last.' : '';
       body = R.none && !X.length && !more
         ? `<section class="card" data-testid="best-none"><b>Nothing fits right now</b><p class="note" data-testid="best-none-why" style="margin:4px 0 0">${esc(R.none)}</p></section>`
@@ -27771,6 +27802,9 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       if (!need.length) return show();
       BEST.leftBusy = true;
       render();
+      /* INT5 (E-INT5-4): the button stays focusable while busy (aria-disabled, not disabled), so the keyboard focus stays on it instead of falling to the page body */
+      const bb = app.querySelector('[data-testid=best-left-more]');
+      if (bb) bb.focus();
       bestMonths(need, null, () => {
         BEST.leftBusy = false;
         show();
@@ -28485,7 +28519,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       return;
     }
     if (t.dataset.undo !== undefined) {
-      if (undo) {
+      if (undo && undo.snap) {
         logEv('undo', 'undo');
         S = E.normalize(JSON.parse(undo.snap));
         S.v = DATA_V;
@@ -28717,7 +28751,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       delete S.exOv;
       delete S.vehicles;
       delete S.money;
-      if (bk.money && typeof bk.money === 'object') mnRestore(bk.money); /* INT3: an old backup without money accounts leaves the ledger on this device alone */
+      const mnr = bk.money !== undefined ? mnRestore(bk.money) : 'none'; /* INT3: an old backup without money accounts leaves the ledger on this device alone; INT5: so does any backup when the device has one */
       if (Array.isArray(bk.vehicles)) {
         VEH.items = E.vehList(bk.vehicles);
         vehSave();
@@ -28743,6 +28777,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       pendingImport = null;
       bkText = ''; /* the pasted text was used: do not leave the old backup in the box (a failed read still keeps it, D4) */
       notice = '';
+      setUndo(MN_RESTORE_MSG[mnr] ? { text: MN_RESTORE_MSG[mnr], label: 'money records' } : null); /* INT5 (E-INT5-3): a plain note, no Undo (no snap) */
       save();
       goto('');
       render();
@@ -29370,27 +29405,44 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   };
   const mnKind = (k) => (MD.KINDS[k] || MD.KINDS.other).label;
   const mnOpen = () => MLEDG.accounts.filter((a) => !a.closedAt);
-  /* INT3 (E-INT3-1): a backup's ledger replaces this device's only when they differ, and the ledger it replaces is kept in rep-v4-money-prev (one copy, never shown,
-     so a wrong restore can be undone by hand). A backup without money never reaches here, so it leaves the ledger alone. */
+  /* INT5 (E-INT5-3; Austin, Dec 16: "keep the devices"): a backup's money ledger never replaces a ledger already on this device, and an empty or unreadable money section
+     ({}, [], {accounts:'x'}) never replaces anything. Only an empty device takes the backup's ledger; whatever raw text was stored under the key first is kept in
+     rep-v4-money-prev (one copy, never shown). A backup without money never reaches here. Returns what happened, for the message after the restore:
+     'same' | 'restored' | 'kept' (the device's ledger stays, the backup's is not restored) | 'bad' (the backup's money section is empty or unreadable) | 'failed'. */
   function mnRestore(o) {
-    const next = MD.norm(o),
+    const valid = !!o && typeof o === 'object' && !Array.isArray(o) && Array.isArray(o.accounts),
+      next = valid ? MD.norm(o) : MD.fresh(),
+      has = (M) => !!(M.accounts.length || M.transfers.length || Object.keys(M.picks).length),
       cur = MD.load(localStorage);
-    if (JSON.stringify(next) === JSON.stringify(cur)) return true;
-    if (cur.accounts.length || cur.transfers.length) {
-      try {
-        localStorage.setItem(MD.KEY + '-prev', JSON.stringify(cur));
-      } catch (e) {
-        logEv('storage', 'money accounts safety copy not stored');
-      }
+    if (!has(next)) {
+      logEv('import', 'money accounts in the backup are empty or unreadable: the device ledger is kept');
+      return has(cur) ? 'bad' : 'same';
+    }
+    if (JSON.stringify(next) === JSON.stringify(cur)) return 'same';
+    if (has(cur)) {
+      logEv('import', 'money accounts on this device kept; the backup has its own (' + next.accounts.length + ' accounts), not restored');
+      return 'kept';
+    }
+    try {
+      const raw = localStorage.getItem(MD.KEY);
+      if (raw) localStorage.setItem(MD.KEY + '-prev', raw);
+    } catch (e) {
+      logEv('storage', 'money accounts safety copy not stored');
     }
     if (!MD.save(localStorage, next)) {
       logEv('storage', 'money accounts not restored');
-      return false;
+      return 'failed';
     }
     MLEDG = MD.load(localStorage);
     logEv('import', 'money accounts restored: ' + next.accounts.length + ' accounts, ' + next.transfers.length + ' records');
-    return true;
+    return 'restored';
   }
+  /* INT5: what the person reads after a restore about their money records (null = nothing to say) */
+  const MN_RESTORE_MSG = {
+    kept: "Backup restored. Your accounts and money records on this device were kept; the backup's money records were not restored.",
+    bad: 'Backup restored. Its money records were empty or could not be read, so your accounts and money records on this device were kept.',
+    failed: 'Backup restored, but its money records could not be stored on this device. Your accounts were not changed.',
+  };
   function mnSave(what) {
     if (MD.save(localStorage, MLEDG)) return true;
     logEv('storage', 'money accounts not stored: ' + what);
@@ -29665,6 +29717,11 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     `<div class="seg rfseg" role="radiogroup" aria-label="Refinance method" data-testid="rf-seg-${esc(id)}">${opts
       .map(([k, l, ok]) => `<button type="button" role="radio" aria-checked="${cur === k}" class="${cur === k ? 'on' : ''}" data-rf-${kind}="${esc(id)}" data-m="${k}" ${ok === false && cur !== k ? 'aria-disabled="true"' : ''} data-testid="rf-${kind}-${esc(id)}-${k}">${l}</button>`)
       .join('')}</div>`;
+  /* INT5 (E-INT5-1): under a business's cash-out boxes, the limit the box keeps to and where it is set */
+  const rfCapHelp = (h) =>
+    h && h.cashOut && isFinite(E.coCapOf(S, h))
+      ? `<p class="note" data-testid="rf-co-cap-help">A business can borrow at most ${r(E.coCapOf(S, h), 1)}% of its value here (Settings: Max loan vs value (business)). A higher number is set to ${r(E.coCapOf(S, h), 1)}%.</p>`
+      : '';
   function rfDue(e) {
     const rt = e.options.rateterm,
       cx = e.options.cashout,
@@ -29691,7 +29748,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
           : `<p class="note" data-testid="rf-alt">Cash-out is not possible here. ${esc(cx.reason)}</p>`;
     b +=
       e.method === 'cashout' && h && h.cashOut
-        ? `<div class="rfin">${field('New loan vs value', P + 'coLtv', r(h.cashOut.ltv, 2), { suf: '%', info: 'refiltv' })}${field('Rate', P + 'coRate', r(h.cashOut.rate, 3), { suf: '%' })}${field('Term (years)', P + 'coTermY', r(h.cashOut.term / 12, 2))}</div>`
+        ? `<div class="rfin">${field('New loan vs value', P + 'coLtv', r(h.cashOut.ltv, 2), { suf: '%', info: 'refiltv' })}${field('Rate', P + 'coRate', r(h.cashOut.rate, 3), { suf: '%' })}${field('Term (years)', P + 'coTermY', r(h.cashOut.term / 12, 2))}</div>${rfCapHelp(h)}`
         : `<div class="rfin">${field('Refinance rate', P + 'refiRate', h && h.refiRate != null ? r(h.refiRate, 3) : '', { suf: '%', ph: 'auto ' + r(S.g.refiRate, 2), info: 'refi' })}${field('Refinance term (years)', P + 'refiTermY', h && h.refiTerm != null ? r(h.refiTerm / 12, 2) : '', { ph: 'auto ' + r(S.g.refiTerm / 12, 1), info: 'refi' })}</div>`;
     if (e.laterCashOut !== null && e.laterCashOut !== undefined) b += `<p class="note">A cash-out refinance is also planned for ${rfMon(e.laterCashOut)}. Choosing Cash-out here replaces it.</p>`;
     return b + `<button type="button" class="chip link" data-go="h/${esc(e.id)}">Open ${esc(e.name)}</button></article>`;
@@ -29716,7 +29773,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       b += rfRow('Refinanced', esc(cx.srcName)) + rfRow('Owed then', $f(cx.payoff)) + rfRow('New loan', $f(cx.newLoan)) + rfRow('Closing costs', $f(cx.costs)) + rfRow('Cash to your plan', $f(cx.cash), 'ok');
       b += rfRow('Its loan payment a month', rfTo(cx.payBefore, cx.newPay)) + rfRow('Its cash flow a month', rfTo(cx.cfBefore, cx.cfAfter, true), cfc(cx.cfAfter));
       if (!cx.full) b += `<p class="note">This covers ${$f(cx.covers)} of the ${$f(u.amount)}. The line pays the rest.</p>`;
-      if (h && h.cashOut) b += `<div class="rfin">${field('New loan vs value', P + 'coLtv', r(h.cashOut.ltv, 2), { suf: '%', info: 'refiltv' })}${field('Rate', P + 'coRate', r(h.cashOut.rate, 3), { suf: '%' })}${field('Term (years)', P + 'coTermY', r(h.cashOut.term / 12, 2))}</div>`;
+      if (h && h.cashOut) b += `<div class="rfin">${field('New loan vs value', P + 'coLtv', r(h.cashOut.ltv, 2), { suf: '%', info: 'refiltv' })}${field('Rate', P + 'coRate', r(h.cashOut.rate, 3), { suf: '%' })}${field('Term (years)', P + 'coTermY', r(h.cashOut.term / 12, 2))}</div>${rfCapHelp(h)}`;
       b += `<p class="note">Line instead: draw ${$f(L.amount)} at ${r(L.rate, 2)}%, about ${$f(L.interest)} a month of interest at first.</p>`;
     }
     return b + '</article>';
@@ -29725,7 +29782,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const why = e.for ? 'Pays for ' + esc(e.forName) : e.replacesDue !== null ? 'Replaces the loan before it comes due in ' + rfMon(e.replacesDue) : 'Cash goes to your next down payment';
     return `<article class="card rfcard" data-testid="rf-planned" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}</h3><span class="vchip tight">${rfMon(e.month)}</span></div><p class="note">${why}.</p>
       ${rfRow('Owed then', $f(e.balance))}${rfRow('New loan', $f(e.newLoan) + ' (' + r(e.ltv, 0) + '%)')}${rfRow('Rate and term', r(e.rate, 2) + '%, ' + rfYears(e.term))}${rfRow('Closing costs', $f(e.costs))}${rfRow('Cash to your plan', $f(e.cash), 'ok')}${rfRow('Cash flow a month', rfTo(e.cfBefore, e.cfAfter, true), cfc(e.cfAfter))}
-      ${e.ok ? '' : `<div class="warnbox">⚠ ${esc(e.reason)} The plan skips this refinance until it can.</div>`}<button type="button" class="chip" data-rf-undo="${esc(e.id)}" data-testid="rf-undo">Remove this refinance</button></article>`;
+      ${e.ok ? '' : `<div class="warnbox">⚠ ${esc(e.reason)} The plan skips this refinance until it can.${e.overCap ? ' <button type="button" class="chip link" data-go="settings">Open Settings</button>' : ''}</div>`}${rfCapHelp(H(e.id))}<button type="button" class="chip" data-rf-undo="${esc(e.id)}" data-testid="rf-undo">Remove this refinance</button></article>`;
   }
   function rfMoves(R) {
     const ms = MD.withPicks(MLEDG, R.moves) /* MONEY1: each cash-out and line draw carries the money account picked for it (records only) */,
@@ -29739,6 +29796,13 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       )
       .join('')}</ul>${ms.length > RF_MOVES ? `<button type="button" class="chip link" data-rf-all="moves" data-testid="rf-moves-all">${RFS.allMoves ? 'Show fewer' : 'Show all ' + ms.length}</button>` : ''}`;
   }
+  /* INT5 (E-INT5-1): the loan sizes the ideas really use (each idea's own ltv: REFI_LTV, or a business's limit when lower), never a number none of them uses */
+  const rfIdeaLtv = (R) => {
+    const re = R.ideas.filter((x) => (S.houses.find((h) => h.id === x.id) || {}).type !== 'business'),
+      bz = R.ideas.filter((x) => (S.houses.find((h) => h.id === x.id) || {}).type === 'business'),
+      u = (L) => [...new Set(L.map((x) => r(x.ltv || R.ltv, 1) + '%'))].join(' or ');
+    return bz.length && re.length ? u(re) + ' (real estate) or ' + u(bz) + ' (a business: your business limit in Settings)' : bz.length ? u(bz) + ' (a business: your business limit in Settings)' : u(re);
+  };
   function refiPage() {
     const top = '<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2>Refinances</h2></div>';
     if (!S.houses.length) return `${top}<section class="card"><p class="note" data-testid="rf-empty">Add an asset to see the refinances in your plan.</p></section>`;
@@ -29751,7 +29815,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       s.due + s.pulls === 0
         ? 'Your plan has no refinance to do: no loan comes due and no purchase borrows against your properties.'
         : [s.due ? s.due + ' loan' + (s.due === 1 ? ' comes' : 's come') + ' due and must be refinanced' : '', s.pulls ? s.pulls + ' purchase' + (s.pulls === 1 ? '' : 's') + ' borrow' + (s.pulls === 1 ? 's' : '') + ' against your properties' : ''].filter(Boolean).join(', and ') + '.';
-    let b = `${top}<section class="card rfsum" data-testid="rf-summary"><p class="rflead">${lead}</p><div class="kg">${kpi('rf-k-due', 'Loans that come due', String(s.due))}${kpi('rf-k-pulls', 'Purchases that borrow', String(s.pulls))}${kpi('rf-k-cash', 'Cash out planned', $f(s.cash))}</div>
+    let b = `${top}${coCapNote(true)}<section class="card rfsum" data-testid="rf-summary"><p class="rflead">${lead}</p><div class="kg">${kpi('rf-k-due', 'Loans that come due', String(s.due))}${kpi('rf-k-pulls', 'Purchases that borrow', String(s.pulls))}${kpi('rf-k-cash', 'Cash out planned', $f(s.cash))}</div>
       ${s.next ? `<p class="note" data-testid="rf-next">Next: ${esc(s.next.name)}, ${rfMon(s.next.month)}.</p>` : ''}<p class="note">Figures are in ${UNIT()}, from your plan as it stands.</p></section>`;
     /* how it works: the three ways the plan can raise or reset a loan */
     b += `<details class="card rfhow" data-testid="rf-how"${RFS.how ? ' open' : ''}><summary data-rf-how>How refinancing works</summary>
@@ -29770,8 +29834,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       : `<section class="card"><p class="note" data-testid="rf-pull-none">No purchase in your plan borrows against your properties. Each one is paid from cash.</p></section>`;
     if (planned.length) b += `<div class="sec">Cash-out refinances you planned</div>${planned.map(rfPlanned).join('')}`;
     if (R.ideas.length)
-      b += `<div class="sec">Could cash out ${infoBtn('brrrr')}</div><section class="card" data-testid="rf-ideas"><p class="note">A cash-out ${R.seasoning} months after buying, at ${R.ltv}% of the value (a business at most your business limit in Settings). Best return on the cash you leave in first.</p><ul class="rfmv">${R.ideas
-        .map((x) => `<li><span><b>${esc(x.name)}</b><span class="note">${rfMon(x.month)} · ${$f(x.proceeds)} out · ${x.cashLeft > 0.5 ? $f(x.cashLeft) + ' left in, ' + (isFinite(x.coc) ? r(x.coc, 1) + '% a year' : '') : 'all your cash back'}</span></span><button type="button" class="chip" data-rf-plan="${esc(x.id)}" data-m="${x.month}" data-ltv="${x.ltv || R.ltv}" data-testid="rf-plan-it">Plan it</button></li>`)
+      b += `<div class="sec">Could cash out ${infoBtn('brrrr')}</div><section class="card" data-testid="rf-ideas"><p class="note">A cash-out ${R.seasoning} months after buying, at ${rfIdeaLtv(R)} of the value. Best return on the cash you leave in first.</p><ul class="rfmv">${R.ideas
+        .map((x) => `<li><span><b>${esc(x.name)}</b><span class="note">${rfMon(x.month)} · at ${r(x.ltv || R.ltv, 1)}% · ${$f(x.proceeds)} out · ${x.cashLeft > 0.5 ? $f(x.cashLeft) + ' left in, ' + (isFinite(x.coc) ? r(x.coc, 1) + '% a year' : '') : 'all your cash back'}</span></span><button type="button" class="chip" data-rf-plan="${esc(x.id)}" data-m="${x.month}" data-ltv="${x.ltv || R.ltv}" data-testid="rf-plan-it">Plan it</button></li>`)
         .join('')}</ul></section>`;
     const Ln = R.line;
     b += `<div class="sec">Your credit line ${infoBtn('refiline')}</div><section class="card" data-testid="rf-line">${rfRow('Line rate', r(Ln.rate, 2) + '%')}${rfRow('Owed on it now', $f(Ln.now))}${rfRow('Most owed', Ln.peak > 0.5 ? $f(Ln.peak) + ', ' + rfMon(Ln.peakMonth) : $f(0))}${rfRow('Owed when the plan ends', $f(Ln.end))}

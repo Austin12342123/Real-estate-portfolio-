@@ -1,0 +1,24 @@
+FAIL A1 dashboard: a notice names the skipped business cash-out, the % asked, the limit used and the Settings box to change {"t":"","go":0}
+FAIL A1 Timeline: a notice names the skipped business cash-out, the % asked, the limit used and the Settings box to change {"t":"","go":0}
+FAIL A1 Refinances: a notice names the skipped business cash-out, the % asked, the limit used and the Settings box to change {"t":"","go":0}
+FAIL A2 dashboard: the notice sits right above Health 
+ok   A3 a business cash-out within the limit shows no notice
+ok   A4 no page errors
+ok   B0 the business cash-out record is at the limit (50)
+ok   B1 typing 75 for a business: the box shows 50, the value used
+FAIL B2 and a note says why (the business limit, 50%, in Settings) 
+FAIL B3 a lasting line under the business boxes says the limit and where to change it 
+FAIL B4 Could cash out: the business idea says 50% and plans at 50 (engine 50) {"li":"Precision Auto Carethis month · $308,267 out · $549,733 left in, 64.8% a yearPlan it","dl":"50"}
+FAIL B5 Could cash out: the note names both loan sizes it uses (75% real estate, 50% business) A cash-out 6 months after buying, at 75% of the value (a business at most your business limit in Settings). Best return on the cash you leave in first.
+ok   B6 no page errors
+ok   C0 a ledger with 2 accounts and 1 transfer is stored
+FAIL C1 the restore prompt says the accounts and money records on this device are kept Yes, replace || Replace all current data with this backup?Yes, replaceCancel
+FAIL C2 a backup with money: {} keeps the device ledger (2 accounts, 1 transfer) and says so {"l":{"accounts":[],"transfers":[]},"msg":""}
+FAIL C2 a backup with money: [] keeps the device ledger (2 accounts, 1 transfer) and says so {"l":{"accounts":[],"transfers":[]},"msg":""}
+FAIL C2 a backup with money: {accounts:'x'} keeps the device ledger (2 accounts, 1 transfer) and says so {"l":{"accounts":[],"transfers":[]},"msg":""}
+FAIL C2 a backup with money: {accounts:[], transfers:[]} keeps the device ledger (2 accounts, 1 transfer) and says so {"l":{"accounts":[],"transfers":[]},"msg":""}
+FAIL C3 a backup with its own ledger does not replace the device's ledger; the person is told the backup's money records were not restored {"l3":{"accounts":["Personal"],"transfers":[]},"msg3":""}
+FAIL C4 an empty device ledger takes the backup's (1 account); what was stored is kept in rep-v4-money-prev {"l4":{"accounts":["Personal"],"transfers":[]},"prev":"{\"v\":1,\"seq\":4,\"accounts\":[{\"id\":\"acc-1\",\"name\":\"Personal\",\"kind\":\"personal\",\"opening\":5000,\"openedAt\":\"2026-01-02\",\"closedAt\":null,\"source\":\"manual\",\"bank\":null},{\"id\":\"acc-2\",\"name\":\"Trust\",\"kind\":\"trust\",\"opening\":0,\"openedAt\":\"2026-01-02\",\"closedAt\":null,\"source\":\"manual\",\"bank\":null}],\"transfers\":[{\"id\":\"tr-3\",\"date\":\"2026-02-03\",\"from\":\"acc-1\",\"to\":\"acc-2\",\"amount\":1234.5,\"memo\":\"seed\",\"source\":\"manual\",\"status\":\"recorded\",\"bankRef\":null,\"createdAt\":\"2026-12-16T08:04:38.814Z\"}],\"picks\":{}}"}
+ok   C5 no page errors
+
+7/22 passed

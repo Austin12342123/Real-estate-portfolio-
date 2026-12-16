@@ -438,13 +438,26 @@
         el.value = String(n2);
       }
     }
+    /* INT5 (E-INT5-1): a cash-out's 'New loan vs value' is kept within 1 to 95%, and a business within Settings > Max loan vs value (business): the box shows the value used and says why */
+    const coM = !blank && isFinite(n) && /^h\.([^.]+)\.coLtv$/.exec(p),
+      coH = coM && H(coM[1]);
+    if (coH && coH.cashOut) {
+      const cap = E.coCapOf(S, coH),
+        hi = Math.min(95, cap),
+        q = Math.min(hi, Math.max(1, n));
+      if (q !== n) {
+        n2 = q;
+        el.value = String(q);
+        mnote = n > hi ? (cap < 95 ? 'Set to ' + q + '%: a business can borrow at most ' + q + '% of its value (Settings: Max loan vs value (business))' : 'Set to ' + q + '%, the most a cash-out can borrow') : 'Set to ' + q + '%, the least a cash-out can borrow';
+      }
+    }
     const prc = pctOf(el);
     const had = !!calcHint || !!document.querySelector('#app .chint'),
       flipLo = blank ? null : loanFlip(p, n2);
     clearHintDom();
     const changed = liveCommit(el, true),
       txt = blank ? '' : fmtBox(el, n2, editGood && editGood.p === p ? editGood.text : '');
-    if (mnote) showNote(p, mnote);
+    if (mnote) showNote(p, mnote, !!coH);
     if (changed && prc && prc.ok) showNote(p, prc.note + (flipLo ? ' Loan is now Custom.' : ''), true);
     else if (changed && flipLo) showNote(p, 'Loan is now Custom');
     if (el.value !== txt) el.value = txt;

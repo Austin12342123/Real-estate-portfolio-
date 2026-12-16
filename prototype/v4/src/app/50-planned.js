@@ -635,6 +635,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         return `<button type="button" class="chip link chkbtn" data-coll="afford" aria-expanded="${ao}" data-testid="afford-details">Details ${ao ? '▾' : '▸'}</button><div class="fold" data-testid="afford-body"${ao ? '' : ' hidden'}><p class="plan-line${extraCash > 0.5 ? ' warn' : ''}" data-testid="plan-headline">${headline}</p></div>`;
       })()}</section>
     ${unfundedNote}
+    ${coCapNote()}
     ${checks}
     <section class="card foldc" data-testid="more-figures">${(() => {
       CDEF.more = true;

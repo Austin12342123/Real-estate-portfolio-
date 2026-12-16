@@ -1,0 +1,71 @@
+PASS 320: E-BA12B-4 default plan, default view: the task that draws the finished list 0 ms (< 100); longest task while buy months are worked out 0 ms (< 200) (none needed) {"tM":0,"tD":6372,"long":[[1355,133]]}
+PASS 320: E-BA12B-4 default plan, Homes under $250K, Tampa FL, DSCR loan (most cards ruled out by the lender rule): the task that draws the finished list 0 ms (< 100); longest task while buy months are worked out 0 ms (< 200) {"tM":584,"tD":851,"long":[[431,92]]}
+PASS 320: E-BA12B-4 a plan that cannot buy them, Commercial over $1M: the task that draws the finished list 0 ms (< 100); longest task while buy months are worked out 0 ms (< 200) {"tM":426,"tD":491,"long":[]}
+PASS 320: E-BA12B-4 2-home plan, Commercial over $1M Phoenix AZ, Soonest bought: the task that draws the finished list 0 ms (< 100); longest task while buy months are worked out 0 ms (< 200) {"tM":561,"tD":815,"long":[]}
+PASS 320: E-BA12B-1 networth: all 38 left out are listed as cards after 4 taps (38 cards)
+PASS 320: E-BA12B-2/5 networth: every left-out card has its buy time (oracle month-year), label When, never "Bought" [] e.g. "Your plan has the money in 7 yr · Nov 2033, but a lender rule blocks it."
+PASS 320: networth: the affordable cards: oracle month-year, label Bought []
+PASS 320: networth: all cards shown: no horizontal scroll, text >= 12px, taps >= 44px {"over":0,"small":[],"tap":[]}
+PASS 320: E-BA12B-1 cash: all 38 left out are listed as cards after 4 taps (38 cards)
+PASS 320: E-BA12B-2/5 cash: every left-out card has its buy time (oracle month-year), label When, never "Bought" [] e.g. "Your plan has the money in 7 yr · Nov 2033, but a lender rule blocks it."
+PASS 320: cash: the affordable cards: oracle month-year, label Bought []
+PASS 320: cash: all cards shown: no horizontal scroll, text >= 12px, taps >= 44px {"over":0,"small":[],"tap":[]}
+PASS 320: E-BA12B-1 soonest: all 38 left out are listed as cards after 4 taps (38 cards)
+PASS 320: E-BA12B-2/5 soonest: every left-out card has its buy time (oracle month-year), label When, never "Bought" [] e.g. "Your plan has the money in 7 yr · Nov 2033, but a lender rule blocks it."
+PASS 320: soonest: the affordable cards: oracle month-year, label Bought []
+PASS 320: E-BA12B-3 Soonest bought: the not-affordable cards in buy-month order, never last: 84,90,106,117,117,125,130,138,142,142,145,156,163,181,187,192,193,200,235,239,250,300,324,336,375,381,392,405,413,438,472,477,595,Infinity,Infinity,Infinity,Infinity,Infinity
+PASS 320: soonest: all cards shown: no horizontal scroll, text >= 12px, taps >= 44px {"over":0,"small":[],"tap":[]}
+PASS 320: Atlanta under $250K: 4 left out behind "Show the 4 left out" (button: SHOW THE 4 LEFT OUT, section cards 0)
+PASS 320: after the tap: 4 cards, each with its buy time []
+PASS 320: Atlanta: no overflow, taps >= 44 {"over":0,"small":[],"tap":[]}
+PASS 320: E-INT5-4 Show more (tap 1): focus stays on the button, then the first new card (card5); seen ["btn","card5"] last card5
+PASS 320: E-INT5-4 Show more (tap 2): focus stays on the button, then the first new card (card15); seen ["btn","card15"] last card15
+PASS 320: no page errors 
+PASS 390: E-BA12B-4 default plan, default view: the task that draws the finished list 0 ms (< 100); longest task while buy months are worked out 0 ms (< 200) (none needed) {"tM":0,"tD":6224,"long":[[1194,95]]}
+PASS 390: E-BA12B-4 default plan, Homes under $250K, Tampa FL, DSCR loan (most cards ruled out by the lender rule): the task that draws the finished list 0 ms (< 100); longest task while buy months are worked out 0 ms (< 200) {"tM":584,"tD":849,"long":[[424,94]]}
+PASS 390: E-BA12B-4 a plan that cannot buy them, Commercial over $1M: the task that draws the finished list 0 ms (< 100); longest task while buy months are worked out 0 ms (< 200) {"tM":421,"tD":469,"long":[]}
+PASS 390: E-BA12B-4 2-home plan, Commercial over $1M Phoenix AZ, Soonest bought: the task that draws the finished list 0 ms (< 100); longest task while buy months are worked out 0 ms (< 200) {"tM":561,"tD":819,"long":[]}
+PASS 390: E-BA12B-1 networth: all 38 left out are listed as cards after 4 taps (38 cards)
+PASS 390: E-BA12B-2/5 networth: every left-out card has its buy time (oracle month-year), label When, never "Bought" [] e.g. "Your plan has the money in 7 yr · Nov 2033, but a lender rule blocks it."
+PASS 390: networth: the affordable cards: oracle month-year, label Bought []
+PASS 390: networth: all cards shown: no horizontal scroll, text >= 12px, taps >= 44px {"over":0,"small":[],"tap":[]}
+PASS 390: E-BA12B-1 cash: all 38 left out are listed as cards after 4 taps (38 cards)
+PASS 390: E-BA12B-2/5 cash: every left-out card has its buy time (oracle month-year), label When, never "Bought" [] e.g. "Your plan has the money in 7 yr · Nov 2033, but a lender rule blocks it."
+PASS 390: cash: the affordable cards: oracle month-year, label Bought []
+PASS 390: cash: all cards shown: no horizontal scroll, text >= 12px, taps >= 44px {"over":0,"small":[],"tap":[]}
+PASS 390: E-BA12B-1 soonest: all 38 left out are listed as cards after 4 taps (38 cards)
+PASS 390: E-BA12B-2/5 soonest: every left-out card has its buy time (oracle month-year), label When, never "Bought" [] e.g. "Your plan has the money in 7 yr · Nov 2033, but a lender rule blocks it."
+PASS 390: soonest: the affordable cards: oracle month-year, label Bought []
+PASS 390: E-BA12B-3 Soonest bought: the not-affordable cards in buy-month order, never last: 84,90,106,117,117,125,130,138,142,142,145,156,163,181,187,192,193,200,235,239,250,300,324,336,375,381,392,405,413,438,472,477,595,Infinity,Infinity,Infinity,Infinity,Infinity
+PASS 390: soonest: all cards shown: no horizontal scroll, text >= 12px, taps >= 44px {"over":0,"small":[],"tap":[]}
+PASS 390: Atlanta under $250K: 4 left out behind "Show the 4 left out" (button: SHOW THE 4 LEFT OUT, section cards 0)
+PASS 390: after the tap: 4 cards, each with its buy time []
+PASS 390: Atlanta: no overflow, taps >= 44 {"over":0,"small":[],"tap":[]}
+PASS 390: E-INT5-4 Show more (tap 1): focus stays on the button, then the first new card (card5); seen ["btn","card5"] last card5
+PASS 390: E-INT5-4 Show more (tap 2): focus stays on the button, then the first new card (card15); seen ["btn","card15"] last card15
+PASS 390: no page errors 
+PASS 820: E-BA12B-4 default plan, default view: the task that draws the finished list 0 ms (< 100); longest task while buy months are worked out 0 ms (< 200) (none needed) {"tM":0,"tD":7251,"long":[[1124,117]]}
+PASS 820: E-BA12B-4 default plan, Homes under $250K, Tampa FL, DSCR loan (most cards ruled out by the lender rule): the task that draws the finished list 0 ms (< 100); longest task while buy months are worked out 63 ms (< 200) {"tM":770,"tD":1149,"long":[[522,143],[671,98]]}
+PASS 820: E-BA12B-4 a plan that cannot buy them, Commercial over $1M: the task that draws the finished list 0 ms (< 100); longest task while buy months are worked out 0 ms (< 200) {"tM":488,"tD":571,"long":[]}
+PASS 820: E-BA12B-4 2-home plan, Commercial over $1M Phoenix AZ, Soonest bought: the task that draws the finished list 0 ms (< 100); longest task while buy months are worked out 0 ms (< 200) {"tM":616,"tD":871,"long":[]}
+PASS 820: E-BA12B-1 networth: all 38 left out are listed as cards after 4 taps (38 cards)
+PASS 820: E-BA12B-2/5 networth: every left-out card has its buy time (oracle month-year), label When, never "Bought" [] e.g. "Your plan has the money in 7 yr · Nov 2033, but a lender rule blocks it."
+PASS 820: networth: the affordable cards: oracle month-year, label Bought []
+PASS 820: networth: all cards shown: no horizontal scroll, text >= 12px, taps >= 44px {"over":0,"small":[],"tap":[]}
+PASS 820: E-BA12B-1 cash: all 38 left out are listed as cards after 4 taps (38 cards)
+PASS 820: E-BA12B-2/5 cash: every left-out card has its buy time (oracle month-year), label When, never "Bought" [] e.g. "Your plan has the money in 7 yr · Nov 2033, but a lender rule blocks it."
+PASS 820: cash: the affordable cards: oracle month-year, label Bought []
+PASS 820: cash: all cards shown: no horizontal scroll, text >= 12px, taps >= 44px {"over":0,"small":[],"tap":[]}
+PASS 820: E-BA12B-1 soonest: all 38 left out are listed as cards after 4 taps (38 cards)
+PASS 820: E-BA12B-2/5 soonest: every left-out card has its buy time (oracle month-year), label When, never "Bought" [] e.g. "Your plan has the money in 7 yr · Nov 2033, but a lender rule blocks it."
+PASS 820: soonest: the affordable cards: oracle month-year, label Bought []
+PASS 820: E-BA12B-3 Soonest bought: the not-affordable cards in buy-month order, never last: 84,90,106,117,117,125,130,138,142,142,145,156,163,181,187,192,193,200,235,239,250,300,324,336,375,381,392,405,413,438,472,477,595,Infinity,Infinity,Infinity,Infinity,Infinity
+PASS 820: soonest: all cards shown: no horizontal scroll, text >= 12px, taps >= 44px {"over":0,"small":[],"tap":[]}
+PASS 820: Atlanta under $250K: 4 left out behind "Show the 4 left out" (button: SHOW THE 4 LEFT OUT, section cards 0)
+PASS 820: after the tap: 4 cards, each with its buy time []
+PASS 820: Atlanta: no overflow, taps >= 44 {"over":0,"small":[],"tap":[]}
+PASS 820: E-INT5-4 Show more (tap 1): focus stays on the button, then the first new card (card5); seen ["btn","card5"] last card5
+PASS 820: E-INT5-4 Show more (tap 2): focus stays on the button, then the first new card (card15); seen ["btn","card15"] last card15
+PASS 820: no page errors 
+ALL PASS
+EXIT 0

@@ -85,13 +85,15 @@ if (want('A')) {
   await p.fill('#bkin', old); await p.click('[data-restore-text]'); await settle(p, 200);
   await p.click('[data-import-yes]'); await settle(p, 400);
   ok('A6 an old backup without money keeps the ledger already on the device', after.accounts.length === 2 && JSON.stringify(await ledger(p)) === JSON.stringify(after), JSON.stringify(await ledger(p)));
-  /* a backup whose ledger differs replaces it, and the device's previous ledger is kept as a safety copy */
+  /* EXPECTATION CHANGE (INT5, E-INT5-3; Austin, Dec 16: "keep the devices"): was 'a backup whose ledger differs replaces it, and the device's previous ledger is kept in
+     rep-v4-money-prev'; now a backup's ledger never replaces a non-empty ledger on the device: the device's 2 accounts and 1 transfer stay, nothing goes to -prev,
+     and the person is told the backup's money records were not restored (an empty device still takes them: A3, tests/int5 C4) */
   const other = JSON.parse(txt); other.money = other.money ? Object.assign({}, other.money, { accounts: other.money.accounts.slice(0, 1), transfers: [] }) : { v: 1, seq: 9, accounts: [{ id: 'acct-1', name: 'Personal', kind: 'personal', opening: 1, openedAt: '2026-01-02' }], transfers: [], picks: {} };
   await toBackup(p);
   await p.fill('#bkin', JSON.stringify(other)); await p.click('[data-restore-text]'); await settle(p, 200);
   await p.click('[data-import-yes]'); await settle(p, 400);
-  const rep = await ledger(p), prev = await p.evaluate(() => { try { return JSON.parse(localStorage.getItem('rep-v4-money-prev')); } catch (e) { return null; } });
-  ok('A7 a backup with its own ledger restores it; the ledger it replaced is kept (rep-v4-money-prev)', rep.accounts.length === 1 && !!prev && prev.accounts && prev.accounts.length === 2 && prev.transfers.length === 1, JSON.stringify({ rep, prev: prev && prev.accounts && prev.accounts.length }));
+  const rep = await ledger(p), prev = await p.evaluate(() => localStorage.getItem('rep-v4-money-prev')), msg = await p.evaluate(() => { const n = document.querySelector('[data-testid=undo-banner]'); return n ? n.textContent : ''; });
+  ok("A7 a backup with its own ledger keeps the device's ledger (2 accounts, 1 transfer) and says the backup's money records were not restored", JSON.stringify(rep) === JSON.stringify(after) && prev === null && /were kept/.test(msg) && /not restored/.test(msg), JSON.stringify({ rep, prev, msg }));
   ok('A8 no page errors', errs.length === 0, errs.join(' | '));
   await ctx.close();
 }

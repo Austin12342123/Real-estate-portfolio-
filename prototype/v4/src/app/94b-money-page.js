@@ -34,27 +34,44 @@
   };
   const mnKind = (k) => (MD.KINDS[k] || MD.KINDS.other).label;
   const mnOpen = () => MLEDG.accounts.filter((a) => !a.closedAt);
-  /* INT3 (E-INT3-1): a backup's ledger replaces this device's only when they differ, and the ledger it replaces is kept in rep-v4-money-prev (one copy, never shown,
-     so a wrong restore can be undone by hand). A backup without money never reaches here, so it leaves the ledger alone. */
+  /* INT5 (E-INT5-3; Austin, Dec 16: "keep the devices"): a backup's money ledger never replaces a ledger already on this device, and an empty or unreadable money section
+     ({}, [], {accounts:'x'}) never replaces anything. Only an empty device takes the backup's ledger; whatever raw text was stored under the key first is kept in
+     rep-v4-money-prev (one copy, never shown). A backup without money never reaches here. Returns what happened, for the message after the restore:
+     'same' | 'restored' | 'kept' (the device's ledger stays, the backup's is not restored) | 'bad' (the backup's money section is empty or unreadable) | 'failed'. */
   function mnRestore(o) {
-    const next = MD.norm(o),
+    const valid = !!o && typeof o === 'object' && !Array.isArray(o) && Array.isArray(o.accounts),
+      next = valid ? MD.norm(o) : MD.fresh(),
+      has = (M) => !!(M.accounts.length || M.transfers.length || Object.keys(M.picks).length),
       cur = MD.load(localStorage);
-    if (JSON.stringify(next) === JSON.stringify(cur)) return true;
-    if (cur.accounts.length || cur.transfers.length) {
-      try {
-        localStorage.setItem(MD.KEY + '-prev', JSON.stringify(cur));
-      } catch (e) {
-        logEv('storage', 'money accounts safety copy not stored');
-      }
+    if (!has(next)) {
+      logEv('import', 'money accounts in the backup are empty or unreadable: the device ledger is kept');
+      return has(cur) ? 'bad' : 'same';
+    }
+    if (JSON.stringify(next) === JSON.stringify(cur)) return 'same';
+    if (has(cur)) {
+      logEv('import', 'money accounts on this device kept; the backup has its own (' + next.accounts.length + ' accounts), not restored');
+      return 'kept';
+    }
+    try {
+      const raw = localStorage.getItem(MD.KEY);
+      if (raw) localStorage.setItem(MD.KEY + '-prev', raw);
+    } catch (e) {
+      logEv('storage', 'money accounts safety copy not stored');
     }
     if (!MD.save(localStorage, next)) {
       logEv('storage', 'money accounts not restored');
-      return false;
+      return 'failed';
     }
     MLEDG = MD.load(localStorage);
     logEv('import', 'money accounts restored: ' + next.accounts.length + ' accounts, ' + next.transfers.length + ' records');
-    return true;
+    return 'restored';
   }
+  /* INT5: what the person reads after a restore about their money records (null = nothing to say) */
+  const MN_RESTORE_MSG = {
+    kept: "Backup restored. Your accounts and money records on this device were kept; the backup's money records were not restored.",
+    bad: 'Backup restored. Its money records were empty or could not be read, so your accounts and money records on this device were kept.',
+    failed: 'Backup restored, but its money records could not be stored on this device. Your accounts were not changed.',
+  };
   function mnSave(what) {
     if (MD.save(localStorage, MLEDG)) return true;
     logEv('storage', 'money accounts not stored: ' + what);
