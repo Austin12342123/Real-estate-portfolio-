@@ -1,4 +1,4 @@
-/*STAMP*/html{--build:"a44bc61e"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"3fe6c194"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -989,7 +989,6 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.mast .ic.pfav,.pfbig,.pfopt{transition:none}}
 
 .calc-disp .calc-out.err{color:color-mix(in srgb,var(--bad) 70%,var(--ink))}
-/* end design system v10 */
 /* REFI1: Refinances page (#refi). Rounded cards, the same tokens as the rest of the app; every row is label left, figure right. */
 .rfcard{border-radius:var(--rl)}
 .rfhd{display:flex;align-items:center;justify-content:space-between;gap:var(--gm);min-height:44px}.rfhd h3{margin:0;font-size:var(--fm);min-width:0;overflow-wrap:anywhere}
@@ -1007,6 +1006,9 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 @media(max-width:380px){.rfsum .kg{grid-template-columns:1fr 1fr}.rfr{flex-wrap:wrap;row-gap:0}.rfr>b{white-space:normal}}
 .rflink{display:flex;align-items:center;gap:var(--gm);width:100%;min-height:44px;text-align:left;color:var(--ink);font:inherit;cursor:pointer;border:1px solid var(--line)}.rflink>span[aria-hidden]{color:var(--mut);font-size:var(--fl)}
 /* MONEY1: money accounts page and the account pickers on Refinances */
-.mncard .rfhd>b.num{margin-left:auto;white-space:nowrap}.mnform h3{margin:0 0 6px}.mnform select,.rfmv select{min-height:44px;max-width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:var(--rs);padding:0 8px}
+.mncard .rfhd>b.num{margin-left:auto;white-space:nowrap}.mnform h3{margin:0 0 6px}.mnform select,.rfmv select{max-width:100%}
+.rfmv li>.chip{flex:none;white-space:nowrap} /* INT2: "Plan it" broke into two lines at 320 px */
+.mnform label.f .iw:has(input[type=date]){width:auto} /* INT2: a date needs the 150px every other date field has (the year was cut off at 320 px) */ /* INT2: the selects are the app's .loansel (no second box inside the field) */
 .mnrow{display:flex;flex-wrap:wrap;gap:var(--gm);margin-top:8px}.mnlead{margin:8px 0 0}.mnhist li .mnx{flex:none}
 .rfmv li.rfpick,.mnplan li{flex-wrap:wrap}.rfmv li.rfpick select,.mnplan li select{flex:1 1 100%;margin:0 0 8px}
+/* end design system v10 */

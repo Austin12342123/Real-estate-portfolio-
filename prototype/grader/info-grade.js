@@ -165,6 +165,11 @@ exports.run = async function run(X) {
       await visit(page, mixedS(), '#'); await visit(page, sampleS(), '#import-new');
       /* Timeline page (new route): the (i) buttons on the board key and the selected-asset pane count as coverage */
       await visit(page, sampleS(), '#timeline', async (pg) => { const b = pg.locator('[data-testid=tl-box]').first(); if (await b.count()) await b.click(); await pg.waitForTimeout(80); });
+      /* INT2: the Refinances page (REFI1: How refinancing works, a loan that comes due, a purchase switched to Cash-out) and Money accounts (MONEY1: empty, then with accounts, the transfer form and the planned transfers) count as coverage */
+      await visit(page, mixedS(), '#refi', async (pg) => { const t = pg.locator('[data-testid=rf-pull-toggle]').first(); if (await t.count()) { await t.click(); await pg.waitForTimeout(80); const co = pg.locator('[data-testid=rf-pull] [role=radio][data-m=cashout]:not([aria-disabled=true])').first(); if (await co.count()) { await co.click(); await pg.waitForTimeout(150); } } });
+      await visit(page, sampleS(), '#refi', async (pg) => { const t = pg.locator('[data-testid=rf-pull-toggle]').first(); if (await t.count()) { await t.click(); await pg.waitForTimeout(80); } });
+      await visit(page, sampleS(), '#money');
+      await visit(page, sampleS(), '#money', async (pg) => { await pg.click('[data-testid=mn-starter]'); await pg.waitForTimeout(150); await pg.click('[data-testid=mn-add]'); await pg.waitForTimeout(80); });
       const HP1_KEPT = ['outsidecash', 'concentration', 'lasts']; /* HP1: their rows left Health, but docs/cut-list-v2.tsv pins their popup text (H4), so they stay in the glossary */
       const never = Object.keys(INFO).filter((k) => !seenKeys.has(k) && !HP1_KEPT.includes(k));
       P.t(never.length === 0, 'no orphan glossary entries: every definition can be opened from some page (' + Object.keys(INFO).length + ' entries)', 3, never.length + ' never shown: ' + never.join(', '));

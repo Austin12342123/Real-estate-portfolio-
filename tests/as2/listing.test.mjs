@@ -1,12 +1,14 @@
 // AS2 engine checks: area-only address, Zillow link, listing link (share-in), copy for any AI, AI reply extraction.
 // node tests/as2/listing.test.mjs   (no installs; exit 1 on failure)
+// npx vitest run tests/as2   (each check is one vitest test; INT2: before this the file had no suite and vitest reported it as failing)
 import { createRequire } from 'module';
 import path from 'path';
 import { fileURLToPath } from 'url';
 const require = createRequire(import.meta.url);
 const E = require(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../prototype/v4/engine.js'));
 let bad = 0, n = 0;
-const eq = (name, got, want) => { n++; const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) { bad++; console.log('FAIL ' + name + ': ' + JSON.stringify(got) + ' (wanted ' + JSON.stringify(want) + ')'); } };
+const R = [];
+const eq = (name, got, want) => { n++; R.push([name, got, want]); const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) { bad++; console.log('FAIL ' + name + ': ' + JSON.stringify(got) + ' (wanted ' + JSON.stringify(want) + ')'); } };
 const pa = (t) => { const p = E.parseArea(t); return [p.kind, p.zip, p.county, p.city, p.state, p.short]; };
 // worked examples from the plan
 eq('zip', pa('30101'), ['zip', '30101', '', '', '', '30101']);
@@ -71,5 +73,13 @@ eq('json prose', E.extractJson('Sure! ' + J + ' Hope that helps.'), J);
 eq('json broken', E.extractJson('{ "price": { "value": abc } }'), null);
 eq('json none', E.extractJson('I cannot browse the web.'), null);
 eq('fromListing on extracted', E.fromListing(JSON.parse(E.extractJson('```\n' + J + '\n```'))).ok, true);
-console.log((bad ? 'FAIL ' : 'PASS ') + (n - bad) + '/' + n + ' AS2 engine checks');
-process.exit(bad ? 1 : 0);
+if (process.env.VITEST) {
+  const { describe, it, expect } = await import('vitest');
+  describe('AS2 engine: area address, Zillow link, listing link, copy for any AI, AI reply', () => {
+    it('has all ' + n + ' checks', () => expect(R.length).toBe(53));
+    for (const [name, got, want] of R) it(name, () => expect(JSON.stringify(got)).toBe(JSON.stringify(want)));
+  });
+} else {
+  console.log((bad ? 'FAIL ' : 'PASS ') + (n - bad) + '/' + n + ' AS2 engine checks');
+  process.exit(bad ? 1 : 0);
+}

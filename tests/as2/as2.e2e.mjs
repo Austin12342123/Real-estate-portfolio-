@@ -5,7 +5,7 @@
 //  4 a shared listing (index.html?text=...&url=...) opens the deck on the address card with the address filled
 //  5 the classic form takes a zip code alone -> "Home in 30101"
 //  6 Import screen reads a fenced AI reply; an invalid text still says where it is wrong (JD7 behaviour kept)
-// PW_DIR=$(npm root -g) node tests/as2/as2.e2e.mjs   (exit 1 on failure)
+// PW_DIR=$(npm root -g) node tests/as2/as2.e2e.mjs   (exit 1 on failure; AS2_SCHEME=dark for dark mode)
 import { createRequire } from 'module';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -16,9 +16,9 @@ const URL0 = 'file://' + root + '/index.html';
 let bad = 0;
 const ok = (name, cond, info = '') => { if (!cond) bad++; console.log((cond ? 'ok   ' : 'FAIL ') + name + (cond ? '' : ' ' + info)); };
 const b = await chromium.launch();
-const store = (p) => p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); try { const v = JSON.parse(localStorage.getItem(k)); if (v && Array.isArray(v.houses)) return v; } catch (e) {} } return null; });
+const store = (p) => p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); try { const v = JSON.parse(localStorage.getItem(k)); if (v && Array.isArray(v.houses)) return v; } catch (e) {} } return window.__app && window.__app.state; }); // the portfolio lives in IndexedDB; the app's live state is the saved state
 async function fresh(w) {
-  const ctx = await b.newContext({ viewport: { width: w, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const ctx = await b.newContext({ viewport: { width: w, height: 800 }, colorScheme: process.env.AS2_SCHEME || 'light' /* INT2: AS2_SCHEME=dark */, permissions: ['clipboard-read', 'clipboard-write'] });
   const p = await ctx.newPage();
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
@@ -36,7 +36,7 @@ async function toAddr(p) {
   return p.locator('#dkcard').getAttribute('data-card');
 }
 async function toReview(p) { for (let n = 0; n < 40 && !(await p.locator('[data-dksave]').count()); n++) { await p.click('[data-testid=dk-ft] [data-dknav="1"]'); await p.waitForTimeout(60); } }
-for (const w of [320, 390]) {
+for (const w of [320, 390, 820]) { /* INT2: 820 (tablet) added */
   // 1 area only
   { const { p, ctx, errs } = await fresh(w);
     ok(w + ' deck reaches the address card', (await toAddr(p)) === 'addr');
@@ -112,7 +112,7 @@ for (const w of [320, 390]) {
   await p.click('[data-testid=confirm-add]'); await p.waitForTimeout(300);
   const a = (await store(p)).houses.slice(-1)[0];
   ok('classic form zip only', a.addr === 'Home in 30101' && a.area && a.area.zip === '30101' && a.price === 240000, JSON.stringify([a.addr, a.area, a.price]));
-  await p.evaluate(() => { location.hash = '#import/new'; }); await p.waitForTimeout(250);
+  await p.evaluate(() => { location.hash = '#import-new'; }); await p.waitForTimeout(250);
   await p.fill('[data-listing-text]', 'Sure!\n```json\n{"schema":"house-listing/1","address":"9 Elm St, Macon, GA 31201","price":{"value":180000,"source":"listing"}}\n```');
   await p.click('[data-read-listing]'); await p.waitForTimeout(150);
   ok('import reads a fenced reply', await p.locator('[data-testid=import-preview]').count() === 1);

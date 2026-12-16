@@ -60,7 +60,7 @@
   const mnSel = (f, cur, o) => {
     o = o || {};
     const opts = (o.blank ? [['', o.blank]] : []).concat(mnOpen().map((a) => [a.id, a.name + ' (' + mn$(MD.balanceOf(MLEDG, a.id)) + ')'])).concat(o.outside ? [[MD.OUTSIDE, 'Outside your accounts']] : []);
-    return `<select ${o.attr || `data-mn-f="${f}"`} aria-label="${esc(o.label || f)}" data-testid="mn-${esc(o.tid || f)}">${opts.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    return `<select class="loansel" ${o.attr || `data-mn-f="${f}"`} aria-label="${esc(o.label || f)}" data-testid="mn-${esc(o.tid || f)}">${opts.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   };
   const mnIn = (f, label, val, o) => {
     o = o || {};
@@ -83,24 +83,25 @@
       : '<p class="note" data-testid="mn-history-none">No transfers recorded yet.</p>';
     if (editing) {
       const F = MNS.editF;
-      b += `<div class="mnform" data-testid="mn-edit-form">${mnIn('e.name', 'Name', F.name)}<label class="f"><span class="lb">Kind</span><span class="iw"><select data-mn-f="e.kind" aria-label="Kind" data-testid="mn-e-kind">${Object.keys(MD.KINDS).map((k) => `<option value="${k}"${k === F.kind ? ' selected' : ''}>${MD.KINDS[k].label}</option>`).join('')}</select></span></label>${a.bank ? '' : mnIn('e.opening', 'Starting balance', F.opening, { pre: '$', im: 'decimal', len: 16 }) + mnIn('e.openedAt', 'Starting balance date', F.openedAt, { type: 'date', max: mnToday() })}${mnErr('edit')}<div class="mnrow"><button type="button" class="btn" data-mn-edit-save data-testid="mn-edit-save">Save</button><button type="button" class="btn plain" data-mn-edit-cancel>Cancel</button></div></div>`;
+      b += `<div class="mnform" data-testid="mn-edit-form">${mnIn('e.name', 'Name', F.name)}<label class="f stack"><span class="lb">Kind</span><select class="loansel" data-mn-f="e.kind" aria-label="Kind" data-testid="mn-e-kind">${Object.keys(MD.KINDS).map((k) => `<option value="${k}"${k === F.kind ? ' selected' : ''}>${MD.KINDS[k].label}</option>`).join('')}</select></label>${a.bank ? '' : mnIn('e.opening', 'Starting balance', F.opening, { pre: '$', im: 'decimal', len: 16 }) + mnIn('e.openedAt', 'Starting balance date', F.openedAt, { type: 'date', max: mnToday() })}${mnErr('edit')}<div class="mnrow"><button type="button" class="btn" data-mn-edit-save data-testid="mn-edit-save">Save</button><button type="button" class="btn plain" data-mn-edit-cancel>Cancel</button></div></div>`;
     } else
       b += `<div class="mnrow">${a.closedAt ? `<button type="button" class="chip" data-mn-reopen="${esc(a.id)}" data-testid="mn-reopen">Reopen</button>` : `<button type="button" class="chip" data-mn-edit="${esc(a.id)}" data-testid="mn-edit">Edit</button><button type="button" class="chip" data-mn-close="${esc(a.id)}" data-testid="mn-close">${h.length ? 'Close account' : 'Remove'}</button>`}</div>${mnErr('acct-' + a.id)}`;
     return b + '</article>';
   }
+  /* K34 (INT2): one primary (filled) button per page. Empty page: Start with Personal and Trust; an open Add or Edit form: its Save; otherwise Record transfer. */
   function mnTransferForm() {
     const T = MNS.tr;
     if (mnOpen().length < 1) return '';
-    return `<div class="sec">Move money ${infoBtn('moneyrec')}</div><section class="card mnform" data-testid="mn-transfer"><label class="f"><span class="lb">From</span><span class="iw">${mnSel('from', T.from, { blank: 'Pick an account', outside: true, label: 'From' })}</span></label><label class="f"><span class="lb">To</span><span class="iw">${mnSel('to', T.to, { blank: 'Pick an account', outside: true, label: 'To' })}</span></label>
+    return `<div class="sec">Move money ${infoBtn('moneyrec')}</div><section class="card mnform" data-testid="mn-transfer"><label class="f stack"><span class="lb">From</span>${mnSel('from', T.from, { blank: 'Pick an account', outside: true, label: 'From' })}</label><label class="f stack"><span class="lb">To</span>${mnSel('to', T.to, { blank: 'Pick an account', outside: true, label: 'To' })}</label>
       ${mnIn('amount', 'Amount', T.amount, { pre: '$', im: 'decimal', len: 16 })}${mnIn('date', 'Date', T.date || mnToday(), { type: 'date', max: mnToday() })}${mnIn('memo', 'Note (optional)', T.memo, { len: 120, ph: 'What it was for' })}
-      ${mnErr('tr')}<button type="button" class="btn" data-mn-record data-testid="mn-record">Record transfer</button><p class="note">Choose Outside your accounts ${infoBtn('moneyout')} for money that comes in from or goes out to anyone else.</p></section>`;
+      ${mnErr('tr')}<button type="button" class="btn${MNS.add || MNS.edit ? ' plain' : ''}" data-mn-record data-testid="mn-record">Record transfer</button><p class="note">Choose Outside your accounts ${infoBtn('moneyout')} for money that comes in from or goes out to anyone else.</p></section>`;
   }
   function mnAddForm(first) {
     const F = MNS.addF;
     if (!MNS.add && !first) return `<button type="button" class="chip link" data-mn-add data-testid="mn-add">Add an account</button>`;
-    return `<section class="card mnform" data-testid="mn-add-form">${first ? '' : '<h3>Add an account</h3>'}${mnIn('a.name', 'Name', F.name, { ph: 'Personal checking' })}<label class="f"><span class="lb">Kind</span><span class="iw"><select data-mn-f="a.kind" aria-label="Kind" data-testid="mn-a-kind">${Object.keys(MD.KINDS).map((k) => `<option value="${k}"${k === F.kind ? ' selected' : ''}>${MD.KINDS[k].label}</option>`).join('')}</select></span></label>
+    return `<section class="card mnform" data-testid="mn-add-form">${first ? '' : '<h3>Add an account</h3>'}${mnIn('a.name', 'Name', F.name, { ph: 'Personal checking' })}<label class="f stack"><span class="lb">Kind</span><select class="loansel" data-mn-f="a.kind" aria-label="Kind" data-testid="mn-a-kind">${Object.keys(MD.KINDS).map((k) => `<option value="${k}"${k === F.kind ? ' selected' : ''}>${MD.KINDS[k].label}</option>`).join('')}</select></label>
       ${mnIn('a.opening', 'What it holds today', F.opening, { pre: '$', im: 'decimal', len: 16, ph: '0', info: 'moneystart' })}${mnIn('a.openedAt', 'As of', F.openedAt || mnToday(), { type: 'date', max: mnToday() })}${mnErr('add')}
-      <div class="mnrow"><button type="button" class="btn" data-mn-add-save data-testid="mn-add-save">Add account</button>${first ? '' : '<button type="button" class="btn plain" data-mn-add-cancel>Cancel</button>'}</div></section>`;
+      <div class="mnrow"><button type="button" class="btn${first ? ' plain' : ''}" data-mn-add-save data-testid="mn-add-save">Add account</button>${first ? '' : '<button type="button" class="btn plain" data-mn-add-cancel>Cancel</button>'}</div></section>`;
   }
   /* the plan's planned transfers (Refinances' moves) that land in or pass through an account */
   function mnPlanned() {
@@ -122,7 +123,7 @@
     `<ul class="rfmv mnplan">${ms
       .map(
         (m) =>
-          `<li data-id="${esc(m.id)}"><span><b>${MN_KIND[m.kind]} ${mn$(m.amount)}</b><span class="note">${m.month <= 0 ? 'this month' : dtm(m.month)} · ${esc(m.kind === 'line-draw' ? m.to.name : 'Cash-out refinance of ' + ((H(m.assetId) && H(m.assetId).addr) || 'a property'))}</span></span>${mnOpen().length ? mnSel('', m.account || '', { attr: `data-mn-pick="${esc(m.key)}"`, blank: m.kind === 'line-draw' ? 'Account it goes through' : 'Account it goes into', label: 'Account for ' + MN_KIND[m.kind] + ' ' + mn$(m.amount), tid: 'pick' }) : ''}</li>`,
+          `<li data-id="${esc(m.id)}"><span><b>${MN_KIND[m.kind]} ${mn$(Math.round(m.amount))}</b><span class="note">${m.month <= 0 ? 'this month' : dtm(m.month)} · ${esc(m.kind === 'line-draw' ? m.to.name : 'Cash-out refinance of ' + ((H(m.assetId) && H(m.assetId).addr) || 'a property'))}</span></span>${mnOpen().length ? mnSel('', m.account || '', { attr: `data-mn-pick="${esc(m.key)}"`, blank: m.kind === 'line-draw' ? 'Account it goes through' : 'Account it goes into', label: 'Account for ' + MN_KIND[m.kind] + ' ' + mn$(Math.round(m.amount)), tid: 'pick' }) : ''}</li>`,
       )
       .join('')}</ul>`;
   function moneyPage() {
