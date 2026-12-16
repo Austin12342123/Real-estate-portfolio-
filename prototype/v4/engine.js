@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'ea80cc24'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'56dd8010'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -13998,7 +13998,6 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       ready: () => nReady,
     };
   }
-  const bestWhen = (m) => (m <= 0 ? 'now' : m < 12 ? 'in ' + m + ' mo' : 'in ' + Math.round((m / 12) * 10) / 10 + ' yr');
   const BEST_KEY = {
     networth: (r) => r.nwEnd,
     cashflow: (r) => r.cf,
@@ -14013,7 +14012,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     const nw = (r.nwGain >= 0 ? 'Adds ' : 'Costs ') + bestMoney(Math.abs(r.nwGain)) + ' of net worth by plan end',
       cf = 'cash flow ' + bestMoney(r.cf) + '/mo',
       cash = bestMoney(r.cash) + ' cash needed',
-      when = 'bought ' + bestWhen(r.month);
+      when = 'bought ' + bestWhenText(r.month);
     const line =
       sort === 'cashflow'
         ? 'Highest cash flow: ' + bestMoney(r.cf) + '/mo; ' + cash + '; ' + when
@@ -14024,7 +14023,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             : sort === 'cash'
               ? 'Least cash to start: ' + cash + '; ' + cf + '; ' + when
               : sort === 'soonest'
-                ? 'Bought soonest: ' + bestWhen(r.month) + '; ' + cf + '; ' + cash
+                ? 'Bought soonest: ' + bestWhenText(r.month) + '; ' + cf + '; ' + cash
               : nw + ' (' + cf + '); ' + cash + '; ' + when;
     return line + (r.verdict === 'tight' && r.short ? '. Tight: ' + r.short : '') + '.';
   }
@@ -14034,12 +14033,15 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       key = BEST_KEY[sort];
     const cff = !!opts.cfFirst && sort !== 'soonest'; /* BA12: 'Soonest bought' ranks the buyable ones by buy month only (ties: net worth, then id), so the money-making step is skipped for it. */
     const cfx = !!opts.cfFirst; /* BA10: money-making examples lead among the ones the plan can buy; the ones it cannot buy yet go below, the cheapest to start first (closest to affordable) */
+    const sm = (r) => (isFinite(r.month) ? r.month : Infinity),
+      soonX = sort === 'soonest'; /* BA12b (E-BA12B-3): under Soonest bought the ones the plan cannot buy go by buy month too (never last) */
     const sorted = results.slice().sort((a, b) => {
       const ka = key(a),
         kb = key(b);
       return (
         (b.feasible ? 1 : 0) - (a.feasible ? 1 : 0) ||
         (cff && a.feasible && b.feasible ? (b.cf > 0 ? 1 : 0) - (a.cf > 0 ? 1 : 0) : 0) ||
+        (soonX && !a.feasible && !b.feasible && sm(a) !== sm(b) ? (sm(a) < sm(b) ? -1 : 1) : 0) ||
         (cfx && !a.feasible && !b.feasible && a.cash !== b.cash ? a.cash - b.cash : 0) ||
         (a.feasible && ka !== kb ? (kb > ka ? 1 : -1) : 0) ||
         b.nwEnd - a.nwEnd ||
@@ -14160,12 +14162,28 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     memo.set(ck, v);
     return v;
   }
-  /* BA12: the buy-time words of a card: 'now · Dec 2026', 'in 7 mo · Jul 2027', 'in 7.3 yr · Mar 2034', or 'Your plan cannot buy this within 50 years'. dtm(m) = the app's month-year of month m (window.RepDate.dtm); without it the words stop at the time. */
+  /* BA12: the buy-time words of a card: 'now · Dec 2026', 'in 7 mo · Jul 2027', 'in 7.3 yr · Mar 2034', or 'Your plan cannot buy this within 50 years'. dtm(m) = the app's month-year of month m (window.RepDate.dtm); without it the words stop at the time.
+     BA12b (E-BA12B-5): the one buy-time formatter (the 'why' line uses it too). */
   function bestWhenText(month, years, dtm) {
-    if (!isFinite(month) || month == null) return 'Your plan cannot buy this within ' + (Math.round(+years) || 50) + ' years';
+    if (month == null || !isFinite(month)) return 'Your plan cannot buy this within ' + (Math.round(+years) || 50) + ' years';
     const m = Math.max(0, Math.round(month)),
-      t = m <= 0 ? 'now' : m < 12 ? 'in ' + m + ' mo' : 'in ' + String(+(m / 12).toFixed(1)) + ' yr';
+      t = m <= 0 ? 'now' : m < 12 ? 'in ' + m + ' mo' : 'in ' + Math.round((m / 12) * 10) / 10 + ' yr';
     return typeof dtm === 'function' ? t + ' · ' + dtm(m) : t;
+  }
+  /* BA12b (E-BA12B-2): the buy-time line of a card as { label, text }. 'Bought' only for a card the plan can buy; a card it cannot buy says what happens in words, so 'Not yet' never sits next to 'Bought: in 2 yr':
+     a rule blocks it ('Your plan has the money in 2 yr · Dec 2028, but a lender rule blocks it.'), after the plan ends, or never ('Your plan cannot buy this within 50 years'). */
+  function bestWhenLine(r, years, dtm) {
+    const t = bestWhenText(r.month, years, dtm);
+    if (r.feasible) return { label: 'Bought', text: t };
+    if (r.month == null || !isFinite(r.month)) return { label: 'When', text: t };
+    if (r.verdict === 'late') return { label: 'When', text: 'Your plan could buy it ' + t + ', after your plan ends.' };
+    const why = /^Lender rule/.test(r.short || '') ? 'a lender rule blocks it' : /^Plan rule/.test(r.short || '') ? 'one of your plan rules blocks it' : 'the reason below blocks it';
+    return { label: 'When', text: 'Your plan has the money ' + t + ', but ' + why + '.' };
+  }
+  /* BA12b: a ruled-out card's buy month if it is already known (memo), else undefined; never runs the planner */
+  function bestMonthPeek(S, r) {
+    if (!r.pre) return r.month;
+    return bestMemoFor(S).get('M|' + bestCandFp({ ex: r.ex }));
   }
   /* BA12 (E-BA12-1): the 'They cover ...' parts of the summary, each list de-duplicated by the words shown (three loans are all named 'Cash purchase': cashh, mfCash, cashb). typeName / loanName turn ids into words. */
   function bestCoverParts(list, typeName, loanName) {
@@ -14182,7 +14200,17 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth';
     const ok = all.filter((r) => r.feasible),
       bad = all.filter((r) => !r.feasible);
-    const ranked = bestRank(opts.includeInfeasible ? all : ok, Object.assign({}, opts, { sort })),
+    /* BA12b: the buy month of a prefilter-ruled-out card needs a planner run. opts.lazyMonths (the page): never run it here; a month not known yet is left as Infinity with monthPending = true, the page works the
+       missing ones out in small steps (E.bestMonthOf) and assembles again. Otherwise the months of the cards shown are worked out here, and under Soonest bought with includeInfeasible all of the left-out ones (their order needs them). */
+    const lazy = !!opts.lazyMonths,
+      monthOf = (r, eager) => (!S || !r.pre ? r.month : eager && !lazy ? bestMonthOf(S, r) : bestMonthPeek(S, r)),
+      withMonth = (r, eager) => {
+        if (!S || !r.pre) return r;
+        const m = monthOf(r, eager);
+        return Object.assign({}, r, m === undefined ? { month: Infinity, monthPending: true } : { month: m, monthPending: false });
+      },
+      bad2 = bad.map((r) => withMonth(r, sort === 'soonest' && !!opts.includeInfeasible));
+    const ranked = bestRank(opts.includeInfeasible ? ok.concat(bad2) : ok, Object.assign({}, opts, { sort })),
       limit = Math.max(1, Math.round(+opts.limit) || 10);
     let none = '';
     if (!sc.list.length) none = 'No example matches these filters. Clear a filter, try another type, or a wider price range.';
@@ -14200,13 +14228,22 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       none = 'None of the ' + bad.length + ' examples can be bought next with your plan as it is. Most common reason: ' + top + '. More savings, more income or a later plan end can change that.';
     }
     const shown = opts.floors ? bestFloors(ranked, limit, opts.floors) : ranked.slice(0, limit);
-    if (S) shown.forEach((r) => r.pre && (r.month = bestMonthOf(S, r))); /* BA12: every card shows when the plan can buy it, including the ones the prefilter ruled out */
+    if (S)
+      shown.forEach((r) => {
+        if (!r.pre) return;
+        const m = monthOf(r, true); /* BA12: every card shows when the plan can buy it, including the ones the prefilter ruled out */
+        if (m === undefined) Object.assign(r, { month: Infinity, monthPending: true });
+        else Object.assign(r, { month: m, monthPending: false });
+      });
+    /* BA12b (E-BA12B-1): every example the plan cannot buy next, ranked like the list (the page lists them 10 at a time); months the memo does not have yet are pending */
+    const leftOut = bestRank(bad2, Object.assign({}, opts, { sort })).map((r) => (r.pre && r.monthPending ? withMonth(r, false) : r));
     return {
       sort,
       list: shown,
       total: ranked.length,
       feasibleCount: ok.length,
       rejected: bad.map((r) => ({ id: r.id, name: r.name, verdict: r.verdict, short: r.short })),
+      leftOut,
       scanned: sc.list.length,
       pool: sc.pool,
       capped: sc.capped,
@@ -15748,6 +15785,8 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     bestFp,
     bestRank,
     bestWhenText,
+    bestWhenLine,
+    bestMonthPeek,
     bestCoverParts,
     bestMonthOf,
     bestAsset,
