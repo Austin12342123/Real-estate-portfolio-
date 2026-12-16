@@ -602,8 +602,9 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         : ''
     }`;
     const dM = nPl > 0 && isFinite(pl.lastBuy) && pl.unfunded.length < nPl ? Math.min(pl.lastBuy, pl.T == null ? pl.lastBuy : pl.T) : 0,
-      dPct = (pl.at ? pl.at(dM) : sn).cltv; /* the debt the Debt vs value check measures: all debt / all value when the last planned asset is bought (today when nothing is planned); the plan end is years later, when loans are mostly paid */
-    const bar = `<div class="bar"><i class="${dPct > g.cap ? 'over' : ''}" style="width:${Math.min(100, (dPct / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">Debt ${r(dPct, 0)}% of value ${dM > 0 ? 'at the last buy' : 'today'}</span><span>cap ${g.cap}%</span></div>`;
+      dQ = pl.at ? pl.at(dM) : sn,
+      dPct = dQ.cltvCap !== undefined ? dQ.cltvCap : dQ.cltv; /* FIN-NOW1: the same number the Debt vs value check tests (a home's first loan its program lets go above the cap counts only up to the cap) */ /* the debt the Debt vs value check measures: all debt / all value when the last planned asset is bought (today when nothing is planned); the plan end is years later, when loans are mostly paid */
+    const bar = `<div class="bar"><i class="${dPct > g.cap ? 'over' : ''}" style="width:${Math.min(100, (dPct / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">${(dQ.debtX || 0) > 0.5 ? 'Debt tested vs the cap' : 'Debt'} ${r(dPct, 0)}% of value ${dM > 0 ? 'at the last buy' : 'today'}</span><span>cap ${g.cap}%</span></div>`;
     const vn = E.vehNow(S) /* VH2: vehicles counted today (zeros when none): worth minus loans, and the monthly cost */,
       nwNow =
         E.todayTotals(

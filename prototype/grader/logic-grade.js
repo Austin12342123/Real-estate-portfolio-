@@ -986,6 +986,22 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
     if (Math.abs(E.jobCfAt(p0, 0) - p0.jobs.net[0]) > 1e-9) bad.push('jobCfAt != jobs.net[0]');
     [mkS(), mkS(0)].forEach((S, i) => { const p = E.plan(S), ids = S.houses.map((h) => h.id), tt = E.todayTotals(S, p, ids), sum = ids.reduce((a, k) => a + p.V[k].cf, 0); if (Math.abs(sum - tt.cf) > 0.01) bad.push('totals != sum of rows (' + i + ')'); });
     return { pass: !bad.length, detail: bad.join('; ') }; });
+  chk('L12', 'L12.21', "FIN-NOW1 (Austin, Dec 16: 'skip for first loan'): the 85% Debt vs value cap does not apply to a home's own FIRST loan when its program lends more (FHA 3.5% down, VA 0% down): one planned FHA / VA home at 96.5-100% debt passes Debt vs value, Health and the Can-I-buy verdict agree (no 'Debt over the cap' next to the green debt-to-income note); the cap still counts a second lien and a custom loan in full; the plan's raw cltv (all debt / all value) is unchanged; the passing debt-to-income note says it checks payments vs income only, not total debt vs value", 1, () => {
+    const bad = [], home = (loan, o) => A('house', loan, Object.assign({ id: 'p1', addr: '12 Oak St', price: 200000, rent: 2200, tax: 200, ins: 100 }, o || {}));
+    const one = (h) => { const S = mkF([h], { cash: 80000, jobs: [{ id: 'j1', name: 'Job', kind: 'salary', gross: 90000, hours: 40, raise: 0, tax: 20, start: 0, end: null }] }), pl = E.plan(S), f = E.finance(S, pl), cl = E.checkList(S, pl, f), c = cl.find((x) => x.id === 'check-cltv'), q = pl.at(Math.min(pl.T, pl.lastBuy)); return { S, pl, f, c, q, crit: f.feas.criteria.find((x) => x.id === 'p-cltv') }; };
+    [['fha', 'FHA'], ['va', 'VA']].forEach(([id, nm]) => { const r = one(home(id)), raw = (r.q.debt / r.q.valueC) * 100;
+      if (!(raw > 90)) bad.push(nm + ' setup: raw debt/value ' + raw.toFixed(1) + '% should be over 90%');
+      if (Math.abs(r.q.cltv - raw) > 1e-6) bad.push(nm + ' raw cltv changed: ' + r.q.cltv + ' vs ' + raw);
+      if (!r.crit || r.crit.status !== 'ok' || !r.c || r.c.status !== 'ok') bad.push(nm + ' first loan held to the cap: p-cltv ' + (r.crit && r.crit.status) + ', Health ' + (r.c && r.c.status) + ' ' + (r.c && r.c.value));
+      if (r.f.reasons.some((x) => /Debt over the cap|over the \d+% cap/.test(x.text + ' ' + (x.short || '')))) bad.push(nm + ' Can-I-buy still says debt over the cap: ' + r.f.reasons.map((x) => x.short || x.text).join(' | '));
+      if (r.f.status === 'no' || r.f.feas.verdict === 'no') bad.push(nm + ' verdict ' + r.f.status + '/' + r.f.feas.verdict + ' while every test passes');
+      if (r.c && !/first loan/i.test(r.c.how)) bad.push(nm + ' Health how-text does not say why: ' + r.c.how);
+      const ok = r.f.reasons.find((x) => x.sev === 'ok' && /income/.test(x.short || ''));
+      if (!ok || /lenders should approve/i.test(ok.short + ' ' + ok.text) || !/payments vs income only, not total debt vs value/.test(ok.text)) bad.push(nm + ' DTI ok note: ' + (ok ? ok.short + ' / ' + ok.text : 'missing'));
+      const dc = E.checkList(r.S, r.pl, r.f).find((x) => x.id === 'check-dti'); if (!dc || /lenders should approve/i.test(dc.how) || !/payments vs income only/.test(dc.how)) bad.push(nm + ' Health DTI how: ' + (dc && dc.how)); });
+    const lien = one(home('fha', { liens: 40000 })); if (!lien.crit || lien.crit.status !== 'fail') bad.push('a second lien on the FHA home is not held to the cap: ' + (lien.crit && lien.crit.status + ' ' + lien.crit.measured));
+    const cus = home('fha'); cus.loanId = 'custom'; const rc = one(E.normalize({ g: E.GDEF, houses: [cus] }).houses[0]); if (!rc.crit || rc.crit.status !== 'fail') bad.push('a custom loan at 96.5% is not held to the cap: ' + (rc.crit && rc.crit.status + ' ' + rc.crit.measured));
+    return { pass: !bad.length, detail: bad.join('; ') }; });
 }
 
 /* ---------------- L4.B / L12.B / L7.B: lender rules, part B of Austin's in-app bug report (grader/logic/lender.js) ---------------- */

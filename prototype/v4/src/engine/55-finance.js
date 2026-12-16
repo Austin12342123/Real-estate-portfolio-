@@ -23,6 +23,7 @@
     'dep',
     'txRE',
     'txBiz',
+    'debtX',
   ];
   const AS_K = ['equity', 'value', 'debt', 'payment', 'cf', 'income', 'extra'],
     PO_K = ['room', 'drawn', 'head', 'cf', 'tax', 'gm', 'sweep', 'cash'],
@@ -434,13 +435,13 @@
     } else
       reasons.push({
         sev: 'ok',
-        short: 'lenders should approve',
+        short: 'monthly payments fit your income (debt-to-income only)',
         text:
-          'Lenders should approve the loans: debt payments peak at ' +
+          'Monthly payments fit your income: debt payments peak at ' +
           Math.round(pl.worst.dti) +
           '% of qualifying income (limit ' +
           g.dti +
-          '%).',
+          '%). This checks payments vs income only, not total debt vs value.',
       });
     if (isFinite(minRun) && minRun < 3 && short <= 0.5) {
       if (status === 'yes') status = 'tight';

@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'f1b75c01'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'54a46bfa'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -1727,6 +1727,15 @@
       }; /* income and costs grow from TODAY's entered rent: growth since the purchase (paid months) is already in today's rent */
     }
     const held = (h, t) => t < sellAt[h.id];
+    /* FIN-NOW1 (Austin, Dec 16: "skip for first loan"): the Debt vs value cap (Settings > Max loan vs value, g.cap) is not applied to a home's own FIRST loan when its loan program lends more than the cap (FHA / 203(k) 3.5% down, VA 0% down). Returns the part of that first loan above cap x value, which the cap test leaves out. Everything else still counts in full: other liens, credit-line draws, a refinance when the loan comes due and an applied cash-out refinance. Homes only (not businesses); a custom loan with no program gets no allowance. */
+    const firstLoanOver = (h, a) => {
+      if ((h.type || 'house') !== 'house' || !(a.B > 0.005)) return 0;
+      const pre = loanById(h.loanId),
+        L = LS[h.id];
+      if (!pre || !(pre.dp < 100) || !(100 - pre.dp > g.cap) || !L) return 0;
+      if (a.age >= (L.m0 === undefined ? Infinity : L.m0) || (L.coAge !== undefined && a.age >= L.coAge)) return 0;
+      return Math.max(0, a.B - (g.cap / 100) * a.valC);
+    };
     /* what the pool of held assets looks like at month t (draws are the trust's line balances, charged to the assets they bought) */
     function snapOf(t) {
       const out = [];
@@ -1837,6 +1846,7 @@
           L.m = Infinity;
           L.refi = false;
           COUT[id] = { t, cash };
+          L.coAge = age; /* FIN-NOW1: from here the asset's loan is a cash-out loan, no longer its first loan */
           B = nl;
         }
       }
@@ -1851,6 +1861,7 @@
         P: payment(h),
         i: mi(h),
         m: m0 > 0 && B0 > 0.005 ? Math.max(0, m0 - age0(h)) : Infinity,
+        m0: m0 > 0 && B0 > 0.005 ? Math.max(0, m0 - age0(h)) : Infinity /* FIN-NOW1: the month (since the start) the first loan comes due and is refinanced */,
         refi: false,
         ir: 0,
         Pr: 0,
@@ -2346,6 +2357,7 @@ fund[N.id] = {
       'dep',
       'txRE',
       'txBiz',
+      'debtX',
     ];
     const s = {};
     keys.forEach((k) => (s[k] = new Array(T + 1).fill(0)));
@@ -2380,6 +2392,7 @@ fund[N.id] = {
         s.value[t] += a.val;
         s.valueC[t] += a.valC;
         s.debt[t] += a.B + (h.liens || 0) + a.heloc;
+        s.debtX[t] += firstLoanOver(h, a);
         s.nw[t] += a.val - a.B - (h.liens || 0) - a.heloc;
         s.noi[t] += v.noi * a.gfi;
         s.ds[t] += sched + hi;
@@ -2415,6 +2428,7 @@ fund[N.id] = {
       keys.forEach((k) => (o[k] = s[k][t]));
       if (VS) o.vcost = VS.cost[Math.min(t, TS + 1)]; /* VH2: this month's vehicle loans, insurance and upkeep (the year column of the Timeline takes them off the cash flow) */
       o.cltv = o.valueC ? (o.debt / o.valueC) * 100 : 0;
+      o.cltvCap = o.valueC ? (Math.max(0, o.debt - o.debtX) / o.valueC) * 100 : 0; /* FIN-NOW1: the debt the Debt vs value cap is tested on (first loans their program lets go above the cap are counted only up to the cap) */
       o.dscr = o.ds ? o.noi / o.ds : 0;
       return o;
     };
@@ -2708,6 +2722,7 @@ fund[N.id] = {
     'dep',
     'txRE',
     'txBiz',
+    'debtX',
   ];
   const AS_K = ['equity', 'value', 'debt', 'payment', 'cf', 'income', 'extra'],
     PO_K = ['room', 'drawn', 'head', 'cf', 'tax', 'gm', 'sweep', 'cash'],
@@ -3119,13 +3134,13 @@ fund[N.id] = {
     } else
       reasons.push({
         sev: 'ok',
-        short: 'lenders should approve',
+        short: 'monthly payments fit your income (debt-to-income only)',
         text:
-          'Lenders should approve the loans: debt payments peak at ' +
+          'Monthly payments fit your income: debt payments peak at ' +
           Math.round(pl.worst.dti) +
           '% of qualifying income (limit ' +
           g.dti +
-          '%).',
+          '%). This checks payments vs income only, not total debt vs value.',
       });
     if (isFinite(minRun) && minRun < 3 && short <= 0.5) {
       if (status === 'yes') status = 'tight';
@@ -4795,7 +4810,9 @@ fund[N.id] = {
       ),
     );
     const clM = Math.min(T, pl.lastBuy),
-      cl = pl.at(clM).cltv,
+      clQ = pl.at(clM),
+      cl = clQ.cltvCap !== undefined ? clQ.cltvCap : clQ.cltv /* FIN-NOW1: a home's first loan its program lets go above the cap counts only up to the cap */,
+      clX = clQ.debtX || 0,
       badArv = planned.filter(arvBad);
     if (nPl)
       add(
@@ -4806,7 +4823,7 @@ fund[N.id] = {
             badArv.length ? 'caution' : cl > g.cap + 0.5 ? 'fail' : 'ok',
             cl.toFixed(0) + '%',
             'max ' + g.cap + '%',
-            'all debt / all value when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap',
+            'all debt / all value when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap' + (clX > 0.5 ? ' (a first loan its program allows above the cap counts only up to the cap)' : ''),
             badArv.length
               ? {
                   hard: false,
@@ -4824,7 +4841,7 @@ fund[N.id] = {
                   short: 'Debt over the cap',
                 },
           ),
-          { cltvMonth: clM, badInput: badArv.length > 0 },
+          { cltvMonth: clM, badInput: badArv.length > 0, firstOver: clX },
         ),
       );
     if (fin) {
@@ -5102,7 +5119,11 @@ fund[N.id] = {
         const q = plIn.at(c.cltvMonth),
           when = root.RepDate && root.RepDate.dtm ? root.RepDate.dtm(c.cltvMonth) : inM(c.cltvMonth); /* the dollars in the money view the page shows (today's or future) */
         how = c.badInput ? 'An asset with a financed rehab has a new appraised value below its price: check that number. ' : '';
-        how += fm(q.debt) + ' debt / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%.';
+        const qx = q.debtX || 0;
+        how +=
+          qx > 0.5
+            ? fm(q.debt) + ' debt, less ' + fm(qx) + ' of first loans that FHA, VA or a similar program lends above the cap, so ' + fm(Math.max(0, q.debt - qx)) + ' / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%. The cap still counts other liens, credit-line draws and refinances in full.'
+            : fm(q.debt) + ' debt / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%.';
       }
       if (k === 'p-cash' && kp) {
         const cash0 = +S.p.cash || 0,
@@ -5144,9 +5165,9 @@ fund[N.id] = {
               pl.worst.dti.toFixed(0) +
               '% of qualifying income, ' +
               inM(pl.worst.month) +
-              '; lenders should approve every loan (limit ' +
+              ' (limit ' +
               g.dti +
-              '%).';
+              '%), so the monthly payments fit your income. This checks payments vs income only, not total debt vs value.';
       out.push({
         id: CHK_ID[k],
         key: k,
