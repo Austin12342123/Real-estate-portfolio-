@@ -5,12 +5,12 @@ import fx from '../fixtures/money.js';
 const { E } = fx;
 E.bestGenEnable(false); /* BA5: this file tests the scan mechanics on the hand-curated pool it was written for; the generated catalog is tested in ba5-gen.test.js */
 const small = () => { const S = E.seedPlan(); S.houses = S.houses.slice(0, 6); return S; };
-const KEY = { networth: (r) => r.nwEnd, cashflow: (r) => r.cf, coc: (r) => (r.coc == null ? -Infinity : r.coc), dscr: (r) => (r.dscr == null ? Infinity : r.dscr), cash: (r) => -r.cash };
+const KEY = { networth: (r) => r.nwEnd, cashflow: (r) => r.cf, coc: (r) => (r.coc == null ? -Infinity : r.coc), dscr: (r) => (r.dscr == null ? Infinity : r.dscr), cash: (r) => -r.cash, soonest: (r) => (isFinite(r.month) ? -r.month : -Infinity) };
 describe('BA0 engine: bestAvailable', () => {
   it('is exported with the catalog and sorts', () => {
     expect(typeof E.bestAvailable).toBe('function');
     expect(E.BEST_CATALOG.length).toBeGreaterThanOrEqual(12);
-    expect(E.BEST_SORTS).toEqual(['networth', 'cashflow', 'coc', 'dscr', 'cash']);
+    expect(E.BEST_SORTS).toEqual(['networth', 'cashflow', 'coc', 'dscr', 'cash', 'soonest']); /* BA12 added 'soonest' (Soonest bought) */
   });
   it('never mutates the state and is deterministic', () => {
     const S = small(), before = JSON.stringify(S);

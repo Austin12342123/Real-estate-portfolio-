@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'4a1dbd42'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'27374d63'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -9480,6 +9480,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     ['coc', 'Cash on cash'],
     ['dscr', 'DSCR'],
     ['cash', 'Least cash needed'],
+    ['soonest', 'Soonest bought'] /* BA12: the earliest month the plan can buy it (the planner's purchase month, as in Can I buy this?) */,
   ];
   const BEST_TYPE_LBL = [
     ['all', 'Let the app pick'] /* BA10: value 'all' = the filter is unset and the app chooses (saved as 'auto') */,
@@ -9730,7 +9731,7 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
     return `<article class="card bestcard" data-testid="best-card" data-bestid="${esc(r.id)}">
       <div class="bchead"><b data-testid="best-name">${esc(r.name)}</b><span class="vchip ${r.feasible ? (r.verdict === 'tight' ? 'tight' : 'yes') : 'no'}" data-testid="best-verdict">${r.feasible ? (r.verdict === 'tight' ? 'Tight' : 'Fits') : 'Not yet'}</span></div>
       <p class="note bcsub">${r.feasible ? 'Pick' : 'Example'} <span data-pick>${i + 1}</span> · ${esc(bestTypeName(r.cat))}${r.tierName && r.tierName !== 'Catalog' ? ' · ' + esc(r.tierName) : ''} · <span data-testid="best-price">${$k(r.price)}</span></p>
-      ${bestFacts(r.ex)}<dl class="bkv">${kv('Cash needed', $k(r.cash), 'best-cash')}${kv('Cash flow', $s(r.cf) + '/mo', 'best-cf')}${kv('DSCR', r.dscr == null ? 'No loan' : r.dscr.toFixed(2), 'best-dscr')}${kv('Net worth added', $s(r.nwGain), 'best-nw')}${kv('Cash on cash', r.coc == null ? 'n/a' : r2(r.coc, 1) + '%/yr', 'best-coc')}${kv('Bought', r.month <= 0 ? 'now' : r.month < 12 ? 'in ' + r.month + ' mo' : 'in ' + r2(r.month / 12, 1) + ' yr', 'best-when')}</dl>
+      ${bestFacts(r.ex)}<dl class="bkv">${kv('Cash needed', $k(r.cash), 'best-cash')}${kv('Cash flow', $s(r.cf) + '/mo', 'best-cf')}${kv('DSCR', r.dscr == null ? 'No loan' : r.dscr.toFixed(2), 'best-dscr')}${kv('Net worth added', $s(r.nwGain), 'best-nw')}${kv('Cash on cash', r.coc == null ? 'n/a' : r2(r.coc, 1) + '%/yr', 'best-coc')}<div><dt>Bought</dt><dd data-testid="best-when" data-month="${isFinite(r.month) ? Math.max(0, Math.round(r.month)) : ''}">${esc(E.bestWhenText(r.month, E.bestBase(S).simYears, window.RepDate && RepDate.dtm))}</dd></div></dl>
       <p class="bwhy" data-testid="best-why">${esc(r.why)}</p>${r.dscr != null && r.dscr >= 1 && r.cf < 0 ? '<p class="note bdscr" data-testid="best-dscr-note">DSCR counts only the rent against the loan payment, tax, insurance and HOA. Cash flow also pays for empty months, repairs and management, so it can be negative while DSCR looks fine.</p>' : ''}
       <button type="button" class="btn" data-bestadd="${esc(r.id)}" data-testid="best-add" aria-label="Add ${esc(r.name)} to your plan as asset ${nPlan + 1}">Add to plan</button>
     </article>`;
@@ -9762,10 +9763,13 @@ Money is US dollars as plain numbers. taxAnnual and insuranceAnnual are per YEAR
   function bestPickedHtml(R) {
     const o = bestOpts(),
       words = E.bestPickedWords(o),
-      pk = R && R.list && R.list.length ? E.bestPickedOf(R.list) : null,
       nm = (id) => ((bestFacetMemo.all || (bestFacetMemo.all = E.bestFacets())).loans.find((l) => l.id === id) || { name: id }).name,
-      parts = pk ? [pk.regions.length ? pk.regions.length + (pk.regions.length === 1 ? ' region' : ' regions') : '', pk.types.length ? pk.types.map((t) => bestTypeName(t.id)).join(', ') : '', pk.loans.length ? pk.loans.slice(0, 3).map((l) => nm(l.id)).join(', ') : ''].filter(Boolean) : [];
-    return `<p class="note bpicked" data-testid="best-picked" style="margin:var(--gs) 0 0">${esc(words)}${parts.length ? ' ' + esc('They cover ' + parts.join(' · ') + '.') : ''} ${esc('Examples your plan can buy come first, and ones that make money each month come before the rest. When your plan can buy them, the list keeps at least 5 homes with positive cash flow and 3 assets over $400 a month, even if they rank lower.')}</p>`;
+      parts = R && R.list && R.list.length ? E.bestCoverParts(R.list, bestTypeName, nm) : []; /* E-BA12-1: each list without repeats (three loans are all called 'Cash purchase') */
+    const how =
+      BEST.sort === 'soonest'
+        ? 'Soonest bought: examples your plan can buy come first, in the order your plan could buy them (the same buy month as Can I buy this?). Ties go to the one that adds more net worth.'
+        : 'Examples your plan can buy come first, and ones that make money each month come before the rest.';
+    return `<p class="note bpicked" data-testid="best-picked" style="margin:var(--gs) 0 0">${esc(words)}${parts.length ? ' ' + esc('They cover ' + parts.join(' · ') + '.') : ''} ${esc(how + ' When your plan can buy them, the list keeps at least 5 homes with positive cash flow and 3 assets over $400 a month, even if they rank lower.')}</p>`;
   }
   function bestPage() {
     bestStart();
