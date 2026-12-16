@@ -329,7 +329,7 @@ exports.run = async function run(X) {
   });
 
   /* ---------- J17 undo toast ---------- */
-  await jcheck('J17', 'The Undo message is a floating toast: it does not move the page, stays readable (role=status), keeps Undo working, follows you across the tabs, and disappears by itself after about 10 seconds', 8, 'remove a planned asset, then wait', async () => {
+  await jcheck('J17', 'The Undo message is a floating toast: it does not move the page, stays readable (role=status), keeps Undo working, fades away on a tap on another button (a tab), and fades by itself after about 3 seconds (TOAST1)', 8, 'remove a planned asset, then wait', async () => {
     const P = new Parts(); await load(withV(E.seedPlan()), ''); await openCats(); await page.waitForSelector('[data-testid=ledger-row]');
         const id = await page.evaluate(() => document.querySelector('[data-testid=ledger-row]').dataset.row), n0 = (await store()).houses.length;
     await page.click(`[data-row="${id}"] [data-testid=row-extra-toggle]`); await page.click(`[data-del="${id}"]`); await page.click(`[data-del-yes="${id}"]`); await page.waitForSelector('[data-testid=undo-banner]'); await page.waitForTimeout(100);
@@ -337,11 +337,12 @@ exports.run = async function run(X) {
     P.t(o.pos === 'fixed' && o.inView, 'the toast floats (position fixed) and is fully on screen', 2, JSON.stringify(o));
     P.t(o.role === 'status' && o.uh >= 43.5 && o.uw >= 43.5, 'it is a status message and Undo is >= 44px', 1, JSON.stringify(o));
     P.t(await page.evaluate(() => (() => { let p = document.querySelector('[data-testid=page-tabs]').previousElementSibling; if (p && p.matches('[data-testid=reorder-main-btn]')) p = p.previousElementSibling; return p.matches('h1'); })() && !document.querySelector('#app > [data-testid=undo-banner]').previousElementSibling.matches('[data-testid=page-tabs]')), 'nothing is inserted between the title and the tabs (the page does not move down)', 1.5, '');
-    await page.click('[data-testid=tab-saved]'); P.t((await page.locator('[data-testid=undo-banner]').count()) === 1, 'the toast is still there on another tab', 0.5, ''); await page.click('[data-testid=tab-planned]');
     await page.click('[data-undo]'); await page.waitForTimeout(100); P.t((await store()).houses.length === n0 && (await page.locator('[data-testid=undo-banner]').count()) === 0, 'Undo restores the asset and the toast goes', 1, '');
-    await page.click(`[data-row="${id}"] [data-testid=row-extra-toggle]`); await page.click(`[data-del="${id}"]`); await page.click(`[data-del-yes="${id}"]`); await page.waitForSelector('[data-testid=undo-banner]'); const t1 = Date.now();
-    await page.waitForTimeout(8500); const still = await page.locator('[data-testid=undo-banner]').count(); await page.waitForTimeout(2600);
-    P.t(still === 1 && (await page.locator('[data-testid=undo-banner]').count()) === 0, 'it is still there at 8.5 s and gone by 11 s', 2, 'still ' + still);
+    /* EXPECTATION CHANGE (TOAST1, Austin 12-16: "This bar should quickly fade whenever the user interacts with a button on the screen, whenever the user swipes up, or when 3 seconds have passed."): was 'the toast is still there on another tab' (it followed you across the tabs) and 'still there at 8.5 s and gone by 11 s' */
+    await openCats(); await page.click(`[data-row="${id}"] [data-testid=row-extra-toggle]`); await page.click(`[data-del="${id}"]`); await page.click(`[data-del-yes="${id}"]`); await page.waitForSelector('[data-testid=undo-banner]'); await page.click('[data-testid=tab-saved]'); await page.waitForTimeout(400); const away = await page.locator('[data-testid=undo-banner]').count(); await page.click('[data-testid=tab-planned]'); await page.waitForTimeout(100); P.t(away === 0 && (await page.locator('[data-testid=undo-banner]').count()) === 0, 'tapping another button (a tab) fades the toast away and it does not come back (TOAST1)', 0.5, 'after the tab ' + away);
+    await openCats(); await page.waitForSelector('[data-testid=ledger-row]'); const id2 = await page.evaluate(() => document.querySelector('[data-testid=ledger-row]').dataset.row); await page.click(`[data-row="${id2}"] [data-testid=row-extra-toggle]`); await page.click(`[data-del="${id2}"]`); await page.click(`[data-del-yes="${id2}"]`); await page.waitForSelector('[data-testid=undo-banner]');
+    await page.waitForTimeout(2300); const still = await page.locator('[data-testid=undo-banner]').count(); await page.waitForTimeout(1400);
+    P.t(still === 1 && (await page.locator('[data-testid=undo-banner]').count()) === 0, 'it is still there at 2.3 s and gone by 3.7 s (TOAST1: fades after 3 s)', 2, 'still ' + still);
     return P;
   });
 

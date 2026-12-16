@@ -22,8 +22,7 @@
       document.body.appendChild(t);
     }
     t.textContent = m;
-    clearTimeout(t._t);
-    t._t = setTimeout(() => t.remove(), 5000);
+    toastArm(t); /* TOAST1: fades out after 3 s, on another button or a swipe up (84-toast.js) */
   }
   /* a two-choice method switch (radio group); the chosen one is pressed */
   const rfSeg = (kind, id, cur, opts) =>

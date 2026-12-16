@@ -331,16 +331,14 @@
     }
     return true;
   }
-  /* the Undo toast: set it here so it always has its 10-second timer; clearing it (an edit, Undo, the timer) takes the toast off the screen */
+  /* the Undo toast: set it here so it always has its timer; TOAST1: after 3 seconds it fades out (84-toast.js); clearing it (an edit, Undo, another button) takes it off the screen. A new one replaces the old one (its timer cleared, a fading copy removed at once), never two. */
   const setUndo = (u) => {
     undo = u;
     clearTimeout(undoTimer);
-    if (u)
-      undoTimer = setTimeout(() => {
-        undo = null;
-        const n = document.querySelector('[data-testid=undo-banner]');
-        if (n) n.remove();
-      }, 10000);
+    if (u) {
+      document.querySelectorAll('.toast-ghost').forEach((n) => n.remove());
+      undoTimer = setTimeout(undoTimeUp, TOAST_MS);
+    }
   };
   /* 'Portfolio n': n = the number of saved portfolios + 1, moved up when that name is already taken, so a name never repeats (also after a delete) */
   const portNo = () => {

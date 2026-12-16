@@ -169,11 +169,11 @@
                     ? `<div class="mdw"><div class="mdl">${main()}</div><div class="mdd" data-testid="md-detail">${house(H(route.slice(2)))}</div></div>`
                     : house(H(route.slice(2)))
                   : main();
-    if (undo && (route === '' || (undo.order && (route === 'order' || route.startsWith('h/'))) || (undo.stay && route.startsWith('h/'))))
+    if (undo && !undo.fading && (route === '' || (undo.order && (route === 'order' || route.startsWith('h/'))) || (undo.stay && route.startsWith('h/'))))
       host.insertAdjacentHTML(
         'beforeend',
         `<div class="toast" role="status" aria-live="polite" data-testid="undo-banner"><span class="tmsg">${undo.text ? esc(undo.text) : 'Removed ' + esc(undo.label) + '.'}</span>${undo.snap ? '<button class="chip link" data-undo>Undo</button>' : ''}<button class="tx" data-undo-dismiss aria-label="Dismiss this message">×</button></div>`,
-      ); /* a floating note that never moves the page; it goes away by itself after 10 seconds */
+      ); /* a floating note that never moves the page; TOAST1: it fades out after 3 seconds, on a tap on any other button or a swipe up (84-toast.js); while it fades by itself a redraw does not bring it back */
     if (route.startsWith('h/') && !UI.seenLegend) {
       UI.seenLegend = true;
       save();
