@@ -35,7 +35,7 @@
     const n = t.closest('[data-tl-cal-nav]');
     if (n && !n.disabled) {
       const id = TLS.sel,
-        r = id && tlBase().assets[id];
+        r = id && bdRow(id); /* DATE1: the month the panel shows (the user's date when set) */
       if (!r) return true;
       const k = +n.dataset.tlCalNav,
         mm = (r.buyMo || 0) + k;

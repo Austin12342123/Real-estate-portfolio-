@@ -57,6 +57,33 @@
     const t = E.vehTotals(VEH.items);
     return `<p class="note" data-testid="veh-nw-note">Vehicles count in the figures above: net worth includes <b>${$s(t.nw)}</b> (worth minus loans) and cash flow includes <b class="${cfc(-t.cost)}">${$s(-t.cost)}/mo</b> (loan, insurance, upkeep).${infoBtn('vehicles')}</p>`;
   };
+  /* DATE1: a vehicle's bought-on day. It sets 'Years you have owned it' (whole months / 12), which sets its worth today and its loan left; the page says so. Vehicles are always owned. */
+  const vehMinDate = () => TODAY0.getFullYear() - 80 + '-01-01';
+  const vehBoughtRow = (v) => {
+    const fromDate = v.boughtOn ? Math.round((E.monthsSince(v.boughtOn, isoToday()) / 12) * 100) / 100 : null,
+      say = vehBad === v.id
+        ? 'That date is not saved: pick a day from ' + vehMinDate().slice(0, 4) + ' to today.'
+        : !v.boughtOn
+          ? 'Date not recorded. Picking it sets Years you have owned it.'
+          : Math.abs(fromDate - v.owned) > 0.05
+            ? 'Years you have owned it (' + v.owned + ') was typed and does not match this date (' + fromDate + '). Pick the date again to use it.'
+            : 'Owned ' + fromDate + ' years (since ' + esc(v.boughtOn) + '): this sets its worth today and the loan left below.';
+    return `<div class="f" data-testid="veh-bought-on"><span class="lb">Bought on</span><span class="iw"><input type="date" data-vbought="${v.id}" value="${v.boughtOn || ''}" min="${vehMinDate()}" max="${isoToday()}" aria-label="Bought on" data-testid="veh-bought-input"></span></div><p class="note" data-testid="veh-bought-say">${say}</p>`;
+  };
+  let vehBad = null;
+  function vehBought(id, v0) {
+    const v = vehById(id);
+    if (!v) return;
+    const ok = v0 === '' || (E.dateOk(v0, isoToday()) && v0 >= vehMinDate());
+    vehBad = ok ? null : id;
+    if (ok) {
+      v.boughtOn = v0 || null;
+      if (v.boughtOn) v.owned = Math.round((E.monthsSince(v.boughtOn, isoToday()) / 12) * 100) / 100;
+      vehSave();
+      vehSync();
+    }
+    render();
+  }
   const vehEditor = (v) => {
     const P = 'v.' + v.id + '.',
       c = E.vehCalc(v, 0),
@@ -71,7 +98,7 @@
       <div class="f stack"><span class="lb">Type</span><select class="loansel" data-vtype="${v.id}" aria-label="Vehicle type" data-testid="veh-type">${E.VEH_TYPES.map((t) => `<option value="${t.k}"${t.k === v.type ? ' selected' : ''}>${t.label}</option>`).join('')}</select></div>
       ${kindSeg}
       ${field('Price paid', P + 'price', grp(v.price), { pre: '$' })}${field('Down payment', P + 'down', grp(v.down), { pre: '$' })}${field('Loan rate', P + 'rate', v.rate, { suf: '%' })}${field('Loan years', P + 'termY', v.termY, {})}
-      ${field('Insurance a month', P + 'ins', grp(v.ins), { pre: '$' })}${field('Fuel, upkeep and storage a month', P + 'upkeep', grp(v.upkeep), { pre: '$' })}${field('Years old when you bought it', P + 'age', v.age, { info: 'vehdep' })}${field('Years you have owned it', P + 'owned', v.owned, {})}${hasMiles ? field('Miles a year (optional)', P + 'miles', v.miles == null ? '' : grp(v.miles), { ph: 'not given', info: 'vehdep' }) : ''}
+      ${field('Insurance a month', P + 'ins', grp(v.ins), { pre: '$' })}${field('Fuel, upkeep and storage a month', P + 'upkeep', grp(v.upkeep), { pre: '$' })}${field('Years old when you bought it', P + 'age', v.age, { info: 'vehdep' })}${vehBoughtRow(v)}${field('Years you have owned it', P + 'owned', v.owned, {})}${hasMiles ? field('Miles a year (optional)', P + 'miles', v.miles == null ? '' : grp(v.miles), { ph: 'not given', info: 'vehdep' }) : ''}
       <div class="f head"><span class="lb">Collector or appreciating${infoBtn('vehdep')}</span></div><div class="seg" style="margin-top:0" role="radiogroup" aria-label="Collector vehicle">${[['0', 'No'], ['1', 'Yes, no loss']].map(([k, l]) => `<button type="button" role="radio" data-vcoll="${v.id}" data-val="${k}" class="${(v.coll ? '1' : '0') === k ? 'on' : ''}" aria-checked="${(v.coll ? '1' : '0') === k}" data-testid="veh-coll-${k}">${l}</button>`).join('')}</div>
       ${field('Loses value a year', P + 'dep', v.dep == null ? '' : v.dep, { suf: '%', ph: 'Auto ' + Math.round(au.avg), info: 'vehdep' })}
       <p class="note" data-testid="veh-auto-hint">${v.dep == null ? 'Auto: about ' + Math.round(au.avg) + '%/yr (' + esc(au.tier) + ').' : 'You typed ' + v.dep + '%/yr, so the automatic rate (about ' + Math.round(au.avg) + '%/yr, ' + esc(au.tier) + ') is not used. Clear the box to go back to it.'}</p>

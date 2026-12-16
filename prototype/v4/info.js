@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'56dd8010'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'63253b0a'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -108,7 +108,7 @@
     equity: { t: 'Equity', b: 'What an asset is worth minus what you owe on it. It is the part you really own.' },
     cashflow: { t: 'Cash flow', b: 'The money left each month after the loan payment and costs. Positive means the asset pays for itself. For a whole portfolio it is the net profit per month: the cash gained by all the assets in the trust.' },
     impact: { t: 'Impact on your plan', b: 'Each line starts with the portfolio without this asset, adds this asset on its own, then the knock-on changes to the other assets (they can be bought earlier or later), and ends with the portfolio with it. Cash flow and payments are per month in today\'s terms, like the main page.', e: '$1,000 + $300 + $20 = $1,320 a month.' },
-    boughton: { t: 'Bought on', b: "The day you bought this asset. A record only. No number in the app depends on this date." },
+    boughton: { t: 'Bought on', b: "The day you bought this asset. Changing it moves no money; a button below offers to set Months already paid to the months since then. A record only. No number in the app depends on this date." },
     outsidecash: { t: 'Paid from your own pocket', b: "Money for purchases that comes from your own pocket, not from the portfolio. Not a warning. Amber when it exceeds all your savings, red if your cash would run short.", e: 'The first purchase needs $38,800 of your own cash and you hold $45,000 in savings: plain.' },
     cashfromselling: { t: 'Trust cash', b: "Cash the trust holds after a sale and from pooled cash flow not yet spent. Trust cash pays for later purchases first, before your savings or outside money." },
     projection: { t: 'Years until your target', b: 'How many years ahead the plan looks. Portfolio totals show where you stand at the end. A longer period means more inflation, so the same dollars buy less: figures are shown in today\'s dollars by default (see Money view in Settings), with the future-dollar amount beside them.' },

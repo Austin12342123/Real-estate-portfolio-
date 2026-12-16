@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'56dd8010'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'63253b0a'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -5372,6 +5372,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       kind: kinds.indexOf(o.kind) >= 0 ? o.kind : kinds[0] || '',
       coll: o.coll === true,
       miles: blank(o.miles) ? null : vnum(o.miles, 0, 1e6, null),
+      boughtOn: dateOk(o.boughtOn) ? o.boughtOn : null /* DATE1: the day it was bought (sets 'Years you have owned it'); additive, old saves have none */,
       ver: 2,
     };
   };
@@ -5985,9 +5986,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       });
       h.boughtOn =
         h.status === 'owned' &&
-        typeof h.boughtOn === 'string' &&
-        /^\d{4}-\d{2}-\d{2}$/.test(h.boughtOn) &&
-        isFinite(Date.parse(h.boughtOn))
+        dateOk(h.boughtOn) /* DATE1: 1900-01-01 or later, a real day */
           ? h.boughtOn
           : null; /* the day the user marked it bought (YYYY-MM-DD); old owned assets have none: the page says 'date not recorded' */
       /* BUY2: the "Job money saved up" box is gone (it replaced the plan's own savings and froze them). A stored value is never lost: a nonzero one becomes ONE note on the asset (fixed id, so it is added once); 0 or empty carries no information and is dropped. */
@@ -6134,6 +6133,39 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       if (h.type === 'commercial') h.nnn = 0;
     });
     return S;
+  };
+  /* DATE1: the date controls on every asset. A bought-on day is a YYYY-MM-DD from 1900-01-01 to today (todayIso, the device's day). */
+  const dateOk = (s, todayIso) => {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s) || s < '1900-01-01' || (todayIso && s > todayIso)) return false;
+    const [y, m, d] = s.split('-').map(Number),
+      t = new Date(Date.UTC(y, m - 1, d));
+    return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+  };
+  /* whole months from a bought-on day to today (a month counts once its day of the month is reached; the 31st counts on the last day of a shorter month) */
+  const monthsSince = (iso, todayIso) => {
+    const [y0, m0, d0] = iso.split('-').map(Number),
+      [y1, m1, d1] = todayIso.split('-').map(Number),
+      last1 = new Date(Date.UTC(y1, m1, 0)).getUTCDate();
+    let n = (y1 - y0) * 12 + (m1 - m0);
+    if (d1 < Math.min(d0, last1)) n--;
+    return Math.max(0, n);
+  };
+  /* a planned asset's buy date. buyIn > 0 = the user's date (set on the asset page, in the Timeline Buy date panel or by a Timeline drag): the plan never moves it and buys no sooner; when the money is not there by then it buys later and the date is kept (met = false). buyIn 0 = the app picks (as soon as the money is there). */
+  const buyDate = (S, id, pl) => {
+    const h = (S.houses || []).find((x) => x.id === id);
+    if (!h) return null;
+    const want = Math.max(0, Math.round(+h.buyIn || 0)),
+      m = pl && pl.purchase ? pl.purchase[id] : undefined,
+      month = isFinite(m) ? m : null;
+    return { userSet: want > 0, want, month, met: want === 0 || (month !== null && month <= want) };
+  };
+  /* 'Let the app pick': back to automatic */
+  const buyDateAuto = (S, id) => {
+    const h = (S.houses || []).find((x) => x.id === id);
+    if (!h || h.status === 'owned') return false;
+    h.buyIn = 0;
+    delete h.buyPart;
+    return true;
   };
   const seedStretch = () => {
     const A = newAsset;
@@ -15909,6 +15941,10 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     VEH_TYPES,
     vehType,
     vehClean,
+    dateOk,
+    monthsSince,
+    buyDate,
+    buyDateAuto,
     vehList,
     vehNew,
     vehCalc,

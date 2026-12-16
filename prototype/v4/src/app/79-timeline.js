@@ -375,18 +375,38 @@
     return `<div class="tlsl"><label for="${id}">${w.label}</label><input type="range" min="${w.min}" max="${w.max}" step="${w.step}" value="${cur}" data-tl-wi="${w.k}" data-tl-lnk="${id}" aria-label="${w.label}"><input id="${id}" class="tlnum" inputmode="decimal" value="${cur}" data-tl-wi="${w.k}" aria-label="${w.label}, type a value"></div>`;
   };
   /* the buy date: a month, then early (1st to 10th), mid (11th to 20th) or late (21st to the end) inside it. The engine counts whole months from today (no day of the month), so the month sets the real 'Not before (months)' and the part is a saved, displayed field (h.buyPart); it moves no figure. */
+  /* DATE1: one asset's buy month for the Buy date panel (Timeline and asset page). plan = when the plan buys it; shown = the user's own date when set (buyIn > 0: the plan never moves it, it buys no sooner), else the plan's month (or this month when the plan cannot buy it). */
+  function bdRow(id) {
+    const h = H(id);
+    if (!h || h.status === 'owned') return null;
+    const c = RepTimeline.clock(TODAY0),
+      d = E.buyDate(S, id, PLAN(S)),
+      m = d.userSet ? d.want : d.month !== null ? d.month : 0;
+    return { id, d, buyMonth: m, buyYear: c.yearOf(m), buyMo: c.monthOf(m), planWhen: d.month === null ? '' : MON[c.monthOf(d.month)] + ' ' + c.yearOf(d.month) };
+  }
+  /* the plain sentence under the panel: whose date it is and whether the money is there by then */
+  function bdSay(b) {
+    if (!b.d.userSet) return 'The app picks this date: as soon as the money is there' + (b.planWhen ? ' (' + b.planWhen + ')' : '') + '. Pick a month or a day to set your own.';
+    return 'Your date: no sooner than ' + MON[b.buyMo] + ' ' + b.buyYear + '. The plan keeps it and never moves it.' + (b.d.met ? '' : b.d.month === null ? ' The money is not there within the plan, so it cannot buy it yet; your date is kept.' : ' The money is not there by then, so the plan buys it in ' + b.planWhen + '; your date is kept.');
+  }
+  /* the buy date: a month, then early (1st to 10th), mid (11th to 20th) or late (21st to the end) inside it. The engine counts whole months from today (no day of the month), so the month sets the real 'Not before (months)' and the part is a saved, displayed field (h.buyPart); it moves no figure. DATE1: the same panel is on every planned asset's page (TLS.sel = that asset); there a pick can be undone. */
   function tlPick(mo, yr, part) {
     const id = TLS.sel,
       h = id && H(id),
-      M = tlBase(),
-      r = M.assets[id];
+      r = id && bdRow(id);
     if (!h || h.status === 'owned' || !r) return;
     const c = RepTimeline.clock(TODAY0),
       y = yr !== null ? yr : r.buyYear,
-      m = mo !== null ? mo : r.buyMo === null ? 0 : r.buyMo;
+      m = mo !== null ? mo : r.buyMo === null ? 0 : r.buyMo,
+      snap = JSON.stringify(S),
+      onAsset = routeOf() !== 'timeline';
     h.buyIn = Math.max(0, c.indexOf(y, m));
     h.buyPart = RepTimeline.PARTS.indexOf(part || h.buyPart) >= 0 ? part || h.buyPart : 'early';
     const wasOpen = !!(document.querySelector('[data-testid=tl-when]') || {}).open; /* D4-4: the panel stays open (and the tapped day keeps focus) after a pick */
+    const r2 = bdRow(id),
+      pr = RepTimeline.partRange(h.buyPart, y, m),
+      msg = (h.addr || 'Asset') + ': ' + MON[m] + ' ' + y + ', ' + h.buyPart + ' (' + pr[0] + 'th to ' + pr[1] + 'th). The plan buys it ' + (r2 && r2.planWhen ? r2.planWhen : 'later') + '.';
+    if (onAsset) setUndo({ text: msg, label: h.addr || 'Asset', snap, stay: true /* DATE1: shown on the asset page */ });
     save();
     render();
     if (wasOpen) {
@@ -395,20 +415,40 @@
       const fd = TLS.calDay && document.querySelector('[data-tl-day="' + TLS.calDay + '"]');
       if (fd) fd.focus({ preventScroll: true });
     }
-    const r2 = tlBase().assets[id],
-      pr = RepTimeline.partRange(h.buyPart, y, m);
-    tlToast((h.addr || 'Asset') + ': ' + MON[m] + ' ' + y + ', ' + h.buyPart + ' (' + pr[0] + 'th to ' + pr[1] + 'th). The plan buys it ' + (r2 ? tlWhen(r2) : '') + '.');
+    if (!onAsset) tlToast(msg);
+  }
+  /* DATE1: 'Let the app pick' = back to automatic (buyIn 0, no part); can be undone on the asset page */
+  function bdAuto(id) {
+    const h = H(id);
+    if (!h || h.status === 'owned') return;
+    const snap = JSON.stringify(S),
+      onAsset = routeOf() !== 'timeline',
+      wasOpen = !!(document.querySelector('[data-testid=tl-when]') || {}).open;
+    E.buyDateAuto(S, id);
+    const r2 = bdRow(id),
+      msg = (h.addr || 'Asset') + ': the app picks the date again. The plan buys it ' + (r2 && r2.planWhen ? r2.planWhen : 'when the money is there') + '.';
+    if (onAsset) setUndo({ text: msg, label: h.addr || 'Asset', snap, stay: true /* DATE1: shown on the asset page */ });
+    save();
+    render();
+    if (wasOpen) {
+      const dt = document.querySelector('[data-testid=tl-when]');
+      if (dt) dt.open = true;
+    }
+    if (!onAsset) tlToast(msg);
   }
   const ordn = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10 < 4 ? n % 10 : 0]);
-  function tlWhenPicker(r) {
+  function tlWhenPicker(r0) {
+    const r = bdRow(r0.id);
+    if (!r) return '';
     const c = RepTimeline.clock(TODAY0),
       h = H(r.id),
       part = h.buyPart && RepTimeline.PARTS.indexOf(h.buyPart) >= 0 ? h.buyPart : 'early',
       yrs = [];
     for (let y = c.ty; y <= c.ty + 40; y++) yrs.push(y);
     const rg = RepTimeline.partRange(part, r.buyYear, r.buyMo || 0),
-      nm = { early: 'Early', mid: 'Mid', late: 'Late' };
-    return `<details class="tlwhen" data-testid="tl-when"><summary class="chip">Buy date: ${tlWhen(r)}, ${part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div>${tlCalHtml(r, part)}<div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note" data-testid="tl-when-note">${nm[part]} means the ${ordn(rg[0])} to ${part === 'late' ? 'the end of the month' : 'the ' + ordn(rg[1])}. The plan can still buy it later if the money is not there yet.</p></details>`;
+      nm = { early: 'Early', mid: 'Mid', late: 'Late' },
+      mine = r.d.userSet;
+    return `<p class="note" data-testid="bd-mark" data-bd-user="${mine ? 1 : 0}">${mine ? 'Buy date set by you. The plan keeps it.' : 'Buy date picked by the app.'}</p><details class="tlwhen" data-testid="tl-when" data-bd-id="${esc(r.id)}" data-bd-user="${mine ? 1 : 0}"><summary class="chip">Buy date: ${MON[r.buyMo]} ${r.buyYear}, ${part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div>${tlCalHtml(r, part)}<div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note" data-testid="tl-when-note">${nm[part]} means the ${ordn(rg[0])} to ${part === 'late' ? 'the end of the month' : 'the ' + ordn(rg[1])}. The plan can still buy it later if the money is not there yet.</p><p class="note" data-testid="bd-say">${bdSay(r)}</p>${mine ? `<button type="button" class="chip" data-bd-auto="${esc(r.id)}" data-testid="bd-auto">Let the app pick</button>` : ''}</details>`;
   }
   /* the picked year: cash flow, cash and net worth from the plan, and the debt at the end of that year with each loan's due month */
   function tlYearPane(M) {
@@ -501,7 +541,7 @@
       tr = (M.pl || PLAN(S)).trust[sel];
     const row = (k, v, i, c) => `<div class="tlrow"><span>${k}${i ? ' ' + infoBtn(i) : ''}</span><b class="num${c ? ' ' + c : ''}">${v}</b></div>`;
     const cf = r.cfM[M.show] || 0;
-    let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${r.blocked ? '<div class="warnbox" data-testid="tl-blocked">⚠ The Plan marks this asset Not possible (see Can I buy this? on its page). It is shown here, not dropped.</div>' : ''}${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.held ? ' (held to your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf), '', cfc(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
+    let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${r.blocked ? '<div class="warnbox" data-testid="tl-blocked">⚠ The Plan marks this asset Not possible (see Can I buy this? on its page). It is shown here, not dropped.</div>' : ''}${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.held ? ' (held to your date)' : +hh.buyIn > 0 ? ' (your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf), '', cfc(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
     if (!r.owned)
       h += `<details class="tlwi" data-testid="tl-whatif"><summary class="chip">What if? (does not change your portfolio)</summary>${TL_WI.map((w) => tlSlider(r, w)).join('')}<button type="button" class="chip" data-tl-reset data-testid="tl-reset2">Reset what-ifs</button></details>`;
     if (!r.owned) h += tlWhenPicker(r);
@@ -555,6 +595,11 @@
       return true;
     }
     if (tlCalClick(t)) return true;
+    const ba = t.closest('[data-bd-auto]');
+    if (ba) {
+      bdAuto(ba.dataset.bdAuto);
+      return true;
+    }
     const mp = t.closest('[data-tl-part]');
     if (mp) {
       tlPick(null, null, mp.dataset.tlPart);
@@ -615,7 +660,7 @@
   }
   document.addEventListener('change', (e) => {
     const t = e.target;
-    if (!t.dataset || (t.dataset.tlMo === undefined && t.dataset.tlYr === undefined) || routeOf() !== 'timeline') return;
+    if (!t.dataset || (t.dataset.tlMo === undefined && t.dataset.tlYr === undefined) || (routeOf() !== 'timeline' && !routeOf().startsWith('h/'))) return; /* DATE1: the panel is also on the asset page */
     const mo = document.getElementById('tl-mo'),
       yr = document.getElementById('tl-yr');
     tlPick(+mo.value, +yr.value, null);
