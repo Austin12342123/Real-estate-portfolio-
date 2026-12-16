@@ -540,6 +540,9 @@ async function reqChecks(page) {
     P.t(!!a.row('b') && /Bravo/.test(a.row('b').addr), 'funding source removed: its target "Bravo House" is still listed', 0.6);
     P.t(nearRel(a.nw, w.nw) && nearRel(a.mon, w.monthly) && nearRel(a.cf, w.cf) && a.nw !== b.nw, 'KPIs now equal the engine on the portfolio without it', 0.6, `${a.nw} vs ${Math.round(w.nw)}`);
     const st = await store(page); P.t(st.houses.every((h) => h.target !== 'a' && h.mergeInto !== 'a'), 'no stored reference to the removed asset', 0.3);
+    /* EXPECTATION CHANGE (TOAST1, Austin 12-16: the toast fades "whenever the user interacts with a button on the screen ... or when 3 seconds have passed"):
+       snap() above taps the Real / Planned tabs, which now fades the toast, so the Undo is checked on a second removal tapped at once (was: the banner and Undo checked after snap) */
+    await loadState(page, SB()); await goMain(page); await selRow(page, 'a'); await page.click('[data-for="a"] [data-testid=row-remove]'); await page.click('[data-for="a"] [data-del-yes]'); await page.waitForTimeout(100);
     P.t((await page.locator('[data-testid=undo-banner]').count()) === 1 && (await page.locator('[data-undo]').count()) === 1, 'Undo banner shown', 0.3);
     await page.click('[data-undo]'); await page.waitForTimeout(80); const u = await snap(page);
     P.t(u.rows.length === b.rows.length && !!u.row('a') && u.nw === b.nw && u.mon === b.mon, 'Undo restores the asset and the totals', 0.6, `${u.rows.length} rows nw ${u.nw} vs ${b.nw}`);

@@ -87,8 +87,7 @@
       document.body.appendChild(t);
     }
     t.textContent = m;
-    clearTimeout(t._t);
-    t._t = setTimeout(() => t.remove(), 4500);
+    toastArm(t); /* TOAST1: fades out after 3 s, on another button or a swipe up (84-toast.js) */
   }
   /* D4-12: where every box sits now (by asset), so the boxes can glide from there to their new place after a drop re-flows the plan around the dropped one */
   const tlBoxPos = () => {

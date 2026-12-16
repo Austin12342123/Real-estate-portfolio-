@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'54a46bfa'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c5476de8'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -6951,8 +6951,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       document.body.appendChild(t);
     }
     t.textContent = m;
-    clearTimeout(t._t);
-    t._t = setTimeout(() => t.remove(), 4500);
+    toastArm(t); /* TOAST1: fades out after 3 s, on another button or a swipe up (84-toast.js) */
   }
   /* D4-12: where every box sits now (by asset), so the boxes can glide from there to their new place after a drop re-flows the plan around the dropped one */
   const tlBoxPos = () => {
@@ -7942,11 +7941,11 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
                     ? `<div class="mdw"><div class="mdl">${main()}</div><div class="mdd" data-testid="md-detail">${house(H(route.slice(2)))}</div></div>`
                     : house(H(route.slice(2)))
                   : main();
-    if (undo && (route === '' || (undo.order && (route === 'order' || route.startsWith('h/'))) || (undo.stay && route.startsWith('h/'))))
+    if (undo && !undo.fading && (route === '' || (undo.order && (route === 'order' || route.startsWith('h/'))) || (undo.stay && route.startsWith('h/'))))
       host.insertAdjacentHTML(
         'beforeend',
         `<div class="toast" role="status" aria-live="polite" data-testid="undo-banner"><span class="tmsg">${undo.text ? esc(undo.text) : 'Removed ' + esc(undo.label) + '.'}</span>${undo.snap ? '<button class="chip link" data-undo>Undo</button>' : ''}<button class="tx" data-undo-dismiss aria-label="Dismiss this message">×</button></div>`,
-      ); /* a floating note that never moves the page; it goes away by itself after 10 seconds */
+      ); /* a floating note that never moves the page; TOAST1: it fades out after 3 seconds, on a tap on any other button or a swipe up (84-toast.js); while it fades by itself a redraw does not bring it back */
     if (route.startsWith('h/') && !UI.seenLegend) {
       UI.seenLegend = true;
       save();
@@ -8621,6 +8620,118 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     }
   });
 
+  /* ---------- TOAST1 (Austin 12-16, about the toast 'Removed Precision Auto Care.' with Undo and X): "This bar should quickly fade whenever the user
+     interacts with a button on the screen, whenever the user swipes up, or when 3 seconds have passed."
+     Every bottom toast (the Undo toast and the timeline / money / refinance notes) fades out in about 0.2 s (at once with reduced motion) and then
+     leaves the page when: 3 seconds pass, the user taps any other button, or the user swipes up. The toast's own Undo and X act as before; Undo
+     still works while the toast fades by itself (its state is kept until the fade ends). ---------- */
+  const TOAST_MS = 3000,
+    TOAST_FADE = 200;
+  const toastQuick = () => {
+    try {
+      return matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (e) {
+      return false;
+    }
+  };
+  /* fade one toast node, then take it out of the page; done() runs once it is gone */
+  function toastFade(n, done) {
+    if (!n || n._fading) return;
+    n._fading = true;
+    clearTimeout(n._t);
+    const end = () => {
+      clearTimeout(n._fo);
+      n._fading = false;
+      n.remove();
+      if (done) done();
+    };
+    if (toastQuick()) return end();
+    void n.offsetWidth; /* the browser has the shown state before the class asks for opacity 0, so it really fades */
+    n.classList.add('toast-out');
+    n._fo = setTimeout(end, TOAST_FADE);
+  }
+  /* (re)show a page-level toast (timeline, money, refinance): a fade in progress stops, and its 3 seconds start again */
+  function toastArm(n) {
+    clearTimeout(n._t);
+    clearTimeout(n._fo);
+    n._fading = false;
+    n.classList.remove('toast-out');
+    n._t = setTimeout(() => toastFade(n), TOAST_MS);
+  }
+  const undoNode = () => document.querySelector('#app [data-testid=undo-banner]');
+  /* the 3 seconds are up: the Undo toast fades where it is and stays usable while it fades; the Undo state ends with the fade */
+  function undoTimeUp() {
+    const u = undo;
+    if (!u) return;
+    const n = undoNode();
+    if (!n) return setUndo(null);
+    u.fading = true;
+    toastFade(n, () => {
+      if (undo === u) setUndo(null);
+      const m = undoNode();
+      if (m && !undo) m.remove(); /* a redraw during the fade replaced the node: the copy goes too */
+    });
+  }
+  /* another button, or a swipe up: every toast goes. The Undo toast's state ends now (the tapped button's own redraw must not bring it back);
+     the node fades out on its own, outside the redrawn screen, inert (no taps, no focus, hidden from screen readers: it was already announced) */
+  function toastsAway() {
+    if (undo) {
+      const n = undoNode(),
+        fading = undo.fading;
+      setUndo(null);
+      if (n && !fading) {
+        if (toastQuick()) n.remove();
+        else {
+          n.inert = true;
+          n.setAttribute('aria-hidden', 'true');
+          n.classList.add('toast-ghost');
+          document.body.appendChild(n);
+          toastFade(n);
+        }
+      }
+    }
+    document.querySelectorAll('.toast:not([data-testid=undo-banner])').forEach((n) => toastFade(n));
+  }
+  /* any button-like control outside the toast (a row, a tab, a checkbox, a link); the toast's own Undo / X / text are left alone */
+  const TOAST_CTRL =
+    'button,a[href],select,summary,[role=button],[role=tab],[role=link],[role=switch],[role=checkbox],[role=radio],[role=menuitem],[role=option],input[type=checkbox],input[type=radio],input[type=button],input[type=submit],[data-row]';
+  const toastAny = () => !!(undo || document.querySelector('.toast:not(.toast-out)'));
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!e.isTrusted || !toastAny()) return;
+      const t = e.target && e.target.closest ? e.target : e.target && e.target.parentElement;
+      if (!t || t.closest('.toast') || !t.closest(TOAST_CTRL) || t.closest('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]),textarea')) return; /* a text box is not a button (typing in one ends the Undo anyway) */
+      toastsAway();
+    },
+    true,
+  ); /* capture: runs before the tapped button's own handler, so a toast that button shows (a new Undo) replaces this one */
+  let toastY0 = null;
+  document.addEventListener(
+    'touchstart',
+    (e) => {
+      toastY0 = e.touches && e.touches.length === 1 ? e.touches[0].clientY : null;
+    },
+    { capture: true, passive: true },
+  );
+  document.addEventListener(
+    'touchmove',
+    (e) => {
+      if (toastY0 === null || !e.touches || e.touches.length !== 1) return;
+      if (toastY0 - e.touches[0].clientY >= 24) {
+        toastY0 = null;
+        if (toastAny()) toastsAway();
+      }
+    },
+    { capture: true, passive: true },
+  ); /* a swipe up: the finger moves up 24 px or more */
+  document.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.isTrusted && e.deltaY > 0 && toastAny()) toastsAway();
+    },
+    { capture: true, passive: true },
+  ); /* the same gesture on a trackpad or a mouse wheel (the page scrolls on) */
   /* ---------- editing: every field is an input; derived fields back-solve ---------- */
   const reArv = (h) => {
     const av = E.autoArv(h);
@@ -8955,16 +9066,14 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     }
     return true;
   }
-  /* the Undo toast: set it here so it always has its 10-second timer; clearing it (an edit, Undo, the timer) takes the toast off the screen */
+  /* the Undo toast: set it here so it always has its timer; TOAST1: after 3 seconds it fades out (84-toast.js); clearing it (an edit, Undo, another button) takes it off the screen. A new one replaces the old one (its timer cleared, a fading copy removed at once), never two. */
   const setUndo = (u) => {
     undo = u;
     clearTimeout(undoTimer);
-    if (u)
-      undoTimer = setTimeout(() => {
-        undo = null;
-        const n = document.querySelector('[data-testid=undo-banner]');
-        if (n) n.remove();
-      }, 10000);
+    if (u) {
+      document.querySelectorAll('.toast-ghost').forEach((n) => n.remove());
+      undoTimer = setTimeout(undoTimeUp, TOAST_MS);
+    }
   };
   /* 'Portfolio n': n = the number of saved portfolios + 1, moved up when that name is already taken, so a name never repeats (also after a delete) */
   const portNo = () => {
@@ -12399,8 +12508,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       document.body.appendChild(t);
     }
     t.textContent = m;
-    clearTimeout(t._t);
-    t._t = setTimeout(() => t.remove(), 5000);
+    toastArm(t); /* TOAST1: fades out after 3 s, on another button or a swipe up (84-toast.js) */
   }
   /* <select> of accounts; 'outside' adds the Outside choice; blank = nothing picked yet */
   const mnSel = (f, cur, o) => {
@@ -12646,8 +12754,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       document.body.appendChild(t);
     }
     t.textContent = m;
-    clearTimeout(t._t);
-    t._t = setTimeout(() => t.remove(), 5000);
+    toastArm(t); /* TOAST1: fades out after 3 s, on another button or a swipe up (84-toast.js) */
   }
   /* a two-choice method switch (radio group); the chosen one is pressed */
   const rfSeg = (kind, id, cur, opts) =>

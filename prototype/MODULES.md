@@ -54,6 +54,7 @@ Teams: **Platform** (storage, boot, build, hosting), **Core Engine** (loans, pla
 | 78-import.js | listing import page | Experience |
 | 80-render.js | `render`, `render0`, `patchAround` | Platform |
 | 82-bug-report.js | bug report, safety card, anomaly monitor, service-worker refresh, notes | Quality |
+| 84-toast.js | TOAST1: every bottom toast fades out after 3 s, on a tap on another button or a swipe up (`toastFade`, `toastArm`, `toastsAway`) | Experience |
 | 85-edit-actions.js | `setField`, undo, showPage, save/load saved | Experience |
 | 88-inputs.js | text/number inputs (`txtInput`, `numInput` handlers), input/change listeners | Experience |
 | 90-clicks.js | the single delegated click handler | Experience |

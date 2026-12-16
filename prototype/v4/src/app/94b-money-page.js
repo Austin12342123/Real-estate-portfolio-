@@ -91,8 +91,7 @@
       document.body.appendChild(t);
     }
     t.textContent = m;
-    clearTimeout(t._t);
-    t._t = setTimeout(() => t.remove(), 5000);
+    toastArm(t); /* TOAST1: fades out after 3 s, on another button or a swipe up (84-toast.js) */
   }
   /* <select> of accounts; 'outside' adds the Outside choice; blank = nothing picked yet */
   const mnSel = (f, cur, o) => {
