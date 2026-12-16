@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'3fe6c194'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'fdc3a20b'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -13555,10 +13555,15 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
      Ranking: an asset the plan can buy (verdict ok or tight) always ranks above one it cannot (verdict no / never funded / bought after the plan ends); among the buyable ones by the chosen sort; ties by plan-end net worth, then id.
      Spec and growth plan: agents/playbook/best-available.md. */
   const BEST_TYPES = ['house', 'multi', 'commercial', 'business'],
-    BEST_SORTS = ['networth', 'cashflow', 'coc', 'dscr', 'cash'],
+    BEST_SORTS = ['networth', 'cashflow', 'coc', 'dscr', 'cash', 'soonest'] /* BA12: 'soonest' = the earliest month the plan can buy it (the planner's purchase month, the same as Can I buy this? and auto-place) */,
     BEST_MAX_SCAN = 120 /* BA5: the most candidates one scan evaluates. With the generated catalog (15,000+ examples) a filter can match thousands; the best 120 by the cheap proxy are evaluated and the page says so (was 400 before BA5, 60 before the prefilter) */,
     BEST_MAX_SCAN_NOPRE = 60 /* the cap when the prefilter is switched off (opts.prefilter === false): the full scan costs 25-60 ms per candidate */,
     BEST_CEIL_SLACK = 1.25; /* the cash ceiling of the prefilter is the most money the base plan ever has (cash + savings + borrowing room) times this slack */
+  /* the cheap proxy of a sort (exampleMetrics only, no planner): it chooses which candidates the planner runs first / at all when a filter matches more than the cap. BA12: 'soonest' uses the least cash to close (less cash = the plan has it sooner). */
+  const bestProxy = (sortId, m) => {
+    const y = m.cash > 0 ? (m.cf * 12) / m.cash : m.cf > 0 ? 1e9 : -1e9;
+    return sortId === 'cash' || sortId === 'soonest' ? -m.cash : sortId === 'dscr' ? (m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : 1e9) : sortId === 'cashflow' ? m.cf : sortId === 'coc' ? y : y + m.cf / 1e4;
+  };
   const bestMoney = (n) => {
     const a = Math.abs(+n || 0),
       s = n < -0.5 ? '-' : '';
@@ -13591,8 +13596,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     const base = bestBase(S);
     const sc = all.map((c, j) => {
       const m = exampleMetrics(S, c.ex),
-        y = m.cash > 0 ? (m.cf * 12) / m.cash : m.cf > 0 ? 1e9 : -1e9,
-        prox = sortId === 'cash' ? -m.cash : sortId === 'dscr' ? (m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : 1e9) : sortId === 'cashflow' ? m.cf : sortId === 'coc' ? y : y + m.cf / 1e4,
+        prox = bestProxy(sortId, m),
         tier = m.cash > base.ceil ? 0 : m.cash <= base.soon * 1.05 ? 2 : 1; /* the lender-rule rejects are checked lazily below, only on the ones about to be picked (the cheap cash tiers sort the whole pool) */
       return { c, m, j, tier, pos: m.cf > 0 ? 1 : 0, prox, cell: c.ex.cat + '|' + (c.ex.region || '') + '|' + c.ex.loanId };
     });
@@ -13653,9 +13657,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           ? null /* BA10: the auto pick has its own scoring (bestAutoSelect) */
           : new Map(
           all.map((c, j) => {
-            const m = exampleMetrics(S, c.ex),
-              y = m.cash > 0 ? (m.cf * 12) / m.cash : m.cf > 0 ? 1e9 : -1e9;
-            return [c, [sortId === 'cash' ? -m.cash : sortId === 'dscr' ? (m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : 1e9) : sortId === 'cashflow' ? m.cf : sortId === 'coc' ? y : y + m.cf / 1e4, j]];
+            return [c, [bestProxy(sortId, exampleMetrics(S, c.ex)), j]];
           }),
         );
       top = opts.autoPick ? bestAutoSelect(S, all, sortId, cap) : all.slice().sort((a, b) => kk.get(b)[0] - kk.get(a)[0] || kk.get(a)[1] - kk.get(b)[1]).slice(0, cap);
@@ -13701,7 +13703,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     }
     /* the planner may buy later than the base plan's own horizon T (up to the simulation length TS, at least 600 months; the property test found a purchase at month 476 with T = 336), so the ceiling is scaled by TS / T: money builds up about in proportion to time */
     const TS = Math.max(600, Math.min(2400, Math.round(isFinite(+S.g.horizon) ? +S.g.horizon : GDEF.horizon)));
-    return (memo.base = { nw: pl.horizon.nw, planM: pl.planM, cf: pl.horizon.cf, soon, ceil: top * BEST_CEIL_SLACK * Math.max(1, TS / Math.max(1, raw.T)) });
+    return (memo.base = { nw: pl.horizon.nw, planM: pl.planM, cf: pl.horizon.cf, soon, simYears: Math.round(TS / 12) /* BA12: the planner looks this many years ahead; a candidate it never buys is 'cannot buy within N years' */, ceil: top * BEST_CEIL_SLACK * Math.max(1, TS / Math.max(1, raw.T)) });
   }
   /* BA6: the cheap rejects. Each rule below is a test the full run (E.feasible) ALSO applies and that depends only on the candidate (or on a ceiling the plan can never exceed), so a candidate rejected here would have been
      not buyable anyway (verdict 'no', 'never' or 'late'): (1) the lender's DSCR rule, same condition as feasAsset (tested loan, DSCR under the minimum less FEAS.dscrNear); (2) the loan-to-value rule; (3) cash to close above the ceiling.
@@ -13815,11 +13817,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     /* BA8: the planner runs the most promising candidates first (a cheap proxy of the chosen sort, from exampleMetrics only), so the best-so-far list the page shows while scanning fills with likely winners early.
        Order only: every candidate is still run, results are memoised per candidate, so the finished scan is exactly E.bestAvailable(S, opts). Stable on the catalog order. */
     const sortId = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
-      prox = (c) => {
-        const m = exampleMetrics(S, c.ex),
-          y = m.cash > 0 ? (m.cf * 12) / m.cash : m.cf > 0 ? 1e9 : -1e9;
-        return sortId === 'cash' ? -m.cash : sortId === 'dscr' ? (m.pay > 0.5 && isFinite(m.dscr) ? m.dscr : 1e9) : sortId === 'cashflow' ? m.cf : sortId === 'coc' ? y : y + m.cf / 1e4;
-      };
+      prox = (c) => bestProxy(sortId, exampleMetrics(S, c.ex));
     if (opts.order !== false && todo.length > 1) {
       /* BA10: with 'Let the app pick' the likeliest-to-fit run first (money reachable soon, cash flowing, then the sort's proxy), so the first card the page shows is an affordable one */
       const lead = (c) => {
@@ -13888,7 +13886,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           const r = memo.get((usePre ? '' : 'F|') + bestCandFp(c));
           if (r) got.push(r);
         });
-        return bestAssemble(Object.assign({}, opts, o || {}), sc, base, got);
+        return bestAssemble(Object.assign({}, opts, o || {}), sc, base, got, S);
       },
     };
   }
@@ -13990,6 +13988,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     coc: (r) => (r.coc == null ? -Infinity : r.coc),
     dscr: (r) => (r.dscr == null ? Infinity : r.dscr) /* no loan = nothing to cover = best */,
     cash: (r) => -r.cash,
+    soonest: (r) => (isFinite(r.month) ? -r.month : -Infinity) /* BA12: earlier month = better */,
   };
   /* the one plain-language line for a ranked result */
   function bestWhy(r, sort) {
@@ -14007,6 +14006,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
             ? 'Safest to pay: ' + (r.dscr == null ? 'no loan to pay' : 'DSCR ' + r.dscr.toFixed(2)) + '; ' + cf + '; ' + when
             : sort === 'cash'
               ? 'Least cash to start: ' + cash + '; ' + cf + '; ' + when
+              : sort === 'soonest'
+                ? 'Bought soonest: ' + bestWhen(r.month) + '; ' + cf + '; ' + cash
               : nw + ' (' + cf + '); ' + cash + '; ' + when;
     return line + (r.verdict === 'tight' && r.short ? '. Tight: ' + r.short : '') + '.';
   }
@@ -14014,14 +14015,15 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     opts = opts || {};
     const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth',
       key = BEST_KEY[sort];
-    const cff = !!opts.cfFirst; /* BA10: money-making examples lead among the ones the plan can buy; the ones it cannot buy yet go below, the cheapest to start first (closest to affordable) */
+    const cff = !!opts.cfFirst && sort !== 'soonest'; /* BA12: 'Soonest bought' ranks the buyable ones by buy month only (ties: net worth, then id), so the money-making step is skipped for it. */
+    const cfx = !!opts.cfFirst; /* BA10: money-making examples lead among the ones the plan can buy; the ones it cannot buy yet go below, the cheapest to start first (closest to affordable) */
     const sorted = results.slice().sort((a, b) => {
       const ka = key(a),
         kb = key(b);
       return (
         (b.feasible ? 1 : 0) - (a.feasible ? 1 : 0) ||
         (cff && a.feasible && b.feasible ? (b.cf > 0 ? 1 : 0) - (a.cf > 0 ? 1 : 0) : 0) ||
-        (cff && !a.feasible && !b.feasible && a.cash !== b.cash ? a.cash - b.cash : 0) ||
+        (cfx && !a.feasible && !b.feasible && a.cash !== b.cash ? a.cash - b.cash : 0) ||
         (a.feasible && ka !== kb ? (kb > ka ? 1 : -1) : 0) ||
         b.nwEnd - a.nwEnd ||
         (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
@@ -14079,6 +14081,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       sc,
       base,
       sc.list.map((c) => bestEvaluate(S, c, base, opts.prefilter !== false)),
+      S,
     );
   }
   /* BA10: 'Let the app pick'. E.bestAutoPick(S, pinned, sort, o): pinned = the filters the user set ({ types, minPrice, maxPrice, region(s), loanId(s) }); every filter left out is unpinned and the app chooses it.
@@ -14128,7 +14131,37 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     return Object.assign(R, { pinned: pd, auto: ['types', 'price', 'region', 'loan'].filter((k) => pd.indexOf(k) < 0), words: bestPickedWords(pinned), picked: bestPickedOf(R.list) });
   }
   /* the ranked answer over the evaluated results in 'all' (the whole scan list for bestAvailable, the part done so far for a scan's partial()) */
-  function bestAssemble(opts, sc, base, all) {
+  /* BA12: the buy month of a candidate the prefilter ruled out (it skipped the planner): the same planner run bestEvaluate makes (candidate appended as the LAST planned asset), memoised. Run only for the cards on screen. */
+  function bestMonthOf(S, r) {
+    if (!r.pre) return r.month;
+    const memo = bestMemoFor(S),
+      ck = 'M|' + bestCandFp({ ex: r.ex });
+    if (memo.has(ck)) return memo.get(ck);
+    const h = bestAsset(r.ex, 'ba-' + r.ex.id),
+      m = planR(bestStateWith(S, h)).purchase[h.id];
+    const v = isFinite(m) ? m : Infinity;
+    memo.set(ck, v);
+    return v;
+  }
+  /* BA12: the buy-time words of a card: 'now · Dec 2026', 'in 7 mo · Jul 2027', 'in 7.3 yr · Mar 2034', or 'Your plan cannot buy this within 50 years'. dtm(m) = the app's month-year of month m (window.RepDate.dtm); without it the words stop at the time. */
+  function bestWhenText(month, years, dtm) {
+    if (!isFinite(month) || month == null) return 'Your plan cannot buy this within ' + (Math.round(+years) || 50) + ' years';
+    const m = Math.max(0, Math.round(month)),
+      t = m <= 0 ? 'now' : m < 12 ? 'in ' + m + ' mo' : 'in ' + String(+(m / 12).toFixed(1)) + ' yr';
+    return typeof dtm === 'function' ? t + ' · ' + dtm(m) : t;
+  }
+  /* BA12 (E-BA12-1): the 'They cover ...' parts of the summary, each list de-duplicated by the words shown (three loans are all named 'Cash purchase': cashh, mfCash, cashb). typeName / loanName turn ids into words. */
+  function bestCoverParts(list, typeName, loanName) {
+    const pk = bestPickedOf(list || []),
+      uniq = (a) => a.filter((x, i) => x && a.indexOf(x) === i),
+      tn = typeName || ((x) => x),
+      ln = loanName || ((x) => x),
+      types = uniq(pk.types.map((t) => tn(t.id))),
+      loans = uniq(pk.loans.map((l) => ln(l.id))).slice(0, 3),
+      nr = uniq(pk.regions.map((r) => r.id)).length;
+    return [nr ? nr + (nr === 1 ? ' region' : ' regions') : '', types.join(', '), loans.join(', ')].filter(Boolean);
+  }
+  function bestAssemble(opts, sc, base, all, S) {
     const sort = BEST_SORTS.indexOf(opts.sort) >= 0 ? opts.sort : 'networth';
     const ok = all.filter((r) => r.feasible),
       bad = all.filter((r) => !r.feasible);
@@ -14150,6 +14183,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       none = 'None of the ' + bad.length + ' examples can be bought next with your plan as it is. Most common reason: ' + top + '. More savings, more income or a later plan end can change that.';
     }
     const shown = opts.floors ? bestFloors(ranked, limit, opts.floors) : ranked.slice(0, limit);
+    if (S) shown.forEach((r) => r.pre && (r.month = bestMonthOf(S, r))); /* BA12: every card shows when the plan can buy it, including the ones the prefilter ruled out */
     return {
       sort,
       list: shown,
@@ -15696,6 +15730,9 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     bestFacets,
     bestFp,
     bestRank,
+    bestWhenText,
+    bestCoverParts,
+    bestMonthOf,
     bestAsset,
     ADDITIONS,
     managerFeeSuggest,
