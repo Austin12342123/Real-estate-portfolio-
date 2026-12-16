@@ -166,6 +166,8 @@
     bestFp,
     bestRank,
     bestWhenText,
+    bestWhenLine,
+    bestMonthPeek,
     bestCoverParts,
     bestMonthOf,
     bestAsset,
