@@ -404,6 +404,10 @@
     ${homeLoses}
     ${assetNotesHtml(h)}
     ${h.fresh && type === 'house' && !multi ? `<section class="card"><b>Have a Zillow listing?</b><p class="note">Fill in price, rent, taxes and insurance from a file.</p><button class="btn plain" data-go="import/${h.id}" data-testid="import-listing">Import from listing file</button></section>` : ''}
+    ${type === 'house' && ((h.area && h.addr === h.area.name) || /^https:\/\/(www\.)?zillow\.com\//i.test(h.listingUrl || '')) ? (() => { /* AS2: an area-only asset (no street yet) or one from a Zillow link gets its Zillow link here */
+      const ar = h.area && h.addr === h.area.name, zu = ar ? E.zillowUrl({ area: E.parseArea(h.area.text || h.area.short || '') }) : E.zillowUrl({ url: h.listingUrl });
+      return `<section class="card" data-testid="asset-zillow"><b>${ar ? 'Area only: ' + esc(h.area.label) : 'From a Zillow listing'}</b>${ar ? '<p class="note">No street address yet. Once you pick a home, type its address in the name box at the top.</p>' : ''}<a class="chip link" href="${esc(zu)}" target="_blank" rel="noopener noreferrer" data-testid="asset-zillow-link">${ar ? 'Homes for sale in ' + esc(h.area.short) + ' on Zillow' : 'Open the listing on Zillow'} ↗</a></section>`;
+    })() : ''}
     <section class="card"><div class="kg">${kpi(
       'h-payment',
       exS ? 'Payment while held' : 'Payment now',

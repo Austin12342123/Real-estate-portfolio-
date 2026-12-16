@@ -150,6 +150,25 @@
     const a = document.activeElement;
     if (routeOf() === 'add' && !(a && a.tagName === 'INPUT')) render();
   }); /* another tab changed the example edits: read them again (validated) */
+  /* AS2: a listing shared to the installed app (manifest share_target opens ./index.html?title=&text=&url=), or a link like #share?text=<listing link>, starts the Add deck on the address card with the address read from the link. Nothing is added until Add. */
+  try {
+    const hq = /^#share\?/.test(location.hash) ? new URLSearchParams(location.hash.slice(7)) : null,
+      q = hq || new URLSearchParams(location.search),
+      txt = ['url', 'text', 'title'].map((k) => q.get(k) || '').join(' ').trim();
+    if (txt) {
+      afReset('house', false);
+      UI.addDeck = true;
+      UI.addClassic = false;
+      AF.ans.type = 'Single-family home';
+      AF.ans.status = 'Planning to buy';
+      const lk = E.parseListingLink(txt);
+      if (lk) { AF.url = lk.url; AF.urlAddr = lk.addr || ''; AF.inp['addr:0'] = lk.addr || ''; }
+      else AF.inp['addr:0'] = txt.slice(0, 80);
+      AF.pos = Math.max(0, afPath().findIndex((c) => c.id === 'addr'));
+      history.replaceState(null, '', location.pathname + hashOf('add'));
+      act('share-in ' + (lk ? lk.site : 'text'));
+    }
+  } catch (x) {}
   render();
   STARTED = true;
   act('route ' + routeSafe());
