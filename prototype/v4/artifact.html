@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"879c7c24"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"f1b75c01"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -1058,7 +1058,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'879c7c24'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'f1b75c01'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -3045,9 +3045,44 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
         let snap = snapOf(t);
         const out0 = pp ? (pp.living || 0) * Math.pow(1 + infl, t / 12) + (g.otherDebt || 0) + vcost(t) : 0; /* BUY1: one month of your outflow: living costs, other debts, vehicles (the new asset yields no income in this test, your job continues) */
         let rsv0 = pp ? (pp.emergencyMonths || 0) * out0 : 0; /* the cash cushion stays in your savings */
+        /* E-DATE1-10 ('Always buy on my date'): a planned asset whose date the user set (buyFix) is bought IN its month, wherever it is in the list and whether or not the money is there:
+           the trust's cash first, then the line up to its room, and whatever is still missing comes out of your savings (they can go below the cushion or below zero; fund.short says how much). */
+        for (let k = qi; k < queue.length; k++) {
+          const N = queue[k];
+          if (N.buyFix !== true || isFinite(P0[N.id]) || Math.max(0, Math.round(N.buyIn || 0)) > t) continue;
+          const pool = bought.length > 0,
+            needAmt = downAmt(N) + (N.price * clPct(S, N)) / 100 + (N.finCapex ? 0 : Math.max(0, N.capex || 0)),
+            sm = sumSnap(snap, t),
+            room = Math.max(0, sm.head);
+          rsv0 = pp ? cushionMonthsOf(pp, N) * out0 : 0;
+          P0[N.id] = t;
+          exitTimes(N);
+          dr[N.id] = new Array(TS + 1).fill(0);
+          startLoan(N, t);
+          if (pool) {
+            const C0 = C,
+              useC = Math.min(C, needAmt),
+              draw = Math.min(needAmt - useC, room),
+              short = Math.max(0, needAmt - useC - draw);
+            C -= useC;
+            cur[N.id] = draw;
+            out += short;
+            fund[N.id] = { pool: true, n: sm.n, room, heldCash: C0, have: room + C0, cf: sm.sweep, gross: sm.cf, cash: useC, draw, need: needAmt, fixed: true, short };
+          } else {
+            const own = pp ? Math.max(0, L - rsv0) : needAmt;
+            out += needAmt;
+            fund[N.id] = { pool: false, n: 0, room: 0, cf: 0, cash: 0, draw: 0, need: needAmt, have: own, savings: pp ? Math.min(needAmt, Math.max(0, (+pp.cash || 0) - rsv0)) : needAmt, rsv: rsv0, fixed: true, short: Math.max(0, needAmt - own) };
+          }
+          bought.push(N);
+          snap = snapOf(t);
+        }
         while (qi < queue.length) {
           const N = queue[qi],
             pool = bought.length > 0;
+          if (isFinite(P0[N.id])) {
+            qi++; /* E-DATE1-10: bought on the user's date above */
+            continue;
+          }
           rsv0 = pp ? cushionMonthsOf(pp, N) * out0 : 0; /* BUY1: this asset's own cushion (months of outflow left after closing), else the Finances cushion */
           const
             bi = Math.max(0, Math.round(N.buyIn || 0)),
@@ -3567,7 +3602,7 @@ fund[N.id] = {
       trust[h.id] = {
         month: m,
         ready: rd,
-        held: isFinite(m) && isFinite(rd) && m > rd && bi > 0,
+        held: isFinite(m) && isFinite(rd) && m > rd && bi > 0 && !(f && f.fixed),
         gated: isFinite(m) && isFinite(rd) && m > rd && bi <= 0 && gp0 > 0 && tPrev !== null && !!gateHeld[h.id],
         gapWaived: isFinite(m) && !!gateWaived[h.id] && gateWaived[h.id].month === m ? gateWaived[h.id] : null,
         gapHeld: gateHeld[h.id] || null,
@@ -3589,6 +3624,7 @@ fund[N.id] = {
         gross: f ? f.gross : 0,
         best: best[h.id] || keepBest[h.id] || null,
       };
+      if (f && f.fixed) Object.assign(trust[h.id], { fixed: true /* E-DATE1-10: bought on the user's date (buyFix) */, short: f.short || 0 /* what was missing of the cash to close on that date (came out of your savings) */ }); /* only on such an asset, so every other plan record is exactly what it was */
       if (isFinite(m)) tPrev = m;
     });
     /* loans: balance at any month, and the month each loan is paid off (with the extra from your own profit and your job); 0 = no loan, Infinity = not within the plan horizon */
@@ -5154,6 +5190,14 @@ fund[N.id] = {
           short: 'Late - funded ' + inM(m0),
         }),
       );
+    else if (tr.fixed && tr.short > 0.5)
+      add(
+        mkC('funding', 'Cash to close', 'fail', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1 + ' - bought on your date anyway; ' + fm(tr.short) + ' comes out of your savings', {
+          kind: 'nofund',
+          text: 'Bought on your date, but you are ' + fm(tr.short) + ' short of the cash to close',
+          short: 'Short ' + fm(tr.short) + ' on your date',
+        }),
+      ); /* E-DATE1-10: a user-set date is kept even when the money is not there */
     else add(mkC('funding', 'Cash to close', 'ok', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1));
     /* 2) lender tests */
     const ds = dscrOf(S, h),
@@ -5670,6 +5714,11 @@ fund[N.id] = {
     const hard = cs.filter((c) => c.hard && c.status === 'fail'),
       bad = sortC(cs).filter((c) => c.status !== 'ok'),
       top = bad[0] || null;
+    /* E-DATE1-10: the plain warning for an asset bought on the user's date while cash or a lender rule is not there */
+    const miss = tr.fixed ? (tr.short > 0.5 ? ['cash to close'] : []).concat(cs.filter((c) => c.status === 'fail' && c.kind === 'nolender').map((c) => c.label)) : [],
+      dateWarn = miss.length
+        ? { short: tr.short > 0.5 ? tr.short : 0, missing: miss, text: tr.short > 0.5 ? 'Bought on your date, but you are ' + fm(tr.short) + ' short (' + miss.join(', ') + ').' : 'Bought on your date, but it does not meet: ' + miss.join(', ') + '.' }
+        : null;
     const verdict = hard.length ? 'no' : bad.length ? 'tight' : 'yes',
       kind = hard.length ? sortC(hard)[0].kind : '';
     const reasons = bad.map((c) => ({
@@ -5685,6 +5734,7 @@ fund[N.id] = {
       kind,
       criteria: cs,
       reasons,
+      dateWarn,
       top: top,
       short: top ? top.short : '',
       month: m0,
@@ -7058,7 +7108,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         dateOk(h.boughtOn) /* DATE1: 1900-01-01 or later, a real day */
           ? h.boughtOn
           : null; /* the day the user marked it bought (YYYY-MM-DD); old owned assets have none: the page says 'date not recorded' */
-      if (!(h.buyNow === true && h.status !== 'owned' && h.buyIn === 0)) delete h.buyNow; /* E-DATE1-4: 'this month is my date' only means something on a planned asset with buyIn 0 */
+      if (!(h.buyFix === true && h.status !== 'owned')) delete h.buyFix; /* E-DATE1-4/10: buyFix = the user set this buy date on the Buy date panel or by a Timeline drag: the plan buys ON it (additive; old saves have none, so their buyIn stays 'not before') */
       /* BUY2: the "Job money saved up" box is gone (it replaced the plan's own savings and froze them). A stored value is never lost: a nonzero one becomes ONE note on the asset (fixed id, so it is added once); 0 or empty carries no information and is dropped. */
       if ('jobSavedOverride' in h) {
         const jv = +h.jobSavedOverride;
@@ -7221,15 +7271,16 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     if (d1 < Math.min(d0, last1)) n--;
     return Math.max(0, n);
   }
-  /* a planned asset's buy date. buyIn > 0 = the user's date (set on the asset page, in the Timeline Buy date panel or by a Timeline drag): the plan never moves it and buys no sooner; when the money is not there by then it buys later and the date is kept (met = false). buyIn 0 = the app picks (as soon as the money is there), unless buyNow is true (E-DATE1-4: the user picked THIS month; additive flag, old saves have none, so their buyIn 0 still means the app picks). */
+  /* a planned asset's buy date. buyIn > 0 = the user's date (set on the asset page, in the Timeline Buy date panel or by a Timeline drag): the plan never moves it and buys no sooner; when the money is not there by then it buys later and the date is kept (met = false). buyIn 0 = the app picks (as soon as the money is there), unless buyFix is true. E-DATE1-10 ('Always buy on my date'): buyFix = set on the Buy date panel or by a Timeline drag: the plan buys IN that month even when the money or a lender rule is not there (fixed; the shortfall is reported); buyIn > 0 without the flag (older saves, the typed Not before box) keeps 'no sooner than'. */
   const buyDate = (S, id, pl) => {
     const h = (S.houses || []).find((x) => x.id === id);
     if (!h) return null;
     const want = Math.max(0, Math.round(+h.buyIn || 0)),
       m = pl && pl.purchase ? pl.purchase[id] : undefined,
       month = isFinite(m) ? m : null;
-    const userSet = want > 0 || h.buyNow === true;
-    return { userSet, want, month, met: !userSet || (month !== null && month <= want) };
+    const fixed = h.buyFix === true,
+      userSet = want > 0 || fixed;
+    return { userSet, fixed, want, month, met: !userSet || (month !== null && (fixed ? month === want : month <= want)) };
   };
   /* 'Let the app pick': back to automatic */
   const buyDateAuto = (S, id) => {
@@ -7237,7 +7288,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     if (!h || h.status === 'owned') return false;
     h.buyIn = 0;
     delete h.buyPart;
-    delete h.buyNow;
+    delete h.buyFix;
     return true;
   };
   const seedStretch = () => {
@@ -17043,7 +17094,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'879c7c24'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'f1b75c01'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -17058,7 +17109,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     tllines: { t: 'Timeline lines', b: "Each box sits on the year the asset is bought. The dashed line is its loan until it is paid off. The hollow line runs until the trust can pay for the next buy. The solid line is the asset's cash flow a month in each year; it turns thin and red in years it loses money." },
     brrrr: { t: 'BRRRR', b: 'Buy, rehab, rent, refinance, repeat. You buy a run-down property, fix it up, rent it out, refinance to pull your cash back out, then reuse that cash on the next one.' },
     tlpull: { t: 'Pull out (borrowing room)', b: "The borrowing room the trust has across every asset it holds in that year, after the lender's limit. A cash-out refinance or a draw on the line could free about this much. It is room, not cash you have." },
-    tldrag: { t: 'Move a buy year', b: "Hold a box (press and hold on a phone), then drag it up or down to another year. A tip says whether the plan can buy it then. Releasing sets the asset's Not before (months) to the start of that year. On a keyboard, press Alt with the up or down arrow." },
+    tldrag: { t: 'Move a buy year', b: "Hold a box (press and hold on a phone), then drag it up or down to another year. A tip says whether the plan can buy it then. Releasing sets the asset's buy date to the month the plan can buy it in that year, and the plan then buys it on that date. On a keyboard, press Alt with the up or down arrow." },
     reficost: { t: 'Refinance costs and break-even', b: 'A refinance has closing costs: lender, title and appraisal fees. The app estimates 2% of the new loan. Break-even is how many months of lower payments it takes to earn the costs back: the costs divided by the monthly saving. If the payment does not go down, it never breaks even.', e: 'Costs of $2,000 and a payment $100 lower break even in 20 months.' },
     areaaddr: { t: 'Address or area', b: "Type the street address if you have picked a home. If not, type just a state, a county or a zip code. The asset is added under the area's name, and you type the street on its page once you choose a home.", e: 'Typing 30101 adds a home named after that zip code.' },
     zillowbox: { t: 'Find it on Zillow', b: 'The Zillow link opens a search for what you typed in a new tab. Copy for any AI copies your details, so an artificial intelligence (AI) chat that can browse the web can look the home up. Paste its reply back here to fill in the cards. The app itself sends nothing anywhere.' },
@@ -17147,7 +17198,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     conv: { t: 'Conventional loan', b: 'A standard mortgage that is not government-backed. For investment homes it usually needs 15% to 25% down.' },
     cashbuy: { t: 'Cash purchase', b: 'You pay the full price yourself with no loan. No monthly loan payment, but it uses a lot of cash.' },
     bankloan: { t: 'Bank loan', b: 'A regular loan from a bank, with a set rate and term. Banks usually want a strong income cushion (a DSCR of 1.25 or more) and 25% or more down.' },
-    buyin: { t: 'Not before (months)', b: "The earliest month the app may buy this asset. The trust still waits until the pool can pay; 0 means no limit." },
+    buyin: { t: 'Not before (months)', b: "The earliest month the app may buy this asset. The trust still waits until the pool can pay; 0 means no limit. A date picked in the Buy date panel is different: the plan buys on that date, and says if money is short." },
     paid: { t: 'Months already paid', b: 'How many monthly payments you have already made on a loan you own now. It sets today’s balance.' },
     networth: { t: 'Net worth', b: 'The big number is your net worth at the end of the year you pick: assets at market value (before selling costs and taxes) minus loans, liens and credit drawn, plus your savings and the trust\'s cash. Planned assets count from the month they are bought. For a later year, assets you already own are left out; they are on the Real page, which shows net worth today.', e: 'A $300,000 home with a $200,000 loan, $50,000 savings and $10,000 trust cash: net worth is $160,000.' },
     equity: { t: 'Equity', b: 'What an asset is worth minus what you owe on it. It is the part you really own.' },
@@ -17259,7 +17310,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'879c7c24'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'f1b75c01'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -20670,6 +20721,10 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     }
     return m;
   }
+  /* E-DATE1-10: 'Bought on your date, but you are $X short (what is missing)' for an asset whose buy date the user set while the money or a lender rule is not there (asset page, Timeline, Can I buy this?, Finances) */
+  function dateWarnBox(A, tid, pre) {
+    return A && A.dateWarn ? `<div class="warnbox" data-testid="${tid}">⚠ ${pre ? esc(pre) + ': ' : ''}${esc(A.dateWarn.text)}</div>` : '';
+  }
   /* A3: the one-line explanation of the DSCR every screen shows */
   function dscrBasisLine() {
     return E.dscrBasisOf(S) === 'noi'
@@ -20769,7 +20824,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
       worst = cs.reduce((a2, x) => Math.max(a2, x.status === 'fail' ? 2 : x.status === 'caution' ? 1 : 0), 0),
       open = !(UI.coll.score === undefined ? (CDEF.score = true) : UI.coll.score),
       nBad = cs.filter((x) => x.status !== 'ok').length;
-    const card = `<section class="card checks ${worst === 0 ? 'safe' : worst === 2 ? 'over' : 'caution'}" data-testid="scorecard" data-verdict="${A.verdict}"><div class="chkh"><h2 class="chkt">Can I buy this?${infoBtn('buyscore')}</h2><button type="button" class="chip link chkbtn" data-coll="score" aria-expanded="${open}" data-testid="scorecard-details">Details ${open ? '▾' : '▸'}</button></div>${A.verdict === 'yes' ? '<p class="chkok" data-testid="scorecard-ok">✓ Possible · every test passes</p>' : `<p class="chkflag ${A.verdict === 'no' ? 'bad' : 'warn'}" data-testid="scorecard-flag">${A.verdict === 'no' ? 'Not affordable' : 'Tight'}: ${esc(vd.why || (A.top ? A.top.text : ''))}${nBad > 1 ? ' (' + nBad + ' to look at)' : ''}</p>`}${open ? `<div class="chklist" data-testid="scorecard-list">${cs.map((x) => `<div class="chk lv-${LVC[x.status]}" data-testid="sc-${x.id}" data-lvl="${LVC[x.status]}" data-status="${x.status}"><div class="ct"><b>${esc(x.label)}</b><span class="cv lv-${LVC[x.status]}">${x.id === 'cashflow' ? '<span class="' + (/^[−-]/.test(String(x.measured)) ? 'bad' : x.status === 'ok' ? 'ok' : '') + '">' + esc(x.measured) + '</span>' : esc(x.measured)}</span></div><small>${esc(x.how)}${x.limit ? ' · limit: ' + esc(x.limit) : ''}</small></div>`).join('')}</div>` : ''}</section>`;
+    const card = `<section class="card checks ${worst === 0 ? 'safe' : worst === 2 ? 'over' : 'caution'}" data-testid="scorecard" data-verdict="${A.verdict}"><div class="chkh"><h2 class="chkt">Can I buy this?${infoBtn('buyscore')}</h2><button type="button" class="chip link chkbtn" data-coll="score" aria-expanded="${open}" data-testid="scorecard-details">Details ${open ? '▾' : '▸'}</button></div>${dateWarnBox(A, 'sc-date-warn')}${A.verdict === 'yes' ? '<p class="chkok" data-testid="scorecard-ok">✓ Possible · every test passes</p>' : `<p class="chkflag ${A.verdict === 'no' ? 'bad' : 'warn'}" data-testid="scorecard-flag">${A.verdict === 'no' ? 'Not affordable' : 'Tight'}: ${esc(vd.why || (A.top ? A.top.text : ''))}${nBad > 1 ? ' (' + nBad + ' to look at)' : ''}</p>`}${open ? `<div class="chklist" data-testid="scorecard-list">${cs.map((x) => `<div class="chk lv-${LVC[x.status]}" data-testid="sc-${x.id}" data-lvl="${LVC[x.status]}" data-status="${x.status}"><div class="ct"><b>${esc(x.label)}</b><span class="cv lv-${LVC[x.status]}">${x.id === 'cashflow' ? '<span class="' + (/^[−-]/.test(String(x.measured)) ? 'bad' : x.status === 'ok' ? 'ok' : '') + '">' + esc(x.measured) + '</span>' : esc(x.measured)}</span></div><small>${esc(x.how)}${x.limit ? ' · limit: ' + esc(x.limit) : ''}</small></div>`).join('')}</div>` : ''}</section>`;
     return panel + card;
   }
   /* the one-line math under a planned row: what it needs, what the pool has, and the month (full numbers are in the row's panel and on the asset page) */
@@ -22624,7 +22679,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       h.status === 'planned' && exSold
         ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="sold-timing">${isFinite(p0) ? 'Bought ' + at(p0) + ', then sold ' + at(pl.sellAt[h.id]) + '.' : 'Sold ' + at(pl.sellAt[h.id]) + '.'}</p>${bdPanel}`
         : h.status === 'planned'
-          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${isFinite(p0) ? (tr && tr.pooled ? (tr.held ? 'You asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month. ' : '') + (tr.gated ? 'It then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs. ' : '') + (tr.gapWaived ? 'The ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs. ' : '') : 'Nothing comes before it, so it is paid from ' + (tr && tr.rsv > 0.5 ? 'your savings above your cushion' : 'your savings') + ' plus your job money, ready ' + at(p0) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + (tr && tr.gated ? ', then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs' : '') + (tr && tr.gapWaived ? ', and the ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs' : '') + '. ') + '0 = buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>${bdPanel}`
+          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${tr && tr.fixed ? 'Bought on your date, ' + mond(tr.month) + ' (set in the Buy date panel). Typing a number here makes it a no-sooner-than month instead. ' : ''}${isFinite(p0) ? (tr && tr.pooled ? (tr.held ? 'You asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month. ' : '') + (tr.gated ? 'It then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs. ' : '') + (tr.gapWaived ? 'The ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs. ' : '') : 'Nothing comes before it, so it is paid from ' + (tr && tr.rsv > 0.5 ? 'your savings above your cushion' : 'your savings') + ' plus your job money, ready ' + at(p0) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + (tr && tr.gated ? ', then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs' : '') + (tr && tr.gapWaived ? ', and the ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs' : '') + '. ') + '0 = buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>${bdPanel}`
           : field('Months already paid', P + 'paid', h.paid);
     const age0 = h.status === 'owned' ? Math.max(0, h.paid || 0) : 0,
       depM = (E.depCum(S, h, age0 + 13) - E.depCum(S, h, age0 + 1)) / 12,
@@ -23184,7 +23239,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     /* MONEY1: separate money accounts (records only), on both views because the accounts are real money, not part of either page's plan */
     const mnS = MLEDG.accounts.length ? MD.summary(MLEDG) : null;
     const moneyLink = `<button class="card rflink" data-go="money" data-testid="fin-money-link"><span class="rfnm"><b>Money accounts</b><span class="note">${mnS ? mn$(mnS.total) + ' across ' + mnS.open + ' account' + (mnS.open === 1 ? '' : 's') + '. Record money you move between them.' : 'Keep Personal, Trust and Business apart and record the money you move between them.'}</span></span><span aria-hidden="true">›</span></button>`;
-    return `${topbar}${finToggle}${issuesBox()}${refiLink}${moneyLink}
+    const dateWarns = real || !f.feas || !f.feas.assets ? '' : Object.values(f.feas.assets).map((a) => dateWarnBox(a, 'fin-date-warn', a.addr || 'Asset')).join(''); /* E-DATE1-10 */
+    return `${topbar}${finToggle}${issuesBox()}${dateWarns}${refiLink}${moneyLink}
     <section class="card vcard ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-card"><div class="vrow" style="cursor:default"><span class="vchip ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-chip">${f.feas && f.feas.none ? (real ? 'Owned only' : 'Nothing planned') : VL[vS]}</span><b data-testid="verdict-headline">${!(f.feas && f.feas.none) && vS === f.status && /^Yes\.\s/.test(f.headline) ? '' + esc(f.headline.replace(/^Yes\.\s*/, '')) + '' : esc(f.feas && f.feas.none ? (real ? 'Only what you own is counted here.' : 'Nothing planned yet. Add an asset to see whether you can afford it.') : vS !== f.status ? 'Not yet. Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : f.headline)}</b></div>
       ${
         f.feas && f.feas.none
@@ -24169,11 +24225,12 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   function tlTry(id, y) {
     const c = RepTimeline.clock(TODAY0),
       n = Math.max(0, c.indexOf(y, 0)),
-      C = tlClone(Object.assign({}, TLS.wi, { [id]: Object.assign({}, TLS.wi[id] || {}, { buyIn: n }) })),
+      C = tlClone(Object.assign({}, TLS.wi, { [id]: Object.assign({}, TLS.wi[id] || {}, { buyIn: n, buyFix: false }) })),
       pl2 = E.planIn(C, UI.unit, FY(S) * 12),
       M = RepTimeline.model(C, pl2, TODAY0, tlBlocked(C, pl2)),
-      r = M.assets[id];
-    return { ok: !!r && r.buyYear === y, got: r ? r.buyYear : null, n };
+      r = M.assets[id],
+      m = pl2 && pl2.purchase ? pl2.purchase[id] : undefined;
+    return { ok: !!r && r.buyYear === y, got: r ? r.buyYear : null, n, m: isFinite(m) ? m : n }; /* m = the month the plan can buy it in that year: a drop pins it there (E-DATE1-10) */
   }
   function tlToast(m) {
     let t = document.getElementById('tl-toast');
@@ -24231,8 +24288,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       tlToast((h.addr || 'This asset') + ' cannot be bought in ' + y + (v.got ? '; the earliest the plan allows near then is ' + v.got + '.' : ': the trust cannot fund it.'));
       return;
     }
-    h.buyIn = v.n;
-    delete h.buyNow;
+    h.buyIn = v.m;
+    h.buyFix = true; /* E-DATE1-10: a drop is the user's buy date: the plan buys on it */
     save();
     TLS.sel = id;
     const was = tlBoxPos();
@@ -24489,6 +24546,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   /* the plain sentence under the panel: whose date it is and whether the money is there by then */
   function bdSay(b) {
     if (b.none) return 'The app picks this date, but the money is not there within the plan, so it cannot buy it. Pick a month or a day to set your own.';
+    if (b.d.fixed) return 'Your date: ' + MON[b.buyMo] + ' ' + b.buyYear + '. The plan buys it on this date' + (b.warn ? ', even though the money or a lender rule is not there.' : '.');
     if (!b.d.userSet) return 'The app picks this date: as soon as the money is there' + (b.planWhen ? ' (' + b.planWhen + ')' : '') + '. Pick a month or a day to set your own.';
     return 'Your date: no sooner than ' + MON[b.buyMo] + ' ' + b.buyYear + '. The plan keeps it and never moves it.' + (b.d.met ? '' : b.d.month === null ? ' The money is not there within the plan, so it cannot buy it yet; your date is kept.' : ' The money is not there by then, so the plan buys it in ' + b.planWhen + '; your date is kept.');
   }
@@ -24504,8 +24562,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       snap = JSON.stringify(S),
       onAsset = routeOf() !== 'timeline';
     h.buyIn = Math.max(0, c.indexOf(y, m));
-    if (h.buyIn === 0) h.buyNow = true; /* E-DATE1-4: this month is a date the user picked, not 'the app picks' (buyIn 0 alone keeps its old meaning) */
-    else delete h.buyNow;
+    h.buyFix = true; /* E-DATE1-4/10: a date picked here is the user's buy date (also this month, buyIn 0): the plan buys on it; buyIn alone keeps its old meaning */
     h.buyPart = RepTimeline.PARTS.indexOf(part || h.buyPart) >= 0 ? part || h.buyPart : 'early';
     const wasOpen = !!(document.querySelector('[data-testid=tl-when]') || {}).open; /* D4-4: the panel stays open (and the tapped day keeps focus) after a pick */
     const r2 = bdRow(id),
@@ -24552,8 +24609,10 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     for (let y = c.ty; y <= c.ty + 40; y++) yrs.push(y);
     const rg = RepTimeline.partRange(part, r.buyYear, r.buyMo || 0),
       nm = { early: 'Early', mid: 'Mid', late: 'Late' },
-      mine = r.d.userSet;
-    return `<p class="note" data-testid="bd-mark" data-bd-user="${mine ? 1 : 0}">${mine ? 'Buy date set by you. The plan keeps it.' : 'Buy date picked by the app.'}</p><details class="tlwhen" data-testid="tl-when" data-bd-id="${esc(r.id)}" data-bd-user="${mine ? 1 : 0}"><summary class="chip">Buy date: ${r.none ? 'not within the plan' : MON[r.buyMo] + ' ' + r.buyYear + ', ' + part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div>${tlCalHtml(r, part)}<div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note" data-testid="tl-when-note">${nm[part]} means the ${ordn(rg[0])} to ${part === 'late' ? 'the end of the month' : 'the ' + ordn(rg[1])}. The plan can still buy it later if the money is not there yet.</p><p class="note" data-testid="bd-say">${bdSay(r)}</p>${mine ? `<button type="button" class="chip" data-bd-auto="${esc(r.id)}" data-testid="bd-auto">Let the app pick</button>` : ''}</details>`;
+      mine = r.d.userSet,
+      A = feasFor(PLAN(S)).fe.assets[r.id];
+    r.warn = !!(A && A.dateWarn);
+    return `<p class="note" data-testid="bd-mark" data-bd-user="${mine ? 1 : 0}">${mine ? (r.d.fixed ? 'Buy date set by you. The plan buys on this date.' : 'Buy date set by you. The plan buys no sooner than this date.') : 'Buy date picked by the app.'}</p>${dateWarnBox(A, 'date-warn')}<details class="tlwhen" data-testid="tl-when" data-bd-id="${esc(r.id)}" data-bd-user="${mine ? 1 : 0}"><summary class="chip">Buy date: ${r.none ? 'not within the plan' : MON[r.buyMo] + ' ' + r.buyYear + ', ' + part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div>${tlCalHtml(r, part)}<div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note" data-testid="tl-when-note">${nm[part]} means the ${ordn(rg[0])} to ${part === 'late' ? 'the end of the month' : 'the ' + ordn(rg[1])}. The plan can still buy it later if the money is not there yet.</p><p class="note" data-testid="bd-say">${bdSay(r)}</p>${mine ? `<button type="button" class="chip" data-bd-auto="${esc(r.id)}" data-testid="bd-auto">Let the app pick</button>` : ''}</details>`;
   }
   /* the picked year: cash flow, cash and net worth from the plan, and the debt at the end of that year with each loan's due month */
   function tlYearPane(M) {
@@ -24646,7 +24705,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       tr = (M.pl || PLAN(S)).trust[sel];
     const row = (k, v, i, c) => `<div class="tlrow"><span>${k}${i ? ' ' + infoBtn(i) : ''}</span><b class="num${c ? ' ' + c : ''}">${v}</b></div>`;
     const cf = r.cfM[M.show] || 0;
-    let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${r.blocked ? '<div class="warnbox" data-testid="tl-blocked">⚠ The Plan marks this asset Not possible (see Can I buy this? on its page). It is shown here, not dropped.</div>' : ''}${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.held ? ' (held to your date)' : +hh.buyIn > 0 || hh.buyNow === true ? ' (your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf), '', cfc(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
+    let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${r.blocked ? '<div class="warnbox" data-testid="tl-blocked">⚠ The Plan marks this asset Not possible (see Can I buy this? on its page). It is shown here, not dropped.</div>' : ''}${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.fixed ? ' (your date)' : tr && tr.held ? ' (held to your date)' : +hh.buyIn > 0 ? ' (your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf), '', cfc(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
     if (!r.owned)
       h += `<details class="tlwi" data-testid="tl-whatif"><summary class="chip">What if? (does not change your portfolio)</summary>${TL_WI.map((w) => tlSlider(r, w)).join('')}<button type="button" class="chip" data-tl-reset data-testid="tl-reset2">Reset what-ifs</button></details>`;
     if (!r.owned) h += tlWhenPicker(r);
@@ -26157,7 +26216,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     else if (k === 'growth') h.growth = Math.min(100, Math.max(-50, n));
     else if (k === 'closingPct') h.closingPct = Math.min(20, Math.max(0, n));
     else h[k] = Math.max(0, n);
-    if (k === 'buyIn') delete h.buyNow; /* E-DATE1-4: a typed 'Not before (months)' is the date (0 = the app picks, as before) */
+    if (k === 'buyIn') delete h.buyFix; /* E-DATE1-4: a typed 'Not before (months)' is the date (0 = the app picks, as before) */
     if (k === 'comp' && wasAuto) reArv(h);
     if (k === 'capex' && wasAuto) {
       if (h.capex > 0) {

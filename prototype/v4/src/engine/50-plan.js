@@ -356,9 +356,44 @@
         let snap = snapOf(t);
         const out0 = pp ? (pp.living || 0) * Math.pow(1 + infl, t / 12) + (g.otherDebt || 0) + vcost(t) : 0; /* BUY1: one month of your outflow: living costs, other debts, vehicles (the new asset yields no income in this test, your job continues) */
         let rsv0 = pp ? (pp.emergencyMonths || 0) * out0 : 0; /* the cash cushion stays in your savings */
+        /* E-DATE1-10 ('Always buy on my date'): a planned asset whose date the user set (buyFix) is bought IN its month, wherever it is in the list and whether or not the money is there:
+           the trust's cash first, then the line up to its room, and whatever is still missing comes out of your savings (they can go below the cushion or below zero; fund.short says how much). */
+        for (let k = qi; k < queue.length; k++) {
+          const N = queue[k];
+          if (N.buyFix !== true || isFinite(P0[N.id]) || Math.max(0, Math.round(N.buyIn || 0)) > t) continue;
+          const pool = bought.length > 0,
+            needAmt = downAmt(N) + (N.price * clPct(S, N)) / 100 + (N.finCapex ? 0 : Math.max(0, N.capex || 0)),
+            sm = sumSnap(snap, t),
+            room = Math.max(0, sm.head);
+          rsv0 = pp ? cushionMonthsOf(pp, N) * out0 : 0;
+          P0[N.id] = t;
+          exitTimes(N);
+          dr[N.id] = new Array(TS + 1).fill(0);
+          startLoan(N, t);
+          if (pool) {
+            const C0 = C,
+              useC = Math.min(C, needAmt),
+              draw = Math.min(needAmt - useC, room),
+              short = Math.max(0, needAmt - useC - draw);
+            C -= useC;
+            cur[N.id] = draw;
+            out += short;
+            fund[N.id] = { pool: true, n: sm.n, room, heldCash: C0, have: room + C0, cf: sm.sweep, gross: sm.cf, cash: useC, draw, need: needAmt, fixed: true, short };
+          } else {
+            const own = pp ? Math.max(0, L - rsv0) : needAmt;
+            out += needAmt;
+            fund[N.id] = { pool: false, n: 0, room: 0, cf: 0, cash: 0, draw: 0, need: needAmt, have: own, savings: pp ? Math.min(needAmt, Math.max(0, (+pp.cash || 0) - rsv0)) : needAmt, rsv: rsv0, fixed: true, short: Math.max(0, needAmt - own) };
+          }
+          bought.push(N);
+          snap = snapOf(t);
+        }
         while (qi < queue.length) {
           const N = queue[qi],
             pool = bought.length > 0;
+          if (isFinite(P0[N.id])) {
+            qi++; /* E-DATE1-10: bought on the user's date above */
+            continue;
+          }
           rsv0 = pp ? cushionMonthsOf(pp, N) * out0 : 0; /* BUY1: this asset's own cushion (months of outflow left after closing), else the Finances cushion */
           const
             bi = Math.max(0, Math.round(N.buyIn || 0)),
@@ -878,7 +913,7 @@ fund[N.id] = {
       trust[h.id] = {
         month: m,
         ready: rd,
-        held: isFinite(m) && isFinite(rd) && m > rd && bi > 0,
+        held: isFinite(m) && isFinite(rd) && m > rd && bi > 0 && !(f && f.fixed),
         gated: isFinite(m) && isFinite(rd) && m > rd && bi <= 0 && gp0 > 0 && tPrev !== null && !!gateHeld[h.id],
         gapWaived: isFinite(m) && !!gateWaived[h.id] && gateWaived[h.id].month === m ? gateWaived[h.id] : null,
         gapHeld: gateHeld[h.id] || null,
@@ -900,6 +935,7 @@ fund[N.id] = {
         gross: f ? f.gross : 0,
         best: best[h.id] || keepBest[h.id] || null,
       };
+      if (f && f.fixed) Object.assign(trust[h.id], { fixed: true /* E-DATE1-10: bought on the user's date (buyFix) */, short: f.short || 0 /* what was missing of the cash to close on that date (came out of your savings) */ }); /* only on such an asset, so every other plan record is exactly what it was */
       if (isFinite(m)) tPrev = m;
     });
     /* loans: balance at any month, and the month each loan is paid off (with the extra from your own profit and your job); 0 = no loan, Infinity = not within the plan horizon */

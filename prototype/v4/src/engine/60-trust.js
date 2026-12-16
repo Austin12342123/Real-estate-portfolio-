@@ -202,6 +202,14 @@
           short: 'Late - funded ' + inM(m0),
         }),
       );
+    else if (tr.fixed && tr.short > 0.5)
+      add(
+        mkC('funding', 'Cash to close', 'fail', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1 + ' - bought on your date anyway; ' + fm(tr.short) + ' comes out of your savings', {
+          kind: 'nofund',
+          text: 'Bought on your date, but you are ' + fm(tr.short) + ' short of the cash to close',
+          short: 'Short ' + fm(tr.short) + ' on your date',
+        }),
+      ); /* E-DATE1-10: a user-set date is kept even when the money is not there */
     else add(mkC('funding', 'Cash to close', 'ok', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1));
     /* 2) lender tests */
     const ds = dscrOf(S, h),
@@ -718,6 +726,11 @@
     const hard = cs.filter((c) => c.hard && c.status === 'fail'),
       bad = sortC(cs).filter((c) => c.status !== 'ok'),
       top = bad[0] || null;
+    /* E-DATE1-10: the plain warning for an asset bought on the user's date while cash or a lender rule is not there */
+    const miss = tr.fixed ? (tr.short > 0.5 ? ['cash to close'] : []).concat(cs.filter((c) => c.status === 'fail' && c.kind === 'nolender').map((c) => c.label)) : [],
+      dateWarn = miss.length
+        ? { short: tr.short > 0.5 ? tr.short : 0, missing: miss, text: tr.short > 0.5 ? 'Bought on your date, but you are ' + fm(tr.short) + ' short (' + miss.join(', ') + ').' : 'Bought on your date, but it does not meet: ' + miss.join(', ') + '.' }
+        : null;
     const verdict = hard.length ? 'no' : bad.length ? 'tight' : 'yes',
       kind = hard.length ? sortC(hard)[0].kind : '';
     const reasons = bad.map((c) => ({
@@ -733,6 +746,7 @@
       kind,
       criteria: cs,
       reasons,
+      dateWarn,
       top: top,
       short: top ? top.short : '',
       month: m0,

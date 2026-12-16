@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'879c7c24'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'f1b75c01'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -1985,9 +1985,44 @@
         let snap = snapOf(t);
         const out0 = pp ? (pp.living || 0) * Math.pow(1 + infl, t / 12) + (g.otherDebt || 0) + vcost(t) : 0; /* BUY1: one month of your outflow: living costs, other debts, vehicles (the new asset yields no income in this test, your job continues) */
         let rsv0 = pp ? (pp.emergencyMonths || 0) * out0 : 0; /* the cash cushion stays in your savings */
+        /* E-DATE1-10 ('Always buy on my date'): a planned asset whose date the user set (buyFix) is bought IN its month, wherever it is in the list and whether or not the money is there:
+           the trust's cash first, then the line up to its room, and whatever is still missing comes out of your savings (they can go below the cushion or below zero; fund.short says how much). */
+        for (let k = qi; k < queue.length; k++) {
+          const N = queue[k];
+          if (N.buyFix !== true || isFinite(P0[N.id]) || Math.max(0, Math.round(N.buyIn || 0)) > t) continue;
+          const pool = bought.length > 0,
+            needAmt = downAmt(N) + (N.price * clPct(S, N)) / 100 + (N.finCapex ? 0 : Math.max(0, N.capex || 0)),
+            sm = sumSnap(snap, t),
+            room = Math.max(0, sm.head);
+          rsv0 = pp ? cushionMonthsOf(pp, N) * out0 : 0;
+          P0[N.id] = t;
+          exitTimes(N);
+          dr[N.id] = new Array(TS + 1).fill(0);
+          startLoan(N, t);
+          if (pool) {
+            const C0 = C,
+              useC = Math.min(C, needAmt),
+              draw = Math.min(needAmt - useC, room),
+              short = Math.max(0, needAmt - useC - draw);
+            C -= useC;
+            cur[N.id] = draw;
+            out += short;
+            fund[N.id] = { pool: true, n: sm.n, room, heldCash: C0, have: room + C0, cf: sm.sweep, gross: sm.cf, cash: useC, draw, need: needAmt, fixed: true, short };
+          } else {
+            const own = pp ? Math.max(0, L - rsv0) : needAmt;
+            out += needAmt;
+            fund[N.id] = { pool: false, n: 0, room: 0, cf: 0, cash: 0, draw: 0, need: needAmt, have: own, savings: pp ? Math.min(needAmt, Math.max(0, (+pp.cash || 0) - rsv0)) : needAmt, rsv: rsv0, fixed: true, short: Math.max(0, needAmt - own) };
+          }
+          bought.push(N);
+          snap = snapOf(t);
+        }
         while (qi < queue.length) {
           const N = queue[qi],
             pool = bought.length > 0;
+          if (isFinite(P0[N.id])) {
+            qi++; /* E-DATE1-10: bought on the user's date above */
+            continue;
+          }
           rsv0 = pp ? cushionMonthsOf(pp, N) * out0 : 0; /* BUY1: this asset's own cushion (months of outflow left after closing), else the Finances cushion */
           const
             bi = Math.max(0, Math.round(N.buyIn || 0)),
@@ -2507,7 +2542,7 @@ fund[N.id] = {
       trust[h.id] = {
         month: m,
         ready: rd,
-        held: isFinite(m) && isFinite(rd) && m > rd && bi > 0,
+        held: isFinite(m) && isFinite(rd) && m > rd && bi > 0 && !(f && f.fixed),
         gated: isFinite(m) && isFinite(rd) && m > rd && bi <= 0 && gp0 > 0 && tPrev !== null && !!gateHeld[h.id],
         gapWaived: isFinite(m) && !!gateWaived[h.id] && gateWaived[h.id].month === m ? gateWaived[h.id] : null,
         gapHeld: gateHeld[h.id] || null,
@@ -2529,6 +2564,7 @@ fund[N.id] = {
         gross: f ? f.gross : 0,
         best: best[h.id] || keepBest[h.id] || null,
       };
+      if (f && f.fixed) Object.assign(trust[h.id], { fixed: true /* E-DATE1-10: bought on the user's date (buyFix) */, short: f.short || 0 /* what was missing of the cash to close on that date (came out of your savings) */ }); /* only on such an asset, so every other plan record is exactly what it was */
       if (isFinite(m)) tPrev = m;
     });
     /* loans: balance at any month, and the month each loan is paid off (with the extra from your own profit and your job); 0 = no loan, Infinity = not within the plan horizon */
@@ -4094,6 +4130,14 @@ fund[N.id] = {
           short: 'Late - funded ' + inM(m0),
         }),
       );
+    else if (tr.fixed && tr.short > 0.5)
+      add(
+        mkC('funding', 'Cash to close', 'fail', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1 + ' - bought on your date anyway; ' + fm(tr.short) + ' comes out of your savings', {
+          kind: 'nofund',
+          text: 'Bought on your date, but you are ' + fm(tr.short) + ' short of the cash to close',
+          short: 'Short ' + fm(tr.short) + ' on your date',
+        }),
+      ); /* E-DATE1-10: a user-set date is kept even when the money is not there */
     else add(mkC('funding', 'Cash to close', 'ok', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1));
     /* 2) lender tests */
     const ds = dscrOf(S, h),
@@ -4610,6 +4654,11 @@ fund[N.id] = {
     const hard = cs.filter((c) => c.hard && c.status === 'fail'),
       bad = sortC(cs).filter((c) => c.status !== 'ok'),
       top = bad[0] || null;
+    /* E-DATE1-10: the plain warning for an asset bought on the user's date while cash or a lender rule is not there */
+    const miss = tr.fixed ? (tr.short > 0.5 ? ['cash to close'] : []).concat(cs.filter((c) => c.status === 'fail' && c.kind === 'nolender').map((c) => c.label)) : [],
+      dateWarn = miss.length
+        ? { short: tr.short > 0.5 ? tr.short : 0, missing: miss, text: tr.short > 0.5 ? 'Bought on your date, but you are ' + fm(tr.short) + ' short (' + miss.join(', ') + ').' : 'Bought on your date, but it does not meet: ' + miss.join(', ') + '.' }
+        : null;
     const verdict = hard.length ? 'no' : bad.length ? 'tight' : 'yes',
       kind = hard.length ? sortC(hard)[0].kind : '';
     const reasons = bad.map((c) => ({
@@ -4625,6 +4674,7 @@ fund[N.id] = {
       kind,
       criteria: cs,
       reasons,
+      dateWarn,
       top: top,
       short: top ? top.short : '',
       month: m0,
@@ -5998,7 +6048,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         dateOk(h.boughtOn) /* DATE1: 1900-01-01 or later, a real day */
           ? h.boughtOn
           : null; /* the day the user marked it bought (YYYY-MM-DD); old owned assets have none: the page says 'date not recorded' */
-      if (!(h.buyNow === true && h.status !== 'owned' && h.buyIn === 0)) delete h.buyNow; /* E-DATE1-4: 'this month is my date' only means something on a planned asset with buyIn 0 */
+      if (!(h.buyFix === true && h.status !== 'owned')) delete h.buyFix; /* E-DATE1-4/10: buyFix = the user set this buy date on the Buy date panel or by a Timeline drag: the plan buys ON it (additive; old saves have none, so their buyIn stays 'not before') */
       /* BUY2: the "Job money saved up" box is gone (it replaced the plan's own savings and froze them). A stored value is never lost: a nonzero one becomes ONE note on the asset (fixed id, so it is added once); 0 or empty carries no information and is dropped. */
       if ('jobSavedOverride' in h) {
         const jv = +h.jobSavedOverride;
@@ -6161,15 +6211,16 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     if (d1 < Math.min(d0, last1)) n--;
     return Math.max(0, n);
   }
-  /* a planned asset's buy date. buyIn > 0 = the user's date (set on the asset page, in the Timeline Buy date panel or by a Timeline drag): the plan never moves it and buys no sooner; when the money is not there by then it buys later and the date is kept (met = false). buyIn 0 = the app picks (as soon as the money is there), unless buyNow is true (E-DATE1-4: the user picked THIS month; additive flag, old saves have none, so their buyIn 0 still means the app picks). */
+  /* a planned asset's buy date. buyIn > 0 = the user's date (set on the asset page, in the Timeline Buy date panel or by a Timeline drag): the plan never moves it and buys no sooner; when the money is not there by then it buys later and the date is kept (met = false). buyIn 0 = the app picks (as soon as the money is there), unless buyFix is true. E-DATE1-10 ('Always buy on my date'): buyFix = set on the Buy date panel or by a Timeline drag: the plan buys IN that month even when the money or a lender rule is not there (fixed; the shortfall is reported); buyIn > 0 without the flag (older saves, the typed Not before box) keeps 'no sooner than'. */
   const buyDate = (S, id, pl) => {
     const h = (S.houses || []).find((x) => x.id === id);
     if (!h) return null;
     const want = Math.max(0, Math.round(+h.buyIn || 0)),
       m = pl && pl.purchase ? pl.purchase[id] : undefined,
       month = isFinite(m) ? m : null;
-    const userSet = want > 0 || h.buyNow === true;
-    return { userSet, want, month, met: !userSet || (month !== null && month <= want) };
+    const fixed = h.buyFix === true,
+      userSet = want > 0 || fixed;
+    return { userSet, fixed, want, month, met: !userSet || (month !== null && (fixed ? month === want : month <= want)) };
   };
   /* 'Let the app pick': back to automatic */
   const buyDateAuto = (S, id) => {
@@ -6177,7 +6228,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     if (!h || h.status === 'owned') return false;
     h.buyIn = 0;
     delete h.buyPart;
-    delete h.buyNow;
+    delete h.buyFix;
     return true;
   };
   const seedStretch = () => {

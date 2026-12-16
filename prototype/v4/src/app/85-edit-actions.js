@@ -300,7 +300,7 @@
     else if (k === 'growth') h.growth = Math.min(100, Math.max(-50, n));
     else if (k === 'closingPct') h.closingPct = Math.min(20, Math.max(0, n));
     else h[k] = Math.max(0, n);
-    if (k === 'buyIn') delete h.buyNow; /* E-DATE1-4: a typed 'Not before (months)' is the date (0 = the app picks, as before) */
+    if (k === 'buyIn') delete h.buyFix; /* E-DATE1-4: a typed 'Not before (months)' is the date (0 = the app picks, as before) */
     if (k === 'comp' && wasAuto) reArv(h);
     if (k === 'capex' && wasAuto) {
       if (h.capex > 0) {

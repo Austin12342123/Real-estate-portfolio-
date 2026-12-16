@@ -86,7 +86,7 @@
         dateOk(h.boughtOn) /* DATE1: 1900-01-01 or later, a real day */
           ? h.boughtOn
           : null; /* the day the user marked it bought (YYYY-MM-DD); old owned assets have none: the page says 'date not recorded' */
-      if (!(h.buyNow === true && h.status !== 'owned' && h.buyIn === 0)) delete h.buyNow; /* E-DATE1-4: 'this month is my date' only means something on a planned asset with buyIn 0 */
+      if (!(h.buyFix === true && h.status !== 'owned')) delete h.buyFix; /* E-DATE1-4/10: buyFix = the user set this buy date on the Buy date panel or by a Timeline drag: the plan buys ON it (additive; old saves have none, so their buyIn stays 'not before') */
       /* BUY2: the "Job money saved up" box is gone (it replaced the plan's own savings and froze them). A stored value is never lost: a nonzero one becomes ONE note on the asset (fixed id, so it is added once); 0 or empty carries no information and is dropped. */
       if ('jobSavedOverride' in h) {
         const jv = +h.jobSavedOverride;
@@ -249,15 +249,16 @@
     if (d1 < Math.min(d0, last1)) n--;
     return Math.max(0, n);
   }
-  /* a planned asset's buy date. buyIn > 0 = the user's date (set on the asset page, in the Timeline Buy date panel or by a Timeline drag): the plan never moves it and buys no sooner; when the money is not there by then it buys later and the date is kept (met = false). buyIn 0 = the app picks (as soon as the money is there), unless buyNow is true (E-DATE1-4: the user picked THIS month; additive flag, old saves have none, so their buyIn 0 still means the app picks). */
+  /* a planned asset's buy date. buyIn > 0 = the user's date (set on the asset page, in the Timeline Buy date panel or by a Timeline drag): the plan never moves it and buys no sooner; when the money is not there by then it buys later and the date is kept (met = false). buyIn 0 = the app picks (as soon as the money is there), unless buyFix is true. E-DATE1-10 ('Always buy on my date'): buyFix = set on the Buy date panel or by a Timeline drag: the plan buys IN that month even when the money or a lender rule is not there (fixed; the shortfall is reported); buyIn > 0 without the flag (older saves, the typed Not before box) keeps 'no sooner than'. */
   const buyDate = (S, id, pl) => {
     const h = (S.houses || []).find((x) => x.id === id);
     if (!h) return null;
     const want = Math.max(0, Math.round(+h.buyIn || 0)),
       m = pl && pl.purchase ? pl.purchase[id] : undefined,
       month = isFinite(m) ? m : null;
-    const userSet = want > 0 || h.buyNow === true;
-    return { userSet, want, month, met: !userSet || (month !== null && month <= want) };
+    const fixed = h.buyFix === true,
+      userSet = want > 0 || fixed;
+    return { userSet, fixed, want, month, met: !userSet || (month !== null && (fixed ? month === want : month <= want)) };
   };
   /* 'Let the app pick': back to automatic */
   const buyDateAuto = (S, id) => {
@@ -265,6 +266,6 @@
     if (!h || h.status === 'owned') return false;
     h.buyIn = 0;
     delete h.buyPart;
-    delete h.buyNow;
+    delete h.buyFix;
     return true;
   };

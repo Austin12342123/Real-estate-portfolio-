@@ -119,29 +119,29 @@ describe('DATE1 review fixes', () => {
     const fut = E.vehClean({ id: 'c', type: 'car', owned: 1, boughtOn: '2026-12-10' });
     expect(E.vehOwnedNow(fut, '2026-12-16')).toBe(0);
   });
-  it('E-DATE1-4: the current month picked by the user is the user\'s date (buyNow), old saves with buyIn 0 stay automatic', () => {
+  it('E-DATE1-4: the current month picked by the user is the user\'s date (buyFix), old saves with buyIn 0 stay automatic', () => {
     const S = seed(),
       h = S.houses[6];
     expect(E.buyDate(S, h.id, E.plan(S)).userSet).toBe(false); /* old meaning kept */
     h.buyIn = 0;
-    h.buyNow = true;
+    h.buyFix = true;
     const pl = E.plan(S),
       d = E.buyDate(S, h.id, pl);
     expect(d.userSet).toBe(true);
     expect(d.want).toBe(0);
     expect(d.met).toBe(pl.purchase[h.id] === 0);
     const T = E.normalize(JSON.parse(JSON.stringify(S)));
-    expect(T.houses[6].buyNow).toBe(true); /* survives a reload / backup */
+    expect(T.houses[6].buyFix).toBe(true); /* survives a reload / backup */
     expect(E.buyDateAuto(T, h.id)).toBe(true);
-    expect('buyNow' in T.houses[6]).toBe(false);
+    expect('buyFix' in T.houses[6]).toBe(false);
     const U = seed();
     U.houses[6].buyIn = 12;
-    U.houses[6].buyNow = true; /* a later month: the flag means nothing and is dropped */
+    U.houses[6].buyFix = true; /* a later month: kept (E-DATE1-10: the flag marks any user-set date) */
     U.houses[0].status = 'owned';
-    U.houses[0].buyNow = true;
+    U.houses[0].buyFix = true;
     E.normalize(U);
-    expect('buyNow' in U.houses[6]).toBe(false);
-    expect('buyNow' in U.houses[0]).toBe(false);
+    expect(U.houses[6].buyFix).toBe(true);
+    expect('buyFix' in U.houses[0]).toBe(false);
   });
   it('E-DATE1-9: dateOk and monthsSince are function declarations (vehClean in 68-vehicles uses them before 72-normalize runs)', () => {
     const fs = require('fs'),
@@ -149,5 +149,79 @@ describe('DATE1 review fixes', () => {
     expect(/function dateOk\s*\(/.test(src)).toBe(true);
     expect(/function monthsSince\s*\(/.test(src)).toBe(true);
     expect(/const (dateOk|monthsSince)\s*=/.test(src)).toBe(false);
+  });
+});
+
+/* E-DATE1-10 (Austin 12-16, "Always buy on my date"): a buy date SET BY THE USER on the Buy date panel / Timeline drag (buyFix) is the buy date, not 'not before'.
+   Short of cash or a lender rule: the plan still buys that month and says how much is short and what is missing. App-picked dates and legacy buyIn (no flag) keep 'wait until affordable'. */
+describe('DATE1 always buy on my date (buyFix)', () => {
+  const pick = (S) => {
+    const pl = E.plan(S),
+      hs = S.houses.filter((h) => h.status !== 'owned'),
+      k = hs.findIndex((h, i) => i >= 3 && pl.purchase[h.id] > 6);
+    return { pl, h: hs[k], k, hs };
+  };
+  it('an early user date is the buy month even when the money is not there; the shortfall is reported', () => {
+    const S = seed(),
+      { pl: pl0, h, k, hs } = pick(S);
+    h.buyIn = 1;
+    h.buyFix = true;
+    const pl = E.plan(S),
+      tr = pl.trust[h.id];
+    expect(pl.purchase[h.id]).toBe(1);
+    expect(tr.fixed).toBe(true);
+    expect(tr.short).toBeGreaterThan(1);
+    expect(Math.abs(tr.need - tr.have - tr.short)).toBeLessThan(1); /* short = cash to close - what the plan could pull out that month */
+    const d = E.buyDate(S, h.id, pl);
+    expect(d.userSet && d.fixed && d.met).toBe(true);
+    for (const x of hs) /* every app-picked asset still waits until the pool can pay (the pinned purchase uses money, so their months can move later) */
+      if (x.id !== h.id && isFinite(pl.purchase[x.id]) && pl.trust[x.id].pooled) expect(pl.trust[x.id].have).toBeGreaterThanOrEqual(pl.trust[x.id].need - 1e-6);
+    for (let i = 0; i < k; i++) expect(pl.purchase[hs[i].id]).toBeGreaterThanOrEqual(pl0.purchase[hs[i].id]); /* never sooner than before */
+    const A = E.feasible(S, pl).assets[h.id];
+    expect(A.dateWarn && A.dateWarn.text).toMatch(/^Bought on your date, but you are \$[\d,.]+[KM]? short \(cash to close/);
+    expect(A.criteria.find((c) => c.id === 'funding').status).toBe('fail');
+  });
+  it('a pinned asset far down the list buys on its date even before an asset above it', () => {
+    const S = seed(),
+      { hs } = pick(S),
+      last = hs[hs.length - 1];
+    last.buyIn = 3;
+    last.buyFix = true;
+    const pl = E.plan(S);
+    expect(pl.purchase[last.id]).toBe(3);
+    expect(pl.trust[last.id].short).toBeGreaterThan(0);
+  });
+  it('a user date later than the money allows: bought exactly then, nothing short, no warning', () => {
+    const S = seed(),
+      { pl: pl0, h } = pick(S);
+    h.buyIn = pl0.purchase[h.id] + 9;
+    h.buyFix = true;
+    const pl = E.plan(S);
+    expect(pl.purchase[h.id]).toBe(h.buyIn);
+    expect(pl.trust[h.id].short || 0).toBe(0);
+    expect(E.feasible(S, pl).assets[h.id].dateWarn).toBe(null);
+  });
+  it('legacy buyIn without the flag stays not before; app-picked plans are unchanged', () => {
+    const S = seed(),
+      base = JSON.stringify(E.plan(seed()).purchase),
+      { pl: pl0, h } = pick(S);
+    expect(JSON.stringify(pl0.purchase)).toBe(base);
+    h.buyIn = 1;
+    const pl = E.plan(S);
+    expect(pl.purchase[h.id]).toBe(pl0.purchase[h.id]);
+    expect(!!pl.trust[h.id].fixed).toBe(false);
+    expect(E.buyDate(S, h.id, pl).fixed).toBe(false);
+  });
+  it('the flag survives a reload, is dropped on an owned asset, and Let the app pick removes it', () => {
+    const S = seed();
+    S.houses[6].buyIn = 20;
+    S.houses[6].buyFix = true;
+    S.houses[0].status = 'owned';
+    S.houses[0].buyFix = true;
+    const T = E.normalize(JSON.parse(JSON.stringify(S)));
+    expect(T.houses[6].buyFix).toBe(true);
+    expect('buyFix' in T.houses[0]).toBe(false);
+    E.buyDateAuto(T, T.houses[6].id);
+    expect('buyFix' in T.houses[6]).toBe(false);
   });
 });

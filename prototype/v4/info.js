@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'879c7c24'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'f1b75c01'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -13,7 +13,7 @@
     tllines: { t: 'Timeline lines', b: "Each box sits on the year the asset is bought. The dashed line is its loan until it is paid off. The hollow line runs until the trust can pay for the next buy. The solid line is the asset's cash flow a month in each year; it turns thin and red in years it loses money." },
     brrrr: { t: 'BRRRR', b: 'Buy, rehab, rent, refinance, repeat. You buy a run-down property, fix it up, rent it out, refinance to pull your cash back out, then reuse that cash on the next one.' },
     tlpull: { t: 'Pull out (borrowing room)', b: "The borrowing room the trust has across every asset it holds in that year, after the lender's limit. A cash-out refinance or a draw on the line could free about this much. It is room, not cash you have." },
-    tldrag: { t: 'Move a buy year', b: "Hold a box (press and hold on a phone), then drag it up or down to another year. A tip says whether the plan can buy it then. Releasing sets the asset's Not before (months) to the start of that year. On a keyboard, press Alt with the up or down arrow." },
+    tldrag: { t: 'Move a buy year', b: "Hold a box (press and hold on a phone), then drag it up or down to another year. A tip says whether the plan can buy it then. Releasing sets the asset's buy date to the month the plan can buy it in that year, and the plan then buys it on that date. On a keyboard, press Alt with the up or down arrow." },
     reficost: { t: 'Refinance costs and break-even', b: 'A refinance has closing costs: lender, title and appraisal fees. The app estimates 2% of the new loan. Break-even is how many months of lower payments it takes to earn the costs back: the costs divided by the monthly saving. If the payment does not go down, it never breaks even.', e: 'Costs of $2,000 and a payment $100 lower break even in 20 months.' },
     areaaddr: { t: 'Address or area', b: "Type the street address if you have picked a home. If not, type just a state, a county or a zip code. The asset is added under the area's name, and you type the street on its page once you choose a home.", e: 'Typing 30101 adds a home named after that zip code.' },
     zillowbox: { t: 'Find it on Zillow', b: 'The Zillow link opens a search for what you typed in a new tab. Copy for any AI copies your details, so an artificial intelligence (AI) chat that can browse the web can look the home up. Paste its reply back here to fill in the cards. The app itself sends nothing anywhere.' },
@@ -102,7 +102,7 @@
     conv: { t: 'Conventional loan', b: 'A standard mortgage that is not government-backed. For investment homes it usually needs 15% to 25% down.' },
     cashbuy: { t: 'Cash purchase', b: 'You pay the full price yourself with no loan. No monthly loan payment, but it uses a lot of cash.' },
     bankloan: { t: 'Bank loan', b: 'A regular loan from a bank, with a set rate and term. Banks usually want a strong income cushion (a DSCR of 1.25 or more) and 25% or more down.' },
-    buyin: { t: 'Not before (months)', b: "The earliest month the app may buy this asset. The trust still waits until the pool can pay; 0 means no limit." },
+    buyin: { t: 'Not before (months)', b: "The earliest month the app may buy this asset. The trust still waits until the pool can pay; 0 means no limit. A date picked in the Buy date panel is different: the plan buys on that date, and says if money is short." },
     paid: { t: 'Months already paid', b: 'How many monthly payments you have already made on a loan you own now. It sets today’s balance.' },
     networth: { t: 'Net worth', b: 'The big number is your net worth at the end of the year you pick: assets at market value (before selling costs and taxes) minus loans, liens and credit drawn, plus your savings and the trust\'s cash. Planned assets count from the month they are bought. For a later year, assets you already own are left out; they are on the Real page, which shows net worth today.', e: 'A $300,000 home with a $200,000 loan, $50,000 savings and $10,000 trust cash: net worth is $160,000.' },
     equity: { t: 'Equity', b: 'What an asset is worth minus what you owe on it. It is the part you really own.' },

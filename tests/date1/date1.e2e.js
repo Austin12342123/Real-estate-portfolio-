@@ -89,7 +89,7 @@ const ids = (() => { const hs = S0.houses, by = (t, k) => hs.filter((h) => h.typ
     await page.locator(sel('tl-month')).selectOption(String(TM)); await sleep(150);
     ok(await page.evaluate(() => document.activeElement && document.activeElement.id) === 'tl-mo', t + 'after a Month change the focus stays on the Month box (E-DATE1-7)');
     let h = await H(pid);
-    ok(h.buyIn === 0 && h.buyNow === true, t + 'picking this month (' + MON[TM] + ' ' + TY + ') is stored as the user\'s date (buyIn ' + h.buyIn + ', buyNow ' + h.buyNow + ')');
+    ok(h.buyIn === 0 && h.buyFix === true, t + 'picking this month (' + MON[TM] + ' ' + TY + ') is stored as the user\'s date (buyIn ' + h.buyIn + ', buyFix ' + h.buyFix + ')');
     ok(/set by you/.test(await page.locator('[data-testid=bd-mark]').innerText()), t + 'picking this month: the panel says set by you, not picked by the app');
     await page.locator(sel('tl-part-late')).click(); await sleep(150);
     h = await H(pid);
@@ -99,11 +99,11 @@ const ids = (() => { const hs = S0.houses, by = (t, k) => hs.filter((h) => h.typ
     const ub = await page.locator('[data-testid=undo-banner]').innerText().catch(() => '');
     ok(/1st to 10th/.test(ub) && !/\b1th\b/.test(ub), t + 'the message says 1st to 10th, never 1th (E-DATE1-8): ' + ub.slice(0, 120));
     await go('', '#house-' + pid);
-    ok((await H(pid)).buyNow === true && /set by you/.test(await page.locator('[data-testid=bd-mark]').innerText()), t + 'this month as the user\'s date survives a reload');
+    ok((await H(pid)).buyFix === true && /set by you/.test(await page.locator('[data-testid=bd-mark]').innerText()), t + 'this month as the user\'s date survives a reload');
     await page.locator('[data-testid=tl-when][data-bd-id="' + pid + '"] summary').click(); await sleep(80);
     await page.locator(sel('bd-auto')).click(); await sleep(150);
     h = await H(pid);
-    ok(h.buyIn === 0 && !('buyNow' in h) && /picked by the app/.test(await page.locator('[data-testid=bd-mark]').innerText()), t + 'Let the app pick clears it (automatic again)');
+    ok(h.buyIn === 0 && !('buyFix' in h) && /picked by the app/.test(await page.locator('[data-testid=bd-mark]').innerText()), t + 'Let the app pick clears it (automatic again)');
     /* E-DATE1-6: a planned asset the plan cannot buy at all shows 'not within the plan', not this month */
     const S2 = JSON.parse(JSON.stringify(S0)), last = S2.houses.filter((x) => x.status === 'planned').slice(-1)[0];
     last.price = 9e11; last.buyIn = 0;
@@ -112,6 +112,29 @@ const ids = (() => { const hs = S0.houses, by = (t, k) => hs.filter((h) => h.typ
     await go('', '#house-' + last.id);
     const sum2 = await page.locator('[data-testid=tl-when][data-bd-id="' + last.id + '"] summary').innerText().catch(() => '');
     ok(/not within the plan/i.test(sum2) && !/\b(19|20)\d\d\b/.test(sum2), t + 'an asset the plan cannot buy says not within the plan, not a date (' + sum2 + ')');
+    /* E-DATE1-10 ('Always buy on my date'): an early user date is the buy month; the warning is on the asset page, Can I buy this?, Timeline and Finances */
+    {
+      await page.evaluate((s) => localStorage.setItem('rep-v4', JSON.stringify(s)), S0);
+      const bid = ids.planned.business, bsel = (x) => '[data-testid=tl-when][data-bd-id="' + bid + '"] [data-testid=' + x + ']';
+      const auto = E.plan(E.normalize(JSON.parse(JSON.stringify(S0)))).purchase[bid];
+      await go('', '#house-' + bid);
+      await page.locator('[data-testid=tl-when][data-bd-id="' + bid + '"] summary').click(); await sleep(80);
+      await page.locator(bsel('tl-yearsel')).selectOption(String(TY + Math.floor((TM + 1) / 12))); await sleep(150);
+      await page.locator(bsel('tl-month')).selectOption(String((TM + 1) % 12)); await sleep(200);
+      const hb = await H(bid), pb = E.plan(await st());
+      ok(auto > 1 && hb.buyIn === 1 && hb.buyFix === true && pb.purchase[bid] === 1, t + 'an early date (auto month ' + auto + ') is the buy month: plan ' + pb.purchase[bid]);
+      const sh = pb.trust[bid].short, want = /^⚠ Bought on your date, but you are \$[\d,.]+[KM]? short \(cash to close/;
+      ok(sh > 0 && want.test(await page.locator('[data-testid=date-warn]').innerText().catch(() => '')), t + 'asset page: Bought on your date, but you are $X short (short ' + Math.round(sh) + ')');
+      ok(/The plan buys on this date/.test(await page.locator('[data-testid=bd-mark]').innerText()), t + 'asset page: Buy date set by you. The plan buys on this date.');
+      ok(want.test(await page.locator('[data-testid=sc-date-warn]').innerText().catch(() => '')), t + 'Can I buy this? shows the same warning');
+      await go('', '#finances');
+      const fw = await page.locator('[data-testid=fin-date-warn]').allInnerTexts().catch(() => []);
+      ok(fw.length === 1 && /Bought on your date, but you are \$/.test(fw[0]), t + 'Finances shows the warning (' + (fw[0] || 'none') + ')');
+      await go('', '#timeline'); await page.waitForSelector('[data-testid=tl-box]');
+      if (await page.locator('[data-testid=tl-seg-details]').count()) await page.click('[data-testid=tl-seg-details]');
+      await page.evaluate((id) => { const b = document.querySelector('[data-testid=tl-box][data-tl-sel="' + id + '"]'); if (b) b.click(); }, bid); await sleep(200);
+      ok(want.test(await page.locator('[data-testid=tl-pane] [data-testid=date-warn]').innerText().catch(() => '')), t + 'Timeline pane shows the warning');
+    }
     /* E-DATE1-5: the restore question names everything the backup replaces */
     await page.evaluate((s) => localStorage.setItem('rep-v4', JSON.stringify(s)), S0);
     await go('', '#assumptions');
@@ -174,8 +197,9 @@ const ids = (() => { const hs = S0.houses, by = (t, k) => hs.filter((h) => h.typ
         await page.locator('[data-testid=tl-when][data-bd-id="' + id + '"] [data-testid=tl-yearsel]').selectOption(String(TY + Math.floor((TM + 1) / 12))); await sleep(100);
         await page.locator('[data-testid=tl-when][data-bd-id="' + id + '"] [data-testid=tl-month]').selectOption(String((TM + 1) % 12)); await sleep(120);
         const h1 = await H(id), p1 = E.plan(await st()).purchase[id];
-        ok(h1.buyIn === 1 && p1 > 1, t + L + ': an early date is kept (buyIn ' + h1.buyIn + ') and the plan buys when the money is there (' + p1 + ')');
-        ok(/The money is not there by then/.test(await page.locator('[data-testid=tl-when][data-bd-id="' + id + '"] [data-testid=bd-say]').innerText()), t + L + ': the page says the date cannot be met and is kept');
+        /* E-DATE1-10 ('Always buy on my date'): was 'kept, and the plan buys when the money is there (p1 > 1)'; now the plan buys ON the user's date and says what is short */
+        ok(h1.buyIn === 1 && h1.buyFix === true && p1 === 1, t + L + ': an early date is the buy month (buyIn ' + h1.buyIn + ', plan ' + p1 + ')');
+        ok(/^⚠ Bought on your date, but you are \$[\d,.]+[KM]? short \(cash to close/.test(await page.locator('[data-testid=date-warn]').innerText().catch(() => '')), t + L + ': the page says it is bought on the date and how much is short');
       }
       /* Let the app pick, Undo, then pick again */
       await page.locator('[data-testid=tl-when][data-bd-id="' + id + '"] [data-testid=bd-auto]').click(); await sleep(120);
