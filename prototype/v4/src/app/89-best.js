@@ -1,7 +1,7 @@
   /* ---------- BA0: BEST AVAILABLE (route #best). Ranks the example catalog for the user's plan with E.bestAvailable (pure engine, see src/engine/93-best.js) and lists the top picks as cards.
      Every number on a card comes from the engine result; 'Add to plan' appends the example as the LAST planned asset through the same call the Add screen makes for an example (E.bestAsset = E.exampleAsset + its name,
      then E.register + S.houses.push). It never replaces or reorders anything. The scan runs in small steps so the page stays responsive; results are memoised by the engine. ---------- */
-  const BEST = { sort: 'networth', type: 'all', price: 'any', region: 'all', loan: 'all', scanning: false, done: false, tok: 0, key: '', scan: null, live: '', liveAt: 0, seen: {}, press: false, par: null, parOff: false, mode: 'thread' };
+  const BEST = { sort: 'networth', type: 'all', price: 'any', region: 'all', loan: 'all', scanning: false, done: false, tok: 0, key: '', scan: null, live: '', liveAt: 0, seen: {}, press: false, par: null, parOff: false, mode: 'thread', view: null, leftN: 0, leftFor: '', mver: 0, mtok: 0, monthing: false, leftBusy: false, progMsg: '' };
   const BEST_SORT_LBL = [
     ['networth', 'Net worth at plan end'],
     ['cashflow', 'Cash flow'],
@@ -187,10 +187,15 @@
   }
   function bestStart() {
     const k = bestKeyNow();
-    if (BEST.key === k && (BEST.scanning || BEST.done)) return;
+    if (BEST.key === k && (BEST.scanning || BEST.done || BEST.monthing)) return;
     BEST.key = k;
     BEST.done = false;
     BEST.scanning = true;
+    BEST.monthing = false;
+    BEST.leftBusy = false;
+    BEST.view = null;
+    BEST.progMsg = '';
+    BEST.mtok++;
     BEST.res = null;
     BEST.live = '';
     BEST.prog = null;
@@ -233,12 +238,12 @@
         return;
       }
       BEST.scanning = false;
-      BEST.done = true;
-      BEST.live = '';
       clearTimeout(bestPoolTimer);
       bestPoolTimer = setTimeout(bestPoolEnd, 20000);
-      render();
-      bestAnnounce(BEST.res || { feasibleCount: 0 });
+      /* BA12b (E-BA12B-4): the finished list is assembled once without planner runs (lazyMonths); the buy months it still needs (cards the prefilter ruled out) are worked out in small steps before it is drawn */
+      const need = bestNeed(bestView());
+      if (need.length) bestLive(sc, p);
+      bestMonthPhase(need, true);
     };
     setTimeout(step, 0);
   }
@@ -259,12 +264,84 @@
     return `<article class="card bestcard" data-testid="best-card" data-bestid="${esc(r.id)}">
       <div class="bchead"><b data-testid="best-name">${esc(r.name)}</b><span class="vchip ${r.feasible ? (r.verdict === 'tight' ? 'tight' : 'yes') : 'no'}" data-testid="best-verdict">${r.feasible ? (r.verdict === 'tight' ? 'Tight' : 'Fits') : 'Not yet'}</span></div>
       <p class="note bcsub">${r.feasible ? 'Pick' : 'Example'} <span data-pick>${i + 1}</span> · ${esc(bestTypeName(r.cat))}${r.tierName && r.tierName !== 'Catalog' ? ' · ' + esc(r.tierName) : ''} · <span data-testid="best-price">${$k(r.price)}</span></p>
-      ${bestFacts(r.ex)}<dl class="bkv">${kv('Cash needed', $k(r.cash), 'best-cash')}${kv('Cash flow', $s(r.cf) + '/mo', 'best-cf')}${kv('DSCR', r.dscr == null ? 'No loan' : r.dscr.toFixed(2), 'best-dscr')}${kv('Net worth added', $s(r.nwGain), 'best-nw')}${kv('Cash on cash', r.coc == null ? 'n/a' : r2(r.coc, 1) + '%/yr', 'best-coc')}<div><dt>Bought</dt><dd data-testid="best-when" data-month="${isFinite(r.month) ? Math.max(0, Math.round(r.month)) : ''}">${esc(E.bestWhenText(r.month, E.bestBase(S).simYears, window.RepDate && RepDate.dtm))}</dd></div></dl>
+      ${bestFacts(r.ex)}<dl class="bkv">${kv('Cash needed', $k(r.cash), 'best-cash')}${kv('Cash flow', $s(r.cf) + '/mo', 'best-cf')}${kv('DSCR', r.dscr == null ? 'No loan' : r.dscr.toFixed(2), 'best-dscr')}${kv('Net worth added', $s(r.nwGain), 'best-nw')}${kv('Cash on cash', r.coc == null ? 'n/a' : r2(r.coc, 1) + '%/yr', 'best-coc')}${bestWhenKv(r)}</dl>
       <p class="bwhy" data-testid="best-why">${esc(r.why)}</p>${r.dscr != null && r.dscr >= 1 && r.cf < 0 ? '<p class="note bdscr" data-testid="best-dscr-note">DSCR counts only the rent against the loan payment, tax, insurance and HOA. Cash flow also pays for empty months, repairs and management, so it can be negative while DSCR looks fine.</p>' : ''}
       <button type="button" class="btn" data-bestadd="${esc(r.id)}" data-testid="best-add" aria-label="Add ${esc(r.name)} to your plan as asset ${nPlan + 1}">Add to plan</button>
     </article>`;
   }
   const r2 = (n, d) => String(+(+n).toFixed(d));
+  /* BA12 / BA12b: the card's buy-time line (E.bestWhenLine): 'Bought' only for the ones the plan can buy; the others say in words why not yet (E-BA12B-2). A long sentence takes the card's full width. */
+  function bestWhenKv(r) {
+    const L = r.monthPending ? { label: 'When', text: 'Working out when your plan could buy this' } : E.bestWhenLine(r, E.bestBase(S).simYears, window.RepDate && RepDate.dtm);
+    return `<div${L.label === 'Bought' ? '' : ' class="bwide"'}><dt>${L.label}</dt><dd data-testid="best-when"${r.monthPending ? '' : ` data-month="${isFinite(r.month) ? Math.max(0, Math.round(r.month)) : ''}"`}>${esc(L.text)}</dd></div>`;
+  }
+  /* BA12b (E-BA12B-4): the finished answer, assembled once per filters + sort + months worked out (BEST.mver): one E.bestAvailable call with the not-affordable ones (includeInfeasible) and lazyMonths, so drawing it never runs the planner.
+     Its list is the affordable cards (the top 10) followed by the best not-affordable ones that fill it to 10; leftOut is every example left out, ranked. */
+  function bestView() {
+    const lk = BEST.key + '|' + BEST.sort,
+      ck = lk + '|' + BEST.mver;
+    if (BEST.view && BEST.view.ck === ck) return BEST.view;
+    const R = E.bestAvailable(S, Object.assign(bestOpts(), { includeInfeasible: true, limit: 10, lazyMonths: true })),
+      aff = R.list.filter((r) => r.feasible);
+    if (BEST.leftFor !== lk) {
+      BEST.leftFor = lk;
+      BEST.leftN = aff.length < 10 && R.scanned ? Math.min(10 - aff.length, R.leftOut.length) : 0; /* BA5: fewer than 10 fit: the best not-affordable ones fill the page up to 10 */
+    }
+    BEST.view = { ck, R, aff };
+    return BEST.view;
+  }
+  /* the left-out cards whose buy month is still unknown and is needed now: the ones on the page, and under Soonest bought all of them (their order is by buy month) */
+  function bestNeed(V) {
+    const L = V.R.leftOut || [];
+    return (BEST.sort === 'soonest' ? L : L.slice(0, BEST.leftN)).filter((r) => r.monthPending);
+  }
+  /* the list is drawn once the buy months it needs are known; until then the progress line says what is being worked out (after a scan, or after a change of rank to Soonest bought) */
+  function bestMonthPhase(need, announce) {
+    const finish = () => {
+      BEST.monthing = false;
+      BEST.progMsg = '';
+      BEST.done = true;
+      BEST.live = '';
+      render();
+      if (announce) bestAnnounce(BEST.res || { feasibleCount: 0 });
+    };
+    if (!need.length) return finish();
+    BEST.done = false;
+    BEST.monthing = true;
+    bestMonths(
+      need,
+      (i, n) => {
+        BEST.progMsg = 'Working out when your plan could buy the ones it cannot buy next: ' + i + ' of ' + n + '.';
+        const el = app.querySelector('[data-testid=best-progress]');
+        if (el) el.textContent = BEST.progMsg;
+      },
+      finish,
+    );
+  }
+  /* works the buy months out in small steps (about one planner run per tick, so taps and scrolling stay smooth); memoised by the engine. Stops if the page, the filters or the plan change. */
+  function bestMonths(list, onTick, done) {
+    const tok = ++BEST.mtok;
+    let i = 0;
+    const tick = () => {
+      if (tok !== BEST.mtok) return;
+      if (routeOf() !== 'best') {
+        BEST.monthing = false;
+        BEST.leftBusy = false;
+        BEST.key = ''; /* left the page: start again next time */
+        return;
+      }
+      const t0 = Date.now();
+      do E.bestMonthOf(S, list[i++]);
+      while (i < list.length && Date.now() - t0 < 12);
+      if (onTick) onTick(i, list.length);
+      if (i < list.length) return void setTimeout(tick, 0);
+      BEST.mver++;
+      BEST.view = null;
+      done();
+    };
+    if (onTick) onTick(0, list.length);
+    setTimeout(tick, 0);
+  }
   function bestSelects() {
     const F = bestFacets(),
       sel = (lbl, attr, tid, cur, opts) =>
@@ -301,20 +378,30 @@
   }
   function bestPage() {
     bestStart();
+    if (BEST.done && !BEST.leftBusy) {
+      const need = bestNeed(bestView()); /* e.g. the rank changed to Soonest bought: the left-out ones are ordered by buy month, so their months are worked out first */
+      if (need.length) bestMonthPhase(need, false);
+    }
     const nPlan = S.houses.filter((h) => h.status !== 'owned').length;
     let body;
-    if (!BEST.done) body = `<section class="card" data-testid="best-scan" aria-live="off"><p class="note" data-testid="best-progress" style="margin:0">${BEST.prog ? esc(bestProgText(BEST.prog)) : 'Trying the examples as your next purchase...'}</p></section><div data-testid="best-live" aria-live="off">${BEST.live}</div>`;
+    if (!BEST.done) body = `<section class="card" data-testid="best-scan" aria-live="off"><p class="note" data-testid="best-progress" style="margin:0">${BEST.progMsg ? esc(BEST.progMsg) : BEST.prog ? esc(bestProgText(BEST.prog)) : 'Trying the examples as your next purchase...'}</p></section><div data-testid="best-live" aria-live="off">${BEST.live}</div>`;
     else {
-      const R = E.bestAvailable(S, bestOpts());
-      BEST.res = R;
-      /* BA5: when fewer than 10 matching examples are affordable, the ones the plan cannot afford yet fill the list up to 10 in their own section (each card says why) */
-      const X = R.list.length < 10 && R.scanned ? E.bestAvailable(S, Object.assign(bestOpts(), { includeInfeasible: true, limit: 10 })).list.filter((r) => !r.feasible) : [];
-      R.extra = X;
+      const V = bestView(),
+        R = V.R,
+        L = R.leftOut || [],
+        X = L.slice(0, BEST.leftN);
+      BEST.res = { list: V.aff, extra: X, feasibleCount: R.feasibleCount };
       const cap = R.capped ? ` · Showing the best ${R.scanned} of ${R.pool} matching examples (the filters narrow it down)` : '';
-      body = R.none && !X.length
+      /* BA12b (E-BA12B-1): every example left out can be listed, 10 at a time, each card with when the plan could buy it */
+      const rest = L.length - X.length,
+        more = rest > 0 ? `<button type="button" class="btn ghost bmore" data-bestleftmore data-testid="best-left-more"${BEST.leftBusy ? ' disabled aria-busy="true"' : ''}>${BEST.leftBusy ? 'Working out when your plan could buy them...' : X.length ? 'Show ' + Math.min(10, rest) + ' more · ' + rest + ' left' : 'Show the ' + L.length + ' left out'}</button>` : '';
+      const how = BEST.sort === 'soonest' ? ' They are in the order your plan could buy them; the ones it can never buy are last.' : '';
+      body = R.none && !X.length && !more
         ? `<section class="card" data-testid="best-none"><b>Nothing fits right now</b><p class="note" data-testid="best-none-why" style="margin:4px 0 0">${esc(R.none)}</p></section>`
-        : (R.list.length ? `<p class="note bcount" data-testid="best-count">${R.list.length} of ${R.feasibleCount} that fit${R.rejected.length ? ' · ' + R.rejected.length + ' left out because your plan cannot buy them next' : ''}${cap}</p><div data-testid="best-list">${R.list.map((r, i) => bestCard(r, i, nPlan)).join('')}</div>` : `<p class="note bcount" data-testid="best-count">None of the ${R.scanned} matching examples fit your plan right now${cap}</p><div data-testid="best-list"></div>`) +
-          (X.length ? `<section data-testid="best-unaff"><h3 class="bsec">Not affordable with your plan yet</h3><p class="note bcount" data-testid="best-unaff-note">${R.none ? esc(R.none) : 'Your plan cannot buy these next as it is. Each card says why.'}</p><div data-testid="best-unaff-list">${X.map((r, i) => bestCard(r, R.list.length + i, nPlan)).join('')}</div></section>` : '');
+        : (V.aff.length ? `<p class="note bcount" data-testid="best-count">${V.aff.length} of ${R.feasibleCount} that fit${L.length ? ' · ' + L.length + ' left out because your plan cannot buy them next' : ''}${cap}</p><div data-testid="best-list">${V.aff.map((r, i) => bestCard(r, i, nPlan)).join('')}</div>` : `<p class="note bcount" data-testid="best-count">None of the ${R.scanned} matching examples fit your plan right now${L.length ? ' · ' + L.length + ' left out because your plan cannot buy them next' : ''}${cap}</p><div data-testid="best-list"></div>`) +
+          (X.length ? `<section data-testid="best-unaff"><h3 class="bsec">Not affordable with your plan yet</h3><p class="note bcount" data-testid="best-unaff-note">${esc((R.none ? R.none : 'Your plan cannot buy these next as it is. Each card says why and when it could.') + how)}</p><div data-testid="best-unaff-list">${X.map((r, i) => bestCard(r, V.aff.length + i, nPlan)).join('')}</div></section>` : '') +
+          (BEST.leftBusy ? '<p class="note bcount" data-testid="best-left-pending" role="status">Working out when your plan could buy the next ones...</p>' : '') +
+          more;
     }
     return `<div class="top"><button class="ic" data-go="" aria-label="Back" data-testid="best-back">‹</button><h2>Best available</h2></div>
     <section class="card" data-testid="best-intro"><p class="note" style="margin:0 0 var(--gs)">Each example is tried as your next planned purchase (number ${nPlan + 1}) and ranked for your plan. Net worth is at your plan end, in today's dollars. These are typical examples, not live listings or quotes.</p>
@@ -350,6 +437,25 @@
       BEST.price = n.dataset.bestprice;
       bestSaveFilters();
       render();
+      return;
+    }
+    if ((n = t.closest('[data-bestleftmore]'))) {
+      if (BEST.leftBusy || !BEST.view) return;
+      const from = BEST.leftN;
+      BEST.leftN = Math.min(from + 10, (BEST.view.R.leftOut || []).length);
+      const show = () => {
+        render();
+        const c = app.querySelectorAll('[data-testid=best-unaff] [data-testid=best-add]')[from]; /* the first new card */
+        if (c) c.focus();
+      };
+      const need = bestNeed(BEST.view);
+      if (!need.length) return show();
+      BEST.leftBusy = true;
+      render();
+      bestMonths(need, null, () => {
+        BEST.leftBusy = false;
+        show();
+      });
       return;
     }
     if ((n = t.closest('[data-bestadd]'))) {

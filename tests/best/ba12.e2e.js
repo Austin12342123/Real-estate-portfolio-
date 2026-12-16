@@ -15,13 +15,17 @@ const srv = http.createServer((q, r) => {
 });
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const plan = () => { const S = E.seedPlan(); S.houses = S.houses.slice(0, 2); S.p.cash = 90000; S.v = DATA_V; return S; };
-const SETTLED = (page) => page.waitForFunction(() => !document.querySelector('[data-testid=best-progress]') && document.querySelector('[data-testid=best-list],[data-testid=best-none]'), null, { timeout: 180000 });
+const SETTLED = (page) => page.waitForFunction(() => !document.querySelector('[data-testid=best-progress]') && document.querySelector('[data-testid=best-list],[data-testid=best-none]') && !document.querySelector('[data-testid=best-left-pending]'), null, { timeout: 180000 });
 const FK = (page) => page.evaluate(() => Object.keys(localStorage).find((x) => /rep-v4-best-filters$/.test(x)) || 'rep-v4-best-filters');
-const WHEN = /^(now|in \d+ mo|in \d+(\.\d)? yr) · [A-Z][a-z]{2} \d{4}$|^Your plan cannot buy this within \d+ years$/;
+/* BA12b (E-BA12B-2): a card the plan buys says 'Bought: in 7.3 yr · Mar 2034'; a 'Not yet' card says 'When: Your plan has the money in 2 yr · Dec 2028, but a lender rule blocks it.' (or after the plan ends, or cannot buy within 50 years) */
+const WHEN = /^(now|in \d+ mo|in \d+(\.\d)? yr) · [A-Z][a-z]{2} \d{4}$|^Your plan cannot buy this within \d+ years$|^Your plan (has the money|could buy it) (now|in \d+ mo|in \d+(\.\d)? yr) · [A-Z][a-z]{2} \d{4}, (but .* blocks it|after your plan ends)\.$/;
+/* BA12b (E-BA12B-5): an independent month-year oracle: the page is loaded with today = 2026-11-15, so month m is MON[(10 + m) % 12] + ' ' + (2026 + floor((10 + m) / 12)) (not the RepDate.dtm the card uses) */
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const ORACLE = (m) => MON[(10 + m) % 12] + ' ' + (2026 + Math.floor((10 + m) / 12));
 const cards = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid=best-card]')].map((c) => {
   const w = c.querySelector('[data-testid=best-when]');
-  return { id: c.dataset.bestid, when: w ? w.textContent.trim() : '', month: w && w.dataset.month !== undefined ? (w.dataset.month === '' ? null : +w.dataset.month) : undefined, dtm: w && w.dataset.month && window.RepDate ? window.RepDate.dtm(+w.dataset.month) : '', verdict: c.querySelector('[data-testid=best-verdict]').textContent, aff: !!c.closest('[data-testid=best-list]') };
-}));
+  return { id: c.dataset.bestid, when: w ? w.textContent.trim() : '', month: w && w.dataset.month !== undefined ? (w.dataset.month === '' ? null : +w.dataset.month) : undefined, label: w && w.previousElementSibling ? w.previousElementSibling.textContent.trim() : '', verdict: c.querySelector('[data-testid=best-verdict]').textContent, aff: !!c.closest('[data-testid=best-list]') };
+})).then((cs) => cs.map((c) => Object.assign(c, { dtm: c.month != null ? ORACLE(c.month) : '' })));
 (async () => {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const base = 'http://127.0.0.1:' + srv.address().port, browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
@@ -32,7 +36,7 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('[data
     await page.evaluate(() => new Promise((r) => { try { const q = indexedDB.deleteDatabase('rep-v4-store'); q.onsuccess = q.onerror = q.onblocked = () => r(); } catch (e) { r(); } }));
     /* Austin's filters: Type and Loan left to the app, Under $250K, Atlanta GA */
     await page.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); localStorage.setItem('rep-v4-best-filters', JSON.stringify({ sort: 'dscr', type: 'auto', price: 'lo', region: 'Atlanta GA', loan: 'auto' })); }, ['rep-v4', plan()]);
-    await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random() + '#best');
+    await page.goto(base + '/index.html?tl_coach=0&today=2026-11-15&y=' + Math.random() + '#best');
     await page.waitForSelector('[data-testid=best-types]'); await SETTLED(page);
     const picked = await page.locator('[data-testid=best-picked]').innerText(), cover = (/They cover (.*?)\./.exec(picked) || [])[1] || '';
     const parts = cover.split(' · ').map((p) => p.split(', ')), dup = parts.filter((p) => new Set(p).size !== p.length);
@@ -47,14 +51,14 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('[data
       const st = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), await FK(page));
       ok(st && st.sort === 'soonest', tag + 'stored sort=soonest (' + JSON.stringify(st) + ')');
       ok(/in the order your plan could buy them/.test(await page.locator('[data-testid=best-picked]').innerText()), tag + 'the page says how Soonest bought ranks');
-      await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random() + '#best'); await page.waitForSelector('[data-testid=best-types]'); await SETTLED(page);
+      await page.goto(base + '/index.html?tl_coach=0&today=2026-11-15&y=' + Math.random() + '#best'); await page.waitForSelector('[data-testid=best-types]'); await SETTLED(page);
       ok((await page.locator('[data-testid=best-sort-soonest]').getAttribute('aria-pressed')) === 'true', tag + 'Soonest bought is still chosen after a reload');
       const cs = (await cards(page)).filter((c) => c.aff), ms = cs.map((c) => c.month);
       ok(cs.length > 0 && ms.every((m, i) => !i || (m != null && ms[i - 1] != null && m >= ms[i - 1])), tag + 'affordable cards in buy-month order: ' + ms.join(','));
     }
     /* every card, every view below: a buy-time line in the app's own month-year */
     const checkWhen = async (label) => {
-      const cs = await cards(page), bad = cs.filter((c) => !WHEN.test(c.when) || (c.month != null && c.when.indexOf(c.dtm) < 0) || (c.month == null && !/cannot buy this within/.test(c.when)));
+      const cs = await cards(page), bad = cs.filter((c) => !WHEN.test(c.when) || (c.month != null && c.when.indexOf(c.dtm) < 0) || (c.month == null && !/cannot buy this within/.test(c.when)) || (c.label === 'Bought') !== (c.verdict !== 'Not yet'));
       ok(cs.length > 0 && !bad.length, tag + label + ': ' + cs.length + ' cards each show when the plan can buy them ' + JSON.stringify(bad.slice(0, 2)) + ' e.g. "' + (cs[0] || {}).when + '"');
       return cs;
     };
@@ -65,11 +69,11 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('[data
     await page.click('[data-testid=best-price-hi]'); await SETTLED(page);
     await page.selectOption('[data-testid=best-region]', 'Phoenix AZ'); await SETTLED(page);
     const hi = await checkWhen('Commercial over $1M, Phoenix AZ');
-    ok(hi.filter((c) => !c.aff).length > 0 && hi.filter((c) => !c.aff).every((c) => /^in .* · [A-Z][a-z]{2} \d{4}$/.test(c.when)), tag + 'Commercial over $1M, Phoenix AZ: the not-affordable cards show their buy time (' + hi.filter((c) => !c.aff).map((c) => c.when).join(' | ') + ')');
+    ok(hi.filter((c) => !c.aff).length > 0 && hi.filter((c) => !c.aff).every((c) => / in .* · [A-Z][a-z]{2} \d{4}[,.]/.test(c.when) && c.label === 'When'), tag + 'Commercial over $1M, Phoenix AZ: the not-affordable cards show their buy time (' + hi.filter((c) => !c.aff).map((c) => c.when).join(' | ') + ')');
     if (process.env.SHOTS && w === 390) await page.screenshot({ path: path.join(process.env.SHOTS, 'ba12-hi-390.png'), fullPage: true });
     /* a legacy saved sort still loads */
     await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ sort: 'cash', type: 'all', price: 'any', region: 'all', loan: 'all' })), await FK(page));
-    await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random() + '#best'); await page.waitForSelector('[data-testid=best-types]'); await SETTLED(page);
+    await page.goto(base + '/index.html?tl_coach=0&today=2026-11-15&y=' + Math.random() + '#best'); await page.waitForSelector('[data-testid=best-types]'); await SETTLED(page);
     ok((await page.locator('[data-testid=best-sort-cash]').getAttribute('aria-pressed')) === 'true', tag + 'a legacy saved sort (cash, all/any) still loads');
     await page.click('[data-testid=best-sort-soonest]').catch(() => {}); await SETTLED(page);
     await checkWhen('default view, Soonest bought');
@@ -80,7 +84,7 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('[data
     await page.goto(base + '/manifest.webmanifest?x=' + Math.random());
     await page.evaluate(() => new Promise((r) => { try { const q = indexedDB.deleteDatabase('rep-v4-store'); q.onsuccess = q.onerror = q.onblocked = () => r(); } catch (e) { r(); } }));
     await page.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); localStorage.setItem('rep-v4-best-filters', JSON.stringify({ sort: 'soonest', type: 'commercial', price: 'hi', region: 'auto', loan: 'auto' })); }, ['rep-v4', Object.assign(plan(), { p: Object.assign(plan().p, { cash: 8000, living: 9000 }) })]);
-    await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random() + '#best'); await page.waitForSelector('[data-testid=best-types]'); await SETTLED(page);
+    await page.goto(base + '/index.html?tl_coach=0&today=2026-11-15&y=' + Math.random() + '#best'); await page.waitForSelector('[data-testid=best-types]'); await SETTLED(page);
     const nv = await cards(page);
     ok(nv.length >= 10 && nv.every((c) => !c.aff && c.when === 'Your plan cannot buy this within 50 years' && c.month === null), tag + 'a plan that cannot buy them: every card says "Your plan cannot buy this within 50 years" (' + nv.length + ' cards, e.g. "' + (nv[0] || {}).when + '")');
     if (process.env.SHOTS && w === 320) await page.screenshot({ path: path.join(process.env.SHOTS, 'ba12-never-320.png'), fullPage: true });
