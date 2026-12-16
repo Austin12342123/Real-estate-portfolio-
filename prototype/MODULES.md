@@ -58,6 +58,8 @@ Teams: **Platform** (storage, boot, build, hosting), **Core Engine** (loans, pla
 | 88-inputs.js | text/number inputs (`txtInput`, `numInput` handlers), input/change listeners | Experience |
 | 90-clicks.js | the single delegated click handler | Experience |
 | 92-drag-reorder.js | drag/reorder of the buy order | Experience |
+| 94b-money-page.js | MONEY1 Money accounts page (#money), account pickers' change handler; ledger in data/money.js | Finance |
+| 94c-refi-page.js | REFI1 Refinances page (#refi) | Finance |
 | 95-gestures-boot.js | swipe-back, key handling, first render, service worker, `window.__app` | Platform |
 
 ## Known limits

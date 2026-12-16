@@ -271,6 +271,12 @@
       h.gain = n;
       h.arvAuto = false;
       h.arv = Math.max(0, Math.round(h.price + (h.capex || 0) + n));
+    } else if (k === 'coLtv' || k === 'coRate' || k === 'coTermY') {
+      /* REFI1: the boxes of a planned cash-out refinance (Refinances page) edit its record on the asset; nothing to edit without one */
+      if (!h.cashOut) return false;
+      if (k === 'coLtv') h.cashOut.ltv = Math.min(95, Math.max(1, n));
+      else if (k === 'coRate') h.cashOut.rate = Math.min(30, Math.max(0, n));
+      else h.cashOut.term = Math.min(480, Math.max(12, Math.round(n * 12)));
     } else if (k === 'rate') {
       h.rate = Math.min(30, Math.max(0, n));
     } else if (k === 'revenue') {
