@@ -102,7 +102,7 @@
     conv: { t: 'Conventional loan', b: 'A standard mortgage that is not government-backed. For investment homes it usually needs 15% to 25% down.' },
     cashbuy: { t: 'Cash purchase', b: 'You pay the full price yourself with no loan. No monthly loan payment, but it uses a lot of cash.' },
     bankloan: { t: 'Bank loan', b: 'A regular loan from a bank, with a set rate and term. Banks usually want a strong income cushion (a DSCR of 1.25 or more) and 25% or more down.' },
-    buyin: { t: 'Not before (months)', b: "The earliest month the app may buy this asset. The trust still waits until the pool can pay; 0 means no limit. A date picked in the Buy date panel is different: the plan buys on that date, and says if money is short." },
+    buyin: { t: 'Not before (months)', b: "The earliest month the app may buy this asset, unless you pick a date in the Buy date panel, which the plan always buys on. The trust still waits until the pool can pay; 0 means no limit." },
     paid: { t: 'Months already paid', b: 'How many monthly payments you have already made on a loan you own now. It sets today’s balance.' },
     networth: { t: 'Net worth', b: 'The big number is your net worth at the end of the year you pick: assets at market value (before selling costs and taxes) minus loans, liens and credit drawn, plus your savings and the trust\'s cash. Planned assets count from the month they are bought. For a later year, assets you already own are left out; they are on the Real page, which shows net worth today.', e: 'A $300,000 home with a $200,000 loan, $50,000 savings and $10,000 trust cash: net worth is $160,000.' },
     equity: { t: 'Equity', b: 'What an asset is worth minus what you owe on it. It is the part you really own.' },

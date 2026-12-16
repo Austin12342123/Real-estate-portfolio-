@@ -1,10 +1,10 @@
 {
-  "total": 85.01,
-  "max": 85.006,
+  "total": 85,
+  "max": 85.00200000000001,
   "categories": {
     "A": {
-      "earned": 18.008999999999993,
-      "max": 18.008999999999993
+      "earned": 18.005,
+      "max": 18.005
     },
     "B": {
       "earned": 11.996999999999996,
@@ -32,9 +32,9 @@
       "id": "A01",
       "category": "A",
       "name": "Add flow: each type x each loan option auto-fills dp/rate/term/closing, opens the asset page, adds a ledger row and changes plan numbers",
-      "points": 0.615,
+      "points": 0.563,
       "rawPoints": 4,
-      "earned": 0.615,
+      "earned": 0.563,
       "ratio": 1,
       "detail": "3/3 sub-checks pass",
       "repro": "Main > + Add > pick type > pick loan > Add; inspect asset page + main"
@@ -43,9 +43,9 @@
       "id": "A02",
       "category": "A",
       "name": "Changing an asset's loan option re-populates dp/rate/term/closing and changes the plan numbers",
-      "points": 0.385,
+      "points": 0.352,
       "rawPoints": 2.5,
-      "earned": 0.385,
+      "earned": 0.352,
       "ratio": 1,
       "detail": "12/12 sub-checks pass",
       "repro": "Asset page > Loan option select"
@@ -54,9 +54,9 @@
       "id": "A03",
       "category": "A",
       "name": "Edit matrix: every input (43 edits incl. improvements/exit/loan/assumptions) moves the main-page KPIs exactly as the engine says",
-      "points": 0.923,
+      "points": 0.844,
       "rawPoints": 6,
-      "earned": 0.923,
+      "earned": 0.844,
       "ratio": 1,
       "detail": "44/44 sub-checks pass",
       "repro": "Edit field on asset/assumptions page; compare main KPIs with Engine.plan(S).horizon on the edited state"
@@ -65,9 +65,9 @@
       "id": "A04",
       "category": "A",
       "name": "Two-way back-solves: payoff->extra, down$->%, and main page follows",
-      "points": 0.462,
+      "points": 0.422,
       "rawPoints": 3,
-      "earned": 0.462,
+      "earned": 0.422,
       "ratio": 1,
       "detail": "6/6 sub-checks pass",
       "repro": "Asset page: type in \"Paid off in\", \"Down payment $\""
@@ -76,9 +76,9 @@
       "id": "A05",
       "category": "A",
       "name": "Remove from the MAIN page: Edit mode, confirm, Undo, totals update; removing a funding source leaves the target listed",
-      "points": 0.615,
+      "points": 0.563,
       "rawPoints": 4,
-      "earned": 0.615,
+      "earned": 0.563,
       "ratio": 1,
       "detail": "10/10 sub-checks pass",
       "repro": "Main > Edit > Remove > Yes; Undo"
@@ -87,9 +87,9 @@
       "id": "A06",
       "category": "A",
       "name": "Main rows follow list order = buy order (sorted once on first load, owned first); each row carries its number in its own view (Planned 1..n, Real 1..m); no row says owned or planned; the first asset in the list has no wait line and every later one has",
-      "points": 0.231,
+      "points": 0.211,
       "rawPoints": 1.5,
-      "earned": 0.231,
+      "earned": 0.211,
       "ratio": 1,
       "detail": "6/6 sub-checks pass",
       "repro": "Main ledger on the default plan and on a small state"
@@ -98,9 +98,9 @@
       "id": "A07",
       "category": "A",
       "name": "No \"Today\" / \"20 years\" view toggle anywhere (single portfolio snapshot)",
-      "points": 0.154,
+      "points": 0.141,
       "rawPoints": 1,
-      "earned": 0.154,
+      "earned": 0.141,
       "ratio": 1,
       "detail": "3/3 sub-checks pass",
       "repro": "Scan buttons on main, asset, assumptions, add pages"
@@ -109,9 +109,9 @@
       "id": "A08",
       "category": "A",
       "name": "Homes cannot cash-flow negative: warning on the asset page and on the main page; clears when fixed; not shown for non-homes",
-      "points": 0.385,
+      "points": 0.352,
       "rawPoints": 2.5,
-      "earned": 0.385,
+      "earned": 0.352,
       "ratio": 1,
       "detail": "7/7 sub-checks pass",
       "repro": "Add default home (negative), inspect both pages; raise rent"
@@ -120,9 +120,9 @@
       "id": "A09",
       "category": "A",
       "name": "Per-row numbers sum to the portfolio headline (cash flow, monthly payments, net worth) on the sample, and match the engine",
-      "points": 0.462,
+      "points": 0.422,
       "rawPoints": 3,
-      "earned": 0.462,
+      "earned": 0.422,
       "ratio": 1,
       "detail": "7/7 sub-checks pass",
       "repro": "Main page: sum row cash flows / payments / equity vs KPIs"
@@ -131,9 +131,9 @@
       "id": "A10",
       "category": "A",
       "name": "Exit and improvements through the UI: Hold/Sell/Merge buttons and fields propagate to rows, KPIs and breakdown",
-      "points": 0.538,
+      "points": 0.492,
       "rawPoints": 3.5,
-      "earned": 0.538,
+      "earned": 0.492,
       "ratio": 1,
       "detail": "8/8 sub-checks pass",
       "repro": "Asset page > Value-add & exit"
@@ -142,9 +142,9 @@
       "id": "A11",
       "category": "A",
       "name": "Sample portfolio on screen: all rows, three types, sane finite headline, no unfunded warning, no DTI warning",
-      "points": 0.308,
+      "points": 0.281,
       "rawPoints": 2,
-      "earned": 0.308,
+      "earned": 0.281,
       "ratio": 1,
       "detail": "6/6 sub-checks pass",
       "repro": "Fresh load"
@@ -153,9 +153,9 @@
       "id": "A12",
       "category": "A",
       "name": "Trust funding on screen: every row after the first shows \"Funded in N mo by the trust: cash flow $X/mo + borrowing room $Y) · pool of K assets\", the numbers match the engine; raising an earlier asset's extra opens later purchases sooner",
-      "points": 0.308,
+      "points": 0.281,
       "rawPoints": 2,
-      "earned": 0.308,
+      "earned": 0.281,
       "ratio": 1,
       "detail": "3/3 sub-checks pass",
       "repro": "Main rows on small state"
@@ -164,9 +164,9 @@
       "id": "A13",
       "category": "A",
       "name": "FHA 203(k) through the UI: add flow auto-fills rehab + terms, owner-occupied notice, financed-rehab note, Limited cap warning, switching loan option resets",
-      "points": 0.308,
+      "points": 0.281,
       "rawPoints": 2,
-      "earned": 0.308,
+      "earned": 0.281,
       "ratio": 1,
       "detail": "11/11 sub-checks pass",
       "repro": "Add page > Home > FHA 203(k)"
@@ -175,9 +175,9 @@
       "id": "A21",
       "category": "A",
       "name": "Main screen: always-visible tab bar Planned | Real | Saved (even when Real is empty), exactly one page at a time, tabs >= 44px at 320/390/430 with no sideways scroll, swipe or tap, page remembered while you move around",
-      "points": 0.462,
+      "points": 0.422,
       "rawPoints": 3,
-      "earned": 0.462,
+      "earned": 0.422,
       "ratio": 1,
       "detail": "7/7 sub-checks pass",
       "repro": "Main page: read the tab bar, switch pages, resize, swipe, open an asset and come back"
@@ -186,9 +186,9 @@
       "id": "A22",
       "category": "A",
       "name": "Planned and Real hold the right rows: Planned = planned assets with the plan totals, Real = bought assets only; each page total equals the sum of its rows (and the engine)",
-      "points": 0.462,
+      "points": 0.422,
       "rawPoints": 3,
-      "earned": 0.462,
+      "earned": 0.422,
       "ratio": 1,
       "detail": "7/7 sub-checks pass",
       "repro": "Mixed portfolio: read both pages"
@@ -197,9 +197,9 @@
       "id": "A23",
       "category": "A",
       "name": "Setting \"Open the app on\" (Planned default / Real / Saved) on the Assumptions page with an (i); it survives reload; the app opens on the chosen page",
-      "points": 0.308,
+      "points": 0.281,
       "rawPoints": 2,
-      "earned": 0.308,
+      "earned": 0.281,
       "ratio": 1,
       "detail": "4/4 sub-checks pass",
       "repro": "Assumptions > Open the app on; reload"
@@ -208,20 +208,42 @@
       "id": "A24",
       "category": "A",
       "name": "Saved portfolios: Save current portfolio (name field, default \"Portfolio n\", confirm), the card shows name, date, assets, net worth and cash flow from the engine; Open replaces the working portfolio with exactly the saved numbers and Undo brings the previous one back",
-      "points": 0.615,
+      "points": 0.563,
       "rawPoints": 4,
-      "earned": 0.615,
+      "earned": 0.563,
       "ratio": 1,
       "detail": "13/13 sub-checks pass",
       "repro": "Saved page: save, edit, save, open, undo"
     },
     {
+      "id": "A24b",
+      "category": "A",
+      "name": "Saved snapshot + Replace current portfolio: tapping a saved card shows a read-only snapshot (assets, finance settings) without touching the working portfolio; the button reads \"Replace current portfolio\"; Cancel changes nothing; confirming first saves the current portfolio (with today's date) then loads the chosen one; a legacy save with no date shows \"Date unknown\"",
+      "points": 0.422,
+      "rawPoints": 3,
+      "earned": 0.422,
+      "ratio": 1,
+      "detail": "7/7 sub-checks pass",
+      "repro": "Saved page snapshot, confirm, auto-save, legacy date"
+    },
+    {
+      "id": "A24c",
+      "category": "A",
+      "name": "Replace current portfolio refuses safely: a full saved list (40) and a failing write (storage quota) replace nothing and say so; an empty-assets portfolio whose finance settings were changed is saved first; the saved-before-replacing name keeps its (2) suffix; the confirm dialog takes focus, Escape cancels, its buttons are >= 44px and focus returns to the trigger",
+      "points": 0.422,
+      "rawPoints": 3,
+      "earned": 0.422,
+      "ratio": 1,
+      "detail": "6/6 sub-checks pass",
+      "repro": "Saved page: refusal paths, empty-but-edited, dialog"
+    },
+    {
       "id": "A25",
       "category": "A",
       "name": "Saved portfolios: Rename, Duplicate and Delete (confirm; Cancel keeps it) work, persist after reload, and the empty state returns when the last one is deleted",
-      "points": 0.385,
+      "points": 0.352,
       "rawPoints": 2.5,
-      "earned": 0.385,
+      "earned": 0.352,
       "ratio": 1,
       "detail": "7/7 sub-checks pass",
       "repro": "Saved page card buttons"
@@ -230,9 +252,9 @@
       "id": "A26",
       "category": "A",
       "name": "Backup includes the saved portfolios and the start-page choice; Restore brings them back (also after the storage was wiped)",
-      "points": 0.385,
+      "points": 0.352,
       "rawPoints": 2.5,
-      "earned": 0.385,
+      "earned": 0.352,
       "ratio": 1,
       "detail": "5/5 sub-checks pass",
       "repro": "Assumptions > Show backup; wipe; paste; restore"
@@ -241,9 +263,9 @@
       "id": "A27",
       "category": "A",
       "name": "Default plan on screen: in TODAY'S dollars net worth at least $125.0M (up to about $140M: the plan-end savings, about $3.7M in today's dollars, are now part of net worth) and cash flow at least $1.3M a month at year 28 and AFTER-TAX cash flow at least $1.3M a month at plan end (the future-dollar amounts, at the cost-increase rate, shown smaller), in one clear plan line and in the KPIs",
-      "points": 0.308,
+      "points": 0.281,
       "rawPoints": 2,
-      "earned": 0.308,
+      "earned": 0.281,
       "ratio": 1,
       "detail": "5/5 sub-checks pass",
       "repro": "Fresh load: read the plan line and KPIs"
@@ -252,9 +274,9 @@
       "id": "A28",
       "category": "A",
       "name": "Saving survives a full or blocked storage: a clear message, no crash, the list is unchanged",
-      "points": 0.154,
+      "points": 0.141,
       "rawPoints": 1,
-      "earned": 0.154,
+      "earned": 0.141,
       "ratio": 1,
       "detail": "2/2 sub-checks pass",
       "repro": "Make localStorage.setItem throw for the saved list; Save"
@@ -263,9 +285,9 @@
       "id": "A29",
       "category": "A",
       "name": "Each page's totals are unique to it: with 2 bought and 4 planned assets, Planned totals = sum of the planned rows (never the bought ones), Real totals = sum of the bought rows, the two differ, and together they equal the whole plan",
-      "points": 0.462,
+      "points": 0.422,
       "rawPoints": 3,
-      "earned": 0.462,
+      "earned": 0.422,
       "ratio": 1,
       "detail": "9/9 sub-checks pass",
       "repro": "Mixed fixture: read Planned and Real"
@@ -274,9 +296,9 @@
       "id": "A30",
       "category": "A",
       "name": "Opening an old save (v9-v18): no pop-up or Undo banner, the working portfolio is the current default plan (net worth >= $125M in today's dollars), and the old portfolio sits in Saved as \"Portfolio N (before the update)\" and loads back exactly",
-      "points": 0.308,
+      "points": 0.281,
       "rawPoints": 2,
-      "earned": 0.308,
+      "earned": 0.281,
       "ratio": 1,
       "detail": "4/4 sub-checks pass",
       "repro": "Load a v16 state, read Planned and Saved, open the filed copy"
@@ -285,9 +307,9 @@
       "id": "A31",
       "category": "A",
       "name": "Today's dollars on screen: with 5% cost increase and a sold asset, the Planned top card, category strips, breakdown and every row show the engine's future-dollar figure divided by 1.05^(months/12) (28 years at the plan end), the smaller line shows the future-dollar figure, and the Saved card follows the same rule",
-      "points": 0.462,
+      "points": 0.422,
       "rawPoints": 3,
-      "earned": 0.462,
+      "earned": 0.422,
       "ratio": 1,
       "detail": "9/9 sub-checks pass",
       "repro": "Load a state with inflation 5%; read KPIs, breakdown, rows; save it and read the Saved card"
@@ -295,21 +317,21 @@
     {
       "id": "A32",
       "category": "A",
-      "name": "Show figures in: Assumptions has Today's dollars | Future dollars with an (i), default Today's, tap targets >= 44px; switching shows the engine's future-dollar figures on the Planned and Real top cards and the breakdown; the choice persists in the UI storage and after a reload; nothing in the portfolio data changes",
-      "points": 0.462,
+      "name": "Money view (C2): Assumptions has Today's money only | Future money only | Today's with future below (default Today's money only, tap targets >= 44px) and a Future year list; Today's shows 150000-style today figures with no small line; Today's with future below adds the small plan-end line; Future shows the engine's figure in the chosen year's dollars; the choice persists in the UI storage and after a reload; nothing in the portfolio data changes",
+      "points": 0.422,
       "rawPoints": 3,
-      "earned": 0.462,
+      "earned": 0.422,
       "ratio": 1,
-      "detail": "11/11 sub-checks pass",
-      "repro": "Assumptions > Show figures in; reload"
+      "detail": "13/13 sub-checks pass",
+      "repro": "Assumptions > Money view; reload"
     },
     {
       "id": "A33",
       "category": "A",
       "name": "Prices stay today's prices: every planned asset's price on screen is the entered price (nothing is inflated), the cash a purchase needs is its down payment + closing + improvements on that price whatever month it is bought, and the glossary says so",
-      "points": 0.308,
+      "points": 0.281,
       "rawPoints": 2,
-      "earned": 0.308,
+      "earned": 0.281,
       "ratio": 1,
       "detail": "5/5 sub-checks pass",
       "repro": "Read row prices and the funding math; engine needFor"
@@ -318,9 +340,9 @@
       "id": "A34",
       "category": "A",
       "name": "An older default plan (v18) opens silently on the new default: no pop-up or Undo banner, the working portfolio is the new plan, the old portfolio is filed in Saved as \"Portfolio N (before the update)\" and loads back exactly; the unit choice is not touched",
-      "points": 0.154,
+      "points": 0.141,
       "rawPoints": 1,
-      "earned": 0.154,
+      "earned": 0.141,
       "ratio": 1,
       "detail": "3/3 sub-checks pass",
       "repro": "Load a v18 state (36 assets of the older plan)"
@@ -329,9 +351,9 @@
       "id": "A35",
       "category": "A",
       "name": "A release never overwrites or resurrects the user's own portfolio (v19 -> v20 keeps it, S.added bookkeeping): empty stays empty, own assets kept with no second Lost Creek, missing S.added adds nothing, a new ADDITIONS entry lands once as the LAST planned asset and never returns after removal, Undo / Saved / backup keep S.added, v<=18 still switch with the \"before the update\" entry, new default plan targets hold",
-      "points": 0.615,
+      "points": 0.563,
       "rawPoints": 4,
-      "earned": 0.615,
+      "earned": 0.563,
       "ratio": 1,
       "detail": "19/19 sub-checks pass",
       "repro": "Load v19 states (empty, partial, with Lost Creek), v20 without S.added, a state lacking a test addition key; reload, remove, Undo, Saved open, backup"
@@ -340,9 +362,9 @@
       "id": "A36",
       "category": "A",
       "name": "Premier Florida General Contractor (BizBuySell #2564259) is an ADDITIONS entry: a v20 phone gets it ONCE as the LAST planned asset, never again after reload or removal, not in the default plan or any seed, kept by Saved / Undo / backup, equal field for field to the listing facts, the plan has no NaN and its page shows revenue, margin, loan and cash needed",
-      "points": 0.769,
+      "points": 0.703,
       "rawPoints": 5,
-      "earned": 0.769,
+      "earned": 0.703,
       "ratio": 1,
       "detail": "15/15 sub-checks pass",
       "repro": "Load a v20 state with S.added = [lost-creek-704]; reload; remove; Saved open; backup; asset page at 390 px"
@@ -351,9 +373,9 @@
       "id": "A60",
       "category": "A",
       "name": "Planned page is on today's basis: Cash flow, Total monthly payments and DSCR equal the engine's today's (2026*) terms (sums of each planned asset's month-0 numbers from planR), their sub text is only 'Positive total income' / 'Negative income' with no second value, the label is '2026*' with the * explained, and no 'Year 28' / 'outlook' string or 'month N' wording remains; each row shows today's cash flow with a short sign phrase, two short lines (price · rent · +reno / verdict · needs · in N mo (date)), and each category strip reads 'N homes · +$X/mo · $Y'",
-      "points": 0.462,
+      "points": 0.422,
       "rawPoints": 3,
-      "earned": 0.462,
+      "earned": 0.422,
       "ratio": 1,
       "detail": "9/9 sub-checks pass",
       "repro": "Default plan: read KPIs, sub lines, label, rows, strips"
@@ -362,9 +384,9 @@
       "id": "A61",
       "category": "A",
       "name": "Real page shows BOTH values with today's as the main number and the year-28 amount as the small line, lists every bought asset, and its DSCR equals the engine's (bought assets' month-0 income / loan payments), also the asset page's",
-      "points": 0.462,
+      "points": 0.422,
       "rawPoints": 3,
-      "earned": 0.462,
+      "earned": 0.422,
       "ratio": 1,
       "detail": "6/6 sub-checks pass",
       "repro": "Load the small mixed portfolio with a bought asset; read the Real page"
@@ -373,9 +395,9 @@
       "id": "A62",
       "category": "A",
       "name": "Checks card lists EVERY check the engine runs: its row count = E.checkList length (generated from the same list), each row has a label, value, limit, status word and (i); the Planned page 'Checks' header says how many",
-      "points": 0.462,
+      "points": 0.422,
       "rawPoints": 3,
-      "earned": 0.462,
+      "earned": 0.422,
       "ratio": 1,
       "detail": "6/6 sub-checks pass",
       "repro": "Default plan and the mixed sample: open Checks > Details"
@@ -384,9 +406,9 @@
       "id": "A63",
       "category": "A",
       "name": "Wording: a point in time is always 'N months from today (Mon YYYY)' (never 'month N'): the engine's check text and plan headline, and the glossary names the (i) for the new checks",
-      "points": 0.231,
+      "points": 0.211,
       "rawPoints": 1.5,
-      "earned": 0.231,
+      "earned": 0.211,
       "ratio": 1,
       "detail": "3/3 sub-checks pass",
       "repro": "Engine checkList / finance texts"
@@ -395,9 +417,9 @@
       "id": "A64",
       "category": "A",
       "name": "Property manager is an editable amount on every asset (home, multi-family building, commercial; a business has none): it starts at the Assumptions rate so no existing cash flow changes, it feeds the asset's income after costs, the plan and the main-page cost breakdown (the breakdown line equals the sum of the per-asset manager amounts), a blank box returns to the default, and the Planned cash flow KPI follows",
-      "points": 0.615,
+      "points": 0.563,
       "rawPoints": 4,
-      "earned": 0.615,
+      "earned": 0.563,
       "ratio": 1,
       "detail": "11/11 sub-checks pass",
       "repro": "Default plan + one multi-family building: engine no-change oracle, edit manager % on a home, commercial and building, read the page, breakdown, KPI"
@@ -406,9 +428,9 @@
       "id": "A65",
       "category": "A",
       "name": "Cap rate (yearly net operating income / value) replaces cash-on-cash on the asset page for every type: homes (planned and bought), a multi-family building, commercial and a business; it has an (i) whose text is at most 450 characters with a worked example; cash-on-cash no longer appears anywhere on the page or in the glossary",
-      "points": 0.462,
+      "points": 0.422,
       "rawPoints": 3,
-      "earned": 0.462,
+      "earned": 0.422,
       "ratio": 1,
       "detail": "12/12 sub-checks pass",
       "repro": "One asset of each type, planned and bought; read the Cap rate card, (i), page text"
@@ -417,9 +439,9 @@
       "id": "A66",
       "category": "A",
       "name": "The improvement budget sets the new appraised value: value = price + 1.4 x budget (the app's own convention), tagged 'auto', and editing the budget again re-syncs it; the homes built on that rule follow too; the budget and value reach the plan, the row and the engine (value gained = 0.4 x budget)",
-      "points": 0.462,
+      "points": 0.422,
       "rawPoints": 3,
-      "earned": 0.462,
+      "earned": 0.422,
       "ratio": 1,
       "detail": "8/8 sub-checks pass",
       "repro": "ridge (no budget), maple (appraisal on the rule): type budgets, read the appraisal, tag, value gained, row, plan"
@@ -428,9 +450,9 @@
       "id": "A67",
       "category": "A",
       "name": "The appraised value can be overridden: a typed value is kept when the budget changes (the page says so and offers Use auto), Use auto puts the budget rule back, and a seeded override (an appraisal that is not price + 1.4 x budget) is kept too",
-      "points": 0.308,
+      "points": 0.281,
       "rawPoints": 2,
-      "earned": 0.308,
+      "earned": 0.281,
       "ratio": 1,
       "detail": "6/6 sub-checks pass",
       "repro": "ridge: budget, override, budget again, Use auto; birch (override)"
@@ -439,9 +461,9 @@
       "id": "A68",
       "category": "A",
       "name": "'Income lift' is now 'Rent increase' and shows the current rent and the rent after the work (current -> after); a business says 'Profit increase'",
-      "points": 0.231,
+      "points": 0.211,
       "rawPoints": 1.5,
-      "earned": 0.231,
+      "earned": 0.211,
       "ratio": 1,
       "detail": "5/5 sub-checks pass",
       "repro": "maple page: label, note, edit the percent; a business page; the glossary"
@@ -450,9 +472,9 @@
       "id": "A69",
       "category": "A",
       "name": "An asset in sell mode shows the Sale card first (right under the title, before the key numbers, status and every other card); an asset not being sold has no Sale card; planned and bought assets both",
-      "points": 0.308,
+      "points": 0.281,
       "rawPoints": 2,
-      "earned": 0.308,
+      "earned": 0.281,
       "ratio": 1,
       "detail": "3/3 sub-checks pass",
       "repro": "birch (sold in the plan) and a bought home set to sell: DOM order of the page"
@@ -461,9 +483,9 @@
       "id": "A70",
       "category": "A",
       "name": "'Impact on your plan' is on the same basis as the main page and adds up: for cash flow and payments (today's terms, 2026*), the portfolio on the asset's own page without the asset + this asset + the knock-on to the other assets = with it; the 'with it' number equals the Planned / Real page's own KPI; net worth and outside cash read without -> with; every line has a short label and an (i); the note says today's terms",
-      "points": 0.615,
+      "points": 0.563,
       "rawPoints": 4,
-      "earned": 0.615,
+      "earned": 0.563,
       "ratio": 1,
       "detail": "19/19 sub-checks pass",
       "repro": "a planned home, commercial, business and a bought home: engine oracle (without / with), the dataset of each line, the main-page KPI"
@@ -472,9 +494,9 @@
       "id": "A71",
       "category": "A",
       "name": "A bought asset has a real 'Bought on' date: marking an asset bought stores today's date and the page shows it; going back to planned clears it; assets already owned before the update show 'Date not recorded' and the date can be set (a future date is refused); it survives reload and normalize",
-      "points": 0.462,
+      "points": 0.422,
       "rawPoints": 3,
-      "earned": 0.462,
+      "earned": 0.422,
       "ratio": 1,
       "detail": "7/7 sub-checks pass",
       "repro": "maple: mark bought, read; legacy owned asset; set a date; reload"
@@ -483,9 +505,9 @@
       "id": "A72",
       "category": "A",
       "name": "Clearing the browser's saved data while the app is open does not raise a false 'portfolio replaced' note at the next start (it was a clear, not a replacement); a portfolio that is really replaced by the default plan while the data is still there still does",
-      "points": 0.308,
+      "points": 0.281,
       "rawPoints": 2,
-      "earned": 0.308,
+      "earned": 0.281,
       "ratio": 1,
       "detail": "6/6 sub-checks pass",
       "repro": "Load a 5-asset portfolio, let it file its fingerprint, clear storage, hide the page, reload; then replace the stored state with the default plan and reload"
@@ -494,12 +516,45 @@
       "id": "A73",
       "category": "A",
       "name": "Page order audit applied (prototype/agents/plans/page-order-audit.md): on the Planned page the headline numbers and the asset list come before the secondary links (buy order, import); the Saved page lists the saved portfolios before the clear-the-plan card; the Assumptions page starts with the lender assumptions before the display switches and the explainer; Finances shows the verdict and the month picture before the input cards",
-      "points": 0.308,
+      "points": 0.281,
       "rawPoints": 2,
-      "earned": 0.308,
+      "earned": 0.281,
       "ratio": 1,
       "detail": "4/4 sub-checks pass",
       "repro": "DOM order of each page"
+    },
+    {
+      "id": "A74",
+      "category": "A",
+      "name": "VH1 Vehicles category: hidden by default, switched on in Assumptions it shows every time and keeps its vehicles across reloads, kept per signed-in account (a second account sees none of the first one's vehicles), hiding it deletes nothing, VH2: with the switch on a vehicle counts in the headline net worth, cash flow and the Health rows (and with it off or hidden the plan figures are exactly the old ones), a second account is unaffected, 320 and 393 px, every theme",
+      "points": 0.141,
+      "rawPoints": 1,
+      "earned": 0.141,
+      "ratio": 1,
+      "detail": "ok 60 sub-checks",
+      "repro": "node tests/vehicles/e2e/vehicles.e2e.js prototype/v4 (own browser, local stand-in accounts)"
+    },
+    {
+      "id": "A75",
+      "category": "A",
+      "name": "E-IDB1: when the browser closes the app's IndexedDB connection, every later edit is still saved (the stored revision rises after each edit), no 'storage unavailable' failure and no false 'cleared' diagnostic, and the last edit survives a reload",
+      "points": 0.281,
+      "rawPoints": 2,
+      "earned": 0.281,
+      "ratio": 1,
+      "detail": "ok 8 sub-checks",
+      "repro": "node tests/storage/closed-connection.e2e.js (own browser)"
+    },
+    {
+      "id": "A76",
+      "category": "A",
+      "name": "SL1: Timeline > Details What-if sliders keep tracking a touch drag that pauses (the same range element stays in the page, the box and the card figures follow live), a higher Extra loan payment moves Loan paid off earlier on the card, and the saved portfolio is unchanged by what-ifs",
+      "points": 0.281,
+      "rawPoints": 2,
+      "earned": 0.281,
+      "ratio": 1,
+      "detail": "ok 9 sub-checks",
+      "repro": "node tests/timeline/e2e/whatif-live.e2e.js (own browser, touch)"
     },
     {
       "id": "B01",
@@ -641,7 +696,7 @@
       "rawPoints": 0.5,
       "earned": 0.104,
       "ratio": 1,
-      "detail": "median 13.2ms",
+      "detail": "median 14.6ms",
       "repro": "node timing"
     },
     {
@@ -883,7 +938,7 @@
       "rawPoints": 2,
       "earned": 1.333,
       "ratio": 1,
-      "detail": "288/288 targets >=44px. Small: ",
+      "detail": "325/325 targets >=44px. Small: ",
       "repro": "Measure interactive elements on main/asset/assumptions/add"
     },
     {
@@ -894,7 +949,7 @@
       "rawPoints": 1,
       "earned": 0.667,
       "ratio": 1,
-      "detail": "53/53 ok ",
+      "detail": "60/60 ok ",
       "repro": "computed font-size"
     },
     {
@@ -916,7 +971,7 @@
       "rawPoints": 1,
       "earned": 0.667,
       "ratio": 1,
-      "detail": "avg row 127px x 36, page 9135px",
+      "detail": "avg row 130px x 36, page 13053px",
       "repro": "Measure ledger rows"
     },
     {
@@ -927,7 +982,7 @@
       "rawPoints": 2,
       "earned": 1.333,
       "ratio": 1,
-      "detail": "2395/2395 text elements pass (light 1195/1195, dark 1200/1200). ",
+      "detail": "2976/2976 text elements pass (light 1488/1488, dark 1488/1488). ",
       "repro": "emulate prefers-color-scheme; compute WCAG ratio for every text element"
     },
     {
@@ -982,7 +1037,7 @@
       "rawPoints": 1,
       "earned": 0.762,
       "ratio": 1,
-      "detail": "1780 requests, 0 external ",
+      "detail": "2403 requests, 0 external ",
       "repro": "Log all requests from all contexts"
     },
     {
@@ -1070,7 +1125,7 @@
       "rawPoints": 1,
       "earned": 0.636,
       "ratio": 1,
-      "detail": "450/450 named. unnamed: ",
+      "detail": "612/612 named. unnamed: ",
       "repro": "aria-label / label / text on all pages"
     },
     {
@@ -1241,7 +1296,7 @@
         "ratio": 1,
         "detail": "16/16 sub-checks pass",
         "repro": "node: simulate from the definitions, compare E.finance on 80 random states; hand-calculated cases; NaN scan",
-        "seconds": 0.8
+        "seconds": 0.9
       },
       {
         "id": "F2",
@@ -1252,7 +1307,7 @@
         "ratio": 1,
         "detail": "17/17 sub-checks pass",
         "repro": "node: constructed states for yes / tight (5 causes) / no; fix amounts; apply the fix; monotonicity; stretch",
-        "seconds": 2.4
+        "seconds": 2.8
       },
       {
         "id": "F3",
@@ -1263,7 +1318,7 @@
         "ratio": 1,
         "detail": "89/89 sub-checks pass",
         "repro": "Playwright 390px: finances link, chip, jobs/expenses/capital editing, tooltip, persistence, backup, v8 migration, shared field, empty states",
-        "seconds": 18.4
+        "seconds": 24.8
       },
       {
         "id": "F4",
@@ -1274,7 +1329,7 @@
         "ratio": 1,
         "detail": "24/24 sub-checks pass",
         "repro": "node: perturb one factor at a time on the sample",
-        "seconds": 0.5
+        "seconds": 0.7
       },
       {
         "id": "F5",
@@ -1285,12 +1340,12 @@
         "ratio": 1,
         "detail": "10/10 sub-checks pass",
         "repro": "Playwright: edge inputs, names, tap targets, font size, overflow 320/390/430, chip contrast light+dark, typing, render storm, console errors",
-        "seconds": 27.5
+        "seconds": 55.3
       }
     ]
   },
   "sync": {
-    "earned": 97.56,
+    "earned": 101,
     "max": 101,
     "checks": [
       {
@@ -1300,9 +1355,9 @@
         "points": 14,
         "earned": 14,
         "ratio": 1,
-        "detail": "42/42 sub-checks pass",
+        "detail": "40/40 sub-checks pass",
         "repro": "Open the Portfolio page for the sample and 25 random states; compare every number that represents the same quantity (see sync-grade.js chkPortfolio)",
-        "seconds": 0.7
+        "seconds": 0.9
       },
       {
         "id": "G2",
@@ -1311,9 +1366,9 @@
         "points": 14,
         "earned": 14,
         "ratio": 1,
-        "detail": "70/70 sub-checks pass",
+        "detail": "68/68 sub-checks pass",
         "repro": "For several assets per state: asset-share line == Portfolio row; impact \"with\" == KPIs; then edit asset inputs and re-check every Portfolio number",
-        "seconds": 23
+        "seconds": 41.7
       },
       {
         "id": "G3",
@@ -1324,7 +1379,7 @@
         "ratio": 1,
         "detail": "34/34 sub-checks pass",
         "repro": "Compare #finances with the Portfolio page and E.finance for the sample, 25 random states, 4 planned-extra edge cases and after editing job / cash / expense",
-        "seconds": 7.3
+        "seconds": 11
       },
       {
         "id": "G4",
@@ -1335,7 +1390,7 @@
         "ratio": 1,
         "detail": "34/34 sub-checks pass",
         "repro": "Random edit sequences on asset pages (price, down, rate, term, extra, payoff, liens, paid, rent, costs, growth, capex, appraisal, gain, exit, loan option, status); every dependent field is re-derived independently after each edit",
-        "seconds": 75.6
+        "seconds": 126.8
       },
       {
         "id": "G5",
@@ -1346,18 +1401,18 @@
         "ratio": 1,
         "detail": "12/12 sub-checks pass",
         "repro": "Open #add, pick every loan option for every type, add it, compare card numbers with the asset fields; switch options on the asset page; 203(k) rehab/appraisal follow price+rehab until typed over",
-        "seconds": 6.4
+        "seconds": 34.4
       },
       {
         "id": "G6",
         "category": "G",
         "name": "Cross-page navigation & persistence (nav, reload, backup restore, second tab, v8 migration, dark/light)",
         "points": 12,
-        "earned": 8.56,
-        "ratio": 0.7133757961783439,
-        "detail": "10/12 sub-checks pass. FAIL: backup restore brings every number back exactly (0/1 ok) [changed after restore: #assumptions]; second tab shows identical numbers (0/1 ok) [tab 2 changed: #assumptions]",
+        "earned": 12,
+        "ratio": 1,
+        "detail": "13/13 sub-checks pass",
         "repro": "Digest every page; navigate around, reload, export a backup, edit, restore, open a second tab, load a v8 save, toggle dark mode; numbers must be identical / correct",
-        "seconds": 18.8
+        "seconds": 94.8
       },
       {
         "id": "G7",
@@ -1366,9 +1421,9 @@
         "points": 10,
         "earned": 10,
         "ratio": 1,
-        "detail": "146/146 sub-checks pass",
+        "detail": "144/144 sub-checks pass",
         "repro": "Edit each Assumptions / Finances setting through the UI; Portfolio, asset pages and Finances must re-derive (cap, DTI, closing, growth default, projection length, other debts, vacancy / mgmt / repairs, ...)",
-        "seconds": 11.2
+        "seconds": 27.5
       },
       {
         "id": "G8",
@@ -1377,9 +1432,9 @@
         "points": 12,
         "earned": 12,
         "ratio": 1,
-        "detail": "10/10 sub-checks pass",
+        "detail": "11/11 sub-checks pass",
         "repro": "Scan every page for repeated labels with different values, missing bases, redundant repeated numbers, subtext that restates the main value, and numbers that contradict adjacent statements",
-        "seconds": 0
+        "seconds": 0.2
       },
       {
         "id": "G9",
@@ -1390,12 +1445,12 @@
         "ratio": 1,
         "detail": "0 of 30 loads started from a different portfolio ",
         "repro": "node -e \"require('./boot.js')\" (BOOT.raceSelfTest with BOOT.boot)",
-        "seconds": 58.1
+        "seconds": 80.2
       }
     ]
   },
   "info": {
-    "earned": 100,
+    "earned": 99.53,
     "max": 100,
     "checks": [
       {
@@ -1416,9 +1471,9 @@
         "points": 16,
         "earned": 16,
         "ratio": 1,
-        "detail": "112/112 sub-checks pass",
+        "detail": "114/114 sub-checks pass",
         "repro": "Open each page without expanding anything extra, expand its sections as a user would, list the (i) buttons beside labels",
-        "seconds": 12.1
+        "seconds": 19.7
       },
       {
         "id": "H3",
@@ -1429,16 +1484,16 @@
         "ratio": 1,
         "detail": "22/22 sub-checks pass",
         "repro": "Playwright 390x844 and 320x568: open (i), inspect dialog, close every way",
-        "seconds": 8.2
+        "seconds": 10.1
       },
       {
         "id": "H4",
         "category": "H",
         "name": "Definitions are accurate: numbers quoted match the engine constants and loan table, examples do their own arithmetic, stated rules behave that way in the engine",
         "points": 16,
-        "earned": 16,
-        "ratio": 1,
-        "detail": "43/43 sub-checks pass",
+        "earned": 15.53,
+        "ratio": 0.9703264094955489,
+        "detail": "42/43 sub-checks pass. FAIL: every shortened popup (cut-list-v2, 57) opens with one plain sentence and ends with its short text and numbers [57 rows; bad: buyin]",
         "repro": "node: parse numbers out of v4/info.js and compare with engine.js constants and engine calculations",
         "seconds": 0
       },
@@ -1451,7 +1506,7 @@
         "ratio": 1,
         "detail": "28/28 sub-checks pass",
         "repro": "Finances: + Add an hourly job (data-addjob=hourly); edit wage, tips, hours, weeks, tax, end",
-        "seconds": 3.5
+        "seconds": 3.9
       },
       {
         "id": "H6",
@@ -1462,7 +1517,7 @@
         "ratio": 1,
         "detail": "16/16 sub-checks pass",
         "repro": "Blank every optional field in turn; compare saved state, verdict and plan with the engine; scan for NaN",
-        "seconds": 5.8
+        "seconds": 7.1
       },
       {
         "id": "H7",
@@ -1473,7 +1528,7 @@
         "ratio": 1,
         "detail": "10/10 sub-checks pass",
         "repro": "Load crafted localStorage states; pasted old backup restore",
-        "seconds": 2
+        "seconds": 2.4
       },
       {
         "id": "H8",
@@ -1489,13 +1544,13 @@
       {
         "id": "H9",
         "category": "H",
-        "name": "Disclosure defaults and new wording: collapsed sections open on tap (and stay open), renamed labels, Hold/Sell/Merge + Status, loan grouping, import preview title",
+        "name": "Disclosure defaults and new wording: collapsed sections open on tap (and close again on reload), renamed labels, Hold/Sell/Merge + Status, loan grouping, import preview title",
         "points": 8,
         "earned": 8,
         "ratio": 1,
         "detail": "12/12 sub-checks pass",
         "repro": "Fresh state: check aria-expanded, hidden fields, labels",
-        "seconds": 3.1
+        "seconds": 3.3
       },
       {
         "id": "H10",
@@ -1511,9 +1566,20 @@
     ]
   },
   "gest": {
-    "earned": 144,
-    "max": 144,
+    "earned": 155,
+    "max": 155,
     "checks": [
+      {
+        "id": "I12t",
+        "category": "I",
+        "name": "Buy card text: on 'What it takes to buy this' every figure stays on one line, the months-of-cushion note and each how-line run under the row at the card's full width, and nothing overflows, at 320 / 390 px",
+        "points": 3,
+        "earned": 3,
+        "ratio": 1,
+        "detail": "2/2 sub-checks pass",
+        "repro": "Playwright",
+        "seconds": 0.7
+      },
       {
         "id": "I1",
         "category": "I",
@@ -1523,7 +1589,18 @@
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "CDP touch swipes on asset page, deep link, portfolio, inputs",
-        "seconds": 5.3
+        "seconds": 5.8
+      },
+      {
+        "id": "I1h",
+        "category": "I",
+        "name": "Left-edge swipe on any screen goes straight to the main page (history kept, no extra entries); after the browser's own edge swipe (one step back) the app carries on to the main page; the Add steps do not step back; nothing on the main page",
+        "points": 8,
+        "earned": 8,
+        "ratio": 1,
+        "detail": "7/7 sub-checks pass",
+        "repro": "CDP touch swipes on timeline, asset page, finances, Add steps; browser back during an edge touch",
+        "seconds": 4.7
       },
       {
         "id": "I2",
@@ -1534,7 +1611,7 @@
         "ratio": 1,
         "detail": "14/14 sub-checks pass",
         "repro": "Hold 600 ms, drag, release; check saved order",
-        "seconds": 7
+        "seconds": 7.6
       },
       {
         "id": "I3",
@@ -1545,7 +1622,7 @@
         "ratio": 1,
         "detail": "8/8 sub-checks pass",
         "repro": "Select row, press Move",
-        "seconds": 3
+        "seconds": 3.3
       },
       {
         "id": "I4",
@@ -1556,7 +1633,7 @@
         "ratio": 1,
         "detail": "10/10 sub-checks pass",
         "repro": "Reorder with Move buttons; read wait lines + saved state + plan",
-        "seconds": 3.3
+        "seconds": 4.3
       },
       {
         "id": "I5",
@@ -1567,7 +1644,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "Panel > Duplicate; asset page > Duplicate",
-        "seconds": 2.2
+        "seconds": 2.8
       },
       {
         "id": "I6",
@@ -1576,9 +1653,9 @@
         "points": 12,
         "earned": 12,
         "ratio": 1,
-        "detail": "12/12 sub-checks pass",
+        "detail": "13/13 sub-checks pass",
         "repro": "Headers, subtitles, collapse state, empty portfolio",
-        "seconds": 1.7
+        "seconds": 2.9
       },
       {
         "id": "I7",
@@ -1589,7 +1666,7 @@
         "ratio": 1,
         "detail": "25/25 sub-checks pass",
         "repro": "Panel on maple, type extra, compare with engine + asset page",
-        "seconds": 2
+        "seconds": 3.4
       },
       {
         "id": "I8",
@@ -1611,7 +1688,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "Focus the extra field, swipe",
-        "seconds": 2.8
+        "seconds": 3.2
       },
       {
         "id": "I10",
@@ -1622,7 +1699,7 @@
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "Resize, measure, collected errors",
-        "seconds": 2.4
+        "seconds": 2.6
       },
       {
         "id": "I11",
@@ -1633,7 +1710,7 @@
         "ratio": 1,
         "detail": "13/13 sub-checks pass",
         "repro": "Playwright: #order, buttons, boxes, mouse long-press drag, Undo, screenshots",
-        "seconds": 10.1
+        "seconds": 10
       },
       {
         "id": "I12",
@@ -1642,9 +1719,9 @@
         "points": 14,
         "earned": 14,
         "ratio": 1,
-        "detail": "11/11 sub-checks pass",
+        "detail": "13/13 sub-checks pass",
         "repro": "Playwright",
-        "seconds": 4.7
+        "seconds": 3.8
       },
       {
         "id": "I13",
@@ -1655,7 +1732,7 @@
         "ratio": 1,
         "detail": "14/14 sub-checks pass",
         "repro": "Playwright + CDP Input.dispatchTouchEvent on #order",
-        "seconds": 9.4
+        "seconds": 9.7
       }
     ]
   },
@@ -1667,173 +1744,173 @@
         "id": "J1",
         "category": "J",
         "name": "Calendar dates: month 0 = today (Nov 12, 2026), month N = today + N months (Nov 12, 2026 / Nov 2026; never MM/DD/YY); every month-from-today field shows its date and updates as you type; the first asset says where its money comes from; no bare \"starting point\"",
-        "points": 2.02,
-        "earned": 2.02,
+        "points": 1.59,
+        "earned": 1.59,
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "node: compare window.RepDate with grader/dates.js for months 0-480; open an asset page and edit Not before / Sell in; read the note",
-        "seconds": 4.9
+        "seconds": 6
       },
       {
         "id": "J2",
         "category": "J",
         "name": "Math in number boxes: 650*3, 1,200+450, (2000-300)/2, 650x3 and $/% forms evaluate with a safe parser; the answer reaches rows, totals and the asset page; invalid, half-typed and divide-by-zero input never changes the data and says \"Check the math\"; no eval / Function in the source",
-        "points": 2.7,
-        "earned": 2.7,
+        "points": 2.12,
+        "earned": 2.12,
         "ratio": 1,
         "detail": "37/37 sub-checks pass",
         "repro": "type expressions into the rent field on an asset page; read state, hint, row and engine",
-        "seconds": 21.1
+        "seconds": 32.1
       },
       {
         "id": "J3",
         "category": "J",
         "name": "Planned page Checks: one plain row per check, highlighted only past a safe amount; one calm line when everything is safe; Details link is in normal flow (no overlap at 320/390/430) and >= 44px",
-        "points": 2.36,
-        "earned": 2.36,
+        "points": 1.86,
+        "earned": 1.86,
         "ratio": 1,
-        "detail": "16/16 sub-checks pass",
+        "detail": "17/17 sub-checks pass",
         "repro": "load the default plan and tighter states at 320/390/430; inspect [data-testid=checks]",
-        "seconds": 9.4
+        "seconds": 9.1
       },
       {
         "id": "J4",
         "category": "J",
         "name": "Sold assets show how much cash was profited: Sold row, Sold category and the asset page all match the engine (price - selling costs - loan - tax - cash put in)",
-        "points": 2.02,
-        "earned": 2.02,
+        "points": 1.59,
+        "earned": 1.59,
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "load the default plan (birch is sold) and read the row, category strip and asset page",
-        "seconds": 1.7
+        "seconds": 2.7
       },
       {
         "id": "J5",
         "category": "J",
         "name": "Old saves move silently to the current plan with the default finance profile (no popup or undo banner); the old portfolio, with its own profile, is filed in Saved as \"Portfolio N (before the update)\"",
-        "points": 2.02,
-        "earned": 2.02,
+        "points": 1.59,
+        "earned": 1.59,
         "ratio": 1,
         "detail": "5/5 sub-checks pass",
         "repro": "load a v17 save with a tight profile and open the app",
-        "seconds": 0.9
+        "seconds": 1.1
       },
       {
         "id": "J6",
         "category": "J",
         "name": "Stretch scenario button loads a plan that buys 607 Siena Way ($135,000,000) and the Finances verdict is not \"no\"; the button and confirm text say so",
-        "points": 1.69,
-        "earned": 1.69,
+        "points": 1.33,
+        "earned": 1.33,
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "Assumptions > Sample portfolios > stretch",
-        "seconds": 1.5
+        "seconds": 2
       },
       {
         "id": "J7",
         "category": "J",
         "name": "Every (i) info button, the Details link and the tab buttons are >= 44px in both directions on Planned, asset, Finances and Assumptions at 390px",
-        "points": 1.35,
-        "earned": 1.35,
+        "points": 1.06,
+        "earned": 1.06,
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "measure [data-info], [data-coll] links and tabs",
-        "seconds": 5.3
+        "seconds": 7
       },
       {
         "id": "J8",
         "category": "J",
         "name": "Loading a sample portfolio files the current plan in Saved as \"Portfolio N (before <scenario>)\", shows an Undo banner that restores it, lands on the Planned tab, and the buttons are neutral with short titles",
-        "points": 2.02,
-        "earned": 2.02,
+        "points": 1.59,
+        "earned": 1.59,
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "Assumptions > Sample portfolios > each button, then Undo",
-        "seconds": 1.6
+        "seconds": 2
       },
       {
         "id": "J9",
         "category": "J",
         "name": "Invalid math (5/0, 650*) never changes state or any dependent while typing or after leaving, the box goes back to its last good value with a Kept note, the field never moves, the hint is >= 13px, and labels keep their (i) beside the last word",
-        "points": 2.02,
-        "earned": 2.02,
+        "points": 1.59,
+        "earned": 1.59,
         "ratio": 1,
         "detail": "5/5 sub-checks pass",
         "repro": "asset page rent field at 320px",
-        "seconds": 3.1
+        "seconds": 4.2
       },
       {
         "id": "J10",
         "category": "J",
         "name": "Checks: no Last purchase / Lenders / \"Down payments beyond the trust\" rows, the Details button stays visible (and in the gutter) when something is flagged, DTI over the limit is red on the chip, the header and the row",
-        "points": 1.35,
-        "earned": 1.35,
+        "points": 1.06,
+        "earned": 1.06,
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "default plan and a tight DTI limit",
-        "seconds": 1.4
+        "seconds": 2
       },
       {
         "id": "J11",
         "category": "J",
         "name": "A sold asset reads the same to the dollar everywhere: the Sale card, the note under it, the Net proceeds before tax field, the asset-page summary line and the Sold row; the card adds up exactly (several selling-cost rates)",
-        "points": 1.35,
-        "earned": 1.35,
+        "points": 1.06,
+        "earned": 1.06,
         "ratio": 1,
         "detail": "8/8 sub-checks pass",
         "repro": "asset page of the sold house at 6 / 5.5 / 6.25 / 7.1 % selling costs",
-        "seconds": 5.1
+        "seconds": 8.1
       },
       {
         "id": "J12",
         "category": "J",
         "name": "Checks is its own card with a clear heading and a light Details button; flagged rows sit inside the card gutter, one row apart, labels do not wrap; when no purchase can be funded Checks says the plan cannot start (no \"last purchase today\", no fake DTI peak); the lowest cash never exceeds the savings",
-        "points": 2.02,
-        "earned": 2.02,
+        "points": 1.59,
+        "earned": 1.59,
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "cash 0 / living 9000 at 320px; cash 10000 / living 3000",
-        "seconds": 1.5
+        "seconds": 2.5
       },
       {
         "id": "J13",
         "category": "J",
         "name": "Finances writes every point in time as \"N months from today (Mon YYYY)\" (or \"today\"), including the Biggest cash calls rows; the Breakdown table keeps every figure inside the card at 320px",
-        "points": 1.01,
-        "earned": 1.01,
+        "points": 0.8,
+        "earned": 0.8,
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "Finances page with a cash call; Planned breakdown at 320px",
-        "seconds": 1.8
+        "seconds": 1.9
       },
       {
         "id": "J14",
         "category": "J",
         "name": "Number boxes: a half-typed or invalid entry typed key by key goes back to the value the box had when you tapped into it (not a typed prefix) and says \"Kept $X\"; a negative says \"Can't be negative, kept $X\"; a percent in a dollar box is refused with a note; a percent box still takes 9%",
-        "points": 2.02,
-        "earned": 2.02,
+        "points": 1.59,
+        "earned": 1.59,
         "ratio": 1,
         "detail": "8/8 sub-checks pass",
         "repro": "type 5/0, 650*, -5, 10% into the rent box one key at a time",
-        "seconds": 6.8
+        "seconds": 9.1
       },
       {
         "id": "J15",
         "category": "J",
         "name": "Singular and plural wording: \"pool of 1 asset\", \"1 planned asset is possible\", \"Your 1 asset is bought\", no \"1 assets\" / \"1 months\" / \"1 homes\" on Planned, Real, Saved, Finances or the asset page",
-        "points": 0.67,
-        "earned": 0.67,
+        "points": 0.53,
+        "earned": 0.53,
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "timeline with a pool of 1; a one-asset plan",
-        "seconds": 1.1
+        "seconds": 1.5
       },
       {
         "id": "J16",
         "category": "J",
         "name": "After a silent migration the Planned page shows one dismissible line naming the Saved portfolio (no dialog, no Undo); it stays until dismissed, is gone afterwards and never shows for a current save or on the other pages",
-        "points": 1.35,
-        "earned": 1.35,
+        "points": 1.06,
+        "earned": 1.06,
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "load a v17 save",
@@ -1843,41 +1920,41 @@
         "id": "J17",
         "category": "J",
         "name": "The Undo message is a floating toast: it does not move the page, stays readable (role=status), keeps Undo working, follows you across the tabs, and disappears by itself after about 10 seconds",
-        "points": 1.35,
-        "earned": 1.35,
+        "points": 1.06,
+        "earned": 1.06,
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "remove a planned asset, then wait",
-        "seconds": 13.1
+        "seconds": 13.5
       },
       {
         "id": "J18",
         "category": "J",
         "name": "Saved portfolio names never repeat (\"Portfolio n\" with n = saved count + 1, moved up when taken, also after a delete or a typed duplicate); the stretch sample no longer claims a net-worth figure the pages do not show",
-        "points": 1.01,
-        "earned": 1.01,
+        "points": 0.8,
+        "earned": 0.8,
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "save three, delete the first, save again",
-        "seconds": 3
+        "seconds": 3.4
       },
       {
         "id": "J19",
         "category": "J",
         "name": "Planned rows: the verdict chip is separated from the sentence by a dot; \"(Mon YYYY)\" never splits across lines; \"edit ›\" stays on the same line as the last word of the name (320px)",
-        "points": 1.01,
-        "earned": 1.01,
+        "points": 0.8,
+        "earned": 0.8,
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "default Planned page at 320px, all lists open",
-        "seconds": 0.8
+        "seconds": 1.2
       },
       {
         "id": "J20",
         "category": "J",
         "name": "Number boxes at rest and on leaving: 1000+500 then Tab leaves \"1,500\" and no hint; a blanked box tabbed away goes back (Kept $X), and abc after that keeps the stored value; 4% in a percent box shows 4; a typed prefix (5 of 5/0) never reaches the state",
-        "points": 1.69,
-        "earned": 1.69,
+        "points": 1.33,
+        "earned": 1.33,
         "ratio": 1,
         "detail": "7/7 sub-checks pass",
         "repro": "#finances: Living costs, Cash interest, typed key by key",
@@ -1887,457 +1964,666 @@
         "id": "J21",
         "category": "J",
         "name": "Names and layout: saved name \"Portfolio 1 (before Stretch: 607 Siena Way)\" has no nested parentheses; breakdown values never touch at 320; the long stretch title wraps with its edit link (320)",
-        "points": 1.01,
-        "earned": 1.01,
+        "points": 0.8,
+        "earned": 0.8,
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "load stretch, breakdown + row at 320",
-        "seconds": 1.8
+        "seconds": 2.7
       },
       {
         "id": "J22",
         "category": "J",
         "name": "Planned page: headline says what Checks says (savings $0 -> \"once you add $X from your own pocket\"); Open Finances shows with Details closed; sold asset page has no \"Can the plan buy it?\" or trust-timing text; no \"1 years\"",
-        "points": 1.01,
-        "earned": 1.01,
+        "points": 0.8,
+        "earned": 0.8,
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "savings 0; #house-birch",
-        "seconds": 2.8
+        "seconds": 9.1
       },
       {
         "id": "J23",
         "category": "J",
         "name": "Slow typing never commits a prefix: price 5, pause 450 ms, then /0 leaves the price alone; the \"= result\" hint shows while typing; the value lands on Enter / blur and the totals follow",
-        "points": 2.02,
-        "earned": 2.02,
+        "points": 1.59,
+        "earned": 1.59,
         "ratio": 1,
         "detail": "5/5 sub-checks pass",
         "repro": "asset page price box, keyboard.type with pauses",
-        "seconds": 4.4
+        "seconds": 5.9
       },
       {
         "id": "J24",
         "category": "J",
         "name": "Tap targets: every row \"edit ›\" is >= 44px tall at 390 and 430 (and its hit area really is: elementFromPoint), the Assumptions \"How the numbers are built\" summary is >= 44px, no sideways scroll at 320/390/430",
-        "points": 1.35,
-        "earned": 1.35,
+        "points": 1.06,
+        "earned": 1.06,
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "default Planned page with lists open; assumptions page",
-        "seconds": 4
+        "seconds": 5.1
       },
       {
         "id": "J25",
         "category": "J",
         "name": "Breakdown table header at 320 and 390: \"Equity\" and its (i) sit on one line, \"Cash flow/mo\" does not wrap, the header cells are right-aligned over their numbers and nothing overflows",
-        "points": 1.35,
-        "earned": 1.35,
+        "points": 1.06,
+        "earned": 1.06,
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "default Planned page; breakdown header cells",
-        "seconds": 1
+        "seconds": 1.3
       },
       {
         "id": "J26",
         "category": "J",
         "name": "Months boxes round to whole months and cap at 600: 1.5 -> 2 with a \"Rounded\" note, 100000 -> 600 with a \"Capped\" note (asset page and Finances), and the date under the box matches",
-        "points": 1.69,
-        "earned": 1.69,
+        "points": 1.33,
+        "earned": 1.33,
         "ratio": 1,
         "detail": "5/5 sub-checks pass",
         "repro": "Not before (months), job Ends in (months)",
-        "seconds": 8.7
+        "seconds": 11
       },
       {
         "id": "J27",
         "category": "J",
-        "name": "% handling is consistent: 5% in a dollar box stays as typed with a hint until you leave, then goes back with \"No % in a dollar box, kept\"; 4% in a percent box stays 4% while typing and becomes 4 on leaving; at 320 the (i) and the ▸ arrow stay glued to their last word",
-        "points": 1.35,
-        "earned": 1.35,
+        "name": "% handling is consistent: 5% in a dollar box stays as typed with a hint until you leave, then goes back with \"Nothing to take a percent of here, kept\" (the rent box has no base for a percent; D4-21); 4% in a percent box stays 4% while typing and becomes 4 on leaving; at 320 the (i) and the ▸ arrow stay glued to their last word",
+        "points": 1.06,
+        "earned": 1.06,
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "rent box, vacancy box, target toggle, stat grid labels",
-        "seconds": 6
+        "seconds": 8.6
       },
       {
         "id": "J28",
         "category": "J",
         "name": "Remove-all: a Remove button sits next to Finances and Settings on the Planned page only; it asks first, files the portfolio in Saved, removes every planned asset (bought ones stay), Undo restores; the Saved page has the same action; nothing overflows at 320",
-        "points": 1.01,
-        "earned": 1.01,
+        "points": 0.8,
+        "earned": 0.8,
         "ratio": 1,
         "detail": "7/7 sub-checks pass",
         "repro": "Planned header, Saved page",
-        "seconds": 1.1
+        "seconds": 1.5
       },
       {
         "id": "J29",
         "category": "J",
         "name": "Category cards end with a \"Monthly income and expenses\" list instead of the grey Lasts note: total income (cash flow without any expense), each expense, cash flow before the loan payment and cash flow after all expenses; the lines add up and the last line equals the sum of the rows' \"now\" cash flows; no raw template text; no overflow at 320",
-        "points": 1.01,
-        "earned": 1.01,
+        "points": 0.8,
+        "earned": 0.8,
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "Planned and Real pages",
-        "seconds": 1.7
+        "seconds": 2.3
       },
       {
         "id": "J30",
         "category": "J",
         "name": "Calculated boxes always match the price you typed: type a plain price, stop for a moment while still in the box, and Down payment $ and Loan amount show 25% / 75% of it (no stale numbers); math such as 1000000*16 is still not applied until you leave the box",
-        "points": 0.84,
-        "earned": 0.84,
+        "points": 0.66,
+        "earned": 0.66,
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "asset page of a planned business",
-        "seconds": 4.9
+        "seconds": 5.9
       },
       {
         "id": "J31",
         "category": "J",
         "name": "Business Total revenue box: an amount plus per month / per year in any common form (\"1,200,000/yr\", \"$1.2M per year\", \"100k/month\", \"90000 mo\", \"15000*12/yr\", \"1.2m/y\") lands as the MONTHLY revenue; a bare trailing m is million, \"/m\" is a month; \"8000/week\" is rejected politely; \"100/yr/mo\" says Check the math and keeps the number",
-        "points": 1.35,
-        "earned": 1.35,
+        "points": 1.06,
+        "earned": 1.06,
         "ratio": 1,
         "detail": "29/29 sub-checks pass",
         "repro": "new business asset page, Total revenue box",
-        "seconds": 14.2
+        "seconds": 18.5
       },
       {
         "id": "J32",
         "category": "J",
         "name": "Business asset page: Total revenue + Profit margin are the inputs, Owner profit (per month and per year) is auto and read-only = revenue x margin; it drives the engine (rent), the row and the Monthly income and expenses lines; a margin edit changes owner profit; there is no editable Monthly owner profit box",
-        "points": 1.18,
-        "earned": 1.18,
+        "points": 0.93,
+        "earned": 0.93,
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "new business asset page",
-        "seconds": 4.4
+        "seconds": 5.7
       },
       {
         "id": "J33",
         "category": "J",
         "name": "Seeded businesses keep their owner profit and show revenue = profit / 20%; default plan numbers are unchanged; an old portfolio / backup without revenue or margin loads unchanged (revenue and margin stay empty, nothing rewritten)",
-        "points": 1.01,
-        "earned": 1.01,
+        "points": 0.8,
+        "earned": 0.8,
         "ratio": 1,
         "detail": "5/5 sub-checks pass",
         "repro": "asset page of a seeded business, engine plan, import of an old backup",
-        "seconds": 2.1
+        "seconds": 2.8
       },
       {
         "id": "J34",
         "category": "J",
         "name": "New business asset page at 320 and 390: no horizontal scroll, every box and button at least 44px tall, nothing overflows its row",
-        "points": 0.67,
-        "earned": 0.67,
+        "points": 0.53,
+        "earned": 0.53,
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "new business asset page at 320 and 390",
-        "seconds": 4.6
+        "seconds": 5.9
       },
       {
         "id": "J35",
         "category": "J",
         "name": "Add flow, home type: Single family | Multi-family choice (a segmented control like Home / Commercial / Business); single keeps today's list and button; multi shows units, five one-tap presets and Building / Pack of houses",
-        "points": 1.35,
-        "earned": 1.35,
+        "points": 1.06,
+        "earned": 1.06,
         "ratio": 1,
         "detail": "10/10 sub-checks pass",
         "repro": "open Add, tap Multi-family, tap each preset",
-        "seconds": 1.2
+        "seconds": 1.6
       },
       {
         "id": "J36",
         "category": "J",
         "name": "Add flow, unit count: whole numbers 2-500 only; 0, 1, 501, abc and 2.5 are refused with a short hint and the last good number is kept; 2*3 and 1,2 style math work like every other number box",
-        "points": 1.35,
-        "earned": 1.35,
+        "points": 1.06,
+        "earned": 1.06,
         "ratio": 1,
         "detail": "13/13 sub-checks pass",
         "repro": "type into the Number of units box",
-        "seconds": 5.3
+        "seconds": 7.5
       },
       {
         "id": "J37",
         "category": "J",
         "name": "Add flow, loan options: every multi-family option is listed, the ones that do not fit the unit count are greyed with a one-line reason (not hidden), the first fitting one is preselected, every option has an (i), info-only options are labelled",
-        "points": 1.35,
-        "earned": 1.35,
+        "points": 1.06,
+        "earned": 1.06,
         "ratio": 1,
         "detail": "16/16 sub-checks pass",
         "repro": "compare the add screen with Engine.mfLoans for 2 / 4 / 5 pack / 20 / 50 / 51 units",
-        "seconds": 2.3
+        "seconds": 3
       },
       {
         "id": "J38",
         "category": "J",
         "name": "Multi-family asset page: N units in the header and row (\"Pack of 5 houses\"), rent per unit and total rent (auto), per-unit costs table, reserve and other costs with (i), the expense ratio check, the collapsible guide; the breakdown adds up",
-        "points": 1.69,
-        "earned": 1.69,
+        "points": 1.33,
+        "earned": 1.33,
         "ratio": 1,
         "detail": "12/12 sub-checks pass",
         "repro": "add a 50-unit building and a pack of 5; read the asset page, the row and the Monthly income and expenses list",
-        "seconds": 6.3
+        "seconds": 8.9
       },
       {
         "id": "J39",
         "category": "J",
         "name": "Multi-family persistence: kind / units / pack survive a reload, Undo after Remove, Saved, backup export and restore; the default plan is untouched and nothing else changes",
-        "points": 1.35,
-        "earned": 1.35,
+        "points": 1.06,
+        "earned": 1.06,
         "ratio": 1,
         "detail": "10/10 sub-checks pass",
         "repro": "add, reload, remove + Undo, Save + open, export + restore",
-        "seconds": 5
+        "seconds": 8.2
       },
       {
         "id": "J40",
         "category": "J",
         "name": "Start from an example: a quiet collapsed line near the bottom; open, pick, Add = 3 taps for Home, Multi-family, Commercial and Business; the asset equals the example; (i), clear, Back, keyboard and Escape work",
-        "points": 2.36,
-        "earned": 2.36,
+        "points": 1.86,
+        "earned": 1.86,
         "ratio": 1,
-        "detail": "26/26 sub-checks pass",
+        "detail": "30/30 sub-checks pass",
         "repro": "on #add for each category: toggle, rows, pick, chip, Add; compare the stored asset with the engine example",
-        "seconds": 5.8
+        "seconds": 17.8
       },
       {
         "id": "J41",
         "category": "J",
         "name": "Examples persist like any asset: reload, Undo after Remove, Saved, backup and restore keep every field; the default plan is untouched (36 assets, nothing owned, real NW >= $125M, after-tax cash flow >= $1.3M/mo, verdict Yes)",
-        "points": 1.01,
-        "earned": 1.01,
+        "points": 0.8,
+        "earned": 0.8,
         "ratio": 1,
         "detail": "8/8 sub-checks pass",
         "repro": "add one example per category, then reload / remove + Undo / Save / backup",
-        "seconds": 7.1
+        "seconds": 11.2
       },
       {
         "id": "J42",
         "category": "J",
         "name": "Edit an example: Edit beside the (i) opens the editor; calculator math, /yr revenue and units math work; the live line and warnings follow; Save keeps it across reload and shows Edited; the added asset equals the edited example; Reset returns only that example; Back asks before discarding",
-        "points": 2.7,
-        "earned": 2.7,
+        "points": 2.12,
+        "earned": 2.12,
         "ratio": 1,
         "detail": "20/20 sub-checks pass",
         "repro": "on #add: Edit, type, Save, reload, add, reset, back",
-        "seconds": 8.3
+        "seconds": 9.3
       },
       {
         "id": "J43",
         "category": "J",
         "name": "Editing and the rest of the app: multi-family units re-check the loan and per-unit costs, the loan picker updates down payment and cash, revenue per year keeps profit = revenue x margin, future dollars and tight widths work, backup / Saved / Undo / examples already owned behave, storage unavailable and two tabs and an old cached engine do not break it",
-        "points": 3.04,
-        "earned": 3.04,
+        "points": 2.39,
+        "earned": 2.39,
         "ratio": 1,
         "detail": "26/26 sub-checks pass",
         "repro": "units, loan, revenue, unit toggle, backup, saved, storage stub, second tab, old engine",
-        "seconds": 22.4
+        "seconds": 29
       },
       {
         "id": "J44",
         "category": "J",
         "name": "Build stamp: app.js, engine.js, info.js, style.css (as --build) and the service worker cache name carry one hash of the four files; editing a file without restamping is caught; stamp.py and build-artifact.py write it",
-        "points": 1.52,
-        "earned": 1.52,
+        "points": 1.2,
+        "earned": 1.2,
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "node: grader/stamp-check.js on v4/ and on a temp copy that is edited, restamped and bundled; browser: window.__app.stamps and the --build property",
-        "seconds": 0.5
+        "seconds": 0.8
       },
       {
         "id": "J45",
         "category": "J",
         "name": "Mixed versions: an old engine.js under a new app.js is detected at start, caches are purged, the service worker removed and the page reloads exactly ONCE (no loop), the event is logged, the stored portfolio is untouched; if it is still mixed the notice shows instead; a stale cache name heals the same way, but never after the person has touched the page",
-        "points": 2.02,
-        "earned": 2.02,
+        "points": 1.59,
+        "earned": 1.59,
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "route engine.js to a copy with another stamp (first request only, then always), count page loads; add a stale portfolio-v4 cache",
-        "seconds": 8.3
+        "seconds": 8.6
       },
       {
         "id": "J46",
         "category": "J",
         "name": "Safety copies are taken ONLY before a major change (a migration, an additions append, loading a sample, Remove all planned, opening a Saved portfolio, a backup restore, removing an asset; an unreadable save falls back to the old ring), never daily; each copy equals the state just before; Restore brings back the exact copy (deep-equal), files the current state first and offers Undo",
-        "points": 2.7,
-        "earned": 2.7,
+        "points": 2.12,
+        "earned": 2.12,
         "ratio": 1,
         "detail": "16/16 sub-checks pass",
         "repro": "inject states / click through each action and read the IndexedDB safety copies",
-        "seconds": 12.8
+        "seconds": 14.2
       },
       {
         "id": "J47",
         "category": "J",
         "name": "Safety copy limits: at most 3 copies, oldest dropped, newest first, only before a major change (the old-ring fallback: size capped, quota errors never throw); four major changes in the app leave exactly the 3 newest",
-        "points": 1.18,
-        "earned": 1.18,
+        "points": 0.93,
+        "earned": 0.93,
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "node: Engine.Diag with a stub storage; browser: setItem throws for rep-v4-safety",
-        "seconds": 5.5
+        "seconds": 6
       },
       {
         "id": "J48",
         "category": "J",
         "name": "Portfolio replaced: a start whose state is the default plan with other asset ids than the last-known fingerprint, with no logged migration / sample / restore explaining it, shows \"may have been replaced\" with Restore my previous portfolio; nothing is restored by itself; restore returns the earlier portfolio; explained or normal starts show nothing",
-        "points": 2.02,
-        "earned": 2.02,
+        "points": 1.59,
+        "earned": 1.59,
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "fake rep-v4-diag fingerprint + safety copy, then load the default plan",
-        "seconds": 7.2
+        "seconds": 7.3
       },
       {
         "id": "J49",
         "category": "J",
         "name": "Anomaly monitor: NaN in a KPI, a changed total, a failed read-back, mismatched stamps and a wrong state version are each flagged with their code; the Planned page shows \"Something looked wrong. Tap to copy a bug report\" (one tap copies, dismiss works); errors, rejections and storage failures land in a 60-entry, size-capped event ring",
-        "points": 2.36,
-        "earned": 2.36,
+        "points": 1.86,
+        "earned": 1.86,
         "ratio": 1,
         "detail": "15/15 sub-checks pass",
         "repro": "inject NaN into a KPI, stub the clipboard, fire errors; node: Engine.Diag.checks with faked inputs",
-        "seconds": 4
+        "seconds": 4.5
       },
       {
         "id": "J50",
         "category": "J",
         "name": "Bug report: 8 sections, parseable, <= 8,000 characters; with \"Include my numbers\" off no street names, addresses or dollar amounts (sentinel address and price), with it on prices and rents but still no address; Copy uses the clipboard with the select-by-hand fallback; the GitHub link is valid, <= 7,500 characters and says the full report was copied; the app makes no network request",
-        "points": 2.7,
-        "earned": 2.7,
+        "points": 2.12,
+        "earned": 2.12,
         "ratio": 1,
         "detail": "13/13 sub-checks pass",
         "repro": "sentinel address 7731 Zebra Quartz Ln / $7,777,777; stub window.open and the clipboard; log page requests",
-        "seconds": 2.5
+        "seconds": 3
       },
       {
         "id": "J51",
         "category": "J",
         "name": "No slowdown: the safety / monitor start-up work costs under 50 ms on the default 36-asset plan (median of 5 starts), the monitor under 50 ms, and the invariants run in node in under 20 ms",
-        "points": 0.67,
-        "earned": 0.67,
+        "points": 0.53,
+        "earned": 0.53,
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "window.__app.bootMs + monMs over 5 loads; node timing of Engine.Diag.checks",
-        "seconds": 5.6
+        "seconds": 6.4
       },
       {
         "id": "J52",
         "category": "J",
         "name": "Nothing else changed: backup export excludes safety and diagnostic keys, backup import still restores, Saved portfolios do not hold safety copies, and the default plan is untouched (36 assets, nothing owned, real NW >= $125M, after-tax cash flow >= $1.3M/mo, verdict Yes)",
-        "points": 0.84,
-        "earned": 0.84,
+        "points": 0.66,
+        "earned": 0.66,
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "export backup text, restore it, read all rep-v4* keys",
-        "seconds": 2.6
+        "seconds": 3.6
       },
       {
         "id": "J53",
         "category": "J",
         "name": "Typing a name: the box is never replaced or re-rendered per key (30 keys, same element, 0 renders, fast), the name lands after a pause / leaving the box / tapping Back mid-typing, Escape reverts, and every free-text box asks for autocorrect",
-        "points": 2.36,
-        "earned": 2.36,
+        "points": 1.86,
+        "earned": 1.86,
         "ratio": 1,
         "detail": "8/8 sub-checks pass",
         "repro": "asset page name box typed with a 20 ms key delay; renders counted with window.__app.renders; Back tapped mid-typing; Escape; attributes of every text box",
-        "seconds": 9.5
+        "seconds": 12.4
       },
       {
         "id": "J54",
         "category": "J",
         "name": "Duplicate names: \"<name> (copy)\", \"(copy1)\", \"(copy2)\" ...; a copy of a copy counts as a copy of the base; the first unused number is taken; names never repeat; long names keep the suffix; numbering, Undo and the default plan are unaffected",
-        "points": 1.69,
-        "earned": 1.69,
+        "points": 1.33,
+        "earned": 1.33,
         "ratio": 1,
         "detail": "8/8 sub-checks pass",
         "repro": "E.duplicate x4, copy of a copy, remove a middle copy, 80-character and unicode names; asset page button twice",
-        "seconds": 1.3
+        "seconds": 1.5
       },
       {
         "id": "J60",
         "category": "J",
         "name": "Your job money in the trust: a section on the asset page and in Add > More details; blank = the plan's own split (placeholder shows the plan amount); an amount is stored on the home and shown after a reload; a total above the job pay left after living costs shows a warning here and on Finances (nothing cut silently); \"Use the plan's split\" clears it; the (i) has an example and is at most 450 characters",
-        "points": 1.35,
-        "earned": 1.35,
+        "points": 1.06,
+        "earned": 1.06,
         "ratio": 1,
         "detail": "7/7 sub-checks pass",
         "repro": "Maple page > section > type 500; Cedar 5000; Finances; Add > More details",
-        "seconds": 2.8
+        "seconds": 3.2
       },
       {
         "id": "J55",
         "category": "J",
         "name": "Nothing planned but one bought asset (98% debt): the Planned page is the neutral card with a Real link (no KPIs, \"Can I afford this?\", Checks, target line, \"Not yet\"); Real still shows the asset; Finances says \"Nothing planned\"; no assets = old note; default plan unchanged; Remove on bought + planned says \"1 bought asset stays\", ends neutral, Undo restores; fits 320/430 light and dark",
-        "points": 1.35,
-        "earned": 1.35,
+        "points": 1.06,
+        "earned": 1.06,
         "ratio": 1,
         "detail": "10/10 sub-checks pass",
         "repro": "Planned page, Real, Finances",
-        "seconds": 2.2
+        "seconds": 3.1
       },
       {
         "id": "J56",
         "category": "J",
         "name": "Every number box on every screen (asset pages of all three kinds, Finances, Assumptions, Order, Add flow incl. units and the example editor, the Extra panel) asks for the right keyboard: dollar boxes keep the text keyboard (so 650*3 can be typed), boxes that can go negative keep it too, every other number box is decimal/numeric, and all have the Done key, no auto-capitalise / auto-correct / spellcheck",
-        "points": 1.69,
-        "earned": 1.69,
+        "points": 1.33,
+        "earned": 1.33,
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "scan of every #app input with every section expanded on 10 routes; rules from data-pre / data-p",
-        "seconds": 12.1
+        "seconds": 14.7
       },
       {
         "id": "J57",
         "category": "J",
         "name": "Typing in ANY number box (every distinct field on every screen): after each key and after a 1000 ms pause the very same box is still in the page, still focused, with unchanged attributes, and nothing redrew the page",
-        "points": 3.71,
-        "earned": 3.71,
+        "points": 2.92,
+        "earned": 2.92,
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "per box: tap, mark the node, insert 1, 2 (60 ms apart), wait 1000 ms, insert 3; compare node, focus, attributes, window.__app.renders",
-        "seconds": 117.5
+        "seconds": 131
       },
       {
         "id": "J58",
         "category": "J",
         "name": "Tapping from one number box to another (price to down payment %, down payment % to down payment $, improvement budget to its months, price to growth): the box you tapped is the very same element, keeps focus and the keyboard, and the page is not redrawn around it",
-        "points": 2.36,
-        "earned": 2.36,
+        "points": 1.86,
+        "earned": 1.86,
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "type a digit in box A, tap box B (marked beforehand), compare node / focus / attributes / renders at +50 ms and +450 ms, type into B",
-        "seconds": 12.1
+        "seconds": 17.9
       },
       {
         "id": "J59",
         "category": "J",
         "name": "After a number lands (Enter, or tapping on to another box) every calculated box, hint and total shows the committed value, and the screen equals a fresh load of the same data (price, rent, down payment %, down payment $, appraisal, manager %, interest rate)",
-        "points": 2.36,
-        "earned": 2.36,
+        "points": 1.86,
+        "earned": 1.86,
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "type into the box, press Enter (or tap the next box); snapshot every [data-k] and compare with a reload of the stored data",
-        "seconds": 27.8
+        "seconds": 72.6
       },
       {
         "id": "J60",
         "category": "J",
         "name": "A new service worker taking over while you are typing in a number box does not reload the page (it reloads once you leave the box)",
-        "points": 1.01,
-        "earned": 1.01,
+        "points": 0.8,
+        "earned": 0.8,
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "controllerchange dispatched on a page with a controller while a box is focused; window marker survives, then the reload follows the blur",
-        "seconds": 3.7
+        "seconds": 4
+      },
+      {
+        "id": "JD1",
+        "category": "J",
+        "name": "Tooltips stay open until dismissed: the net-worth chart readout and the (i) popover do not close on mouse-out or on scroll; a tap elsewhere or Escape closes them",
+        "points": 1.06,
+        "earned": 1.06,
+        "ratio": 1,
+        "detail": "9/9 sub-checks pass",
+        "repro": "hover the chart, move the mouse off it, wheel-scroll; open an (i), move the mouse off, scroll",
+        "seconds": 4.4
+      },
+      {
+        "id": "JD2",
+        "category": "J",
+        "name": "The Saved banner (\"Duplicated ...\", \"Saved ...\") goes away by itself after a few seconds",
+        "points": 0.53,
+        "earned": 0.53,
+        "ratio": 1,
+        "detail": "2/2 sub-checks pass",
+        "repro": "Saved page: Duplicate a saved portfolio; wait",
+        "seconds": 6.9
+      },
+      {
+        "id": "JD3",
+        "category": "J",
+        "name": "The Planned / Real / Saved tabs stay in the layout on a tablet (not fixed, they scroll with the page and cover nothing) and the left column is sticky",
+        "points": 0.8,
+        "earned": 0.8,
+        "ratio": 1,
+        "detail": "5/5 sub-checks pass",
+        "repro": "tablet 820 portrait and 1180 landscape: computed position of the tabs and of .side, scroll by 300",
+        "seconds": 3.3
+      },
+      {
+        "id": "JD4",
+        "category": "J",
+        "name": "The scroll position is kept after a click-away commit and after Duplicate (asset page and Planned row panel)",
+        "points": 1.06,
+        "earned": 1.06,
+        "ratio": 1,
+        "detail": "3/3 sub-checks pass",
+        "repro": "asset page scrolled down: type in a box, tap a button; Duplicate; Planned row panel: type in Extra, tap Duplicate",
+        "seconds": 10.4
+      },
+      {
+        "id": "JD5",
+        "category": "J",
+        "name": "First load: a device with no saved portfolio shows the built-in example plan and says so; nothing is requested from any other origin; a stored portfolio never shows the example note",
+        "points": 0.8,
+        "earned": 0.8,
+        "ratio": 1,
+        "detail": "4/4 sub-checks pass",
+        "repro": "empty storage -> Planned and Saved pages; stored portfolio -> no note",
+        "seconds": 1.3
+      },
+      {
+        "id": "JD6",
+        "category": "J",
+        "name": "Merge and Sell: choosing one explains what it does and gives feedback (a note under the buttons, the section opens, a toast)",
+        "points": 0.8,
+        "earned": 0.8,
+        "ratio": 1,
+        "detail": "4/4 sub-checks pass",
+        "repro": "asset page > Plan for this asset > Sell / Merge",
+        "seconds": 2.1
+      },
+      {
+        "id": "JD7",
+        "category": "J",
+        "name": "Import JSON: an invalid pasted text stays in the box and the error says where; a listing JSON pasted or dropped straight into the page previews at once (no copy-prompt / save / upload round trip needed)",
+        "points": 1.33,
+        "earned": 1.33,
+        "ratio": 1,
+        "detail": "6/6 sub-checks pass",
+        "repro": "Import from listing and the Assumptions backup box",
+        "seconds": 3.3
+      },
+      {
+        "id": "JD8",
+        "category": "J",
+        "name": "Multi-unit assets use their own labels (building / pack, units, rent per unit), not the single-family ones",
+        "points": 0.8,
+        "earned": 0.8,
+        "ratio": 1,
+        "detail": "4/4 sub-checks pass",
+        "repro": "add a multi-family asset and read the asset page",
+        "seconds": 5
+      },
+      {
+        "id": "J61",
+        "category": "J",
+        "name": "A number box behaves like a real keyboard user expects: tapping a box selects its whole value, typing REPLACES it (never appends: 3,325 then 20000 is 20000), commas never move the cursor or duplicate digits (also with a 900 ms pause mid-typing), Tab and Enter both commit",
+        "points": 1.86,
+        "earned": 1.86,
+        "ratio": 1,
+        "detail": "5/5 sub-checks pass",
+        "repro": "tap every distinct number box on an asset page WITHOUT select-all and type 7 then 4; then price 3,325 + type 20000 (with and without a pause), Tab; then Enter",
+        "seconds": 23.7
+      },
+      {
+        "id": "J62",
+        "category": "J",
+        "name": "Down payment: it can never be more than the price (live message, and the old value is kept), the down payment % shows at most 2 decimals, and a change that would silently turn the named loan into Custom says so first (while typing, never lands by itself) and again after it lands",
+        "points": 1.2,
+        "earned": 1.2,
+        "ratio": 1,
+        "detail": "7/7 sub-checks pass",
+        "repro": "price 190,000, down $20,000 -> % rounded; down $400,000 on a 330,000 price kept; a new down payment on a named loan shows \"Custom\" before it lands",
+        "seconds": 13.1
+      },
+      {
+        "id": "J63",
+        "category": "J",
+        "name": "Sold homes: the sale card says which dollars it shows (today's dollars by default, future dollars when you pick Future money), the Sold for figure is the engine's price in that unit, and the improvement-budget appraisal explains its 1.4 rule",
+        "points": 1.06,
+        "earned": 1.06,
+        "ratio": 1,
+        "detail": "4/4 sub-checks pass",
+        "repro": "seed plan with birch sold at month 60; read Sold for under Today and Future money; read the arv-rule note with a 400,000 budget on 330,000",
+        "seconds": 8.4
+      },
+      {
+        "id": "J64",
+        "category": "J",
+        "name": "Cash flow colours: every cash flow figure on every screen is red (bad) when negative and never red when positive; a negative one is never green; the final \"Cash flow after all expenses\" line is green only when it is positive",
+        "points": 1.33,
+        "earned": 1.33,
+        "ratio": 1,
+        "detail": "3/3 sub-checks pass",
+        "repro": "a portfolio with a negative-rent asset and the seed portfolio on Planned, Finances, Timeline and two asset pages; read the colour of every cash flow amount",
+        "seconds": 18.4
+      },
+      {
+        "id": "J65",
+        "category": "J",
+        "name": "Add screen: Address, Price and Rent / profit must be typed (nothing is made from grey placeholders; the box says what is missing); a picked example needs nothing; Down payment, Closing cost, Rehab budget (and the bought / move-in date for something you own) can be typed under More details",
+        "points": 1.86,
+        "earned": 1.86,
+        "ratio": 1,
+        "detail": "9/9 sub-checks pass",
+        "repro": "tap Add home with nothing typed; type only the price; fill everything; More details; Add something you own",
+        "seconds": 6.5
+      },
+      {
+        "id": "J66",
+        "category": "J",
+        "name": "Summaries match the assets and loans: the Portfolio breakdown counts single-family homes, multi-family buildings and packs separately; its debt bar is the debt the Debt vs value check measures (not 0% while loans exist); Net worth says it is savings only when nothing is bought and shows the plan-end figure; an asset with a loan never says \"Portfolio row: no loan\" next to a payment",
+        "points": 1.59,
+        "earned": 1.59,
+        "ratio": 1,
+        "detail": "4/4 sub-checks pass",
+        "repro": "fourplex + duplex + pack + home + SBA business, planned and bought",
+        "seconds": 2.3
+      },
+      {
+        "id": "J67",
+        "category": "J",
+        "name": "One summary per question: \"Can I buy this?\" and \"Can the plan buy it?\" each appear once on an asset page; the Finances job-money sentence uses the same numbers as the monthly table and says how many of your assets it is split across",
+        "points": 1.33,
+        "earned": 1.33,
+        "ratio": 1,
+        "detail": "4/4 sub-checks pass",
+        "repro": "planned asset pages (not possible and possible) and Finances",
+        "seconds": 3.2
+      },
+      {
+        "id": "J68",
+        "category": "J",
+        "name": "Assumption ranges are checked with clear messages: Max loan vs value above 100%, a down payment (LTV) outside 0-100% and negative rates are refused; a job whose end is before its start is refused when typed and flagged when stored (never a silent $0)",
+        "points": 1.59,
+        "earned": 1.59,
+        "ratio": 1,
+        "detail": "5/5 sub-checks pass",
+        "repro": "type 150 / 120 / -1 into the boxes; set a job to start 6 end 3; load a portfolio that has one",
+        "seconds": 8.9
+      },
+      {
+        "id": "J69",
+        "category": "J",
+        "name": "Unaffordable planned assets never disappear: when the first purchase is not affordable (living 6000, six homes) every asset shows on the Timeline and on the Planned page labelled not affordable yet, with a reason, and the page says plainly that nothing can be bought yet (TL1b)",
+        "points": 0.4,
+        "earned": 0.4,
+        "ratio": 1,
+        "detail": "5/5 sub-checks pass",
+        "repro": "load six planned homes with living costs 6000; open #timeline and the Planned page",
+        "seconds": 1.5
+      },
+      {
+        "id": "J70",
+        "category": "J",
+        "name": "DV1/TT1 default view: the Planned page opens with the timeline AND the net worth chart together (new device, and an old device with a saved choice timeline or nw); Settings \"Planned page opens with\" (Timeline and net worth / Hidden, with an (i)) is saved and applied when the page opens, survives reload; the page Show / Hide toggle lasts the visit only; Hide never leaves the tab inconsistent",
+        "points": 1.06,
+        "earned": 1.06,
+        "ratio": 1,
+        "detail": "10/10 sub-checks pass",
+        "repro": "fresh load; click each Settings choice; reload; page toggle",
+        "seconds": 7.9
+      },
+      {
+        "id": "J71",
+        "category": "J",
+        "name": "Planned page Portfolio total matches the engine whatever year the Home card opens on (E-PT1): for the four samples and the rules This year, The year the last asset is bought and 5 years after, the total on screen equals the engine (Engine.Diag.plannedParts today) within 0.3% and the app's own monitor raises no total-mismatch",
+        "points": 0.8,
+        "earned": 0.8,
+        "ratio": 1,
+        "detail": "12/12 sub-checks pass",
+        "repro": "load each sample with rep-nw-year {rule}; read [data-testid=total-cf]; window.__app.check()",
+        "seconds": 7.2
       }
     ]
   },
   "design": {
-    "earned": 99.26,
+    "earned": 100,
     "max": 100,
     "checks": [
       {
@@ -2360,7 +2646,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "emulate prefers-color-scheme on every new screen and measure text vs its real background",
-        "seconds": 11.7
+        "seconds": 19.3
       },
       {
         "id": "K3",
@@ -2371,7 +2657,7 @@
         "ratio": 1,
         "detail": "7/7 sub-checks pass",
         "repro": "compare class names on the new screens with the classes of the existing screens",
-        "seconds": 20.3
+        "seconds": 30.3
       },
       {
         "id": "K4",
@@ -2382,7 +2668,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "measure buttons, inputs and selects and the page width on each new screen at three widths",
-        "seconds": 18.5
+        "seconds": 27.9
       },
       {
         "id": "K5",
@@ -2393,7 +2679,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "collect Range client rects of every text node and test them pairwise",
-        "seconds": 11.1
+        "seconds": 17.9
       },
       {
         "id": "K6",
@@ -2404,7 +2690,7 @@
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "collect computed font-size / margin / padding / radius on the existing screens, then on the new screens, and compare the sets",
-        "seconds": 5.9
+        "seconds": 9.4
       },
       {
         "id": "K7",
@@ -2426,7 +2712,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "measure every .note and the guide on the new screens",
-        "seconds": 5.6
+        "seconds": 8.1
       },
       {
         "id": "K9",
@@ -2437,7 +2723,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "tap through the flow and count",
-        "seconds": 8.1
+        "seconds": 11.2
       },
       {
         "id": "K10",
@@ -2448,7 +2734,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every new screen",
-        "seconds": 35.4
+        "seconds": 40.4
       },
       {
         "id": "K11",
@@ -2470,7 +2756,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "emulate prefers-color-scheme and measure text vs its real background on each example screen",
-        "seconds": 9.6
+        "seconds": 10.2
       },
       {
         "id": "K13",
@@ -2481,7 +2767,7 @@
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "measure buttons, page width and text rectangles on each example screen at three widths",
-        "seconds": 12.2
+        "seconds": 14.3
       },
       {
         "id": "K14",
@@ -2492,7 +2778,7 @@
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "measure the closed line, the Add button position with and without the line, and compare style sets with the existing screens",
-        "seconds": 6.1
+        "seconds": 6.9
       },
       {
         "id": "K15",
@@ -2503,7 +2789,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every example screen",
-        "seconds": 24.9
+        "seconds": 25.8
       },
       {
         "id": "K16",
@@ -2514,7 +2800,7 @@
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "scan the editor CSS block and template; list the classes on the editor screens against the existing screens",
-        "seconds": 3.1
+        "seconds": 3.5
       },
       {
         "id": "K17",
@@ -2525,7 +2811,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "emulate prefers-color-scheme and measure text vs its real background on each editor screen",
-        "seconds": 5.5
+        "seconds": 5.9
       },
       {
         "id": "K18",
@@ -2536,7 +2822,7 @@
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "measure controls, page width and text rectangles on each editor screen at three widths",
-        "seconds": 8.2
+        "seconds": 8.5
       },
       {
         "id": "K19",
@@ -2547,7 +2833,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "tap through the flow, press keys, measure notes",
-        "seconds": 2.1
+        "seconds": 2.2
       },
       {
         "id": "K20",
@@ -2558,7 +2844,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every editor screen",
-        "seconds": 14.7
+        "seconds": 14.2
       },
       {
         "id": "K21",
@@ -2580,7 +2866,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "emulate prefers-color-scheme on each new screen and measure text vs its real background",
-        "seconds": 11.1
+        "seconds": 15.8
       },
       {
         "id": "K23",
@@ -2591,7 +2877,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "compare class names with the baseline of existing screens",
-        "seconds": 9
+        "seconds": 13.5
       },
       {
         "id": "K24",
@@ -2602,7 +2888,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "measure buttons, boxes and the page width on each new screen at three widths",
-        "seconds": 16.2
+        "seconds": 23.9
       },
       {
         "id": "K25",
@@ -2613,7 +2899,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "collect Range client rects of every text node and test them pairwise",
-        "seconds": 11.2
+        "seconds": 16
       },
       {
         "id": "K26",
@@ -2624,7 +2910,7 @@
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "collect computed font-size / margin / padding / radius on the existing screens, then on the new ones",
-        "seconds": 6.1
+        "seconds": 7.8
       },
       {
         "id": "K27",
@@ -2635,7 +2921,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "count taps; measure notes; open the (i) sheet",
-        "seconds": 9.9
+        "seconds": 13.2
       },
       {
         "id": "K28",
@@ -2646,18 +2932,18 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every new screen",
-        "seconds": 32.3
+        "seconds": 39
       },
       {
         "id": "K29",
         "category": "K",
-        "name": "Font: Manrope loads offline (document.fonts.check for 400 and 700), every face used is loaded, and no text on any page falls back to another family",
+        "name": "Font: the theme font loads offline (document.fonts.check for 400 and 700; Manrope stays as the fallback), every face used is loaded, and no text on any page falls back to another family",
         "points": 1.91,
         "earned": 1.91,
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "sweep every page at 4 widths in light and dark; computed font-family of every text element must start with Manrope; document.fonts.check",
-        "seconds": 148.7
+        "seconds": 216.1
       },
       {
         "id": "K30",
@@ -2723,7 +3009,7 @@
         "ratio": 1,
         "detail": "8/8 sub-checks pass",
         "repro": "desktop context 1280x900 (mouse, hover): open an asset, hover (i), drag row 2 above row 1, press o / ? / Esc, Tab through Planned",
-        "seconds": 3.6
+        "seconds": 4.7
       },
       {
         "id": "K36",
@@ -2734,7 +3020,7 @@
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "read fonts/, sw.js and artifact.html",
-        "seconds": 0
+        "seconds": 0.5
       },
       {
         "id": "K37",
@@ -2745,7 +3031,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every page",
-        "seconds": 119
+        "seconds": 141.7
       },
       {
         "id": "K38",
@@ -2756,7 +3042,7 @@
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "touch-emulated pages at 10 viewports; measure #app width, .mdw, list/detail rects, grid columns; resize portrait -> landscape -> portrait on an asset page",
-        "seconds": 362.7
+        "seconds": 495.4
       },
       {
         "id": "K39",
@@ -2805,13 +3091,13 @@
       {
         "id": "K43",
         "category": "K",
-        "name": "iPad thumb navigation, safe area and touch: the page tabs float at the bottom on a tablet (inside the safe area, not covering content, a tap switches page), (i) opens its sheet by tap with no hover tooltip, no hover-only rule, safe-area insets on every edge",
+        "name": "iPad thumb navigation, safe area and touch: the page tabs stay in the layout on a tablet (not fixed, scroll with the page, cover nothing, a tap switches page), (i) opens its sheet by tap with no hover tooltip, no hover-only rule, safe-area insets on every edge",
         "points": 2.23,
         "earned": 2.23,
         "ratio": 1,
         "detail": "16/16 sub-checks pass",
         "repro": "tablet sweep tab rects + touch taps + CSS scan",
-        "seconds": 4.8
+        "seconds": 6.2
       },
       {
         "id": "K44",
@@ -2822,7 +3108,7 @@
         "ratio": 1,
         "detail": "6/6 sub-checks pass",
         "repro": "CDP touch events on the Buy order page; press O / N / ? on a touch page",
-        "seconds": 5.7
+        "seconds": 6.2
       },
       {
         "id": "K45",
@@ -2833,7 +3119,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "full-page screenshots of every page at both orientations",
-        "seconds": 89.3
+        "seconds": 117.1
       },
       {
         "id": "K46",
@@ -2844,7 +3130,7 @@
         "ratio": 1,
         "detail": "15/15 sub-checks pass",
         "repro": "tablet sweep: min left / max right of every non-fixed element; fixed tabs and sheet rects; CSS scan",
-        "seconds": 1.8
+        "seconds": 2.2
       },
       {
         "id": "K47",
@@ -2855,7 +3141,7 @@
         "ratio": 1,
         "detail": "5/5 sub-checks pass",
         "repro": "DOM order of the Planned page at 390, 820, 1180 (touch) and 1600 (mouse); sweep of desktop widths in light and dark",
-        "seconds": 33.7
+        "seconds": 65.1
       },
       {
         "id": "K48",
@@ -2866,7 +3152,7 @@
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "asset pages of every kind and several cap rates; read the chip, compare with E.capVerdict, run the sweep",
-        "seconds": 53.8
+        "seconds": 70.1
       },
       {
         "id": "K50",
@@ -2877,7 +3163,7 @@
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "sweep every page; list elements with overflow-y auto/scroll/overlay whose scrollHeight exceeds clientHeight, and read .mdd computed style",
-        "seconds": 182.5
+        "seconds": 221.8
       },
       {
         "id": "K51",
@@ -2888,7 +3174,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "keyboard-focus each field kind on desktop 1280, read computed outline / box-shadow / radius of the input and its wrapper",
-        "seconds": 38
+        "seconds": 48.1
       },
       {
         "id": "K52",
@@ -2899,18 +3185,18 @@
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "every (i) of every page at 6 viewports: click, measure #infopop; hover sweep; close ways",
-        "seconds": 234.8
+        "seconds": 219.8
       },
       {
         "id": "K53",
         "category": "K",
-        "name": "Less red: the accent token (--acc) is a calm blue (indigo ink), not a red / orange hue, in light and dark; it differs from the error token (--bad) and from the status greens; text and UI contrast of the accent >= 4.5:1 on card and page; the share of red-hue pixels on every page screenshot (planned, asset, real, saved, finances, assumptions, add; phone 390 and desktop 1280; light and dark) stays under 1.5%; screenshots grader/screens/v9-<page>-<scheme>.png",
+        "name": "Less red: the accent token (--acc) is not a red / orange hue and not the error token (--bad), in light and dark; text and UI contrast of the accent >= 4.5:1 on card and page; the share of red-hue pixels on every page screenshot (planned, asset, real, saved, finances, assumptions, add; phone 390 and desktop 1280; light and dark) stays under 1.5%; screenshots grader/screens/v9-<page>-<scheme>.png",
         "points": 1.27,
         "earned": 1.27,
         "ratio": 1,
         "detail": "1/1 sub-checks pass",
         "repro": "read the tokens, decode full-page screenshots in the page and count red-hue pixels",
-        "seconds": 94.3
+        "seconds": 59.2
       },
       {
         "id": "K54",
@@ -2921,18 +3207,18 @@
         "ratio": 1,
         "detail": "16/16 sub-checks pass",
         "repro": "phone 390 and desktop 1280: read hero, open Details, read asset page",
-        "seconds": 12
+        "seconds": 9.4
       },
       {
         "id": "K55",
         "category": "K",
         "name": "Comp value and job money saved up on the asset page: \"Average comp value\" sits directly under \"New appraised value\" (empty, placeholder \"optional\", own (i)); typing it re-derives the auto appraisal = round((cost basis + comp) / 2) and clearing it restores the old number; \"Job money saved up\" in the Can the plan buy it? box is an editable money box with an Auto placeholder, a typed amount changes the sentence and shows Reset to auto, which restores Auto; no clipped text at 320 / 390 / 820",
         "points": 1.59,
-        "earned": 0.85,
-        "ratio": 0.5333333333333333,
-        "detail": "5/9 sub-checks pass. FAIL: typing a comp value of 110000 makes the appraisal round((70000 + comp) / 2) = 90000 [[null,70000]]; the New appraised value box shows the new auto number [90000]; a typed appraisal still wins over the comp value [[70000]]; typing 15,000 stores it, the sentence says job money saved up $15,000 and Reset to auto appears [[null,{\"math\":\"needs $33,050 cash · savings above the cushion $20,700 + job money saved up $15,000 = $35,700 · ready today (the $24,300 cushion at that month grows with inflation)\",\"reset\":true}]]",
+        "earned": 1.59,
+        "ratio": 1,
+        "detail": "7/7 sub-checks pass",
         "repro": "type into the two fields on the maple asset page and read the state",
-        "seconds": 14.3
+        "seconds": 13.1
       },
       {
         "id": "K56",
@@ -2943,7 +3229,7 @@
         "ratio": 1,
         "detail": "2/2 sub-checks pass",
         "repro": "owned and planned assets with and without an own extra and a job amount",
-        "seconds": 26.3
+        "seconds": 21.5
       },
       {
         "id": "K57",
@@ -2954,7 +3240,7 @@
         "ratio": 1,
         "detail": "3/3 sub-checks pass",
         "repro": "owned asset page, salary and hourly incomes",
-        "seconds": 18.5
+        "seconds": 13.7
       },
       {
         "id": "K58",
@@ -2965,7 +3251,7 @@
         "ratio": 1,
         "detail": "4/4 sub-checks pass",
         "repro": "cedar asset page, type the line of credit rate, read Assumptions",
-        "seconds": 14
+        "seconds": 15.5
       }
     ]
   },
@@ -2982,7 +3268,7 @@
         "ratio": 1,
         "detail": "9/9 sub-checks pass",
         "repro": "node -e \"E=require('./v4/engine.js'); E.numbering(S, E.plan(S))\"",
-        "seconds": 5.2
+        "seconds": 3.1
       },
       {
         "id": "N2",
@@ -2993,7 +3279,7 @@
         "ratio": 1,
         "detail": "11/11 sub-checks pass",
         "repro": "state: [owned house, planned commercial, planned home] and the same without the owned one; read the Planned badges",
-        "seconds": 3.6
+        "seconds": 2.4
       },
       {
         "id": "N3",
@@ -3004,7 +3290,7 @@
         "ratio": 1,
         "detail": "30/30 sub-checks pass",
         "repro": "state with owned house + owned business + owned commercial + planned mix + a plan-sold asset",
-        "seconds": 3.6
+        "seconds": 3.1
       },
       {
         "id": "N4",
@@ -3015,7 +3301,7 @@
         "ratio": 1,
         "detail": "14/14 sub-checks pass",
         "repro": "select row > Remove > Yes; read the badges immediately",
-        "seconds": 7.5
+        "seconds": 6.1
       },
       {
         "id": "N5",
@@ -3026,7 +3312,7 @@
         "ratio": 1,
         "detail": "11/11 sub-checks pass",
         "repro": "Planned > Remove > Yes, remove all; Undo; add a home",
-        "seconds": 2.7
+        "seconds": 2.1
       },
       {
         "id": "N6",
@@ -3037,7 +3323,7 @@
         "ratio": 1,
         "detail": "30/30 sub-checks pass",
         "repro": "row panel buttons: Remove+Undo, Duplicate, Move down, asset page Owned/Planned",
-        "seconds": 8
+        "seconds": 6.8
       },
       {
         "id": "N7",
@@ -3048,7 +3334,7 @@
         "ratio": 1,
         "detail": "12/12 sub-checks pass",
         "repro": "Planned > + Add home > Add; + Add a bought asset; an example",
-        "seconds": 2.8
+        "seconds": 3.4
       },
       {
         "id": "N8",
@@ -3059,7 +3345,7 @@
         "ratio": 1,
         "detail": "53/53 sub-checks pass",
         "repro": "Assumptions > sample > Yes; Saved > Open; Restore backup; state without the lost-creek-704 key; v8 save with shuffled assets",
-        "seconds": 12.9
+        "seconds": 11.5
       },
       {
         "id": "N9",
@@ -3070,7 +3356,7 @@
         "ratio": 1,
         "detail": "135/135 sub-checks pass",
         "repro": "9 random states loaded in the app; sweep rows, headers, then remove one",
-        "seconds": 23.8
+        "seconds": 21.2
       },
       {
         "id": "N10",
@@ -3081,7 +3367,7 @@
         "ratio": 1,
         "detail": "15/15 sub-checks pass",
         "repro": "scan the text of Planned, Real, Finances, Assumptions and an asset page; default plan numbers",
-        "seconds": 3.8
+        "seconds": 3
       }
     ]
   }
