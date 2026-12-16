@@ -194,7 +194,7 @@ exports.run = async function run(X) {
     await load(S); await toMain(); await page.click('[data-testid=clear-plan-btn]'); await page.click('[data-clear-yes]');
     const rp = await page.evaluate(READ); P.t(rp.length === 0, 'Remove all leaves no planned row', 1, rp.map((r) => r.id).join());
     const ro = await rows('owned'); P.t(ro.length === 2 && nums(ro).o2 === 1 && nums(ro).o1 === 2, 'bought assets stay numbered 1..2 oldest first after Remove all', 1.5, JSON.stringify(nums(ro)));
-    await tab('planned'); await page.click('[data-undo]'); await page.waitForTimeout(80); await settle(); const ex = expectOf(S);
+    await tab('planned'); /* EXPECTATION CHANGE (TOAST1): tapping a tab (the Real check above) now fades the undo bar, as the user asked, so Remove all is done again and Undo is tapped straight away; every assertion below is unchanged */ await page.click('[data-testid=clear-plan-btn]'); await page.click('[data-clear-yes]'); await page.click('[data-undo]'); await page.waitForTimeout(80); await settle(); const ex = expectOf(S);
     isRowsOk(await rows('planned'), ex.planned, P, 'after Undo Planned', 1); isRowsOk(await rows('owned'), ex.owned, P, 'after Undo Real', 0.5);
     /* Remove all again, then add one home through the Add flow: it is number 1 */
     await tab('planned'); await page.click('[data-testid=clear-plan-btn]'); await page.click('[data-clear-yes]'); await page.waitForTimeout(60);
