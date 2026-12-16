@@ -853,7 +853,9 @@
       ),
     );
     const clM = Math.min(T, pl.lastBuy),
-      cl = pl.at(clM).cltv,
+      clQ = pl.at(clM),
+      cl = clQ.cltvCap !== undefined ? clQ.cltvCap : clQ.cltv /* FIN-NOW1: a home's first loan its program lets go above the cap counts only up to the cap */,
+      clX = clQ.debtX || 0,
       badArv = planned.filter(arvBad);
     if (nPl)
       add(
@@ -864,7 +866,7 @@
             badArv.length ? 'caution' : cl > g.cap + 0.5 ? 'fail' : 'ok',
             cl.toFixed(0) + '%',
             'max ' + g.cap + '%',
-            'all debt / all value when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap',
+            'all debt / all value when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap' + (clX > 0.5 ? ' (a first loan its program allows above the cap counts only up to the cap)' : ''),
             badArv.length
               ? {
                   hard: false,
@@ -882,7 +884,7 @@
                   short: 'Debt over the cap',
                 },
           ),
-          { cltvMonth: clM, badInput: badArv.length > 0 },
+          { cltvMonth: clM, badInput: badArv.length > 0, firstOver: clX },
         ),
       );
     if (fin) {

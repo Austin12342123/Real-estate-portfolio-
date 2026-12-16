@@ -79,7 +79,11 @@
         const q = plIn.at(c.cltvMonth),
           when = root.RepDate && root.RepDate.dtm ? root.RepDate.dtm(c.cltvMonth) : inM(c.cltvMonth); /* the dollars in the money view the page shows (today's or future) */
         how = c.badInput ? 'An asset with a financed rehab has a new appraised value below its price: check that number. ' : '';
-        how += fm(q.debt) + ' debt / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%.';
+        const qx = q.debtX || 0;
+        how +=
+          qx > 0.5
+            ? fm(q.debt) + ' debt, less ' + fm(qx) + ' of first loans that FHA, VA or a similar program lends above the cap, so ' + fm(Math.max(0, q.debt - qx)) + ' / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%. The cap still counts other liens, credit-line draws and refinances in full.'
+            : fm(q.debt) + ' debt / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%.';
       }
       if (k === 'p-cash' && kp) {
         const cash0 = +S.p.cash || 0,
@@ -121,9 +125,9 @@
               pl.worst.dti.toFixed(0) +
               '% of qualifying income, ' +
               inM(pl.worst.month) +
-              '; lenders should approve every loan (limit ' +
+              ' (limit ' +
               g.dti +
-              '%).';
+              '%), so the monthly payments fit your income. This checks payments vs income only, not total debt vs value.';
       out.push({
         id: CHK_ID[k],
         key: k,
