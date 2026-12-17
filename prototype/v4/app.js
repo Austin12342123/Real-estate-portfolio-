@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'f1c1427f'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'b18141c0'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -5196,7 +5196,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const beds = multi ? 2 : undefined, R = E.areaRent(h, beds);
     if (!R.ok) return '';
     const own = multi ? (mf ? mf.rentUnit : h.rent) : h.rent, bd = R.beds >= 5 ? '5+' : String(R.beds),
-      where = R.place.zip ? 'zip code ' + R.place.zip : R.place.fips ? R.place.county + ', GA' : R.place.kind === 'city' || R.place.kind === 'state' ? R.place.label : R.place.stateName /* a street with no zip, or the State box */,
+      where = R.place.zip ? 'zip code ' + R.place.zip : R.place.fips ? R.place.countyLabel : R.place.kind === 'city' || R.place.kind === 'state' ? R.place.label : R.place.stateName /* a street with no zip, or the State box */,
       row = (lab, val, id) => `<div class="f"><span class="lb">${esc(lab)}</span><b data-testid="${id}">${$f(val)}/mo</b></div>`;
     let rows = '', cmp = '';
     if (R.hud) {
@@ -9505,7 +9505,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     if (!((c.id === 'rent' && k === 'single') || (c.id === 'unitmix' && k === 'multi'))) return '';
     const R = E.areaRent(AF.inp['addr:0'] || '', k === 'single' ? parseFloat(AF.chip.home0) || 4 /* the home card shows 4 until another is picked */ : 2);
     if (!R.ok) return '';
-    const f = c.id + ':0', bd = R.beds >= 5 ? '5+' : String(R.beds), where = R.place.zip ? 'zip code ' + R.place.zip : R.place.fips ? R.place.county + ', GA' : R.place.kind === 'city' || R.place.kind === 'state' ? R.place.label : R.place.stateName /* a street with no zip, or the State box */;
+    const f = c.id + ':0', bd = R.beds >= 5 ? '5+' : String(R.beds), where = R.place.zip ? 'zip code ' + R.place.zip : R.place.fips ? R.place.countyLabel : R.place.kind === 'city' || R.place.kind === 'state' ? R.place.label : R.place.stateName /* a street with no zip, or the State box */;
     const parts = [], chips = [];
     if (R.census) { parts.push('Census median ' + $f(R.census.median) + (R.census.topCoded ? ' or more' : '') + (R.census.level !== (R.place.zip ? 'zip' : R.place.fips ? 'county' : 'state') ? ' (' + R.census.label + ')' : '') + ', ' + R.census.years); chips.push(['Use the Census median, ' + $f(R.census.median), R.census.median, 'dk-arent-acs']); }
     if (R.hud) { parts.push('Section 8 limit ' + $f(R.hud.limit) + ', HUD ' + R.hud.year); chips.push(['Use the Section 8 limit, ' + $f(R.hud.limit), R.hud.limit, 'dk-arent-hud']); }

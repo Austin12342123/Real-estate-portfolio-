@@ -31,19 +31,37 @@ eq('Cobb County, GA 2 beds', pick(E.areaRent('Cobb County, GA', 2)), ['GA', 2, 1
 eq('Cobb County alone -> Georgia assumed', [pick(E.areaRent('Cobb County', 3)), E.areaRent('Cobb County', 3).place.assumedState], [['GA', 3, 2099, 'area', 2099, 1919, 'county'], true]);
 eq('rural county (Appling) non-metro FMR', pick(E.areaRent('Appling County, GA', 3)), ['GA', 3, 1387, 'area', 1387, 943, 'county']);
 eq('county with no Census number for the beds falls back to Georgia', pick(E.areaRent('Quitman County, GA', 2)), ['GA', 2, E.areaRent('Quitman County, GA', 2).hud.limit, 'area', E.areaRent('Quitman County, GA', 2).hud.limit, 1326, 'state']);
-eq('Cobb County, Texas is not Georgia data', pick(E.areaRent('Cobb County, TX', 3)), ['TX', 3, null, null, null, 1650, 'state']);
+eq('Cobb County, Texas is not Georgia data', [pick(E.areaRent('Cobb County, TX', 3)), E.areaRent('Cobb County, TX', 3).missing], [['TX', 3, null, null, null, 1650, 'state'], 'HUD and the Census list no Cobb County in Texas.']);
 // zip with no Census rent for the beds: county is unknown from a zip, so Georgia
 eq('zip with blank Census -> state', pick(E.areaRent('30018', 3)).slice(5), [1419, 'state']);
 // top code: 3,500+ is flagged
 eq('top-coded Census', [E.areaRent('30005', 5).census.median, E.areaRent('30005', 5).census.topCoded], [3501, true]);
 // states: Census only; Georgia says HUD needs a zip or county; others say Georgia only
-eq('state GA', [pick(E.areaRent('GA', 3)), E.areaRent('GA', 3).missing], [['GA', 3, null, null, null, 1419, 'state'], 'HUD Section 8 limits need a Georgia zip code or county.']);
-eq('state Texas', [pick(E.areaRent('texas', 2)), E.areaRent('texas', 2).missing], [['TX', 2, null, null, null, 1395, 'state'], 'HUD Section 8 limits are loaded for Georgia only for now.']);
+eq('state GA', [pick(E.areaRent('GA', 3)), E.areaRent('GA', 3).missing], [['GA', 3, null, null, null, 1419, 'state'], 'HUD Section 8 limits need a zip code or county.']);
+eq('state Texas', [pick(E.areaRent('texas', 2)), E.areaRent('texas', 2).missing], [['TX', 2, null, null, null, 1395, 'state'], 'HUD Section 8 limits need a zip code or county.']);
 eq('city -> its state', pick(E.areaRent('Acworth, GA', 3)), ['GA', 3, null, null, null, 1419, 'state']);
 // addresses: a state only after a comma ("7 Maple Ct" is a court, not Connecticut)
 eq('7 Maple Ct has no area', [E.areaRent('7 Maple Ct').ok, E.areaRent('7 Maple Ct').place.state], [false, '']);
 eq('address with state name', pick(E.areaRent('12 Oak St, Macon, Georgia', 3)), ['GA', 3, null, null, null, 1419, 'state']);
 eq('empty', [E.areaRent('').ok, E.areaRent('').missing], [false, 'Type a zip code, county or state to see area rents.']);
+// every state (national HUD FY2027 and Census files). Values read from the raw files: FY27_FMRs.xlsx, FY27_safmrs.xlsx, ACS B25031 (checked by hand against the rows)
+const raw = (f) => fs.readFileSync(path.join(root, 'prototype/area-rents/raw', f), 'utf8');
+const rawLine = (f, re) => raw(f).split('\n').find((l) => re.test(l)) || '';
+const travisArea = rawLine('hud-fy27-fmr.txt', /^TX\|48453\|/).split('|')[4], travisFmr = raw('hud-fy27-fmr.txt').split('\n').filter((l) => /^METRO|^NCNTY/.test(l))[+travisArea].split('|');
+const travisAcs = rawLine('census-acs5-2024-b25031-us.txt', /^48453\|/).split('|');
+eq('Travis County, TX: area FMR and county Census', pick(E.areaRent('Travis County, TX', 3)), ['TX', 3, +travisFmr[5], 'area', +travisFmr[5], +travisAcs[6], 'county']);
+eq('Travis County label', E.areaRent('Travis County, TX', 3).place.countyLabel, 'Travis County, TX');
+const z78701 = rawLine('hud-fy27-safmr.txt', /[: ]78701( |$)/), z78701Acs = rawLine('census-acs5-2024-b25031-us.txt', /^78701\|/).split('|');
+eq('zip 78701 (Austin, TX): state from HUD areas, SAFMR, ZIP Census', pick(E.areaRent('78701', 2)), ['TX', 2, +z78701.split('|')[1].split(':')[0].split(',')[2] * 10, 'zip', E.areaRent('78701', 2).hud.fmr, +z78701Acs[4], 'zip']);
+eq('ZIPs in HUD areas that span states', ['20001', '22030', '20850', '30903', '29841', '01901', '03060', '19103', '19801', '97201', '98660', '63101', '62201', '66101', '64101'].map((z) => E.areaRent(z, 2).place.state), ['DC', 'VA', 'MD', 'GA', 'SC', 'MA', 'NH', 'PA', 'DE', 'OR', 'WA', 'MO', 'IL', 'KS', 'MO']);
+eq('zip 90210 is California, 10001 New York, 00601 Puerto Rico, 96813 Hawaii', ['90210', '10001', '00601', '96813'].map((z) => E.areaRent(z, 2).place.state), ['CA', 'NY', 'PR', 'HI']);
+eq('Orleans Parish, LA and Kenai Peninsula Borough, AK', ['Orleans Parish, LA', 'Kenai Peninsula Borough, AK'].map((w) => [E.areaRent(w, 2).place.countyLabel, E.areaRent(w, 2).hud.limitFrom, E.areaRent(w, 2).census.level]), [['Orleans Parish, LA', 'area', 'county'], ['Kenai Peninsula Borough, AK', 'area', 'county']]);
+eq('New England county from its towns (Middlesex County, MA -> Boston metro)', [E.areaRent('Middlesex County, MA', 2).hud.fmrAreaShort, E.areaRent('Middlesex County, MA', 2).census.level], ['Boston, MA-NH metro', 'county']);
+eq('county name in several states, none Georgia: asks for the state', [E.areaRent('Middlesex County', 2).ok, E.areaRent('Middlesex County', 2).missing], [false, 'More than one state has a Middlesex County. Add the state, like "Middlesex County, MA".']);
+eq('county name in several states including Georgia: Georgia assumed', [E.areaRent('Washington County', 3).place.countyLabel, E.areaRent('Washington County', 3).place.assumedState], ['Washington County, GA', true]);
+eq('Connecticut counties are planning regions now', E.areaRent('Hartford County, CT', 2).missing, 'HUD and the Census list no Hartford County in Connecticut.');
+yes('every HUD ZIP gets a state', (() => { const s = raw('hud-fy27-safmr.txt'); const zs = [...new Set(s.split('\n').filter((l) => /^\d+\|\d+,/.test(l)).flatMap((l) => l.split(':')[1].split(' ')))]; const miss = zs.filter((z) => !E.areaRent(z, 2).place.state); return zs.length > 38000 && miss.length === 0; })());
+yes('every Census county row is reachable by its name and state', (() => { const st = Object.fromEntries(Object.entries({ AL: '01', AK: '02', AZ: '04', AR: '05', CA: '06', CO: '08', DE: '10', DC: '11', FL: '12', GA: '13', HI: '15', ID: '16', IL: '17', IN: '18', IA: '19', KS: '20', KY: '21', LA: '22', ME: '23', MD: '24', MA: '25', MI: '26', MN: '27', MS: '28', MO: '29', MT: '30', NE: '31', NV: '32', NH: '33', NJ: '34', NM: '35', NY: '36', NC: '37', ND: '38', OH: '39', OK: '40', OR: '41', PA: '42', RI: '44', SC: '45', SD: '46', TN: '47', TX: '48', UT: '49', VT: '50', VA: '51', WA: '53', WV: '54', WI: '55', WY: '56' }).map(([k, v]) => [v, k])); const rows = raw('census-acs5-2024-b25031-us.txt').split('\n').filter((l) => /^\d{5}\|.* (County|Parish|Borough)\|/.test(l) && st[l.slice(0, 2)]); const miss = rows.filter((l) => { const f = l.split('|'); return E.areaRent(f[1].normalize('NFD').replace(/[\u0300-\u036f]/g, '') + ', ' + st[f[0].slice(0, 2)], 2).place.fips !== f[0]; }); if (miss.length) console.log(miss.slice(0, 5)); return rows.length > 2900 && miss.length === 0; })());
 // assets: area-only (AS2 h.area), typed street with a zip, the State box, beds from h.info
 const area = E.parseArea('31405'), a1 = { addr: E.areaAssetName(area, 'single'), area: Object.assign({}, area, { name: E.areaAssetName(area, 'single') }), info: { beds: 3 } };
 eq('area-only asset', pick(E.areaRent(a1)), ['GA', 3, 2110, 'zip', 2185, 1710, 'zip']);
@@ -79,7 +97,7 @@ yes('card: comparison below', c1.includes('Your rent of $2,250 is $410 below the
 const c2 = card({ addr: 'Home in 30101', area: Object.assign({}, E.parseArea('30101'), { name: 'Home in 30101' }), rent: 2400 }, false, null);
 yes('card: beds not set note + above comparison', c2.includes('Shown for 3 beds: the beds are not set on this home.') && c2.includes('$160 above the Section 8 limit, so a voucher would not cover all of it'), c2);
 const c3 = card({ addr: 'Duplex', state: 'TX', rent: 3000 }, true, { rentUnit: 1500 });
-yes('card: multi per unit, Texas state median only', c3.includes('Area rents, 2 beds per unit in Texas') && c3.includes('Shown for a 2-bed unit.') && c3.includes('$1,395/mo') && !c3.includes('arent-hud') && c3.includes('Georgia only for now'), c3);
+yes('card: multi per unit, Texas state median only', c3.includes('Area rents, 2 beds per unit in Texas') && c3.includes('Shown for a 2-bed unit.') && c3.includes('$1,395/mo') && !c3.includes('arent-hud') && c3.includes('HUD Section 8 limits need a zip code or county.'), c3);
 eq('card: nothing for an address with no area', card({ addr: '7 Maple Ct', rent: 2000 }, false, null), '');
 // Add deck rent box
 const d1 = deck({ 'addr:0': '30101' }, {}, 'single')({ id: 'rent' });

@@ -2,33 +2,58 @@
      E.areaRent(where, beds) -> what an area rents for, at a bed count:
        where: a typed text ("30101", "Cobb County, GA", "4231 Wexford Downs Way, Acworth, GA 30101"), a parseArea result, or an asset (its address when that has a zip, else h.area, else the address; h.state when no state is named).
        beds:  0 to 5+ (a number or "5+"); missing -> 3 and bedsAssumed true.
-       -> { ok, place: { kind, label, zip, county, fips, state, stateName, assumedState }, beds, bedsAssumed,
+       -> { ok, place: { kind, label, zip, county, countyLabel, fips, state, stateName, assumedState }, beds, bedsAssumed,
             hud: null | { year: 'FY2027', limit, limitFrom: 'zip'|'area', zipLow, zipHigh, zipAreas, fmr, fmrArea, fmrAreaShort },
             census: null | { years: '2020-2024', median, level: 'zip'|'county'|'state', label, topCoded },
             missing: why HUD or Census has nothing (plain words), '' when both are found }
-     HUD: the Section 8 limit is the Small Area FMR (SAFMR) of the ZIP code when the ZIP is known (Georgia's metro housing authorities use it; the Atlanta metro must), else the county's
+     HUD: the Section 8 limit is the Small Area FMR (SAFMR) of the ZIP code when the ZIP is known (metro housing authorities may use it; the Atlanta metro must), else the county's
      area FMR. 5+ bedrooms: HUD adds 15% of the 4-bedroom rent for each bedroom past 4. A ZIP that lies in more than one HUD area gives the lowest limit and keeps the range.
      Census: median gross rent (rent plus utilities) from the American Community Survey 5-year table B25031, by bedrooms; ZIP code area first, then county, then state.
-     Only Georgia has HUD, county and ZIP data for now; any state has its Census state median. ---------- */
+     Every state, DC and Puerto Rico: HUD by county (New England by town) and ZIP, Census by ZIP code area, county and state. ---------- */
   const AR_HUD_YEAR = 'FY2027', AR_ACS_YEARS = '2020-2024';
   let AR = null;
+  /* a county's name without its kind, accents, spaces or dots, so "Cobb County" and "Cobb" meet, as do HUD's "La Salle" and the Census's "LaSalle"; "Baltimore city" stays apart from "Baltimore County" */
+  const arCountyKey = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+(county|parish|borough|census area|city and borough|municipality|municipio)$/, '').replace(/[^a-z]/g, '');
   function arLoad() {
     if (AR) return AR;
     const rows = (t) => t.split('\n').filter(Boolean).map((r) => r.split('|'));
     const n = (x) => (x === '' || x == null ? null : +x);
-    const fmrAreas = rows(AREA_RENT_RAW.fmrAreas).map((f) => ({ code: f[0], name: f[1], rent: f.slice(2, 7).map(n) }));
+    const fmrAreas = rows(AREA_RENT_RAW.fmrAreas).map((f) => ({ code: f[0], name: f[1], rent: f.slice(2, 7).map(n), states: {} }));
     const byCode = {};
     fmrAreas.forEach((a) => (byCode[a.code] = a));
-    const counties = {}, countyByName = {};
-    rows(AREA_RENT_RAW.fmrCounties).forEach((f) => { const c = { fips: f[0], name: f[1], area: fmrAreas[+f[2]] }; counties[f[0]] = c; countyByName[f[1].toLowerCase()] = c; });
+    /* counties (New England: towns, several per county): state|fips|county|town|areaIdx|pop. A county whose towns sit in more than one HUD area takes the area most of its people live in. */
+    const counties = {}, countyNames = {};
+    rows(AREA_RENT_RAW.fmrCounties).forEach((f) => {
+      const st = f[0], fips = f[1].slice(0, 5), area = fmrAreas[+f[4]], pop = +f[5] || 0, key = st + '|' + arCountyKey(f[2]);
+      area.states[st] = 1;
+      const c = counties[key] || (counties[key] = { st, fips, name: f[2], pops: {}, area: null });
+      c.pops[f[4]] = (c.pops[f[4]] || 0) + pop;
+      (countyNames[arCountyKey(f[2])] = countyNames[arCountyKey(f[2])] || {})[st] = 1;
+    });
+    Object.values(counties).forEach((c) => { const best = Object.keys(c.pops).sort((x, y) => c.pops[y] - c.pops[x])[0]; c.area = fmrAreas[+best]; c.areaCount = Object.keys(c.pops).length; });
     const safAreas = rows(AREA_RENT_RAW.safAreas).map((f) => byCode[f[1]]);
     const zips = {};
     AREA_RENT_RAW.saf.split('\n').filter(Boolean).forEach((line) => {
       const [head, list] = line.split(':'), [ai, vals] = head.split('|'), rent = vals.split(',').map((x) => +x * 10);
       list.split(' ').forEach((z) => (zips[z] = zips[z] || []).push({ area: safAreas[+ai], rent }));
     });
+    /* a ZIP's state: the one state its HUD areas share; for a ZIP in an area that spans states (Augusta GA-SC, Boston MA-NH), the area state that
+       most single-state ZIPs with the same first three digits, else first two, belong to; where no single-state ZIP shares the prefix, the USPS prefix table (200xx -> DC, 019xx -> MA) */
+    const zipState = {}, zc = {}, add = (k, st) => { const t = (zc[k] = zc[k] || {}); t[st] = (t[st] || 0) + 1; }, cand = {};
+    Object.keys(zips).forEach((z) => {
+      const sts = {};
+      zips[z].forEach((x) => Object.keys(x.area.states).forEach((st) => (sts[st] = 1)));
+      const all = Object.keys(sts);
+      if (all.length === 1) { zipState[z] = all[0]; add(z.slice(0, 3), all[0]); add(z.slice(0, 2), all[0]); } else cand[z] = all;
+    });
+    /* USPS 3-digit ZIP prefixes that lie wholly in one state, for the prefixes where every HUD ZIP sits in a multi-state area (so the data alone can't tell) */
+    const AR_ZIP3 = { '019': 'MA', '020': 'MA', '021': 'MA', '022': 'MA', '024': 'MA', '029': 'RI', '081': 'NJ', 189: 'PA', 190: 'PA', 191: 'PA', 193: 'PA', 194: 'PA', 197: 'DE', 198: 'DE', 200: 'DC', 201: 'VA', 202: 'DC', 203: 'DC', 204: 'DC', 205: 'DC', 208: 'MD', 209: 'MD', 219: 'MD', 220: 'VA', 221: 'VA', 222: 'VA', 223: 'VA', 235: 'VA', 236: 'VA', 237: 'VA', 257: 'WV', 260: 'WV', 282: 'NC', 309: 'GA', 319: 'GA', 374: 'TN', 381: 'TN', 402: 'KY', 450: 'OH', 452: 'OH', 459: 'OH', 511: 'IA', 528: 'IA', 551: 'MN', 554: 'MN', 558: 'MN', 581: 'ND', 631: 'MO', 641: 'MO', 645: 'MO', 649: 'MO', 661: 'KS', 662: 'KS', 681: 'NE', 888: 'DC', 972: 'OR', 994: 'WA' };
+    const score = (z, st) => (AR_ZIP3[z.slice(0, 3)] === st ? 1e12 : 0) + ((zc[z.slice(0, 3)] || {})[st] || 0) * 1e6 + ((zc[z.slice(0, 2)] || {})[st] || 0);
+    Object.keys(cand).forEach((z) => (zipState[z] = cand[z].sort((x, y) => score(z, y) - score(z, x))[0]));
+    const z3State = {};
+    Object.keys(zc).filter((k) => k.length === 3).forEach((k) => (z3State[k] = Object.keys(zc[k]).sort((x, y) => zc[k][y] - zc[k][x])[0]));
     const acs = (t, k) => { const o = {}; rows(t).forEach((f) => (o[f[0]] = { name: k ? f[1] : '', rent: f.slice(k ? 2 : 1).map(n) })); return o; };
-    AR = { fmrAreas, counties, countyByName, zips, acsStates: acs(AREA_RENT_RAW.acsStates, 1), acsCounties: acs(AREA_RENT_RAW.acsCounties, 1), acsZips: acs(AREA_RENT_RAW.acsZips, 0) };
+    AR = { fmrAreas, counties, countyNames, zips, zipState, z3State, acsStates: acs(AREA_RENT_RAW.acsStates, 1), acsCounties: acs(AREA_RENT_RAW.acsCounties, 1), acsZips: acs(AREA_RENT_RAW.acsZips, 0) };
     return AR;
   }
   const AR_FIPS = { AL: '01', AK: '02', AZ: '04', AR: '05', CA: '06', CO: '08', CT: '09', DE: '10', DC: '11', FL: '12', GA: '13', HI: '15', ID: '16', IL: '17', IN: '18', IA: '19', KS: '20', KY: '21', LA: '22', ME: '23', MD: '24', MA: '25', MI: '26', MN: '27', MS: '28', MO: '29', MT: '30', NE: '31', NV: '32', NH: '33', NJ: '34', NM: '35', NY: '36', NC: '37', ND: '38', OH: '39', OK: '40', OR: '41', PA: '42', RI: '44', SC: '45', SD: '46', TN: '47', TX: '48', UT: '49', VT: '50', VA: '51', WA: '53', WV: '54', WI: '55', WY: '56', PR: '72' };
@@ -39,7 +64,7 @@
   /* HUD rent for a bed count: 0-4 from the table; 5+ adds 15% of the 4-bedroom rent per extra bedroom (HUD's published rule), rounded to the dollar */
   const arHud = (rent, b) => (b <= 4 ? rent[b] : Math.round(rent[4] * (1 + 0.15 * (b - 4))));
   const arAcs = (rec, b) => (rec ? rec.rent[1 + Math.min(b, 5)] : null); /* rent[0] is all units; then 0, 1, 2, 3, 4, 5+ bedrooms */
-  const arShortArea = (name) => String(name || '').replace(/ HUD Metro FMR Area$/, ' metro').replace(/ (MSA|HMFA)$/, ' metro').replace(/, GA County$/, ' County, GA').replace(/-[^,]*?,/, ',').replace(/ metro metro$/, ' metro');
+  const arShortArea = (name) => String(name || '').replace(/ HUD Metro FMR Area$/, ' metro').replace(/ (MSA|HMFA)$/, ' metro').replace(/ HUD Nonmetro Area$/, ' nonmetro').replace(/, GA County$/, ' County, GA').replace(/-[^,]*?,/, ',').replace(/ metro metro$/, ' metro');
   function areaRent(where, beds) {
     const D = arLoad();
     let p, h = null;
@@ -55,19 +80,26 @@
     if (b === null && h && h.info) b = arBeds(h.info.beds);
     const bedsAssumed = b === null;
     if (bedsAssumed) b = 3;
-    const place = { kind: p.kind, label: p.label || p.text || '', zip: p.zip || '', county: '', fips: '', state: p.state || '', stateName: p.stateName || '', assumedState: false };
+    const place = { kind: p.kind, label: p.label || p.text || '', zip: p.zip || '', county: '', countyLabel: '', fips: '', state: p.state || '', stateName: p.stateName || '', assumedState: false };
     /* a street address names its state only after a comma ("..., Acworth, GA 30101"); "7 Maple Ct" is a court, not Connecticut */
     if (p.kind === 'address' && place.state && !/,/.test(p.text || '')) { place.state = ''; place.stateName = ''; }
     if (h && !place.state && h.state && US_STATES[h.state]) { place.state = h.state; place.stateName = US_STATES[h.state]; } /* the asset page's State box */
-    const gaZip = (z) => !!(D.acsZips[z] || (D.zips[z] && /^(30|31|398|399)/.test(z)));
-    if (place.zip && !place.state && gaZip(place.zip)) { place.state = 'GA'; place.stateName = 'Georgia'; }
+    if (place.zip && !place.state) { const zs = D.zipState[place.zip] || D.z3State[place.zip.slice(0, 3)]; if (zs && US_STATES[zs]) { place.state = zs; place.stateName = US_STATES[zs]; } }
+    let ambiguous = false;
     if (p.kind === 'county') {
-      const nm = String(p.county || '').replace(/ County$/i, '').toLowerCase(), c = D.countyByName[nm];
-      if (c && (place.state === 'GA' || !place.state)) { if (!place.state) { place.state = 'GA'; place.stateName = 'Georgia'; place.assumedState = true; } place.county = c.name + ' County'; place.fips = c.fips; }
+      const k = arCountyKey(p.county), sts = Object.keys(D.countyNames[k] || {});
+      /* no state named: the one state with that county name; Georgia when Georgia is one of several (the app's home market); else ask for the state */
+      const st = place.state || (sts.length === 1 ? sts[0] : sts.includes('GA') ? 'GA' : '');
+      if (!place.state && sts.length > 1 && !sts.includes('GA')) ambiguous = sts.sort()[0];
+      const c = st ? D.counties[st + '|' + k] : null;
+      if (c) {
+        if (!place.state) { place.state = st; place.stateName = US_STATES[st] || st; place.assumedState = true; }
+        place.county = c.name; place.fips = c.fips; place.countyLabel = c.name + ', ' + st;
+      }
     }
     /* HUD */
     let hud = null;
-    const zr = place.zip ? D.zips[place.zip] : null, cty = place.fips ? D.counties[place.fips] : null;
+    const zr = place.zip ? D.zips[place.zip] : null, cty = place.countyLabel ? D.counties[place.state + '|' + arCountyKey(place.county)] : null;
     if (zr) {
       const lims = zr.map((x) => arHud(x.rent, b)), lo = Math.min(...lims), i = lims.indexOf(lo), area = zr[i].area;
       hud = { year: AR_HUD_YEAR, limit: lo, limitFrom: 'zip', zipLow: lo, zipHigh: Math.max(...lims), zipAreas: zr.length, fmr: arHud(area.rent, b), fmrArea: area.name, fmrAreaShort: arShortArea(area.name) };
@@ -78,19 +110,23 @@
     let census = null;
     const tryAcs = (rec, level, label) => { const v = arAcs(rec, b); if (!census && v != null) census = { years: AR_ACS_YEARS, median: v, level, label, topCoded: v >= 3501 }; };
     if (place.zip) tryAcs(D.acsZips[place.zip], 'zip', 'zip code ' + place.zip);
-    if (place.fips) tryAcs(D.acsCounties[place.fips], 'county', place.county + ', GA');
+    if (place.fips) tryAcs(D.acsCounties[place.fips], 'county', place.countyLabel);
     if (place.state && AR_FIPS[place.state]) tryAcs(D.acsStates[AR_FIPS[place.state]], 'state', US_STATES[place.state]);
     const where0 = p.kind === 'empty' ? '' : place.label;
     const missing = !where0
       ? 'Type a zip code, county or state to see area rents.'
-      : !hud && !census
-        ? 'No rent data for ' + where0 + ' yet. HUD and Census rents are loaded for Georgia, and Census state rents for every state.'
-        : !hud
-          ? place.state && place.state !== 'GA'
-            ? 'HUD Section 8 limits are loaded for Georgia only for now.'
-            : 'HUD Section 8 limits need a Georgia zip code or county.'
-          : !census
-            ? 'The Census has no rent for ' + (b >= 5 ? '5+' : b) + ' bedrooms here.'
-            : '';
+      : ambiguous
+        ? 'More than one state has a ' + p.county + '. Add the state, like "' + p.county + ', ' + ambiguous + '".'
+        : p.kind === 'county' && place.state && !place.fips && !hud
+          ? 'HUD and the Census list no ' + p.county + ' in ' + (place.stateName || place.state) + '.'
+          : !hud && !census
+            ? 'No rent data for ' + where0 + ' yet.'
+          : !hud
+            ? place.zip && !place.fips
+              ? 'HUD lists no Section 8 limit for zip code ' + place.zip + '.'
+              : 'HUD Section 8 limits need a zip code or county.'
+            : !census
+              ? 'The Census has no rent for ' + (b >= 5 ? '5+' : b) + ' bedrooms here.'
+              : '';
     return { ok: !!(hud || census), place, beds: b, bedsAssumed, hud, census, missing };
   }

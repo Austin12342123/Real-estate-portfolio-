@@ -4,7 +4,7 @@
     const beds = multi ? 2 : undefined, R = E.areaRent(h, beds);
     if (!R.ok) return '';
     const own = multi ? (mf ? mf.rentUnit : h.rent) : h.rent, bd = R.beds >= 5 ? '5+' : String(R.beds),
-      where = R.place.zip ? 'zip code ' + R.place.zip : R.place.fips ? R.place.county + ', GA' : R.place.kind === 'city' || R.place.kind === 'state' ? R.place.label : R.place.stateName /* a street with no zip, or the State box */,
+      where = R.place.zip ? 'zip code ' + R.place.zip : R.place.fips ? R.place.countyLabel : R.place.kind === 'city' || R.place.kind === 'state' ? R.place.label : R.place.stateName /* a street with no zip, or the State box */,
       row = (lab, val, id) => `<div class="f"><span class="lb">${esc(lab)}</span><b data-testid="${id}">${$f(val)}/mo</b></div>`;
     let rows = '', cmp = '';
     if (R.hud) {
