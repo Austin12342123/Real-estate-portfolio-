@@ -176,7 +176,7 @@ describe('DATE1 always buy on my date (buyFix)', () => {
     expect(d.userSet && d.fixed && d.met).toBe(true);
     for (const x of hs) /* every app-picked asset still waits until the pool can pay (the pinned purchase uses money, so their months can move later) */
       if (x.id !== h.id && isFinite(pl.purchase[x.id]) && pl.trust[x.id].pooled) expect(pl.trust[x.id].have).toBeGreaterThanOrEqual(pl.trust[x.id].need - 1e-6);
-    for (let i = 0; i < k; i++) expect(pl.purchase[hs[i].id]).toBeGreaterThanOrEqual(pl0.purchase[hs[i].id]); /* never sooner than before */
+    for (let i = 0; i < k; i++) expect(pl.purchase[hs[i].id]).toBeGreaterThanOrEqual(pl0.purchase[hs[i].id]); /* in this plan the assets above the pinned one move later or stay (the pinned purchase takes money they would have used); this is what this seed does, not a promise that a pin can never move another asset sooner (E-RV7-8) */
     const A = E.feasible(S, pl).assets[h.id];
     expect(A.dateWarn && A.dateWarn.text).toMatch(/^Bought on your date, but you are \$[\d,.]+[KM]? short \(cash to close/);
     expect(A.criteria.find((c) => c.id === 'funding').status).toBe('fail');

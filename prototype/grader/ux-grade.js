@@ -346,6 +346,22 @@ exports.run = async function run(X) {
     return P;
   });
 
+  /* ---------- J17b E-RV7-2: toast timing is adjustable (WCAG 2.2.1) ---------- */
+  await jcheck('J17b', 'E-RV7-2 (review of v117, WCAG 2.2.1): the Undo toast keeps its 3 s default but stands still while Undo or X has keyboard focus or the mouse is on it, then leaves after a fresh short delay; Escape dismisses it; when it leaves with focus inside, focus moves to a real element (not the page body)', 4, 'remove a planned asset, focus Undo, wait; hover; Escape', async () => {
+    const P = new Parts(); await load(withV(E.seedPlan()), '');
+    const rm = async () => { await openCats(); await page.waitForSelector('[data-testid=ledger-row]'); const id = await page.evaluate(() => document.querySelector('[data-testid=ledger-row]').dataset.row); await page.click(`[data-row="${id}"] [data-testid=row-extra-toggle]`); await page.click(`[data-del="${id}"]`); await page.click(`[data-del-yes="${id}"]`); await page.waitForSelector('[data-testid=undo-banner]'); };
+    const n = () => page.locator('[data-testid=undo-banner]').count();
+    await rm(); await page.focus('[data-testid=undo-banner] [data-undo]'); await page.waitForTimeout(4300); const held = await n();
+    await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(400); const after = await n(); await page.waitForTimeout(1900); const gone = await n();
+    P.t(held === 1 && after === 1 && gone === 0, 'kept while Undo has focus (4.3 s), then gone about 1.5 s after focus leaves', 1.5, 'held ' + held + ' after blur ' + after + ' later ' + gone);
+    await rm(); await page.hover('[data-testid=undo-banner] .tmsg'); await page.waitForTimeout(4000); const hov = await n(); await page.mouse.move(5, 120); await page.waitForTimeout(2300);
+    P.t(hov === 1 && (await n()) === 0, 'kept while the mouse is on it, then gone after the mouse leaves', 1, 'hover ' + hov);
+    await rm(); await page.focus('[data-testid=undo-banner] [data-undo]'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+    const f = await page.evaluate(() => { const a = document.activeElement; return { tag: a ? a.tagName : '', conn: !!(a && a.isConnected), inToast: !!(a && a.closest && a.closest('.toast')) }; });
+    P.t((await n()) === 0 && f.conn && f.tag !== 'BODY' && !f.inToast, 'Escape dismisses it and focus lands on a real element', 1.5, JSON.stringify(f));
+    return P;
+  });
+
   /* ---------- J18 saved names + stretch title ---------- */
   await jcheck('J18', 'Saved portfolio names never repeat ("Portfolio n" with n = saved count + 1, moved up when taken, also after a delete or a typed duplicate); the stretch sample no longer claims a net-worth figure the pages do not show', 6, 'save three, delete the first, save again', async () => {
     const P = new Parts(); await load(withV(E.seedPlan()), ''); await page.click('[data-testid=tab-saved]'); const names = [];

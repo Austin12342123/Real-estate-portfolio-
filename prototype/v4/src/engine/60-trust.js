@@ -204,7 +204,7 @@
       );
     else if (tr.fixed && tr.short > 0.5)
       add(
-        mkC('funding', 'Cash to close', 'fail', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1 + ' - bought on your date anyway; ' + fm(tr.short) + ' comes out of your savings', {
+        mkC('funding', 'Cash to close', 'fail', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1 + ' - bought on your date anyway; ' + (S.p ? fm(tr.short) + ' comes out of your savings' : fm(tr.short) + ' is not covered (add your savings in Finances to see where it would come from)') /* E-RV7-7: no Finances profile = no savings to take it from */, {
           kind: 'nofund',
           text: 'Bought on your date, but you are ' + fm(tr.short) + ' short of the cash to close',
           short: 'Short ' + fm(tr.short) + ' on your date',
@@ -880,7 +880,7 @@
             badArv.length ? 'caution' : cl > g.cap + 0.5 ? 'fail' : 'ok',
             cl.toFixed(0) + '%',
             'max ' + g.cap + '%',
-            'all debt / all value when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap' + (clX > 0.5 ? ' (a first loan its program allows above the cap counts only up to the cap)' : ''),
+            'all debt / all value when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap' + (clX > 0.5 ? ' (a first loan its program allows above the cap counts only up to the cap' + ((clQ.debtXn || 0) > 0 ? '; these programs are for one home you live in at a time, so only one first loan gets this and the other ' + clQ.debtXn + ' count in full' : '') + ')' : ''),
             badArv.length
               ? {
                   hard: false,

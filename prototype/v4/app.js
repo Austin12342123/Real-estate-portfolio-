@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'c5476de8'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'e5b33075'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -4450,14 +4450,15 @@
             '<span class="nb">' +
             dtm(bm) +
             '</span>)'; /* months from today, with the calendar date */
+      const shortFix = tr.fixed && tr.short > 0.5 ? tr.short : 0; /* E-RV7-1: bought on the user's date (buyFix) short of cash: the shortfall is paid out of savings too */
       const needTxt =
         tr.ok && !tr.pooled && S.p
-          ? 'uses ' + $f(tr.savings) + ' saved cash'
+          ? 'uses ' + $f(tr.savings + shortFix) + ' saved cash'
           : 'needs ' +
             $f(
               need,
             ); /* the first asset has nothing to borrow against: it is paid from the saved cash above the cushion plus job pay */
-      return `<span class="vchip sm ${vd.cls}" data-testid="plan-verdict">${vd.word}</span><span class="vsep" aria-hidden="true"> · </span><span data-testid="plan-math">${needTxt}</span><span class="vsep" aria-hidden="true"> · </span><span data-testid="plan-when" data-month="${isFinite(bm) ? bm : ''}">${vd.cls === 'bad' && vd.why ? '<span class="badtxt">' + esc(vd.why) + '</span>' : when}</span>`; /* a "Not possible" row says what is short instead of a date */
+      return `<span class="vchip sm ${vd.cls}" data-testid="plan-verdict">${vd.word}</span><span class="vsep" aria-hidden="true"> · </span><span data-testid="plan-math">${needTxt}</span><span class="vsep" aria-hidden="true"> · </span><span data-testid="plan-when" data-month="${isFinite(bm) ? bm : ''}">${vd.cls === 'bad' && vd.why ? '<span class="badtxt">' + esc(vd.why) + '</span>' : when}</span>${shortFix && !(vd.cls === 'bad' && /on your date/.test(vd.why || '')) ? `<span class="vsep" aria-hidden="true"> · </span><span class="badtxt" data-testid="plan-short" data-v="${Math.round(shortFix)}">Bought on your date, ${$f(shortFix)} short</span>` : ''}`; /* a "Not possible" row says what is short instead of a date */
     };
     const endYr = Math.round(
       pl.planM / 12,
@@ -5368,7 +5369,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       h.status === 'planned' && exSold
         ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="sold-timing">${isFinite(p0) ? 'Bought ' + at(p0) + ', then sold ' + at(pl.sellAt[h.id]) + '.' : 'Sold ' + at(pl.sellAt[h.id]) + '.'}</p>${bdPanel}`
         : h.status === 'planned'
-          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${tr && tr.fixed ? 'Bought on your date, ' + mond(tr.month) + ' (set in the Buy date panel). Typing a number here makes it a no-sooner-than month instead. ' : ''}${isFinite(p0) ? (tr && tr.pooled ? (tr.held ? 'You asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month. ' : '') + (tr.gated ? 'It then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs. ' : '') + (tr.gapWaived ? 'The ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs. ' : '') : 'Nothing comes before it, so it is paid from ' + (tr && tr.rsv > 0.5 ? 'your savings above your cushion' : 'your savings') + ' plus your job money, ready ' + at(p0) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + (tr && tr.gated ? ', then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs' : '') + (tr && tr.gapWaived ? ', and the ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs' : '') + '. ') + '0 = buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>${bdPanel}`
+          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${tr && tr.fixed ? 'You set this date; the plan buys on it: ' + mond(tr.month) + ' (set in the Buy date panel or by a Timeline drag). ' + (tr.short > 0.5 ? 'The cash to close is ' + $f(tr.short) + ' short on that date' + (S.p ? ', taken from your savings. ' : '. ') : '') + 'Typing a number here makes it a no-sooner-than month instead.' : ''}${tr && tr.fixed ? '' /* E-RV7-5: a pinned date is not 'ready ... 0 = buy as soon as the money is there' */ : isFinite(p0) ? (tr && tr.pooled ? (tr.held ? 'You asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month. ' : '') + (tr.gated ? 'It then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs. ' : '') + (tr.gapWaived ? 'The ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs. ' : '') : 'Nothing comes before it, so it is paid from ' + (tr && tr.rsv > 0.5 ? 'your savings above your cushion' : 'your savings') + ' plus your job money, ready ' + at(p0) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + (tr && tr.gated ? ', then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs' : '') + (tr && tr.gapWaived ? ', and the ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs' : '') + '. ') + '0 = buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>${bdPanel}`
           : field('Months already paid', P + 'paid', h.paid);
     const age0 = h.status === 'owned' ? Math.max(0, h.paid || 0) : 0,
       depM = (E.depCum(S, h, age0 + 13) - E.depCum(S, h, age0 + 1)) / 12,
@@ -5921,6 +5922,13 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
           : `${who} starts paying in ${dtm(m)}, ${a.cf >= 0 ? 'adding' : 'changing it by'} ${amt} (before tax, ${UNIT()}).`
       }</p>`;
     })();
+    /* E-RV7-6: the month-now table is this month: the homes you own today plus any planned asset the plan buys this month (month 0), so the heading is 'Right now' and this line says which homes are in it */
+    const nowSub = (() => {
+      const names = (l) => (l.length > 3 ? l.slice(0, 3).map((h) => esc(h.addr || 'Asset')).join(', ') + ' and ' + (l.length - 3) + ' more' : l.map((h) => esc(h.addr || 'Asset')).join(', ')),
+        own = SF.houses.filter((h) => h.status === 'owned'),
+        now0 = real ? [] : SF.houses.filter((h) => h.status !== 'owned' && isFinite(pl.purchase[h.id]) && pl.purchase[h.id] <= 0);
+      return `<p class="note" data-testid="fin-now-sub" data-own="${own.length}" data-now="${now0.length}">${own.length ? 'Owned today: ' + names(own) : 'Nothing is owned today'}${now0.length ? '. Bought this month in the plan, so also in this table: ' + names(now0) : ''}.</p>`;
+    })();
     /* D4-6: red cash flow jumps = the months the engine (E.cashFlowJumps) says the monthly left-over drops sharply from the month before; shown in red with the plain reason */
     const cfJumpsCard = () => {
       const js = E.cashFlowJumps(SF, pl, f),
@@ -5980,7 +5988,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
           : '';
       })()}
       ${!(f.feas && f.feas.none) && f.fixes.length ? `<div class="fixes" data-testid="fixes"><b>What would fix it</b><ul>${f.fixes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}</section>
-    <div class="sec">Right now (homes you own today)</div><section class="card">${picture}${nextBuy}${jobNote}
+    <div class="sec" data-testid="fin-now-head">Right now</div><section class="card">${nowSub}${picture}${nextBuy}${jobNote}
     ${(() => {
       const later = pl.extraLater,
         pe = k.planEnd;
@@ -7001,7 +7009,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const was = tlBoxPos();
     render();
     tlGlide(was);
-    tlToast((h.addr || 'Asset') + ' moved to ' + y + ' (not before month ' + v.n + ').');
+    tlToast((h.addr || 'Asset') + ' moved to ' + dtm(v.m) + '. The plan buys on this date.'); /* E-RV7-4: a drop pins month v.m (buyFix), so the note names that month, not 'not before' */
   }
   /* labels: placed on the picked box's lines, dropped when they would cover a box or another label */
   function tlLabels(M, pos, U, sel, geo) {
@@ -8626,7 +8634,43 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
      leaves the page when: 3 seconds pass, the user taps any other button, or the user swipes up. The toast's own Undo and X act as before; Undo
      still works while the toast fades by itself (its state is kept until the fade ends). ---------- */
   const TOAST_MS = 3000,
-    TOAST_FADE = 200;
+    TOAST_FADE = 200,
+    TOAST_RESUME = 1500; /* E-RV7-2: after focus, the pointer or a finger leaves the toast, it stays this long more */
+  /* E-RV7-2 (WCAG 2.2.1 Timing adjustable): the 3 seconds stand still while the toast or one of its buttons has keyboard focus, the mouse is over it or a finger is on it; when they leave, the toast gets a fresh short delay (TOAST_RESUME). When a toast leaves while focus is inside it, focus goes back to the control that opened the action (or the page). Escape dismisses the toasts. */
+  let toastTouch = null,
+    toastHover = null,
+    toastOpener = null,
+    undoDue = 0; /* when the Undo toast's own 3 seconds end (a resume never shortens them) */
+  const toastHeld = (n) => {
+    if (!n || !n.isConnected) return false;
+    if (n.contains(document.activeElement)) return true;
+    if (toastTouch && n.contains(toastTouch)) return true;
+    return !!(toastHover && n.contains(toastHover)); /* the mouse moved onto the toast and has not left it (a pointer that merely sits where a toast appears does not hold it) */
+  };
+  /* remember the control that opened the action (it gets focus back when the toast leaves with focus inside) */
+  const toastNoteOpener = () => {
+    const a = document.activeElement;
+    if (a && a !== document.body && !(a.closest && a.closest('.toast'))) toastOpener = a;
+  };
+  /* focus was inside a toast that is leaving: put it on the opener (found again by its id or data-* key after a redraw) or on the page */
+  function toastRefocus(had) {
+    if (!had) return;
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (a && a !== document.body && a.isConnected && !(a.closest && a.closest('.toast'))) return; /* something else already took focus (Undo's redraw restores its own) */
+      let t = toastOpener && toastOpener.isConnected ? toastOpener : null;
+      if (!t && toastOpener) {
+        const o = toastOpener,
+          key = o.id ? '#' + CSS.escape(o.id) : o.dataset && o.dataset.testid ? '[data-testid="' + CSS.escape(o.dataset.testid) + '"]' : '';
+        t = key ? document.querySelector(key) : null;
+      }
+      if (!t) {
+        t = document.getElementById('app');
+        if (t && !t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1');
+      }
+      if (t && t.focus) t.focus({ preventScroll: true });
+    }, 0);
+  }
   const toastQuick = () => {
     try {
       return matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -8642,7 +8686,9 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const end = () => {
       clearTimeout(n._fo);
       n._fading = false;
+      const had = n.contains(document.activeElement);
       n.remove();
+      toastRefocus(had);
       if (done) done();
     };
     if (toastQuick()) return end();
@@ -8656,7 +8702,17 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     clearTimeout(n._fo);
     n._fading = false;
     n.classList.remove('toast-out');
-    n._t = setTimeout(() => toastFade(n), TOAST_MS);
+    toastNoteOpener();
+    n._due = Date.now() + TOAST_MS;
+    n._t = setTimeout(() => toastTimeUp(n), TOAST_MS);
+  }
+  /* a page-level toast's time is up: it fades unless it is held (focus, mouse, finger); a held one waits and checks again */
+  function toastTimeUp(n) {
+    if (toastHeld(n)) {
+      n._t = setTimeout(() => toastTimeUp(n), TOAST_RESUME);
+      return;
+    }
+    toastFade(n);
   }
   const undoNode = () => document.querySelector('#app [data-testid=undo-banner]');
   /* the 3 seconds are up: the Undo toast fades where it is and stays usable while it fades; the Undo state ends with the fade */
@@ -8665,6 +8721,10 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     if (!u) return;
     const n = undoNode();
     if (!n) return setUndo(null);
+    if (toastHeld(n)) {
+      undoTimer = setTimeout(undoTimeUp, TOAST_RESUME); /* E-RV7-2: held (focus, mouse, finger): wait, then check again */
+      return;
+    }
     u.fading = true;
     toastFade(n, () => {
       if (undo === u) setUndo(null);
@@ -8675,10 +8735,12 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   /* another button, or a swipe up: every toast goes. The Undo toast's state ends now (the tapped button's own redraw must not bring it back);
      the node fades out on its own, outside the redrawn screen, inert (no taps, no focus, hidden from screen readers: it was already announced) */
   function toastsAway() {
+    const inT = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('.toast'));
     if (undo) {
       const n = undoNode(),
         fading = undo.fading;
       setUndo(null);
+      if (n && n.contains(document.activeElement)) toastOpener && toastOpener.isConnected ? toastOpener.focus({ preventScroll: true }) : document.activeElement.blur(); /* E-RV7-2: focus never stays on a toast that leaves */
       if (n && !fading) {
         if (toastQuick()) n.remove();
         else {
@@ -8691,7 +8753,68 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       }
     }
     document.querySelectorAll('.toast:not([data-testid=undo-banner])').forEach((n) => toastFade(n));
+    toastRefocus(inT);
   }
+  /* E-RV7-2: the toast's own timer is paused while it holds focus, the mouse or a finger; leaving restarts it with a fresh short delay */
+  function toastResume(n) {
+    if (!n || n._fading) return;
+    if (n.matches('[data-testid=undo-banner]')) {
+      if (!undo || undo.fading) return;
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(undoTimeUp, Math.max(TOAST_RESUME, undoDue - Date.now()));
+    } else {
+      clearTimeout(n._t);
+      n._t = setTimeout(() => toastTimeUp(n), Math.max(TOAST_RESUME, (n._due || 0) - Date.now()));
+    }
+  }
+  document.addEventListener('focusout', (e) => {
+    const n = e.target && e.target.closest ? e.target.closest('.toast') : null;
+    if (n && !(e.relatedTarget && n.contains(e.relatedTarget))) toastResume(n);
+  });
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      const n = e.target && e.target.closest ? e.target.closest('.toast') : null;
+      if (n) toastHover = e.target;
+      else if (toastHover) {
+        const was = toastHover.closest && toastHover.closest('.toast');
+        toastHover = null;
+        if (was && was.isConnected) toastResume(was);
+      }
+    },
+    { capture: true, passive: true },
+  );
+  document.addEventListener('mouseout', (e) => {
+    const n = e.target && e.target.closest ? e.target.closest('.toast') : null;
+    if (n && !(e.relatedTarget && n.contains(e.relatedTarget)) && toastHover && n.contains(toastHover)) {
+      toastHover = null;
+      toastResume(n);
+    }
+  });
+  document.addEventListener(
+    'touchstart',
+    (e) => {
+      const n = e.target && e.target.closest ? e.target.closest('.toast') : null;
+      toastTouch = n ? e.target : null;
+    },
+    { capture: true, passive: true },
+  );
+  const toastTouchEnd = () => {
+    const t = toastTouch;
+    toastTouch = null;
+    if (t && t.closest) toastResume(t.closest('.toast'));
+  };
+  document.addEventListener('touchend', toastTouchEnd, { capture: true, passive: true });
+  document.addEventListener('touchcancel', toastTouchEnd, { capture: true, passive: true });
+  /* Escape dismisses the toasts when focus is in one, or when no dialog, popover or panel is open to take the key first */
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !toastAny()) return;
+    const a = document.activeElement,
+      inT = !!(a && a.closest && a.closest('.toast'));
+    if (!inT && (e.defaultPrevented || document.querySelector('[role=dialog], [role=alertdialog], dialog[open], [data-testid=info-pop], #calcpanel'))) return;
+    toastsAway();
+  });
   /* any button-like control outside the toast (a row, a tab, a checkbox, a link); the toast's own Undo / X / text are left alone */
   const TOAST_CTRL =
     'button,a[href],select,summary,[role=button],[role=tab],[role=link],[role=switch],[role=checkbox],[role=radio],[role=menuitem],[role=option],input[type=checkbox],input[type=radio],input[type=button],input[type=submit],[data-row]';
@@ -9068,10 +9191,16 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   }
   /* the Undo toast: set it here so it always has its timer; TOAST1: after 3 seconds it fades out (84-toast.js); clearing it (an edit, Undo, another button) takes it off the screen. A new one replaces the old one (its timer cleared, a fading copy removed at once), never two. */
   const setUndo = (u) => {
+    if (!u && undo) {
+      const n = undoNode();
+      if (n && n.contains(document.activeElement)) toastRefocus(true); /* E-RV7-2: Undo / X / an edit takes the toast away while focus is in it: focus goes back to the opener or the page */
+    }
     undo = u;
     clearTimeout(undoTimer);
     if (u) {
       document.querySelectorAll('.toast-ghost').forEach((n) => n.remove());
+      toastNoteOpener(); /* E-RV7-2: the control that opened the action gets focus back if the toast leaves with focus inside */
+      undoDue = Date.now() + TOAST_MS;
       undoTimer = setTimeout(undoTimeUp, TOAST_MS);
     }
   };

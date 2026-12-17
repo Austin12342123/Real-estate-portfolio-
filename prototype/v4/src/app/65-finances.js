@@ -193,6 +193,13 @@
           : `${who} starts paying in ${dtm(m)}, ${a.cf >= 0 ? 'adding' : 'changing it by'} ${amt} (before tax, ${UNIT()}).`
       }</p>`;
     })();
+    /* E-RV7-6: the month-now table is this month: the homes you own today plus any planned asset the plan buys this month (month 0), so the heading is 'Right now' and this line says which homes are in it */
+    const nowSub = (() => {
+      const names = (l) => (l.length > 3 ? l.slice(0, 3).map((h) => esc(h.addr || 'Asset')).join(', ') + ' and ' + (l.length - 3) + ' more' : l.map((h) => esc(h.addr || 'Asset')).join(', ')),
+        own = SF.houses.filter((h) => h.status === 'owned'),
+        now0 = real ? [] : SF.houses.filter((h) => h.status !== 'owned' && isFinite(pl.purchase[h.id]) && pl.purchase[h.id] <= 0);
+      return `<p class="note" data-testid="fin-now-sub" data-own="${own.length}" data-now="${now0.length}">${own.length ? 'Owned today: ' + names(own) : 'Nothing is owned today'}${now0.length ? '. Bought this month in the plan, so also in this table: ' + names(now0) : ''}.</p>`;
+    })();
     /* D4-6: red cash flow jumps = the months the engine (E.cashFlowJumps) says the monthly left-over drops sharply from the month before; shown in red with the plain reason */
     const cfJumpsCard = () => {
       const js = E.cashFlowJumps(SF, pl, f),
@@ -252,7 +259,7 @@
           : '';
       })()}
       ${!(f.feas && f.feas.none) && f.fixes.length ? `<div class="fixes" data-testid="fixes"><b>What would fix it</b><ul>${f.fixes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}</section>
-    <div class="sec">Right now (homes you own today)</div><section class="card">${picture}${nextBuy}${jobNote}
+    <div class="sec" data-testid="fin-now-head">Right now</div><section class="card">${nowSub}${picture}${nextBuy}${jobNote}
     ${(() => {
       const later = pl.extraLater,
         pe = k.planEnd;

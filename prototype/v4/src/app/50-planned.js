@@ -158,14 +158,15 @@
             '<span class="nb">' +
             dtm(bm) +
             '</span>)'; /* months from today, with the calendar date */
+      const shortFix = tr.fixed && tr.short > 0.5 ? tr.short : 0; /* E-RV7-1: bought on the user's date (buyFix) short of cash: the shortfall is paid out of savings too */
       const needTxt =
         tr.ok && !tr.pooled && S.p
-          ? 'uses ' + $f(tr.savings) + ' saved cash'
+          ? 'uses ' + $f(tr.savings + shortFix) + ' saved cash'
           : 'needs ' +
             $f(
               need,
             ); /* the first asset has nothing to borrow against: it is paid from the saved cash above the cushion plus job pay */
-      return `<span class="vchip sm ${vd.cls}" data-testid="plan-verdict">${vd.word}</span><span class="vsep" aria-hidden="true"> · </span><span data-testid="plan-math">${needTxt}</span><span class="vsep" aria-hidden="true"> · </span><span data-testid="plan-when" data-month="${isFinite(bm) ? bm : ''}">${vd.cls === 'bad' && vd.why ? '<span class="badtxt">' + esc(vd.why) + '</span>' : when}</span>`; /* a "Not possible" row says what is short instead of a date */
+      return `<span class="vchip sm ${vd.cls}" data-testid="plan-verdict">${vd.word}</span><span class="vsep" aria-hidden="true"> · </span><span data-testid="plan-math">${needTxt}</span><span class="vsep" aria-hidden="true"> · </span><span data-testid="plan-when" data-month="${isFinite(bm) ? bm : ''}">${vd.cls === 'bad' && vd.why ? '<span class="badtxt">' + esc(vd.why) + '</span>' : when}</span>${shortFix && !(vd.cls === 'bad' && /on your date/.test(vd.why || '')) ? `<span class="vsep" aria-hidden="true"> · </span><span class="badtxt" data-testid="plan-short" data-v="${Math.round(shortFix)}">Bought on your date, ${$f(shortFix)} short</span>` : ''}`; /* a "Not possible" row says what is short instead of a date */
     };
     const endYr = Math.round(
       pl.planM / 12,

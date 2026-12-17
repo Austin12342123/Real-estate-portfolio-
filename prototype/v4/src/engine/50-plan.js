@@ -105,7 +105,9 @@
         L = LS[h.id];
       if (!pre || !(pre.dp < 100) || !(100 - pre.dp > g.cap) || !L) return 0;
       if (a.age >= (L.m0 === undefined ? Infinity : L.m0) || (L.coAge !== undefined && a.age >= L.coAge)) return 0;
-      return Math.max(0, a.B - (g.cap / 100) * a.valC);
+      /* E-RV7-3: bounded by the program's own maximum loan (100% - its minimum down payment, plus the program's upfront mortgage insurance that is financed: FHA 3.5% down = 96.5% x 1.0175 of value) and by the loan actually taken; a lower down payment typed on the asset (FHA at 0%) is never exempt beyond the program maximum */
+      const maxL = ((100 - pre.dp) / 100) * (1 + (pre.upfrontMip || 0) / 100) * a.valC;
+      return Math.max(0, Math.min(a.B, maxL) - (g.cap / 100) * a.valC);
     };
     /* what the pool of held assets looks like at month t (draws are the trust's line balances, charged to the assets they bought) */
     function snapOf(t) {
@@ -729,6 +731,7 @@ fund[N.id] = {
       'txRE',
       'txBiz',
       'debtX',
+      'debtXn',
     ];
     const s = {};
     keys.forEach((k) => (s[k] = new Array(T + 1).fill(0)));
@@ -742,6 +745,7 @@ fund[N.id] = {
     for (let t = 0; t <= T; t++) {
       let incAdd = 0,
         debtAdd = 0;
+      const xs = []; /* E-RV7-3: the first loans that would get the FIN-NOW1 allowance this month */
       for (const h of hs) {
         if (!held(h, t)) continue;
         const a = st(h, t);
@@ -763,7 +767,8 @@ fund[N.id] = {
         s.value[t] += a.val;
         s.valueC[t] += a.valC;
         s.debt[t] += a.B + (h.liens || 0) + a.heloc;
-        s.debtX[t] += firstLoanOver(h, a);
+        const fx = firstLoanOver(h, a);
+        if (fx > 0) xs.push({ fx, p: isFinite(P0[h.id]) ? P0[h.id] : -Infinity });
         s.nw[t] += a.val - a.B - (h.liens || 0) - a.heloc;
         s.noi[t] += v.noi * a.gfi;
         s.ds[t] += sched + hi;
@@ -774,6 +779,12 @@ fund[N.id] = {
         const net = (g.rentCount / 100) * (rentG + reimbG) - (sched + v.escrow + hi);
         if (net >= 0) incAdd += net;
         else debtAdd += -net;
+      }
+      /* E-RV7-3: the programs that lend above the cap (FHA, 203(k), VA) are for the home you live in, and you live in one home at a time: only ONE first loan gets the allowance in a month (the one bought first, list order on a tie); every other such first loan counts in full (debtXn says how many) */
+      if (xs.length) {
+        xs.sort((x, y) => x.p - y.p);
+        s.debtX[t] = xs[0].fx;
+        s.debtXn[t] = xs.length - 1;
       }
       savA[t] = pp ? (t === 0 ? (+pp.cash || 0) - outsideA[0] : LQ[t]) : 0;
       s.nw[t] = netWorth(

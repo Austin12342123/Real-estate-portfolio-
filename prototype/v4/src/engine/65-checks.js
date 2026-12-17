@@ -82,7 +82,7 @@
         const qx = q.debtX || 0;
         how +=
           qx > 0.5
-            ? fm(q.debt) + ' debt, less ' + fm(qx) + ' of first loans that FHA, VA or a similar program lends above the cap, so ' + fm(Math.max(0, q.debt - qx)) + ' / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%. The cap still counts other liens, credit-line draws and refinances in full.'
+            ? fm(q.debt) + ' debt, less ' + fm(qx) + ' of a first loan that FHA, VA or a similar program lends above the cap, so ' + fm(Math.max(0, q.debt - qx)) + ' / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%. The cap still counts other liens, credit-line draws and refinances in full.' + ((q.debtXn || 0) > 0 ? ' These programs are for one home you live in at a time, so only one first loan gets this; the other ' + q.debtXn + ' count in full.' : '')
             : fm(q.debt) + ' debt / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%.';
       }
       if (k === 'p-cash' && kp) {

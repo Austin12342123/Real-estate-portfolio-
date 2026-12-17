@@ -1,72 +1,72 @@
 {
- "run": "2026-12-16T21:08:07.146Z",
- "total": 99.57,
+ "run": "2026-12-17T03:40:12.719Z",
+ "total": 99.58,
  "max": 100,
  "categories": {
   "L1": {
    "name": "Loan / amortization / payoff math",
-   "earned": 6.81,
-   "max": 6.81
+   "earned": 6.78,
+   "max": 6.78
   },
   "L2": {
    "name": "Income, expense and NOI model",
-   "earned": 4.25,
-   "max": 4.25
+   "earned": 4.24,
+   "max": 4.24
   },
   "L3": {
    "name": "Leverage, LTV/CLTV and credit-line rules",
-   "earned": 8.3,
-   "max": 8.3
+   "earned": 8.26,
+   "max": 8.26
   },
   "L4": {
    "name": "Lender qualification (DTI / DSCR / rental haircut)",
-   "earned": 5.96,
-   "max": 6.38
+   "earned": 5.93,
+   "max": 6.35
   },
   "L5": {
    "name": "Loan-product terms vs sources (every LOANS preset)",
-   "earned": 3.65,
-   "max": 3.65
+   "earned": 3.63,
+   "max": 3.63
   },
   "L6": {
    "name": "Appreciation, rent growth, inflation and time basis",
-   "earned": 6.38,
-   "max": 6.38
+   "earned": 6.35,
+   "max": 6.35
   },
   "L7": {
    "name": "Taxes, selling costs and depreciation",
-   "earned": 6.59,
-   "max": 6.59
+   "earned": 6.57,
+   "max": 6.57
   },
   "L8": {
    "name": "Business valuation, growth and operating model",
-   "earned": 6.81,
-   "max": 6.81
+   "earned": 6.78,
+   "max": 6.78
   },
   "L9": {
    "name": "Plan integrity (ordering, trust funding, cash recycling, stress test)",
-   "earned": 15.95,
-   "max": 15.95
+   "earned": 15.89,
+   "max": 15.89
   },
   "L10": {
    "name": "Disclosure, labels, units and glossary accuracy",
-   "earned": 5.53,
-   "max": 5.53
+   "earned": 5.51,
+   "max": 5.51
   },
   "L13": {
    "name": "Loan types, the cash-out refinance what-if and Apply (B1, B2)",
-   "earned": 4.68,
-   "max": 4.68
+   "earned": 4.66,
+   "max": 4.66
   },
   "L12": {
    "name": "Can-I-buy-this feasibility, shortfall and buy order (engine)",
-   "earned": 17.44,
-   "max": 17.44
+   "earned": 17.79,
+   "max": 17.79
   },
   "L11": {
    "name": "Purchase examples (16 typical purchases)",
-   "earned": 7.23,
-   "max": 7.23
+   "earned": 7.2,
+   "max": 7.2
   }
  },
  "checks": [
@@ -1515,6 +1515,17 @@
    "cat": "L12",
    "id": "L12.21",
    "name": "FIN-NOW1 (Austin, Dec 16: 'skip for first loan'): the 85% Debt vs value cap does not apply to a home's own FIRST loan when its program lends more (FHA 3.5% down, VA 0% down): one planned FHA / VA home at 96.5-100% debt passes Debt vs value, Health and the Can-I-buy verdict agree (no 'Debt over the cap' next to the green debt-to-income note); the cap still counts a second lien and a custom loan in full; the plan's raw cltv (all debt / all value) is unchanged; the passing debt-to-income note says it checks payments vs income only, not total debt vs value",
+   "pts": 1,
+   "earned": 1,
+   "pass": true,
+   "detail": "",
+   "source": "",
+   "disclosedOnly": false
+  },
+  {
+   "cat": "L12",
+   "id": "L12.22",
+   "name": "E-RV7-3/7 (review of v117): the FIN-NOW1 first-loan allowance is bounded by the program's own maximum loan (100% - its minimum down payment, with its financed upfront insurance) and the loan taken, so FHA with 0% typed is NOT exempt (over the 85% cap); five FHA homes bought within 9 months do not all pass at exactly the cap (only one live-in first loan gets the allowance at a time; Debt vs value says the others count in full) and the 'more than one FHA loan at once' tight rule stays; with no Finances profile a pinned asset's shortfall never 'comes out of your savings'",
    "pts": 1,
    "earned": 1,
    "pass": true,

@@ -334,10 +334,16 @@
   }
   /* the Undo toast: set it here so it always has its timer; TOAST1: after 3 seconds it fades out (84-toast.js); clearing it (an edit, Undo, another button) takes it off the screen. A new one replaces the old one (its timer cleared, a fading copy removed at once), never two. */
   const setUndo = (u) => {
+    if (!u && undo) {
+      const n = undoNode();
+      if (n && n.contains(document.activeElement)) toastRefocus(true); /* E-RV7-2: Undo / X / an edit takes the toast away while focus is in it: focus goes back to the opener or the page */
+    }
     undo = u;
     clearTimeout(undoTimer);
     if (u) {
       document.querySelectorAll('.toast-ghost').forEach((n) => n.remove());
+      toastNoteOpener(); /* E-RV7-2: the control that opened the action gets focus back if the toast leaves with focus inside */
+      undoDue = Date.now() + TOAST_MS;
       undoTimer = setTimeout(undoTimeUp, TOAST_MS);
     }
   };

@@ -1002,6 +1002,20 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
     const lien = one(home('fha', { liens: 40000 })); if (!lien.crit || lien.crit.status !== 'fail') bad.push('a second lien on the FHA home is not held to the cap: ' + (lien.crit && lien.crit.status + ' ' + lien.crit.measured));
     const cus = home('fha'); cus.loanId = 'custom'; const rc = one(E.normalize({ g: E.GDEF, houses: [cus] }).houses[0]); if (!rc.crit || rc.crit.status !== 'fail') bad.push('a custom loan at 96.5% is not held to the cap: ' + (rc.crit && rc.crit.status + ' ' + rc.crit.measured));
     return { pass: !bad.length, detail: bad.join('; ') }; });
+  chk('L12', 'L12.22', "E-RV7-3/7 (review of v117): the FIN-NOW1 first-loan allowance is bounded by the program's own maximum loan (100% - its minimum down payment, with its financed upfront insurance) and the loan taken, so FHA with 0% typed is NOT exempt (over the 85% cap); five FHA homes bought within 9 months do not all pass at exactly the cap (only one live-in first loan gets the allowance at a time; Debt vs value says the others count in full) and the 'more than one FHA loan at once' tight rule stays; with no Finances profile a pinned asset's shortfall never 'comes out of your savings'", 1, () => {
+    const bad = [], JOB = { cash: 80000, jobs: [{ id: 'j1', name: 'Job', kind: 'salary', gross: 90000, hours: 40, raise: 0, tax: 20, start: 0, end: null }] }, home = (id, o) => A('house', 'fha', Object.assign({ id, addr: id + ' Oak St', price: 200000, rent: 2200, tax: 200, ins: 100 }, o || {}));
+    const ev = (hs, p) => { const S = mkF(hs, Object.assign({}, JOB, p || {})), pl = E.plan(S), f = E.finance(S, pl); return { S, pl, f, c: f.feas.criteria.find((x) => x.id === 'p-cltv'), q: pl.at(Math.min(pl.T, pl.lastBuy)) }; };
+    const one = ev([home('p1')]); if (!one.c || one.c.status !== 'ok') bad.push('one FHA home at 3.5% down no longer passes: ' + (one.c && one.c.measured));
+    const z = ev([home('p1', { dp: 0 })]), lim = (0.965 * (1 + (E.loanById('fha').upfrontMip || 0) / 100) - 0.85) * z.q.valueC;
+    if (!(z.q.debtX <= lim + 1) || !z.c || z.c.status !== 'fail') bad.push('FHA at 0% typed: allowance ' + Math.round(z.q.debtX) + ' (max ' + Math.round(lim) + '), Debt vs value ' + (z.c && z.c.status + ' ' + z.c.measured));
+    const five = [0, 2, 4, 6, 8].map((m, i) => home('h' + i, { buyIn: m, buyFix: true })), r5 = ev(five, { cash: 2000000 });
+    if (five.some((x, i) => r5.pl.purchase[x.id] !== [0, 2, 4, 6, 8][i])) bad.push('five FHA setup months ' + five.map((x) => r5.pl.purchase[x.id]).join(','));
+    if (!r5.c || r5.c.status !== 'fail' || !(r5.q.cltvCap > E.GDEF.cap + 1)) bad.push('five FHA homes in 9 months pass Debt vs value: ' + (r5.c && r5.c.status + ' ' + r5.c.measured));
+    if (!r5.c || !/one home you live in at a time/.test(r5.c.how)) bad.push('Debt vs value text does not say only one live-in first loan gets it: ' + (r5.c && r5.c.how));
+    const fe = E.feasible(r5.S, r5.pl); if (!Object.values(fe.assets).some((a) => a.criteria.some((c) => c.id === 'fha-one'))) bad.push('the one-FHA-loan-at-a-time rule is gone');
+    const Sn = E.seedPlan(); Sn.p = null; const hs = Sn.houses.filter((h) => h.status !== 'owned'), last = hs[hs.length - 1]; last.buyIn = 3; last.buyFix = true; const pn = E.plan(Sn), fc = E.feasible(Sn, pn).assets[last.id].criteria.find((x) => x.id === 'funding');
+    if (!(pn.trust[last.id].short > 0.5) || /out of your savings/.test(fc.how) || !/not covered/.test(fc.how)) bad.push('no profile: ' + fc.how);
+    return { pass: !bad.length, detail: bad.join('; ') }; });
 }
 
 /* ---------------- L4.B / L12.B / L7.B: lender rules, part B of Austin's in-app bug report (grader/logic/lender.js) ---------------- */

@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'c5476de8'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'e5b33075'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -1734,7 +1734,9 @@
         L = LS[h.id];
       if (!pre || !(pre.dp < 100) || !(100 - pre.dp > g.cap) || !L) return 0;
       if (a.age >= (L.m0 === undefined ? Infinity : L.m0) || (L.coAge !== undefined && a.age >= L.coAge)) return 0;
-      return Math.max(0, a.B - (g.cap / 100) * a.valC);
+      /* E-RV7-3: bounded by the program's own maximum loan (100% - its minimum down payment, plus the program's upfront mortgage insurance that is financed: FHA 3.5% down = 96.5% x 1.0175 of value) and by the loan actually taken; a lower down payment typed on the asset (FHA at 0%) is never exempt beyond the program maximum */
+      const maxL = ((100 - pre.dp) / 100) * (1 + (pre.upfrontMip || 0) / 100) * a.valC;
+      return Math.max(0, Math.min(a.B, maxL) - (g.cap / 100) * a.valC);
     };
     /* what the pool of held assets looks like at month t (draws are the trust's line balances, charged to the assets they bought) */
     function snapOf(t) {
@@ -2358,6 +2360,7 @@ fund[N.id] = {
       'txRE',
       'txBiz',
       'debtX',
+      'debtXn',
     ];
     const s = {};
     keys.forEach((k) => (s[k] = new Array(T + 1).fill(0)));
@@ -2371,6 +2374,7 @@ fund[N.id] = {
     for (let t = 0; t <= T; t++) {
       let incAdd = 0,
         debtAdd = 0;
+      const xs = []; /* E-RV7-3: the first loans that would get the FIN-NOW1 allowance this month */
       for (const h of hs) {
         if (!held(h, t)) continue;
         const a = st(h, t);
@@ -2392,7 +2396,8 @@ fund[N.id] = {
         s.value[t] += a.val;
         s.valueC[t] += a.valC;
         s.debt[t] += a.B + (h.liens || 0) + a.heloc;
-        s.debtX[t] += firstLoanOver(h, a);
+        const fx = firstLoanOver(h, a);
+        if (fx > 0) xs.push({ fx, p: isFinite(P0[h.id]) ? P0[h.id] : -Infinity });
         s.nw[t] += a.val - a.B - (h.liens || 0) - a.heloc;
         s.noi[t] += v.noi * a.gfi;
         s.ds[t] += sched + hi;
@@ -2403,6 +2408,12 @@ fund[N.id] = {
         const net = (g.rentCount / 100) * (rentG + reimbG) - (sched + v.escrow + hi);
         if (net >= 0) incAdd += net;
         else debtAdd += -net;
+      }
+      /* E-RV7-3: the programs that lend above the cap (FHA, 203(k), VA) are for the home you live in, and you live in one home at a time: only ONE first loan gets the allowance in a month (the one bought first, list order on a tie); every other such first loan counts in full (debtXn says how many) */
+      if (xs.length) {
+        xs.sort((x, y) => x.p - y.p);
+        s.debtX[t] = xs[0].fx;
+        s.debtXn[t] = xs.length - 1;
       }
       savA[t] = pp ? (t === 0 ? (+pp.cash || 0) - outsideA[0] : LQ[t]) : 0;
       s.nw[t] = netWorth(
@@ -4147,7 +4158,7 @@ fund[N.id] = {
       );
     else if (tr.fixed && tr.short > 0.5)
       add(
-        mkC('funding', 'Cash to close', 'fail', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1 + ' - bought on your date anyway; ' + fm(tr.short) + ' comes out of your savings', {
+        mkC('funding', 'Cash to close', 'fail', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1 + ' - bought on your date anyway; ' + (S.p ? fm(tr.short) + ' comes out of your savings' : fm(tr.short) + ' is not covered (add your savings in Finances to see where it would come from)') /* E-RV7-7: no Finances profile = no savings to take it from */, {
           kind: 'nofund',
           text: 'Bought on your date, but you are ' + fm(tr.short) + ' short of the cash to close',
           short: 'Short ' + fm(tr.short) + ' on your date',
@@ -4823,7 +4834,7 @@ fund[N.id] = {
             badArv.length ? 'caution' : cl > g.cap + 0.5 ? 'fail' : 'ok',
             cl.toFixed(0) + '%',
             'max ' + g.cap + '%',
-            'all debt / all value when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap' + (clX > 0.5 ? ' (a first loan its program allows above the cap counts only up to the cap)' : ''),
+            'all debt / all value when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap' + (clX > 0.5 ? ' (a first loan its program allows above the cap counts only up to the cap' + ((clQ.debtXn || 0) > 0 ? '; these programs are for one home you live in at a time, so only one first loan gets this and the other ' + clQ.debtXn + ' count in full' : '') + ')' : ''),
             badArv.length
               ? {
                   hard: false,
@@ -5122,7 +5133,7 @@ fund[N.id] = {
         const qx = q.debtX || 0;
         how +=
           qx > 0.5
-            ? fm(q.debt) + ' debt, less ' + fm(qx) + ' of first loans that FHA, VA or a similar program lends above the cap, so ' + fm(Math.max(0, q.debt - qx)) + ' / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%. The cap still counts other liens, credit-line draws and refinances in full.'
+            ? fm(q.debt) + ' debt, less ' + fm(qx) + ' of a first loan that FHA, VA or a similar program lends above the cap, so ' + fm(Math.max(0, q.debt - qx)) + ' / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%. The cap still counts other liens, credit-line draws and refinances in full.' + ((q.debtXn || 0) > 0 ? ' These programs are for one home you live in at a time, so only one first loan gets this; the other ' + q.debtXn + ' count in full.' : '')
             : fm(q.debt) + ' debt / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%.';
       }
       if (k === 'p-cash' && kp) {

@@ -4,7 +4,43 @@
      leaves the page when: 3 seconds pass, the user taps any other button, or the user swipes up. The toast's own Undo and X act as before; Undo
      still works while the toast fades by itself (its state is kept until the fade ends). ---------- */
   const TOAST_MS = 3000,
-    TOAST_FADE = 200;
+    TOAST_FADE = 200,
+    TOAST_RESUME = 1500; /* E-RV7-2: after focus, the pointer or a finger leaves the toast, it stays this long more */
+  /* E-RV7-2 (WCAG 2.2.1 Timing adjustable): the 3 seconds stand still while the toast or one of its buttons has keyboard focus, the mouse is over it or a finger is on it; when they leave, the toast gets a fresh short delay (TOAST_RESUME). When a toast leaves while focus is inside it, focus goes back to the control that opened the action (or the page). Escape dismisses the toasts. */
+  let toastTouch = null,
+    toastHover = null,
+    toastOpener = null,
+    undoDue = 0; /* when the Undo toast's own 3 seconds end (a resume never shortens them) */
+  const toastHeld = (n) => {
+    if (!n || !n.isConnected) return false;
+    if (n.contains(document.activeElement)) return true;
+    if (toastTouch && n.contains(toastTouch)) return true;
+    return !!(toastHover && n.contains(toastHover)); /* the mouse moved onto the toast and has not left it (a pointer that merely sits where a toast appears does not hold it) */
+  };
+  /* remember the control that opened the action (it gets focus back when the toast leaves with focus inside) */
+  const toastNoteOpener = () => {
+    const a = document.activeElement;
+    if (a && a !== document.body && !(a.closest && a.closest('.toast'))) toastOpener = a;
+  };
+  /* focus was inside a toast that is leaving: put it on the opener (found again by its id or data-* key after a redraw) or on the page */
+  function toastRefocus(had) {
+    if (!had) return;
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (a && a !== document.body && a.isConnected && !(a.closest && a.closest('.toast'))) return; /* something else already took focus (Undo's redraw restores its own) */
+      let t = toastOpener && toastOpener.isConnected ? toastOpener : null;
+      if (!t && toastOpener) {
+        const o = toastOpener,
+          key = o.id ? '#' + CSS.escape(o.id) : o.dataset && o.dataset.testid ? '[data-testid="' + CSS.escape(o.dataset.testid) + '"]' : '';
+        t = key ? document.querySelector(key) : null;
+      }
+      if (!t) {
+        t = document.getElementById('app');
+        if (t && !t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1');
+      }
+      if (t && t.focus) t.focus({ preventScroll: true });
+    }, 0);
+  }
   const toastQuick = () => {
     try {
       return matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -20,7 +56,9 @@
     const end = () => {
       clearTimeout(n._fo);
       n._fading = false;
+      const had = n.contains(document.activeElement);
       n.remove();
+      toastRefocus(had);
       if (done) done();
     };
     if (toastQuick()) return end();
@@ -34,7 +72,17 @@
     clearTimeout(n._fo);
     n._fading = false;
     n.classList.remove('toast-out');
-    n._t = setTimeout(() => toastFade(n), TOAST_MS);
+    toastNoteOpener();
+    n._due = Date.now() + TOAST_MS;
+    n._t = setTimeout(() => toastTimeUp(n), TOAST_MS);
+  }
+  /* a page-level toast's time is up: it fades unless it is held (focus, mouse, finger); a held one waits and checks again */
+  function toastTimeUp(n) {
+    if (toastHeld(n)) {
+      n._t = setTimeout(() => toastTimeUp(n), TOAST_RESUME);
+      return;
+    }
+    toastFade(n);
   }
   const undoNode = () => document.querySelector('#app [data-testid=undo-banner]');
   /* the 3 seconds are up: the Undo toast fades where it is and stays usable while it fades; the Undo state ends with the fade */
@@ -43,6 +91,10 @@
     if (!u) return;
     const n = undoNode();
     if (!n) return setUndo(null);
+    if (toastHeld(n)) {
+      undoTimer = setTimeout(undoTimeUp, TOAST_RESUME); /* E-RV7-2: held (focus, mouse, finger): wait, then check again */
+      return;
+    }
     u.fading = true;
     toastFade(n, () => {
       if (undo === u) setUndo(null);
@@ -53,10 +105,12 @@
   /* another button, or a swipe up: every toast goes. The Undo toast's state ends now (the tapped button's own redraw must not bring it back);
      the node fades out on its own, outside the redrawn screen, inert (no taps, no focus, hidden from screen readers: it was already announced) */
   function toastsAway() {
+    const inT = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('.toast'));
     if (undo) {
       const n = undoNode(),
         fading = undo.fading;
       setUndo(null);
+      if (n && n.contains(document.activeElement)) toastOpener && toastOpener.isConnected ? toastOpener.focus({ preventScroll: true }) : document.activeElement.blur(); /* E-RV7-2: focus never stays on a toast that leaves */
       if (n && !fading) {
         if (toastQuick()) n.remove();
         else {
@@ -69,7 +123,68 @@
       }
     }
     document.querySelectorAll('.toast:not([data-testid=undo-banner])').forEach((n) => toastFade(n));
+    toastRefocus(inT);
   }
+  /* E-RV7-2: the toast's own timer is paused while it holds focus, the mouse or a finger; leaving restarts it with a fresh short delay */
+  function toastResume(n) {
+    if (!n || n._fading) return;
+    if (n.matches('[data-testid=undo-banner]')) {
+      if (!undo || undo.fading) return;
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(undoTimeUp, Math.max(TOAST_RESUME, undoDue - Date.now()));
+    } else {
+      clearTimeout(n._t);
+      n._t = setTimeout(() => toastTimeUp(n), Math.max(TOAST_RESUME, (n._due || 0) - Date.now()));
+    }
+  }
+  document.addEventListener('focusout', (e) => {
+    const n = e.target && e.target.closest ? e.target.closest('.toast') : null;
+    if (n && !(e.relatedTarget && n.contains(e.relatedTarget))) toastResume(n);
+  });
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      const n = e.target && e.target.closest ? e.target.closest('.toast') : null;
+      if (n) toastHover = e.target;
+      else if (toastHover) {
+        const was = toastHover.closest && toastHover.closest('.toast');
+        toastHover = null;
+        if (was && was.isConnected) toastResume(was);
+      }
+    },
+    { capture: true, passive: true },
+  );
+  document.addEventListener('mouseout', (e) => {
+    const n = e.target && e.target.closest ? e.target.closest('.toast') : null;
+    if (n && !(e.relatedTarget && n.contains(e.relatedTarget)) && toastHover && n.contains(toastHover)) {
+      toastHover = null;
+      toastResume(n);
+    }
+  });
+  document.addEventListener(
+    'touchstart',
+    (e) => {
+      const n = e.target && e.target.closest ? e.target.closest('.toast') : null;
+      toastTouch = n ? e.target : null;
+    },
+    { capture: true, passive: true },
+  );
+  const toastTouchEnd = () => {
+    const t = toastTouch;
+    toastTouch = null;
+    if (t && t.closest) toastResume(t.closest('.toast'));
+  };
+  document.addEventListener('touchend', toastTouchEnd, { capture: true, passive: true });
+  document.addEventListener('touchcancel', toastTouchEnd, { capture: true, passive: true });
+  /* Escape dismisses the toasts when focus is in one, or when no dialog, popover or panel is open to take the key first */
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !toastAny()) return;
+    const a = document.activeElement,
+      inT = !!(a && a.closest && a.closest('.toast'));
+    if (!inT && (e.defaultPrevented || document.querySelector('[role=dialog], [role=alertdialog], dialog[open], [data-testid=info-pop], #calcpanel'))) return;
+    toastsAway();
+  });
   /* any button-like control outside the toast (a row, a tab, a checkbox, a link); the toast's own Undo / X / text are left alone */
   const TOAST_CTRL =
     'button,a[href],select,summary,[role=button],[role=tab],[role=link],[role=switch],[role=checkbox],[role=radio],[role=menuitem],[role=option],input[type=checkbox],input[type=radio],input[type=button],input[type=submit],[data-row]';

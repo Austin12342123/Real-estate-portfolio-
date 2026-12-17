@@ -1,0 +1,126 @@
+/* RV7 e2e (independent review of v117; rows E-RV7-1..6 in prototype/agents/playbook/escaped-defects.md).
+   1 planned row of a pinned (buyFix) first purchase short of cash: 'uses $X saved cash' includes the shortfall and says 'Bought on your date, $Y short'
+   2 toasts: the 3 s pause while the toast has focus or the mouse; a fresh short delay after; Escape dismisses; focus never stays on a gone toast
+   4 a Timeline move (Alt+ArrowDown) says 'moved to Mon YYYY. The plan buys on this date.'
+   5 the asset page buy note of a pinned asset says 'You set this date; the plan buys on it', never '0 = buy as soon as the money is there'
+   6 Finances: section 'Right now' with a line naming what is owned today and what the plan buys this month
+   Run: NODE_PATH=/opt/node-tools/node_modules PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node tests/rv7/rv7.e2e.js */
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const V4 = path.resolve(process.env.V4 || path.join(__dirname, '../../prototype/v4'));
+const E = require(path.join(V4, 'engine.js'));
+const DATA_V = +/const DATA_V = (\d+)/.exec(fs.readFileSync(path.join(V4, 'app.js'), 'utf8'))[1];
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const srv = http.createServer((q, r) => { const f = path.join(V4, path.normalize(decodeURIComponent(q.url.split('?')[0])).replace(/^(\.\.[\/\\])+/, '')); if (!f.startsWith(V4) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end('nf'); } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }); fs.createReadStream(f).pipe(r); });
+let fails = 0, passes = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' + m); fails++; } else { passes++; if (process.env.VERBOSE) console.log('PASS ' + m); } };
+const seed = () => { const S = E.seedPlan(); if (!S.p) S.p = E.samplePersonal(); S.v = DATA_V; return S; };
+/* the first planned asset, price doubled, pinned to this month: bought on the date, short of cash (engine numbers) */
+const pinnedS = () => { const S = seed(), h = S.houses.find((x) => x.status !== 'owned'); h.price *= 2; h.buyIn = 0; h.buyFix = true; return { S: E.normalize(S), id: h.id }; };
+const BAN = '[data-testid=undo-banner]';
+const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
+(async () => {
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + srv.address().port;
+  const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  const open = async (S, opts, hash) => {
+    const ctx = await browser.newContext(Object.assign({ viewport: { width: 390, height: 844 } }, opts || {})), page = await ctx.newPage();
+    page.on('pageerror', (e) => ok(false, 'page error: ' + e.message));
+    await page.goto(base + '/manifest.webmanifest?x=' + Math.random()); await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('rep-v4', JSON.stringify(s)); }, S);
+    await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random() + '#' + (hash || '')); await page.waitForSelector('#app *');
+    return { ctx, page };
+  };
+  const BOOT = require(path.join(V4, '../grader/boot.js'));
+  const store = (page) => BOOT.stored(page);
+  const expand = async (page) => { for (let i = 0; i < 12; i++) { const b = await page.$('#app [data-testid=cat-header-house][aria-expanded=false]'); if (!b) break; await b.click(); await page.waitForTimeout(30); } };
+  const removeOne = async (page) => {
+    await expand(page); await page.waitForSelector('[data-testid=ledger-row]');
+    const id = await page.evaluate(() => document.querySelector('[data-testid=ledger-row]').dataset.row);
+    await page.click(`[data-row="${id}"] [data-testid=row-extra-toggle]`); await page.click(`[data-del="${id}"]`); await page.click(`[data-del-yes="${id}"]`);
+    await page.waitForSelector(BAN); return id;
+  };
+  const count = (page, sel) => page.locator(sel || BAN).count();
+  try {
+    /* E-RV7-1 / E-RV7-5 / E-RV7-6: the pinned first purchase */
+    {
+      const { S, id } = pinnedS(), pl = E.plan(S), tr = pl.trust[id];
+      ok(tr.fixed && tr.short > 1 && !tr.pooled, 'setup: pinned first purchase short of cash (short ' + Math.round(tr.short) + ', saved ' + Math.round(tr.savings) + ')');
+      const { ctx, page } = await open(S); await expand(page);
+      const math = await page.locator(`[data-row="${id}"] [data-testid=plan-math]`).innerText(), sh = await page.locator(`[data-row="${id}"] [data-testid=plan-short]`).innerText().catch(() => '');
+      ok(math === 'uses ' + money(tr.savings + tr.short) + ' saved cash', 'E-RV7-1 row cash = saved cash + the shortfall: "' + math + '" vs ' + money(tr.savings + tr.short));
+      ok(sh === 'Bought on your date, ' + money(tr.short) + ' short', 'E-RV7-1 row says it is bought on your date and short: "' + sh + '"');
+      const fa = E.feasible(S, pl).assets[id];
+      ok(!!fa.dateWarn && /short/.test(fa.dateWarn.text), 'the engine warning says it is short: ' + (fa.dateWarn && fa.dateWarn.text));
+      /* asset page */
+      await page.evaluate((h) => { location.hash = h; }, '#house-' + id); await page.waitForSelector('[data-testid=buyin-note]', { state: 'attached' });
+      const note = ((await page.locator('[data-testid=buyin-note]').textContent()) || '').trim();
+      ok(/^You set this date; the plan buys on it/.test(note) && !/0 = buy as soon as the money is there/.test(note) && !/ready today/.test(note), 'E-RV7-5 pinned buy note: "' + note + '"');
+      /* Finances */
+      await page.evaluate(() => { location.hash = '#finances'; }); await page.waitForSelector('[data-testid=fin-now-head]', { timeout: 8000 }).catch(() => null);
+      const hd = await page.locator('[data-testid=fin-now-head]').textContent().catch(() => ''), sub = await page.locator('[data-testid=fin-now-sub]').innerText().catch(() => ''), addr = S.houses.find((h) => h.id === id).addr;
+      ok(hd.trim() === 'Right now', 'E-RV7-6 heading is "Right now": "' + hd + '"');
+      ok(/Bought this month in the plan, so also in this table: /.test(sub) && sub.split('Bought this month')[1].includes(addr) && !sub.split('Bought this month')[0].includes(addr), 'E-RV7-6 the line names the month-0 planned buy apart from what is owned: "' + sub + '"');
+      await ctx.close();
+    }
+    /* E-RV7-6: nothing bought this month: the line says only what is owned */
+    {
+      const S = seed(), pl = E.plan(S), n0 = S.houses.filter((h) => h.status !== 'owned' && pl.purchase[h.id] <= 0).length;
+      const { ctx, page } = await open(S, null, 'finances'); await page.waitForSelector('[data-testid=fin-now-sub]', { timeout: 8000 }).catch(() => null);
+      const sub = await page.locator('[data-testid=fin-now-sub]').innerText().catch(() => '');
+      ok(/^(Owned today: |Nothing is owned today)/.test(sub) && (n0 === 0 ? !/Bought this month/.test(sub) : /Bought this month/.test(sub)), 'E-RV7-6 default plan line: "' + sub + '" (month-0 buys ' + n0 + ')');
+      await ctx.close();
+    }
+    /* E-RV7-4: Timeline keyboard move */
+    {
+      const S = seed(), { ctx, page } = await open(S, null, 'timeline');
+      const id = S.houses.filter((h) => h.status !== 'owned')[3].id;
+      await page.waitForSelector(`[data-tl-drag][data-tl-sel="${id}"]`).catch(() => null);
+      const b = await page.$(`[data-tl-drag][data-tl-sel="${id}"]`);
+      if (!b) ok(false, 'E-RV7-4 timeline box for ' + id + ' not found');
+      else {
+        await b.focus(); await page.keyboard.press('Alt+ArrowDown'); await page.waitForSelector('[data-testid=tl-toast]');
+        const t = await page.locator('[data-testid=tl-toast]').innerText(), st = (await store(page)).houses.find((h) => h.id === id);
+        const mo = await page.evaluate((m) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + m); return d.toLocaleString('en-US', { month: 'short' }) + ' ' + d.getFullYear(); }, st.buyIn);
+        ok(/ moved to [A-Z][a-z]{2} \d{4}\. The plan buys on this date\.$/.test(t) && !/not before/.test(t) && st.buyFix === true, 'E-RV7-4 move message: "' + t + '" (stored buyIn ' + st.buyIn + ', buyFix ' + st.buyFix + ', about ' + mo + ')');
+        /* the mouse on the toast holds it past 3 s; leaving gives a fresh short delay */
+        await page.hover('[data-testid=tl-toast]'); await page.mouse.move(195, 430); await page.hover('[data-testid=tl-toast]'); await page.waitForTimeout(4200);
+        ok((await count(page, '[data-testid=tl-toast]')) === 1, 'E-RV7-2 the timeline note stays while the mouse is on it (4.2 s)');
+        await page.mouse.move(5, 120); await page.waitForTimeout(2300);
+        ok((await count(page, '[data-testid=tl-toast]:not(.toast-out)')) === 0, 'E-RV7-2 it goes about 1.5 s after the mouse leaves');
+      }
+      await ctx.close();
+    }
+    /* E-RV7-2: the Undo toast under keyboard focus, the mouse, and Escape */
+    {
+      const { ctx, page } = await open(seed(), { hasTouch: true });
+      await removeOne(page); await page.focus(BAN + ' [data-undo]'); await page.waitForTimeout(4500);
+      ok((await count(page)) === 1, 'E-RV7-2 the Undo toast stays while its Undo button has keyboard focus (4.5 s)');
+      await page.keyboard.press('Tab'); await page.waitForTimeout(300);
+      const inT = await page.evaluate(() => !!document.activeElement.closest('.toast'));
+      ok(inT && (await count(page)) === 1, 'E-RV7-2 Tab to its X keeps focus inside and the toast stays');
+      await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(500);
+      ok((await count(page)) === 1, 'E-RV7-2 after focus leaves it is still there 0.5 s later (fresh short delay)');
+      await page.waitForTimeout(1800);
+      ok((await count(page)) === 0, 'E-RV7-2 and gone about 1.5 s after focus left');
+      /* Escape with focus inside: the toast goes and focus is not left on the page body or a gone node */
+      await removeOne(page); await page.focus(BAN + ' [data-undo]'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+      const f = await page.evaluate(() => { const a = document.activeElement; return { tag: a ? a.tagName : '', id: a ? a.id : '', conn: a ? a.isConnected : false }; });
+      ok((await count(page)) === 0, 'E-RV7-2 Escape dismisses the Undo toast');
+      ok(f.conn && f.tag !== 'BODY', 'E-RV7-2 focus moves to a sensible place after the toast leaves: ' + JSON.stringify(f));
+      /* Undo by keyboard (Enter): focus is not dropped on the page body */
+      const n0 = (await store(page)).houses.length; await removeOne(page); await page.focus(BAN + ' [data-undo]'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+      const g = await page.evaluate(() => { const a = document.activeElement; return { tag: a ? a.tagName : '', conn: a ? a.isConnected : false }; });
+      ok((await store(page)).houses.length === n0 && (await count(page)) === 0, 'Undo by keyboard still works');
+      ok(g.conn && g.tag !== 'BODY', 'E-RV7-2 after Undo the focus is on a sensible place: ' + JSON.stringify(g));
+      /* the mouse over the toast holds it */
+      await removeOne(page); await page.hover(BAN + ' .tmsg'); await page.waitForTimeout(4000);
+      ok((await count(page)) === 1, 'E-RV7-2 the Undo toast stays while the mouse is on it (4 s)');
+      await page.mouse.move(5, 120); await page.waitForTimeout(2300);
+      ok((await count(page)) === 0, 'E-RV7-2 and goes after the mouse leaves');
+      /* no focus, no mouse: the 3 s default stands */
+      await removeOne(page); const t0 = Date.now(); await page.waitForSelector(BAN, { state: 'detached', timeout: 6000 }).catch(() => null); const at = Date.now() - t0;
+      ok(at >= 2700 && at <= 3900, 'E-RV7-2 untouched, it still leaves at about 3 s (' + at + ' ms)');
+      await ctx.close();
+    }
+  } catch (e) { ok(false, 'threw ' + (e && e.stack || e)); }
+  await browser.close(); srv.close();
+  console.log(`rv7 e2e: ${passes} passed, ${fails} failed`); process.exit(fails ? 1 : 0);
+})();

@@ -137,7 +137,7 @@
     const was = tlBoxPos();
     render();
     tlGlide(was);
-    tlToast((h.addr || 'Asset') + ' moved to ' + y + ' (not before month ' + v.n + ').');
+    tlToast((h.addr || 'Asset') + ' moved to ' + dtm(v.m) + '. The plan buys on this date.'); /* E-RV7-4: a drop pins month v.m (buyFix), so the note names that month, not 'not before' */
   }
   /* labels: placed on the picked box's lines, dropped when they would cover a box or another label */
   function tlLabels(M, pos, U, sel, geo) {
