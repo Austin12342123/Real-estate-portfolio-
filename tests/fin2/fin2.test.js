@@ -98,3 +98,29 @@ describe('E-FIN2-4 Real and Planned agree for the same owned home', () => {
     expect(a.headline).toBe(b.headline);
   });
 });
+
+/* E-FIN2-5 (Austin's Timeline screenshot: a car in his state; 2026 at -$360/mo): a vehicle (Settings > Vehicles) is counted ONCE in Finances: left over = take-home + portfolio - living - debts - vehicles,
+   the 'spend more' reason names it, the cash line moves by exactly the left-over before the first buy, and the plan has no asset for it (it is never an asset/line on the Timeline). */
+describe('E-FIN2-5 a vehicle loan is counted once and is not an asset', () => {
+  const car = E.vehList([{ id: 'v1', name: 'Car', type: 'car', price: 25000, down: 0, rate: 7.5, termY: 5, ins: 150, upkeep: 150, owned: 0 }]);
+  const S = E.withVeh(austin({ p: { living: 300, housing: 0, cashApy: 0 } }), car),
+    pl = E.plan(S),
+    f = E.finance(S, pl),
+    k = f.kpis,
+    R = f.series;
+  it('vehicles cost once in the month table and the reason', () => {
+    expect(k.vehicles).toBeGreaterThan(700);
+    expect(Math.abs(k.net0 - (k.takeHome + k.portfolioAfterTax - k.managerCost0 - k.extra - k.living - k.debts - k.vehicles))).toBeLessThan(0.01);
+    const r = f.reasons.find((x) => /a month more than you bring in/.test(x.text));
+    expect(r && r.text).toContain('vehicles ' + money(k.vehicles));
+  });
+  it('before the first buy the cash line moves by exactly the left-over each month (no second vehicle charge)', () => {
+    const m = pl.purchase.p1;
+    expect(m).toBeGreaterThan(3);
+    for (let t = 1; t < Math.min(m, 24); t++) expect(Math.abs(R.total[t] - R.total[t - 1] - R.net[t])).toBeLessThan(0.01);
+  });
+  it('no asset for the vehicle in the plan (Timeline boxes come from S.houses)', () => {
+    expect(S.houses.map((h) => h.id)).toEqual(['p1']);
+    expect(Object.keys(pl.purchase)).toEqual(['p1']);
+  });
+});

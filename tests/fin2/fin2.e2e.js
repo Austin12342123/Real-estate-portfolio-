@@ -77,6 +77,24 @@ const austin = (o) => {
       ok(/Left over \+\$/.test(tip) && /With extra loan payments \$/.test(tip), 'E-FIN2-2 hover shows the left-over and the cash + loan payments: "' + tip + '" ' + !!bb);
       await ctx.close();
     }
+    /* 4 E-FIN2-5: a car loan (Settings > Vehicles on): counted once on Finances, never a box or line on the Timeline */
+    {
+      const S = austin({ p: { living: 300, housing: 0 } }), car = { id: 'v1', name: 'Car', type: 'car', price: 25000, down: 0, rate: 7.5, termY: 5, ins: 150, upkeep: 150, owned: 0 };
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await ctx.newPage();
+      page.on('pageerror', (e) => ok(false, 'page error: ' + e.message));
+      await BOOT.boot(page, { base, tag: 'fin2v', write: [([s, c]) => { localStorage.clear(); localStorage.setItem('rep-v4', JSON.stringify(s)); localStorage.setItem('rep-v4-vehicles', JSON.stringify({ v: 1, on: true, items: [c] })); }, [S, car]], S, DATA_V, hash: '#finances' });
+      await page.waitForSelector('[data-testid=verdict-headline]');
+      const steps = await page.evaluate(() => [...document.querySelectorAll('[data-testid=ym-step]')].map((x) => +x.dataset.v));
+      const SV = E.withVeh(JSON.parse(JSON.stringify(S)), E.vehList([car])), fv = E.finance(SV, E.planR(SV));
+      const left = steps[steps.length - 1], sumParts = steps.slice(0, -1).reduce((a, b) => a + b, 0);
+      ok(Math.abs(left - sumParts) <= 2 && Math.abs(left - Math.round(fv.kpis.net0)) <= 1 && steps.slice(0, -1).filter((v) => v === -Math.round(fv.kpis.vehicles)).length === 1, 'E-FIN2-5 Finances counts the vehicle once: steps ' + steps.join(',') + ' vs engine net ' + Math.round(fv.kpis.net0));
+      const card = await txt(page, 'verdict-card');
+      ok(card.includes('vehicles ' + money(fv.kpis.vehicles)), 'E-FIN2-5 the reason names the vehicles: "' + card.slice(0, 300) + '"');
+      await page.evaluate(() => { location.hash = '#timeline'; }); await page.waitForSelector('[data-testid=tl-board]', { timeout: 8000 });
+      const tb = await page.evaluate(() => ({ boxes: document.querySelectorAll('[data-testid=tl-box]').length, txt: document.querySelector('[data-testid=tl-board]').innerText }));
+      ok(tb.boxes === 1 && !/\bCar\b/.test(tb.txt), 'E-FIN2-5 the Timeline has one box (the home) and no Car box or line (boxes ' + tb.boxes + ')');
+      await ctx.close();
+    }
     /* 3 Real == Planned for the same owned home */
     {
       const S = austin({ p: { living: 300, housing: 0 }, h: { status: 'owned' } });
