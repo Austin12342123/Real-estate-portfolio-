@@ -14,6 +14,7 @@
       io: false,
       closing: 3,
       upfrontMip: 2.15,
+      feeMax: 3.3 /* E-RV7-9: VA funding fee, subsequent use with under 5% down (va.gov funding fee table) */,
       annualMip: 0,
       ownerOcc: true,
       source: 'VA funding fee table (va.gov, home loan funding fee, current since April 2023, rechecked from search summaries 2026-12): 2.15% of the loan for first use with no down payment. Rate is typical and equals the 2-4 unit VA preset.',

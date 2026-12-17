@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'e5b33075'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'8d783742'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -3376,8 +3376,9 @@
       .map((q) => q.split(':'))
       .filter((q) => q[0] && +q[0] === t)
       .map((q) => q[1]);
-    const cfv = d.cf ? +d.cf.split(',')[t] : null;
-    tip.innerHTML = `<b>${$f(v)}</b>${cfv === null || !isFinite(cfv) ? '' : `<span class="tipcf" data-testid="nw-tip-cf">Cash flow ${$s(cfv)}/mo</span>`}<span>${t === 0 ? 'today' : 'in ' + mm(t) + (t >= 24 ? ' (' + mo(t) + ')' : '')}${hit.length ? ' · funded: ' + esc(hit.join(', ')) : ''}</span>`;
+    const cfv = d.cf ? +d.cf.split(',')[t] : null,
+      ahv = d.ah ? +d.ah.split(',')[t] : null; /* E-FIN2-2: Finances cash chart: cash plus extra loan payments so far */
+    tip.innerHTML = `<b>${$f(v)}</b>${ahv === null || !isFinite(ahv) || ahv - v < 0.5 ? '' : `<span class="tipcf" data-testid="nw-tip-ahead">With extra loan payments ${$f(ahv)}</span>`}${cfv === null || !isFinite(cfv) ? '' : `<span class="tipcf" data-testid="nw-tip-cf">${d.cflbl ? esc(d.cflbl) : 'Cash flow'} ${$s(cfv)}/mo</span>`}<span>${t === 0 ? 'today' : 'in ' + mm(t) + (t >= 24 ? ' (' + mo(t) + ')' : '')}${hit.length ? ' · funded: ' + esc(hit.join(', ')) : ''}</span>`;
     tip.hidden = false;
     const w = tip.offsetWidth,
       left = Math.min(Math.max(cx * sc - w / 2, 0), r0.width - w);
@@ -4451,14 +4452,18 @@
             dtm(bm) +
             '</span>)'; /* months from today, with the calendar date */
       const shortFix = tr.fixed && tr.short > 0.5 ? tr.short : 0; /* E-RV7-1: bought on the user's date (buyFix) short of cash: the shortfall is paid out of savings too */
+      /* E-RV7-10: never more saved cash than you have on that date (tr.cashAt): the part beyond all your cash is 'short'; the part inside it below your cushion 'dips into your cushion' */
+      const cashAt = shortFix && typeof tr.cashAt === 'number' ? tr.cashAt : null,
+        usedFix = cashAt === null ? tr.savings + shortFix : Math.min(tr.need, cashAt),
+        beyond = cashAt === null ? shortFix : Math.max(0, tr.need - cashAt);
       const needTxt =
         tr.ok && !tr.pooled && S.p
-          ? 'uses ' + $f(tr.savings + shortFix) + ' saved cash'
+          ? 'uses ' + $f(shortFix ? usedFix : tr.savings) + ' saved cash'
           : 'needs ' +
             $f(
               need,
             ); /* the first asset has nothing to borrow against: it is paid from the saved cash above the cushion plus job pay */
-      return `<span class="vchip sm ${vd.cls}" data-testid="plan-verdict">${vd.word}</span><span class="vsep" aria-hidden="true"> · </span><span data-testid="plan-math">${needTxt}</span><span class="vsep" aria-hidden="true"> · </span><span data-testid="plan-when" data-month="${isFinite(bm) ? bm : ''}">${vd.cls === 'bad' && vd.why ? '<span class="badtxt">' + esc(vd.why) + '</span>' : when}</span>${shortFix && !(vd.cls === 'bad' && /on your date/.test(vd.why || '')) ? `<span class="vsep" aria-hidden="true"> · </span><span class="badtxt" data-testid="plan-short" data-v="${Math.round(shortFix)}">Bought on your date, ${$f(shortFix)} short</span>` : ''}`; /* a "Not possible" row says what is short instead of a date */
+      return `<span class="vchip sm ${vd.cls}" data-testid="plan-verdict">${vd.word}</span><span class="vsep" aria-hidden="true"> · </span><span data-testid="plan-math">${needTxt}</span><span class="vsep" aria-hidden="true"> · </span><span data-testid="plan-when" data-month="${isFinite(bm) ? bm : ''}">${vd.cls === 'bad' && vd.why ? '<span class="badtxt">' + esc(vd.why) + '</span>' : when}</span>${shortFix && !(vd.cls === 'bad' && /on your date/.test(vd.why || '')) ? `<span class="vsep" aria-hidden="true"> · </span><span class="badtxt" data-testid="plan-short" data-v="${Math.round(beyond > 0.5 ? beyond : shortFix)}" data-kind="${beyond > 0.5 ? 'short' : 'cushion'}">${beyond > 0.5 ? 'Bought on your date, ' + $f(beyond) + ' short' : 'Bought on your date, dips ' + $f(shortFix) + ' into your cushion'}</span>` : ''}`; /* a "Not possible" row says what is short instead of a date */
     };
     const endYr = Math.round(
       pl.planM / 12,
@@ -5731,12 +5736,16 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   function finChart(f) {
     const T = f.T,
       tot = f.series.total.slice(0, T + 1),
-      rsv = f.series.reserve.slice(0, T + 1);
+      rsv = f.series.reserve.slice(0, T + 1),
+      /* E-FIN2-2: the upper line = your cash plus the job money and rental profit the plan has paid onto your loans so far (it leaves your cash, so the cash line alone looks flat); drawn only when something is paid */
+      ahv = (f.series.ahead || []).slice(0, T + 1),
+      hasAh = ahv.length === T + 1 && ahv.some((v, t) => v - tot[t] > 0.5),
+      ah = hasAh ? ahv : [];
     const W = 340,
       Hh = 170,
       pad = 10,
-      min = Math.min(0, ...tot, ...rsv),
-      max = Math.max(1, ...tot, ...rsv);
+      min = Math.min(0, ...tot, ...rsv, ...ah),
+      max = Math.max(1, ...tot, ...rsv, ...ah);
     const x = (t) => pad + (t / T) * (W - 2 * pad),
       y = (v) => Hh - 24 - ((v - min) / (max - min || 1)) * (Hh - 44);
     const path = (arr) => {
@@ -5752,10 +5761,10 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       f.kpis.minLiquidMonth <= T
         ? `<circle class="lowpt" cx="${x(f.kpis.minLiquidMonth)}" cy="${y(tot[f.kpis.minLiquidMonth])}" r="5"><title>Lowest cash: ${mond(f.kpis.minLiquidMonth)}</title></circle>`
         : '';
-    return `<div class="chartwrap"><svg class="nw" data-testid="cash-chart" viewBox="0 0 ${W} ${Hh}" data-w="${W}" data-h="${Hh}" data-pad="${pad}" data-t="${T}" data-min="${min}" data-max="${max}" data-nw="${tot.map((v) => Math.round(v)).join(',')}" data-ev="" role="img" aria-label="Your cash over time. Lowest point ${$f(f.kpis.minLiquid)} ${f.kpis.minLiquidMonth <= 0 ? 'today' : 'in ' + mond(f.kpis.minLiquidMonth)}. Hover or drag to read values.">
-      <line class="ax" x1="${pad}" x2="${W - pad}" y1="${y(0)}" y2="${y(0)}"/><path class="rs" d="${path(rsv)}"/><path class="ln" d="${path(tot)}"/>${mm0}
+    return `<div class="chartwrap"><svg class="nw" data-testid="cash-chart" viewBox="0 0 ${W} ${Hh}" data-w="${W}" data-h="${Hh}" data-pad="${pad}" data-t="${T}" data-min="${min}" data-max="${max}" data-nw="${tot.map((v) => Math.round(v)).join(',')}" data-cf="${f.series.net.slice(0, T + 1).map((v) => Math.round(v)).join(',')}" data-cflbl="Left over" ${hasAh ? `data-ah="${ah.map((v) => Math.round(v)).join(',')}"` : ''} data-ev="" role="img" aria-label="Your cash over time. Lowest point ${$f(f.kpis.minLiquid)} ${f.kpis.minLiquidMonth <= 0 ? 'today' : 'in ' + mond(f.kpis.minLiquidMonth)}.${hasAh ? ' Upper line: your cash plus extra loan payments, ' + $f(ah[T]) + ' at the end.' : ''} Hover or drag to read values.">
+      <line class="ax" x1="${pad}" x2="${W - pad}" y1="${y(0)}" y2="${y(0)}"/><path class="rs" d="${path(rsv)}"/>${hasAh ? `<path class="ahd" data-testid="cash-ahead-line" d="${path(ah)}"/>` : ''}<path class="ln" d="${path(tot)}"/>${mm0}
       <line class="xh" id="nwx" y1="14" y2="${Hh - 24}" x1="0" x2="0" visibility="hidden"/><circle class="hv" id="nwd" r="5.5" cx="0" cy="0" visibility="hidden"/><rect class="hit" x="0" y="0" width="${W}" height="${Hh}"/></svg>
-      ${axLabels(W, Hh, pad, ticks, max, min, y(min))}<div class="tip" id="nwtip" hidden></div></div><p class="note">Solid line: your cash. Dashed line: the reserve you want to keep.</p>`;
+      ${axLabels(W, Hh, pad, ticks, max, min, y(min))}<div class="tip" id="nwtip" hidden></div></div><p class="note" data-testid="cash-legend">Solid line: your cash. Dashed line: the reserve you want to keep.${hasAh ? ' Thin upper line: your cash plus the extra payments made on your loans so far.' : ''} Hover to read the money left over each month.</p>`;
   }
   function finances() {
     if (!S.p) S.p = E.samplePersonal();
@@ -5954,8 +5963,22 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     /* MONEY1: separate money accounts (records only), on both views because the accounts are real money, not part of either page's plan */
     const mnS = MLEDG.accounts.length ? MD.summary(MLEDG) : null;
     const moneyLink = `<button class="card rflink" data-go="money" data-testid="fin-money-link"><span class="rfnm"><b>Money accounts</b><span class="note">${mnS ? mn$(mnS.total) + ' across ' + mnS.open + ' account' + (mnS.open === 1 ? '' : 's') + '. Record money you move between them.' : 'Keep Personal, Trust and Business apart and record the money you move between them.'}</span></span><span aria-hidden="true">›</span></button>`;
+    /* E-FIN2-2 (Austin: "the graph shows no job income and nothing from the portfolio"): after a buy the money left over each month goes to extra loan payments, so the cash line is flat; this line says so with the plan's own numbers (f.series.toLoans, page dollars) */
+    const loansNote = (() => {
+      const tl = R.toLoans || [],
+        t1 = tl.findIndex((v) => v > 0.5);
+      if (t1 < 0) return '';
+      const yr = tl.slice(t1, Math.min(k.planEnd.month, t1 + 11) + 1).reduce((a, b) => a + b, 0);
+      return `<p class="note" data-testid="fin-loans-note" data-m="${t1}" data-v="${Math.round(yr)}">From ${mond(t1)}, the money left over each month (your job money and the rental profit) goes to extra payments on your loans, so your cash stays about flat while your debt falls: ${$f(yr)} extra paid off in the first year (${UNIT()}). You can switch this off in Settings, under Paying loans down.</p>`;
+    })();
+    /* E-FIN2-1 (Austin's living costs were still the sample $3,600 the app starts with): when that sample amount is why you spend more than you earn, say so */
+    const sampleLiving = E.samplePersonal().living,
+      sampleWarn =
+        k.net0 < -0.5 && +p.living === sampleLiving
+          ? `<div class="warnbox" role="status" data-testid="fin-sample-living">⚠ Living costs are ${$f(sampleLiving)} a month, the sample amount the app starts with. If yours are different, type them under Your cash and expenses: with ${$f(sampleLiving)} you spend ${$f(-k.net0)} a month more than you bring in.</div>`
+          : '';
     const dateWarns = real || !f.feas || !f.feas.assets ? '' : Object.values(f.feas.assets).map((a) => dateWarnBox(a, 'fin-date-warn', a.addr || 'Asset')).join(''); /* E-DATE1-10 */
-    return `${topbar}${finToggle}${issuesBox()}${dateWarns}${refiLink}${moneyLink}
+    return `${topbar}${finToggle}${issuesBox()}${sampleWarn}${dateWarns}${refiLink}${moneyLink}
     <section class="card vcard ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-card"><div class="vrow" style="cursor:default"><span class="vchip ${f.feas && f.feas.none ? 'yes' : vS}" data-testid="verdict-chip">${f.feas && f.feas.none ? (real ? 'Owned only' : 'Nothing planned') : VL[vS]}</span><b data-testid="verdict-headline">${!(f.feas && f.feas.none) && vS === f.status && /^Yes\.\s/.test(f.headline) ? '' + esc(f.headline.replace(/^Yes\.\s*/, '')) + '' : esc(f.feas && f.feas.none ? (real ? 'Only what you own is counted here.' : 'Nothing planned yet. Add an asset to see whether you can afford it.') : vS !== f.status ? 'Not yet. Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : f.headline)}</b></div>
       ${
         f.feas && f.feas.none
@@ -5998,12 +6021,12 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     })()}</section>
     ${cfJumpsCard()}
     ${colSec('fin-inc', 'Your income', p.jobs.length + (p.jobs.length === 1 ? ' job' : ' jobs') + ' · ' + $f(p.jobs.reduce((s0, j) => s0 + E.jobMonthly(j, 0) * (1 - E.taxPctFor(j) / 100), 0)) + '/mo', `${jobs}${jobWarns}<button class="addrow cardbtn" data-addjob="salary" data-testid="add-job">+ Add a salaried job</button><button class="addrow cardbtn" data-addjob="hourly" data-testid="add-hourly-job">+ Add an hourly job (wage and tips)</button>`, true)}
-    ${colSec('fin-cash', 'Your cash and expenses', $f(p.cash) + ' saved', `<section class="card">${field('Savings you have now', 'p.cash', grp(p.cash), { pre: '$' })}${field('Cash interest', 'p.cashApy', r(p.cashApy, 2), { suf: '%' })}${field('Cash cushion (months)', 'p.emergencyMonths', r(p.emergencyMonths, 1))}${field('Living costs / month', 'p.living', grp(p.living), { pre: '$' })}${field('Your own rent or mortgage / month', 'p.housing', grp(p.housing), { pre: '$' })}<p class="note">Already part of living costs.</p>${field('Cost increases / year', 'p.inflation', r(p.inflation, 1), { suf: '%' })}${field('Other debts / month', 'g.otherDebt', grp(g.otherDebt), { pre: '$' })}</section>`, true)}
+    ${colSec('fin-cash', 'Your cash and expenses', $f(p.cash) + ' saved · living ' + $f(p.living) + '/mo', `<section class="card">${field('Savings you have now', 'p.cash', grp(p.cash), { pre: '$' })}${field('Cash interest', 'p.cashApy', r(p.cashApy, 2), { suf: '%' })}${field('Cash cushion (months)', 'p.emergencyMonths', r(p.emergencyMonths, 1))}${field('Living costs / month', 'p.living', grp(p.living), { pre: '$' })}${field('Your own rent or mortgage / month', 'p.housing', grp(p.housing), { pre: '$' })}<p class="note">Already part of living costs.</p>${field('Cost increases / year', 'p.inflation', r(p.inflation, 1), { suf: '%' })}${field('Other debts / month', 'g.otherDebt', grp(g.otherDebt), { pre: '$' })}</section>`, true)}
     <div class="sec">Cash over time</div><section class="card" data-testid="cash-card">${finChart(f)}
       <div class="f"><span class="lb">Lowest cash</span><b data-testid="lowest-cash">${$f(k.minLiquid)} · ${mond(k.minLiquidMonth)}</b></div>
       <div class="f stack"><span class="lb">Months you could last if your job income stops</span><b>${isFinite(k.minRunway) ? r(k.minRunway, 1) : 'No limit — your other income covers it'}</b></div>
       <p class="note" data-testid="funding-line">Paid from your own pocket: ${$f(pl.outsideTotal)} over the plan, for down payments the trust cannot cover.${k.capitalTotal > 0 ? ` Partners and investors you listed cover ${$f(Math.min(k.totalOutside, k.capitalTotal))}.` : ''}</p>
-      ${calls ? `<p class="note" style="margin-top:8px">Biggest cash calls</p>${calls}` : ''}</section>
+      ${loansNote}${calls ? `<p class="note" style="margin-top:8px">Biggest cash calls</p>${calls}` : ''}</section>
     ${colSec(
       'fin-tax',
       'Taxes',
@@ -8650,6 +8673,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   /* remember the control that opened the action (it gets focus back when the toast leaves with focus inside) */
   const toastNoteOpener = () => {
     const a = document.activeElement;
+    toastOpener = null; /* E-RV7-11: each new action starts afresh, so a control from an earlier action never gets focus back */
     if (a && a !== document.body && !(a.closest && a.closest('.toast'))) toastOpener = a;
   };
   /* focus was inside a toast that is leaving: put it on the opener (found again by its id or data-* key after a redraw) or on the page */
@@ -8665,8 +8689,22 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         t = key ? document.querySelector(key) : null;
       }
       if (!t) {
+        /* E-RV7-11: the page itself takes focus for a moment (no focus ring: data-tfocus, see style.css); the tabindex it needed is taken away again when focus leaves */
         t = document.getElementById('app');
-        if (t && !t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1');
+        if (t && !t.hasAttribute('tabindex')) {
+          t.setAttribute('tabindex', '-1');
+          t.setAttribute('data-tfocus', '1');
+          t.addEventListener(
+            'blur',
+            () => {
+              if (t.getAttribute('data-tfocus') === '1') {
+                t.removeAttribute('tabindex');
+                t.removeAttribute('data-tfocus');
+              }
+            },
+            { once: true },
+          );
+        }
       }
       if (t && t.focus) t.focus({ preventScroll: true });
     }, 0);
@@ -8813,6 +8851,10 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const a = document.activeElement,
       inT = !!(a && a.closest && a.closest('.toast'));
     if (!inT && (e.defaultPrevented || document.querySelector('[role=dialog], [role=alertdialog], dialog[open], [data-testid=info-pop], #calcpanel'))) return;
+    /* E-RV7-11: Escape closes ONE thing: an open panel (the info popover, the Add screen's example list or editor, the account panel, a chart readout) takes it and the toast stays; with focus in the toast only the toast goes */
+    const tip = document.getElementById('nwtip');
+    if (!inT && (infoKey || (routeOf() === 'add' && (exOpen || exEdit)) || (PF.on && PF.ui) || (tip && !tip.hidden))) return;
+    if (inT) e.stopPropagation(); /* the window-level Escape handlers (chart readout, Add screen panels) do not also run */
     toastsAway();
   });
   /* any button-like control outside the toast (a row, a tab, a checkbox, a link); the toast's own Undo / X / text are left alone */

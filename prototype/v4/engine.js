@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'e5b33075'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'8d783742'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -230,6 +230,7 @@
       io: false,
       closing: 3,
       upfrontMip: 2.15,
+      feeMax: 3.3 /* E-RV7-9: VA funding fee, subsequent use with under 5% down (va.gov funding fee table) */,
       annualMip: 0,
       ownerOcc: true,
       fit: ['small'],
@@ -600,6 +601,7 @@
       io: false,
       closing: 3,
       upfrontMip: 2.15,
+      feeMax: 3.3 /* E-RV7-9: VA funding fee, subsequent use with under 5% down (va.gov funding fee table) */,
       annualMip: 0,
       ownerOcc: true,
       source: 'VA funding fee table (va.gov, home loan funding fee, current since April 2023, rechecked from search summaries 2026-12): 2.15% of the loan for first use with no down payment. Rate is typical and equals the 2-4 unit VA preset.',
@@ -1735,7 +1737,10 @@
       if (!pre || !(pre.dp < 100) || !(100 - pre.dp > g.cap) || !L) return 0;
       if (a.age >= (L.m0 === undefined ? Infinity : L.m0) || (L.coAge !== undefined && a.age >= L.coAge)) return 0;
       /* E-RV7-3: bounded by the program's own maximum loan (100% - its minimum down payment, plus the program's upfront mortgage insurance that is financed: FHA 3.5% down = 96.5% x 1.0175 of value) and by the loan actually taken; a lower down payment typed on the asset (FHA at 0%) is never exempt beyond the program maximum */
-      const maxL = ((100 - pre.dp) / 100) * (1 + (pre.upfrontMip || 0) / 100) * a.valC;
+      /* E-RV7-9: on the amount the program lends on for THIS purchase (price, or for a 203(k) price + the financed rehab, at most 110% of the after-repair value), not the value; the financed upfront fee is the program's, or the asset's own up to the program's maximum (VA subsequent use 3.3%) */
+      const lendOn = pre.finRehab && h.finCapex && +h.arv > 0 ? Math.min(baseAmt(h), 1.1 * h.arv) : baseAmt(h),
+        fee = Math.min(Math.max(pre.upfrontMip || 0, +h.mipUp || 0), pre.feeMax || pre.upfrontMip || 0),
+        maxL = ((100 - pre.dp) / 100) * (1 + fee / 100) * lendOn;
       return Math.max(0, Math.min(a.B, maxL) - (g.cap / 100) * a.valC);
     };
     /* what the pool of held assets looks like at month t (draws are the trust's line balances, charged to the assets they bought) */
@@ -2024,7 +2029,7 @@
           } else {
             const own = pp ? Math.max(0, L - rsv0) : needAmt;
             out += needAmt;
-            fund[N.id] = { pool: false, n: 0, room: 0, cf: 0, cash: 0, draw: 0, need: needAmt, have: own, savings: pp ? Math.min(needAmt, Math.max(0, (+pp.cash || 0) - rsv0)) : needAmt, rsv: rsv0, fixed: true, short: Math.max(0, needAmt - own) };
+            fund[N.id] = { pool: false, n: 0, room: 0, cf: 0, cash: 0, draw: 0, need: needAmt, have: own, savings: pp ? Math.min(needAmt, Math.max(0, (+pp.cash || 0) - rsv0)) : needAmt, rsv: rsv0, fixed: true, short: Math.max(0, needAmt - own), cashAt: pp ? Math.max(0, L) : needAmt /* E-RV7-10: your cash on that date (savings + job money saved by then); the row never claims more */ };
           }
           bought.push(N);
           snap = snapOf(t);
@@ -2589,7 +2594,7 @@ fund[N.id] = {
         gross: f ? f.gross : 0,
         best: best[h.id] || keepBest[h.id] || null,
       };
-      if (f && f.fixed) Object.assign(trust[h.id], { fixed: true /* E-DATE1-10: bought on the user's date (buyFix) */, short: f.short || 0 /* what was missing of the cash to close on that date (came out of your savings) */ }); /* only on such an asset, so every other plan record is exactly what it was */
+      if (f && f.fixed) Object.assign(trust[h.id], { fixed: true /* E-DATE1-10: bought on the user's date (buyFix) */, short: f.short || 0 /* what was missing of the cash to close on that date (came out of your savings) */ }, f.cashAt !== undefined ? { cashAt: f.cashAt } : {}); /* only on such an asset, so every other plan record is exactly what it was */
       if (isFinite(m)) tPrev = m;
     });
     /* loans: balance at any month, and the month each loan is paid off (with the extra from your own profit and your job); 0 = no loan, Infinity = not within the plan horizon */
@@ -2889,6 +2894,8 @@ fund[N.id] = {
       reserve: N(T),
       burn: N(T),
       runway: N(T),
+      toLoans: N(T),
+      ahead: N(T),
     };
     const saleInfo = {};
     S.houses.forEach((h) => {
@@ -2917,7 +2924,8 @@ fund[N.id] = {
             (bizLive[t] = bizLive[t] || []).push(h);
           }
       }); /* a business merged into another is one business afterwards: no second manager and no second set of hours */
-    let liq = p.cash || 0;
+    let liq = p.cash || 0,
+      paidIn = 0;
     for (let t = 0; t <= T; t++) {
       R.gm[t] = bizManagerPay(p, bizLive[t] || [], Math.pow(1 + infl, t / 12));
       R.hours[t] =
@@ -2953,6 +2961,10 @@ fund[N.id] = {
       R.liquid[t] = liq;
       R.total[t] = liq + s.cash[t];
       R.reserve[t] = (p.emergencyMonths || 0) * (R.living[t] + R.debts[t] + R.veh[t]);
+      /* E-FIN2-2: the job money and rental profit the plan pays onto the loans this month as extra payments (Settings, Paying loans down). It leaves your cash, so the cash line stays flat while the debt falls; ahead = your cash plus every such payment so far (display only, it moves no other figure) */
+      R.toLoans[t] = S.houses.reduce((a, h) => a + (pl.autoAt ? pl.autoAt(h.id, t) : 0) + (pl.jobAt ? pl.jobAt(h.id, t) : 0), 0);
+      paidIn += R.toLoans[t];
+      R.ahead[t] = R.total[t] + paidIn;
       /* HC1: 'if your job income stops' = the months your cash on hand lasts when every job pays 0 but ALL other money coming in continues: rent and business cash flow (after loan payments and tax) and the interest on your cash. A rental or business that loses money adds to the burn (the old formula ignored a negative one). Formula: runway = max(0, cash on hand) / (living + other debts + extra payments + manager pay - (portfolio cash flow after tax + cash interest)); no net burn = covered (Infinity). */
       R.burn[t] =
         R.living[t] + R.debts[t] + R.veh[t] + R.extra[t] + R.gm[t] - (R.portfolio[t] - R.portTax[t] + R.interest[t]);
@@ -3032,9 +3044,14 @@ fund[N.id] = {
     }
     if (R.net[0] < -0.5) {
       if (status === 'yes') status = 'tight';
+      /* E-FIN2-1: name the parts, so a living cost the user never typed (the sample $3,600) is visible in the verdict */
+      const parts = [['take-home pay', R.income[0], 1], ['portfolio cash flow after tax', R.portfolio[0] - R.portTax[0], 0], ['managers', -R.gm[0], 0], ['extra payments', -R.extra[0], 0], ['living costs', -R.living[0], 1], ['other debts', -R.debts[0], 0], ['vehicles', -R.veh[0], 0]]
+        .filter((x) => x[2] || Math.abs(x[1]) > 0.5)
+        .map((x, i) => (i === 0 ? '' : x[1] < 0 ? ' - ' : ' + ') + x[0] + ' ' + money(x[1]))
+        .join('');
       reasons.push({
         sev: 'warn',
-        text: 'You spend ' + money(-R.net[0]) + ' a month more than you bring in right now.',
+        text: 'You spend ' + money(-R.net[0]) + ' a month more than you bring in right now (' + parts + ').',
       });
       reasons[reasons.length - 1].short = 'You spend more than you earn each month.';
       fixes.push(
@@ -3322,6 +3339,8 @@ fund[N.id] = {
     'total',
     'reserve',
     'burn',
+    'toLoans',
+    'ahead',
   ];
   function finToday(S, f, pl) {
     const T = f.T,

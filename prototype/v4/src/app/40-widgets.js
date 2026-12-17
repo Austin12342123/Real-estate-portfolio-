@@ -162,8 +162,9 @@
       .map((q) => q.split(':'))
       .filter((q) => q[0] && +q[0] === t)
       .map((q) => q[1]);
-    const cfv = d.cf ? +d.cf.split(',')[t] : null;
-    tip.innerHTML = `<b>${$f(v)}</b>${cfv === null || !isFinite(cfv) ? '' : `<span class="tipcf" data-testid="nw-tip-cf">Cash flow ${$s(cfv)}/mo</span>`}<span>${t === 0 ? 'today' : 'in ' + mm(t) + (t >= 24 ? ' (' + mo(t) + ')' : '')}${hit.length ? ' · funded: ' + esc(hit.join(', ')) : ''}</span>`;
+    const cfv = d.cf ? +d.cf.split(',')[t] : null,
+      ahv = d.ah ? +d.ah.split(',')[t] : null; /* E-FIN2-2: Finances cash chart: cash plus extra loan payments so far */
+    tip.innerHTML = `<b>${$f(v)}</b>${ahv === null || !isFinite(ahv) || ahv - v < 0.5 ? '' : `<span class="tipcf" data-testid="nw-tip-ahead">With extra loan payments ${$f(ahv)}</span>`}${cfv === null || !isFinite(cfv) ? '' : `<span class="tipcf" data-testid="nw-tip-cf">${d.cflbl ? esc(d.cflbl) : 'Cash flow'} ${$s(cfv)}/mo</span>`}<span>${t === 0 ? 'today' : 'in ' + mm(t) + (t >= 24 ? ' (' + mo(t) + ')' : '')}${hit.length ? ' · funded: ' + esc(hit.join(', ')) : ''}</span>`;
     tip.hidden = false;
     const w = tip.offsetWidth,
       left = Math.min(Math.max(cx * sc - w / 2, 0), r0.width - w);

@@ -106,7 +106,10 @@
       if (!pre || !(pre.dp < 100) || !(100 - pre.dp > g.cap) || !L) return 0;
       if (a.age >= (L.m0 === undefined ? Infinity : L.m0) || (L.coAge !== undefined && a.age >= L.coAge)) return 0;
       /* E-RV7-3: bounded by the program's own maximum loan (100% - its minimum down payment, plus the program's upfront mortgage insurance that is financed: FHA 3.5% down = 96.5% x 1.0175 of value) and by the loan actually taken; a lower down payment typed on the asset (FHA at 0%) is never exempt beyond the program maximum */
-      const maxL = ((100 - pre.dp) / 100) * (1 + (pre.upfrontMip || 0) / 100) * a.valC;
+      /* E-RV7-9: on the amount the program lends on for THIS purchase (price, or for a 203(k) price + the financed rehab, at most 110% of the after-repair value), not the value; the financed upfront fee is the program's, or the asset's own up to the program's maximum (VA subsequent use 3.3%) */
+      const lendOn = pre.finRehab && h.finCapex && +h.arv > 0 ? Math.min(baseAmt(h), 1.1 * h.arv) : baseAmt(h),
+        fee = Math.min(Math.max(pre.upfrontMip || 0, +h.mipUp || 0), pre.feeMax || pre.upfrontMip || 0),
+        maxL = ((100 - pre.dp) / 100) * (1 + fee / 100) * lendOn;
       return Math.max(0, Math.min(a.B, maxL) - (g.cap / 100) * a.valC);
     };
     /* what the pool of held assets looks like at month t (draws are the trust's line balances, charged to the assets they bought) */
@@ -395,7 +398,7 @@
           } else {
             const own = pp ? Math.max(0, L - rsv0) : needAmt;
             out += needAmt;
-            fund[N.id] = { pool: false, n: 0, room: 0, cf: 0, cash: 0, draw: 0, need: needAmt, have: own, savings: pp ? Math.min(needAmt, Math.max(0, (+pp.cash || 0) - rsv0)) : needAmt, rsv: rsv0, fixed: true, short: Math.max(0, needAmt - own) };
+            fund[N.id] = { pool: false, n: 0, room: 0, cf: 0, cash: 0, draw: 0, need: needAmt, have: own, savings: pp ? Math.min(needAmt, Math.max(0, (+pp.cash || 0) - rsv0)) : needAmt, rsv: rsv0, fixed: true, short: Math.max(0, needAmt - own), cashAt: pp ? Math.max(0, L) : needAmt /* E-RV7-10: your cash on that date (savings + job money saved by then); the row never claims more */ };
           }
           bought.push(N);
           snap = snapOf(t);
@@ -960,7 +963,7 @@ fund[N.id] = {
         gross: f ? f.gross : 0,
         best: best[h.id] || keepBest[h.id] || null,
       };
-      if (f && f.fixed) Object.assign(trust[h.id], { fixed: true /* E-DATE1-10: bought on the user's date (buyFix) */, short: f.short || 0 /* what was missing of the cash to close on that date (came out of your savings) */ }); /* only on such an asset, so every other plan record is exactly what it was */
+      if (f && f.fixed) Object.assign(trust[h.id], { fixed: true /* E-DATE1-10: bought on the user's date (buyFix) */, short: f.short || 0 /* what was missing of the cash to close on that date (came out of your savings) */ }, f.cashAt !== undefined ? { cashAt: f.cashAt } : {}); /* only on such an asset, so every other plan record is exactly what it was */
       if (isFinite(m)) tPrev = m;
     });
     /* loans: balance at any month, and the month each loan is paid off (with the extra from your own profit and your job); 0 = no loan, Infinity = not within the plan horizon */

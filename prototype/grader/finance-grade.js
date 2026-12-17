@@ -80,6 +80,7 @@ exports.run = async function run(X) {
   }
   const closeAbs = (a, b, tol = 1) => (Number.isFinite(a) && Number.isFinite(b) ? Math.abs(a - b) <= tol + Math.abs(b) * 1e-9 : a === b);
   const money0 = (n) => '$' + Math.round(Math.abs(n)).toLocaleString('en-US');
+  const fin2S = (pp, hh) => { const p = Object.assign(E.samplePersonal(), { cash: 15000 }, pp || {}); p.jobs = [{ id: 'j1', name: 'Job', kind: 'hourly', wage: 15, hours: 20, weeks: 50, tips: 0, raise: 3, tax: 24, start: 0, end: null }]; const S = E.normalize({ g: Object.assign({}, E.GDEF), p, houses: [E.newAsset('house', 'fha', Object.assign({ id: 'p1', addr: '1 Oak St', price: 202000, rent: 2500 }, hh || {}))] }); S.v = DATA_V; return S; };
 
   /* ================================================================ F1 engine correctness */
   await fcheck('F1', 'Engine correctness: independent month-by-month simulation + hand cases + edge values', 26, 'node: simulate from the definitions, compare E.finance on 80 random states; hand-calculated cases; NaN scan', async () => {
@@ -193,6 +194,17 @@ exports.run = async function run(X) {
       const kk = f.kpis; if (closeAbs(kk.shortAmount, v.short, 1) && closeAbs(kk.reserveGap, v.gap, 1) && closeAbs(kk.peakHours, v.peakH, 1e-6) && closeAbs(kk.managerCostMax, v.gmMax, 1) && closeAbs(kk.minLiquid, v.minT, 1) && (kk.firstShortMonth === v.firstShort) && (kk.minRunway === v.minRun || closeAbs(kk.minRunway, v.minRun, 1e-6))) kp++; else dis.push(`#${n} kpi mismatch short ${kk.shortAmount}/${v.short} gap ${kk.reserveGap}/${v.gap} first ${kk.firstShortMonth}/${v.firstShort}`); }
     P.t(cmp >= 40 && agree === cmp, `status equals an independent implementation of the stated rules (${agree}/${cmp} random non-borderline states)`, 1.5, dis.slice(0, 3).join(' ; '));
     P.t(cmp >= 40 && kp === cmp, `kpis (shortAmount, reserveGap, peakHours, managerCostMax, minLiquid, firstShortMonth, minRunway) match independent values (${kp}/${cmp})`, 1, dis.slice(0, 2).join(' ; '));
+    /* FIN2 regression (Austin 12-17, E-FIN2-1..4): savings $15,000, hourly $15 x 20 h, one planned $202,000 home renting $2,500 */
+    { const S = fin2S(), f = E.finance(S, E.planR(S)), r = f.reasons.find((x) => /a month more than you bring in/.test(x.text)) || { text: '' };
+      P.t(f.kpis.firstShortMonth === 5 && r.text.includes('take-home pay ' + money0(f.kpis.takeHome)) && r.text.includes('living costs ' + money0(f.kpis.living)), 'E-FIN2-1 sample living costs: short in month 5 and the reason names take-home pay and living costs', 0.6, r.text); }
+    { const S = fin2S({ living: 300, housing: 0 }), pl = E.plan(S), f = E.finance(S, E.planR(S)), R = f.series, m = pl.purchase.p1; let up = Array.isArray(R.ahead) && Array.isArray(R.toLoans);
+      if (up) for (let t = m + 1; t <= Math.min(f.T, m + 120); t++) if (!(R.ahead[t] > R.ahead[t - 1]) || !(R.toLoans[t] > 0)) { up = false; break; }
+      P.t(up && Math.min(...R.total) >= 0, 'E-FIN2-2 living $300: cash never below $0; cash + extra loan payments (series.ahead) rises every month after the buy; series.toLoans > 0', 0.6, up ? '' : 'missing or not rising'); }
+    { let n = 0; const bad2 = [];
+      for (const cash of [0, 10000, 15000, 45000]) for (const living of [300, 900]) for (const emergencyMonths of [0, 4]) { const S = fin2S({ cash, living, housing: 0, emergencyMonths }), f = E.finance(S, E.planR(S)); if (Math.min(...f.series.net) < 0) continue; n++; if (f.kpis.minLiquid < -0.5 || f.kpis.firstShortMonth >= 0) bad2.push(cash + '/' + living + '/' + emergencyMonths + ' min ' + Math.round(f.kpis.minLiquid)); }
+      P.t(n >= 10 && !bad2.length, 'E-FIN2-3 invariant: left over >= 0 every month and no pinned buy => never short of cash (' + n + ' states)', 0.6, bad2.slice(0, 3).join('; ')); }
+    { const S = fin2S({ living: 300, housing: 0 }, { status: 'owned' }), a = E.finance(S, E.planR(S)), RS = E.realOnly(S), b = E.finance(RS, E.planR(RS)); let dd = 0; for (let t = 0; t <= Math.min(a.T, b.T); t++) dd = Math.max(dd, Math.abs(a.series.total[t] - b.series.total[t]));
+      P.t(dd < 0.01 && a.headline === b.headline, 'E-FIN2-4 Real and Planned agree for the same owned home', 0.4, 'max diff ' + dd); }
     return P;
   });
 
@@ -347,6 +359,13 @@ exports.run = async function run(X) {
     await loadState(page, emp, '#finances'); const bd = []; for (const h of ['#finances', '#']) { await goHash(page, h); const t = await page.evaluate(() => document.getElementById('app').innerText + ' ' + [...document.querySelectorAll('#app input')].map((i) => i.value).join(' ')); if (BAD.test(t)) bd.push(h + ': ' + (BAD.exec(t) || [])[2]); }
     await goHash(page, '#finances'); const de = await rd(page); matchUI(P, de, (() => { const S = clone(emp); S.p = E.normalizePersonal(S.p); return S; })(), 'no jobs/planned/capital', 0.5);
     P.t(!bd.length && (await page.locator(SEL('job-card')).count()) === 0 && (await page.locator(SEL('pl-row')).count()) === 0 && (await page.locator(SEL('cap-row')).count()) === 0 && (await page.locator(SEL('add-job')).count()) === 1, 'empty states (no jobs, no planned expenses, no capital) render without NaN and keep the add buttons', 0.8, bd.join(';'));
+    /* FIN2 regression on the page (E-FIN2-1/2): sample living costs are named; with living $300 the cash chart draws cash + extra loan payments and says where the money goes */
+    await loadState(page, fin2S(), '#finances'); await page.waitForSelector(SEL('verdict-card'));
+    const w1 = await page.locator(SEL('fin-sample-living')).count(), vc = (await page.locator(SEL('verdict-card')).innerText()).replace(/\s+/g, ' ');
+    P.t(w1 === 1 && /take-home pay \$[\d,]+ - living costs \$3,600/.test(vc), 'E-FIN2-1 Finances names the sample $3,600 living costs (warning + reason parts)', 0.5, vc.slice(0, 300));
+    await loadState(page, fin2S({ living: 300, housing: 0 }), '#finances'); await page.waitForSelector(SEL('cash-chart'));
+    const ch = await page.evaluate(() => { const c = document.querySelector('[data-testid=cash-chart]'), n = document.querySelector('[data-testid=fin-loans-note]'); return { ah: c.dataset.ah ? c.dataset.ah.split(',').map(Number) : null, nw: c.dataset.nw.split(',').map(Number), cf: c.dataset.cf ? c.dataset.cf.split(',').map(Number) : null, line: !!c.querySelector('[data-testid=cash-ahead-line]'), note: n ? n.textContent : '' }; });
+    P.t(ch.line && ch.ah && ch.ah.length === ch.nw.length && ch.ah[ch.ah.length - 1] > ch.nw[ch.nw.length - 1] + 1000 && Math.min(...ch.nw) >= 0 && ch.cf && ch.cf[0] > 0 && /extra payments on your loans, so your cash stays about flat while your debt falls/.test(ch.note) && (await page.locator(SEL('fin-sample-living')).count()) === 0, 'E-FIN2-2 cash chart: upper line cash + extra loan payments, left over per month in data-cf, the loans note, no negative cash', 0.5, ch.note);
     return P;
   });
 

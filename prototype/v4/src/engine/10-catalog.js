@@ -224,6 +224,7 @@
       io: false,
       closing: 3,
       upfrontMip: 2.15,
+      feeMax: 3.3 /* E-RV7-9: VA funding fee, subsequent use with under 5% down (va.gov funding fee table) */,
       annualMip: 0,
       ownerOcc: true,
       fit: ['small'],

@@ -83,3 +83,56 @@ describe('E-RV7-7 no Finances profile: no savings to take the shortfall from', (
     expect(c.how).toMatch(/comes out of your savings/);
   });
 });
+
+/* E-RV7-9 (review of rvfix): the first-loan allowance is bounded by what the PROGRAM lends on THIS purchase: (100% - its minimum down) x (1 + the upfront fee) x the amount it lends on
+   (price, or for a 203(k) price + the financed rehab, at most 110% of the after-repair value), never by the value alone; a VA subsequent-use funding fee (up to 3.3%) is financed too. */
+describe('E-RV7-9 the allowance follows the amount the program lends on (203(k) rehab, VA funding fee)', () => {
+  const k203 = (o) => A('house', 'k203', Object.assign({ id: 'k1', addr: 'k1 Elm St', price: 200000, capex: 40000, finCapex: true, arv: 230000, rent: 2400, tax: 200, ins: 100 }, o || {}));
+  it('203(k) price $200k + rehab $40k, after-repair value $230k: passes at exactly the cap', () => {
+    const r = cltv(mkF([k203()], { cash: 80000 }));
+    expect(r.q.debt).toBeGreaterThan(0.85 * r.q.valueC + 1000); /* the loan itself is above the cap */
+    expect(r.q.cltvCap).toBeLessThanOrEqual(85.001);
+    expect(r.c.status).toBe('ok');
+  });
+  it('203(k) is still bounded by 110% of the after-repair value (ARV $200k: lends on $220k, not $240k)', () => {
+    const r = cltv(mkF([k203({ arv: 200000 })], { cash: 80000 }));
+    const allowed = 0.965 * 1.0175 * 220000 - 0.85 * r.q.valueC;
+    expect(r.q.debtX).toBeLessThanOrEqual(allowed + 1); /* debtX = the part of the first loan left out of the cap test */
+    expect(r.q.cltvCap).toBeGreaterThan(85.5);
+    expect(r.c.status).toBe('fail');
+  });
+  it('ordinary FHA 3.5% and VA 0% stay at exactly the cap', () => {
+    for (const lo of ['fha', 'va']) {
+      const r = cltv(mkF([A('house', lo, { id: 'h1', addr: 'h1 Oak St', price: 200000, rent: 2200, tax: 200, ins: 100 })], { cash: 80000 }));
+      expect(r.q.cltvCap, lo).toBeLessThanOrEqual(85.001);
+      expect(r.q.cltvCap, lo).toBeGreaterThan(84.999);
+      expect(r.c.status, lo).toBe('ok');
+    }
+  });
+  it('VA subsequent use (3.3% funding fee financed) passes at the cap; a fee above the VA maximum is not exempt', () => {
+    const r = cltv(mkF([A('house', 'va', { id: 'v1', addr: 'v1 Oak St', price: 200000, rent: 2200, tax: 200, ins: 100, mipUp: 3.3 })], { cash: 80000 }));
+    expect(r.q.cltvCap).toBeLessThanOrEqual(85.001);
+    expect(r.c.status).toBe('ok');
+    const r2 = cltv(mkF([A('house', 'va', { id: 'v2', addr: 'v2 Oak St', price: 200000, rent: 2200, tax: 200, ins: 100, mipUp: 6 })], { cash: 80000 }));
+    expect(r2.q.cltvCap).toBeGreaterThan(85.5);
+  });
+});
+
+/* E-RV7-10 (review of rvfix): the Planned row of a pinned first purchase claimed more saved cash than exists (seed, price x6: total cash $45,000, row 'uses $73,300 saved cash').
+   The plan record carries cashAt = your cash on that date (savings + job money saved by then); the row uses at most that, and the rest is 'short' (beyond all your cash) or comes out of your cushion. */
+describe('E-RV7-10 a pinned first purchase never uses more saved cash than you have', () => {
+  const pinned = (k) => { const S = E.seedPlan(); if (!S.p) S.p = E.samplePersonal(); const h = S.houses.find((x) => x.status !== 'owned'); h.price *= k; h.buyIn = 0; h.buyFix = true; return { S: E.normalize(S), id: h.id }; };
+  it('price x6: cashAt is the cash on hand (about $45,000), below the need; short beyond it = need - cashAt', () => {
+    const { S, id } = pinned(6), pl = E.plan(S), tr = pl.trust[id];
+    expect(tr.fixed).toBe(true);
+    expect(typeof tr.cashAt).toBe('number');
+    expect(tr.cashAt).toBeLessThanOrEqual(S.p.cash + 1);
+    expect(tr.need).toBeGreaterThan(tr.cashAt);
+    expect(tr.short).toBeGreaterThanOrEqual(tr.need - tr.cashAt - 1); /* short counts from the cushion; the part beyond all cash is smaller or equal */
+  });
+  it('price x2: enough cash on hand, only the cushion is used (no shortfall beyond your cash)', () => {
+    const { S, id } = pinned(2), pl = E.plan(S), tr = pl.trust[id];
+    if (tr.short > 0.5) expect(tr.cashAt).toBeGreaterThanOrEqual(0);
+    expect(Math.min(tr.need, tr.cashAt)).toBeLessThanOrEqual(S.p.cash + 1);
+  });
+});

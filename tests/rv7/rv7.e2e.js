@@ -45,8 +45,9 @@ const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
       ok(tr.fixed && tr.short > 1 && !tr.pooled, 'setup: pinned first purchase short of cash (short ' + Math.round(tr.short) + ', saved ' + Math.round(tr.savings) + ')');
       const { ctx, page } = await open(S); await expand(page);
       const math = await page.locator(`[data-row="${id}"] [data-testid=plan-math]`).innerText(), sh = await page.locator(`[data-row="${id}"] [data-testid=plan-short]`).innerText().catch(() => '');
-      ok(math === 'uses ' + money(tr.savings + tr.short) + ' saved cash', 'E-RV7-1 row cash = saved cash + the shortfall: "' + math + '" vs ' + money(tr.savings + tr.short));
-      ok(sh === 'Bought on your date, ' + money(tr.short) + ' short', 'E-RV7-1 row says it is bought on your date and short: "' + sh + '"');
+      const usedW = Math.min(tr.need, tr.cashAt), beyondW = Math.max(0, tr.need - tr.cashAt); /* E-RV7-10: at most the cash on that date */
+      ok(math === 'uses ' + money(usedW) + ' saved cash' && usedW <= S.p.cash + 1, 'E-RV7-1/10 row cash = the saved cash used, never more than you have: "' + math + '" vs ' + money(usedW));
+      ok(sh === (beyondW > 0.5 ? 'Bought on your date, ' + money(beyondW) + ' short' : 'Bought on your date, dips ' + money(tr.short) + ' into your cushion'), 'E-RV7-1/10 row says it is bought on your date and what it is short or dips into: "' + sh + '"');
       const fa = E.feasible(S, pl).assets[id];
       ok(!!fa.dateWarn && /short/.test(fa.dateWarn.text), 'the engine warning says it is short: ' + (fa.dateWarn && fa.dateWarn.text));
       /* asset page */
@@ -58,6 +59,15 @@ const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
       const hd = await page.locator('[data-testid=fin-now-head]').textContent().catch(() => ''), sub = await page.locator('[data-testid=fin-now-sub]').innerText().catch(() => ''), addr = S.houses.find((h) => h.id === id).addr;
       ok(hd.trim() === 'Right now', 'E-RV7-6 heading is "Right now": "' + hd + '"');
       ok(/Bought this month in the plan, so also in this table: /.test(sub) && sub.split('Bought this month')[1].includes(addr) && !sub.split('Bought this month')[0].includes(addr), 'E-RV7-6 the line names the month-0 planned buy apart from what is owned: "' + sub + '"');
+      await ctx.close();
+    }
+    /* E-RV7-10: price x6 (need about $73,300, cash $45,000): the row never claims more saved cash than you have */
+    {
+      const S = seed(), h = S.houses.find((x) => x.status !== 'owned'); h.price *= 6; h.buyIn = 0; h.buyFix = true; const SN = E.normalize(S), id = h.id, tr = E.plan(SN).trust[id];
+      const { ctx, page } = await open(SN); await expand(page);
+      const math = await page.locator(`[data-row="${id}"] [data-testid=plan-math]`).innerText(), sh = await page.locator(`[data-row="${id}"] [data-testid=plan-short]`).innerText().catch(() => '');
+      ok(tr.need > SN.p.cash && math === 'uses ' + money(Math.min(tr.need, tr.cashAt)) + ' saved cash' && Math.min(tr.need, tr.cashAt) <= SN.p.cash + 1, 'E-RV7-10 x6 row uses at most the cash you have: "' + math + '" (cash ' + money(SN.p.cash) + ', need ' + money(tr.need) + ')');
+      ok(sh === 'Bought on your date, ' + money(tr.need - tr.cashAt) + ' short', 'E-RV7-10 x6 row names the shortfall beyond your cash: "' + sh + '"');
       await ctx.close();
     }
     /* E-RV7-6: nothing bought this month: the line says only what is owned */
@@ -105,6 +115,25 @@ const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
       const f = await page.evaluate(() => { const a = document.activeElement; return { tag: a ? a.tagName : '', id: a ? a.id : '', conn: a ? a.isConnected : false }; });
       ok((await count(page)) === 0, 'E-RV7-2 Escape dismisses the Undo toast');
       ok(f.conn && f.tag !== 'BODY', 'E-RV7-2 focus moves to a sensible place after the toast leaves: ' + JSON.stringify(f));
+      /* E-RV7-11: when the page itself takes focus it draws no focus ring, and the tabindex it needed is gone once focus leaves */
+      const fr = await page.evaluate(() => { const a = document.activeElement, app = document.getElementById('app'); return { onApp: a === app, outline: a === app ? getComputedStyle(app).outlineStyle : '' }; });
+      ok(!fr.onApp || fr.outline === 'none', 'E-RV7-11 the page draws no focus ring when it takes focus after a toast: ' + JSON.stringify(fr));
+      if (fr.onApp) { await page.keyboard.press('Tab'); await page.waitForTimeout(100); ok(!(await page.evaluate(() => document.getElementById('app').hasAttribute('tabindex'))), 'E-RV7-11 #app loses its tabindex after focus leaves'); }
+      /* E-RV7-11: Escape with an open chart readout (focus not in the toast) closes the readout only; the toast stays */
+      {
+        await removeOne(page); await page.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
+        const hasChart = await page.locator('svg.nw').first().count();
+        if (hasChart) {
+          await page.evaluate(() => document.querySelector('svg.nw').scrollIntoView({ block: 'center' }));
+          const bb = await page.locator('svg.nw').first().boundingBox(); await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await page.waitForTimeout(80);
+          const tipOpen = await page.evaluate(() => { const t = document.getElementById('nwtip'); return !!t && !t.hidden; });
+          await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+          const tipAfter = await page.evaluate(() => { const t = document.getElementById('nwtip'); return !!t && !t.hidden; });
+          ok(!tipOpen || (!tipAfter && (await count(page)) === 1), 'E-RV7-11 Escape closes the chart readout only, the toast stays (readout open ' + tipOpen + ', after ' + tipAfter + ', toasts ' + (await count(page)) + ')');
+        }
+        await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+        ok((await count(page)) === 0, 'E-RV7-11 a second Escape then dismisses the toast');
+      }
       /* Undo by keyboard (Enter): focus is not dropped on the page body */
       const n0 = (await store(page)).houses.length; await removeOne(page); await page.focus(BAN + ' [data-undo]'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
       const g = await page.evaluate(() => { const a = document.activeElement; return { tag: a ? a.tagName : '', conn: a ? a.isConnected : false }; });

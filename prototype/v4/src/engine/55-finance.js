@@ -179,6 +179,8 @@
       reserve: N(T),
       burn: N(T),
       runway: N(T),
+      toLoans: N(T),
+      ahead: N(T),
     };
     const saleInfo = {};
     S.houses.forEach((h) => {
@@ -207,7 +209,8 @@
             (bizLive[t] = bizLive[t] || []).push(h);
           }
       }); /* a business merged into another is one business afterwards: no second manager and no second set of hours */
-    let liq = p.cash || 0;
+    let liq = p.cash || 0,
+      paidIn = 0;
     for (let t = 0; t <= T; t++) {
       R.gm[t] = bizManagerPay(p, bizLive[t] || [], Math.pow(1 + infl, t / 12));
       R.hours[t] =
@@ -243,6 +246,10 @@
       R.liquid[t] = liq;
       R.total[t] = liq + s.cash[t];
       R.reserve[t] = (p.emergencyMonths || 0) * (R.living[t] + R.debts[t] + R.veh[t]);
+      /* E-FIN2-2: the job money and rental profit the plan pays onto the loans this month as extra payments (Settings, Paying loans down). It leaves your cash, so the cash line stays flat while the debt falls; ahead = your cash plus every such payment so far (display only, it moves no other figure) */
+      R.toLoans[t] = S.houses.reduce((a, h) => a + (pl.autoAt ? pl.autoAt(h.id, t) : 0) + (pl.jobAt ? pl.jobAt(h.id, t) : 0), 0);
+      paidIn += R.toLoans[t];
+      R.ahead[t] = R.total[t] + paidIn;
       /* HC1: 'if your job income stops' = the months your cash on hand lasts when every job pays 0 but ALL other money coming in continues: rent and business cash flow (after loan payments and tax) and the interest on your cash. A rental or business that loses money adds to the burn (the old formula ignored a negative one). Formula: runway = max(0, cash on hand) / (living + other debts + extra payments + manager pay - (portfolio cash flow after tax + cash interest)); no net burn = covered (Infinity). */
       R.burn[t] =
         R.living[t] + R.debts[t] + R.veh[t] + R.extra[t] + R.gm[t] - (R.portfolio[t] - R.portTax[t] + R.interest[t]);
@@ -322,9 +329,14 @@
     }
     if (R.net[0] < -0.5) {
       if (status === 'yes') status = 'tight';
+      /* E-FIN2-1: name the parts, so a living cost the user never typed (the sample $3,600) is visible in the verdict */
+      const parts = [['take-home pay', R.income[0], 1], ['portfolio cash flow after tax', R.portfolio[0] - R.portTax[0], 0], ['managers', -R.gm[0], 0], ['extra payments', -R.extra[0], 0], ['living costs', -R.living[0], 1], ['other debts', -R.debts[0], 0], ['vehicles', -R.veh[0], 0]]
+        .filter((x) => x[2] || Math.abs(x[1]) > 0.5)
+        .map((x, i) => (i === 0 ? '' : x[1] < 0 ? ' - ' : ' + ') + x[0] + ' ' + money(x[1]))
+        .join('');
       reasons.push({
         sev: 'warn',
-        text: 'You spend ' + money(-R.net[0]) + ' a month more than you bring in right now.',
+        text: 'You spend ' + money(-R.net[0]) + ' a month more than you bring in right now (' + parts + ').',
       });
       reasons[reasons.length - 1].short = 'You spend more than you earn each month.';
       fixes.push(
@@ -612,6 +624,8 @@
     'total',
     'reserve',
     'burn',
+    'toLoans',
+    'ahead',
   ];
   function finToday(S, f, pl) {
     const T = f.T,

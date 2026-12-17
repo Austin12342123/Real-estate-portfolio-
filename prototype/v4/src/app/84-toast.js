@@ -20,6 +20,7 @@
   /* remember the control that opened the action (it gets focus back when the toast leaves with focus inside) */
   const toastNoteOpener = () => {
     const a = document.activeElement;
+    toastOpener = null; /* E-RV7-11: each new action starts afresh, so a control from an earlier action never gets focus back */
     if (a && a !== document.body && !(a.closest && a.closest('.toast'))) toastOpener = a;
   };
   /* focus was inside a toast that is leaving: put it on the opener (found again by its id or data-* key after a redraw) or on the page */
@@ -35,8 +36,22 @@
         t = key ? document.querySelector(key) : null;
       }
       if (!t) {
+        /* E-RV7-11: the page itself takes focus for a moment (no focus ring: data-tfocus, see style.css); the tabindex it needed is taken away again when focus leaves */
         t = document.getElementById('app');
-        if (t && !t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1');
+        if (t && !t.hasAttribute('tabindex')) {
+          t.setAttribute('tabindex', '-1');
+          t.setAttribute('data-tfocus', '1');
+          t.addEventListener(
+            'blur',
+            () => {
+              if (t.getAttribute('data-tfocus') === '1') {
+                t.removeAttribute('tabindex');
+                t.removeAttribute('data-tfocus');
+              }
+            },
+            { once: true },
+          );
+        }
       }
       if (t && t.focus) t.focus({ preventScroll: true });
     }, 0);
@@ -183,6 +198,10 @@
     const a = document.activeElement,
       inT = !!(a && a.closest && a.closest('.toast'));
     if (!inT && (e.defaultPrevented || document.querySelector('[role=dialog], [role=alertdialog], dialog[open], [data-testid=info-pop], #calcpanel'))) return;
+    /* E-RV7-11: Escape closes ONE thing: an open panel (the info popover, the Add screen's example list or editor, the account panel, a chart readout) takes it and the toast stays; with focus in the toast only the toast goes */
+    const tip = document.getElementById('nwtip');
+    if (!inT && (infoKey || (routeOf() === 'add' && (exOpen || exEdit)) || (PF.on && PF.ui) || (tip && !tip.hidden))) return;
+    if (inT) e.stopPropagation(); /* the window-level Escape handlers (chart readout, Add screen panels) do not also run */
     toastsAway();
   });
   /* any button-like control outside the toast (a row, a tab, a checkbox, a link); the toast's own Undo / X / text are left alone */
