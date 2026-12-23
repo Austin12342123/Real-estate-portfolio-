@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'28b845df'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'e5169f15'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -145,6 +145,7 @@
     cushion: { t: 'Cash on hand', b: "Whether your cash ever runs out. No cash cushion is required: only a balance below $0 fails, and a reserve you typed yourself in Finances shows a caution. Shows the lowest your cash gets over the plan." },
     lasts: { t: 'If big earners stop', b: "A stress test of what happens if your biggest earners stop paying. Assumes the biggest earners, about 45% of a group's assets, stop paying. Months your cash and trust cash cover bills.", e: 'Cash of $300,000 and a $50,000 monthly shortfall lasts 6 months.' },
     buyscore: { t: 'Can I buy this?', b: "The answer to whether you can afford this purchase. If a cash or lender test fails, the answer is Not possible. Near a limit, it is Tight.", e: 'A $10M business needs $2.5M down. If the plan can pull out only $1M, the cash test fails and you are $1.5M short.' },
+    bafin: { t: 'Finances behind this', b: 'The money behind this example, worked out by your plan with the example added as your next purchase. Total cash needed and cash flow are the same figures the asset page and Can I buy this? show once you add it. The Timeline shows when your plan buys it, a refinance what-if, and what a date 3 months earlier or later changes.', e: 'A $200,000 home with 20% down and 3% closing costs needs $46,000 in cash. Rent of $1,900 less $650 of costs and a $1,050 loan payment leaves $200 a month.' },
     buypos: { t: 'Buy position', b: 'Where this asset sits in the buy order, counted across homes, commercial properties and businesses together: 1 is bought first. Type a number and the asset moves there, even past other types; the others shift and every number is worked out again. An asset is never bought before the ones above it.', e: 'With 5 planned, type 1 on the third asset and it is bought first; the old first and second become second and third.' },
     planpace: { t: 'Last purchase', b: "How late your last purchase happens in the plan. A Plan timing check appears only when the last purchase is late or an asset is never funded." },
     cashin: { t: 'Cash you put in', b: 'The cash you paid to get the asset: the down payment, the closing costs, and improvements paid in cash (not financed in the loan).' },

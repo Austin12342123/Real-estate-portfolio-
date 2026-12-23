@@ -1,0 +1,13 @@
+# ba11n plan: BA13 + BA11 "Finances behind this" on Best available cards
+Goal (Austin, verbatim BA13): "Every best available example should instead show the finances behind each asset. For a home it would show the total cash needed, value add, rent, etc"; BA11: per-card buy timeline (loan terms, refinance when / cash back / 2% costs, timing sensitivity +-3 months, small visual timeline on the app calendar).
+Reading: one closed disclosure per card "Finances behind this" (tap to open). Figures per kind (home / multi-family / commercial / business; vehicles are not in the Best available catalog), one line each = label, value, plain meaning. Sub-section "Timeline": buy month, refinance what-if (E.cashOutRefi, 2% costs), loan paid off, plan end, a dot strip (months from today, labelled with the app calendar), and the +-3 months table (planner re-run with the candidate pinned, buyFix, i.e. a real buy date).
+Misreadings to avoid: (1) "instead" = replace the card numbers -> NO, the card keeps its summary; the finances are added behind a tap (assumption, listed); (2) recomputing money -> every figure comes from E.bestFinances, which reads exampleMetrics / plan V / needFor / trust / cashOutRefi of the plan with the candidate appended LAST (the Add path); (3) timing = calendar dates without a basis -> every date is "N months from today (Mon YYYY)".
+Files (worktree only): src/engine/93-best.js (E.bestFinances), src/engine/98-api.js (export), src/app/89-best.js (disclosure, lazy on open), style.css (latest design block), info.js (one INFO 'bafin'), tests/ba13/*, prototype/grader/sync-grade.js (G5 item: Best available Add path -> asset page and Can I buy agree with the card's finances), playbook/best-available.md (s10).
+Checks: RED first: tests/ba13/ba13.test.js (E.bestFinances missing) -> GREEN; e2e tests/ba13/ba13.e2e.js 320/390 light+dark; rebuild + stamp; slices design, main, ux, sync (4 max, no full run).
+Rollback: revert the worktree commit; nothing touches storage or DATA_V.
+
+## log
+- RED: npx vitest run tests/ba13 -> 8/8 fail (E.bestFinances missing). GREEN after build: 8/8.
+- e2e tests/ba13/ba13.e2e.js 320/390 light+dark: all passed (agreement card = finances = asset page = Can I buy this?).
+- design run 20261217T025013-5594: wrapper killed at the 30-min tool limit (no ledger end line); log showed K42 FAIL (border-radius:50% in my CSS) -> fixed to var(--rp); K52-K58 crashed (browser closed, 2 rvfix graders running).
+- design 20261217T034315-11596 clean 100/100; sync 20261217T042419-18090 clean 101/101; main 20261217T045144-21028 clean. ux not run (budget 4 used).
