@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'8d783742'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'61115548'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2197,6 +2197,7 @@
   const WALKEY = 'rep-v4-wal';
   let WALT = 0;
   let SAFE_CACHE = null; /* the safety copies shown in the app (declared here: the start-up migration files one before the rest of this module has run) */
+  let SAVEDT0 = 0; /* PIN1: ms of the loaded portfolio's last save (0 = not known: today is used) */
   let IDBS = null,
     IDBMODE = false,
     IDBMETA = null,
@@ -2230,6 +2231,7 @@
       if (ld) {
         let L = RepData.fromV22(ld.portfolio);
         IDBMETA = ld.portfolio.meta;
+        SAVEDT0 = +ld.portfolio.updatedAt || 0; /* PIN1: the stored portfolio's own save time (a legacy pinned date without buyYm counts its months from it) */
         /* write-ahead copy: every save first writes the newest portfolio to localStorage 'rep-v4-wal' (synchronous, so it survives a reload or close that tears the IndexedDB write down). If it is newer than what IndexedDB holds, it is the user's own last edit: adopt it (the old key rep-v4 is not touched). */
         try {
           const wal = JSON.parse(localStorage.getItem(WALKEY));
@@ -2242,6 +2244,7 @@
               if (r.ok) {
                 L = o;
                 IDBMETA = m;
+                SAVEDT0 = +wal.t || SAVEDT0;
                 WALT = wal.t;
                 IDBNOTE = 'recovered an edit that had not reached IndexedDB';
               }
@@ -2457,6 +2460,9 @@
   let VEH_SYNC = () => {}; /* set by the Vehicles module: puts the vehicle list on S as the plan's one extra input */
   const PLAN = (s) => {
     if (s === S) VEH_SYNC();
+    try {
+      E.pinSync(s, isoToday()); /* PIN1: a pinned buy date (buyFix) is a calendar month (h.buyYm); its buyIn is counted from today's month every time the plan runs, so it never drifts */
+    } catch (e) {}
     return E.planIn(
       s,
       UI.unit,
@@ -2927,6 +2933,12 @@
     String(TODAY0.getMonth() + 1).padStart(2, '0') +
     '-' +
     String(TODAY0.getDate()).padStart(2, '0'); /* today as YYYY-MM-DD (the test date when one is set) */
+  /* PIN1: an ms time as the device's YYYY-MM-DD (null when unknown) */
+  const isoOfMs = (ms) => {
+    const d = new Date(+ms || NaN);
+    return isFinite(d) && +ms > 0 ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : null;
+  };
+  if (typeof E.pinSync === 'function') E.pinSync(S, isoToday(), isoOfMs(SAVEDT0)); /* PIN1: at start, pinned dates follow their calendar month; a legacy pinned date (no buyYm) gets one from this save's own date, once */
   const isoLong = (q) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(q || '');
     return m ? MON[+m[2] - 1] + ' ' + +m[3] + ', ' + m[1] : '';
@@ -5126,6 +5138,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         const st = E.normalize(JSON.parse(JSON.stringify(rec.state)));
         if (!st.p) st.p = E.samplePersonal();
         st.p = E.normalizePersonal(st.p);
+        E.pinSync(st, isoToday(), rec.savedAt ? String(rec.savedAt) : isoOfMs(rec.ts)); /* PIN1: its pinned buy dates are calendar months (a legacy one counts from the day it was saved) */
         const p = E.plan(st),
           q = E.realPlan(st, p),
           qf = E.realPlan(st, p, FY(st) * 12),
@@ -5374,7 +5387,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       h.status === 'planned' && exSold
         ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="sold-timing">${isFinite(p0) ? 'Bought ' + at(p0) + ', then sold ' + at(pl.sellAt[h.id]) + '.' : 'Sold ' + at(pl.sellAt[h.id]) + '.'}</p>${bdPanel}`
         : h.status === 'planned'
-          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${tr && tr.fixed ? 'You set this date; the plan buys on it: ' + mond(tr.month) + ' (set in the Buy date panel or by a Timeline drag). ' + (tr.short > 0.5 ? 'The cash to close is ' + $f(tr.short) + ' short on that date' + (S.p ? ', taken from your savings. ' : '. ') : '') + 'Typing a number here makes it a no-sooner-than month instead.' : ''}${tr && tr.fixed ? '' /* E-RV7-5: a pinned date is not 'ready ... 0 = buy as soon as the money is there' */ : isFinite(p0) ? (tr && tr.pooled ? (tr.held ? 'You asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month. ' : '') + (tr.gated ? 'It then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs. ' : '') + (tr.gapWaived ? 'The ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs. ' : '') : 'Nothing comes before it, so it is paid from ' + (tr && tr.rsv > 0.5 ? 'your savings above your cushion' : 'your savings') + ' plus your job money, ready ' + at(p0) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + (tr && tr.gated ? ', then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs' : '') + (tr && tr.gapWaived ? ', and the ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs' : '') + '. ') + '0 = buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>${bdPanel}`
+          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${tr && tr.fixed ? pinPassedSay(E.buyDate(S, h.id, pl, isoToday())).replace(/(.)$/, '$1 ') + 'You set this date; the plan buys on it: ' + mond(tr.month) + ' (set in the Buy date panel or by a Timeline drag). ' + (tr.short > 0.5 ? 'The cash to close is ' + $f(tr.short) + ' short on that date' + (S.p ? ', taken from your savings. ' : '. ') : '') + 'Typing a number here makes it a no-sooner-than month instead.' : ''}${tr && tr.fixed ? '' /* E-RV7-5: a pinned date is not 'ready ... 0 = buy as soon as the money is there' */ : isFinite(p0) ? (tr && tr.pooled ? (tr.held ? 'You asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month. ' : '') + (tr.gated ? 'It then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs. ' : '') + (tr.gapWaived ? 'The ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs. ' : '') : 'Nothing comes before it, so it is paid from ' + (tr && tr.rsv > 0.5 ? 'your savings above your cushion' : 'your savings') + ' plus your job money, ready ' + at(p0) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + (tr && tr.gated ? ', then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs' : '') + (tr && tr.gapWaived ? ', and the ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs' : '') + '. ') + '0 = buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>${bdPanel}`
           : field('Months already paid', P + 'paid', h.paid);
     const age0 = h.status === 'owned' ? Math.max(0, h.paid || 0) : 0,
       depM = (E.depCum(S, h, age0 + 13) - E.depCum(S, h, age0 + 1)) / 12,
@@ -7027,6 +7040,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     }
     h.buyIn = v.m;
     h.buyFix = true; /* E-DATE1-10: a drop is the user's buy date: the plan buys on it */
+    h.buyYm = E.ymAt(isoToday(), v.m); /* PIN1: kept as its calendar month, so it does not drift */
     save();
     TLS.sel = id;
     const was = tlBoxPos();
@@ -7276,12 +7290,17 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const h = H(id);
     if (!h || h.status === 'owned') return null;
     const c = RepTimeline.clock(TODAY0),
-      d = E.buyDate(S, id, PLAN(S)),
+      d = E.buyDate(S, id, PLAN(S), isoToday()),
       m = d.userSet ? d.want : d.month !== null ? d.month : 0;
     return { id, d, none: !d.userSet && d.month === null /* E-DATE1-6: the plan cannot buy it at all: the panel says so instead of showing this month */, buyMonth: m, buyYear: c.yearOf(m), buyMo: c.monthOf(m), planWhen: d.month === null ? '' : MON[c.monthOf(d.month)] + ' ' + c.yearOf(d.month) };
   }
   /* the plain sentence under the panel: whose date it is and whether the money is there by then */
+  /* PIN1: the user's pinned month, written 'Mar 2027' (from h.buyYm) */
+  const ymName = (ym) => (ym && /^\d{4}-\d{2}$/.test(ym) ? MON[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4) : '');
+  /* PIN1: one plain sentence when a pinned month is already behind this month: the month is kept, the plan buys it now */
+  const pinPassedSay = (d) => (d && d.passed ? 'Your date, ' + ymName(d.ym) + ', has passed, so the plan buys it now (' + dtm(0) + ').' : '');
   function bdSay(b) {
+    if (b.d.passed) return pinPassedSay(b.d) + ' Pick a month or a day to set a new date.';
     if (b.none) return 'The app picks this date, but the money is not there within the plan, so it cannot buy it. Pick a month or a day to set your own.';
     if (b.d.fixed) return 'Your date: ' + MON[b.buyMo] + ' ' + b.buyYear + '. The plan buys it on this date' + (b.warn ? ', even though the money or a lender rule is not there.' : '.');
     if (!b.d.userSet) return 'The app picks this date: as soon as the money is there' + (b.planWhen ? ' (' + b.planWhen + ')' : '') + '. Pick a month or a day to set your own.';
@@ -7300,6 +7319,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       onAsset = routeOf() !== 'timeline';
     h.buyIn = Math.max(0, c.indexOf(y, m));
     h.buyFix = true; /* E-DATE1-4/10: a date picked here is the user's buy date (also this month, buyIn 0): the plan buys on it; buyIn alone keeps its old meaning */
+    h.buyYm = E.ymAt(isoToday(), h.buyIn); /* PIN1: the picked calendar month (YYYY-MM): it stays this month as time passes */
     h.buyPart = RepTimeline.PARTS.indexOf(part || h.buyPart) >= 0 ? part || h.buyPart : 'early';
     const wasOpen = !!(document.querySelector('[data-testid=tl-when]') || {}).open; /* D4-4: the panel stays open (and the tapped day keeps focus) after a pick */
     const r2 = bdRow(id),
@@ -7349,7 +7369,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       mine = r.d.userSet,
       A = feasFor(PLAN(S)).fe.assets[r.id];
     r.warn = !!(A && A.dateWarn);
-    return `<p class="note" data-testid="bd-mark" data-bd-user="${mine ? 1 : 0}">${mine ? (r.d.fixed ? 'Buy date set by you. The plan buys on this date.' : 'Buy date set by you. The plan buys no sooner than this date.') : 'Buy date picked by the app.'}</p>${dateWarnBox(A, 'date-warn')}<details class="tlwhen" data-testid="tl-when" data-bd-id="${esc(r.id)}" data-bd-user="${mine ? 1 : 0}"><summary class="chip">Buy date: ${r.none ? 'not within the plan' : MON[r.buyMo] + ' ' + r.buyYear + ', ' + part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div>${tlCalHtml(r, part)}<div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note" data-testid="tl-when-note">${nm[part]} means the ${ordn(rg[0])} to ${part === 'late' ? 'the end of the month' : 'the ' + ordn(rg[1])}. The plan can still buy it later if the money is not there yet.</p><p class="note" data-testid="bd-say">${bdSay(r)}</p>${mine ? `<button type="button" class="chip" data-bd-auto="${esc(r.id)}" data-testid="bd-auto">Let the app pick</button>` : ''}</details>`;
+    return `<p class="note" data-testid="bd-mark" data-bd-user="${mine ? 1 : 0}" data-bd-passed="${r.d.passed ? 1 : 0}" data-bd-ym="${r.d.ym || ''}">${mine ? (r.d.passed ? 'Buy date set by you. ' + pinPassedSay(r.d) : r.d.fixed ? 'Buy date set by you. The plan buys on this date.' : 'Buy date set by you. The plan buys no sooner than this date.') : 'Buy date picked by the app.'}</p>${dateWarnBox(A, 'date-warn')}<details class="tlwhen" data-testid="tl-when" data-bd-id="${esc(r.id)}" data-bd-user="${mine ? 1 : 0}"><summary class="chip">Buy date: ${r.none ? 'not within the plan' : MON[r.buyMo] + ' ' + r.buyYear + ', ' + part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div>${tlCalHtml(r, part)}<div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note" data-testid="tl-when-note">${nm[part]} means the ${ordn(rg[0])} to ${part === 'late' ? 'the end of the month' : 'the ' + ordn(rg[1])}. The plan can still buy it later if the money is not there yet.</p><p class="note" data-testid="bd-say">${bdSay(r)}</p>${mine ? `<button type="button" class="chip" data-bd-auto="${esc(r.id)}" data-testid="bd-auto">Let the app pick</button>` : ''}</details>`;
   }
   /* the picked year: cash flow, cash and net worth from the plan, and the debt at the end of that year with each loan's due month */
   function tlYearPane(M) {
@@ -8302,6 +8322,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       snap: JSON.stringify(S),
     });
     S = E.normalize(JSON.parse(JSON.stringify(it.state)));
+    E.pinSync(S, isoToday(), isoOfMs(it.ts)); /* PIN1: a legacy pinned date in a safety copy counts from the day the copy was made, once */
     if (!S.p) S.p = E.samplePersonal();
     S.p = E.normalizePersonal(S.p);
     S.v = DATA_V;
@@ -9199,7 +9220,10 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     else if (k === 'growth') h.growth = Math.min(100, Math.max(-50, n));
     else if (k === 'closingPct') h.closingPct = Math.min(20, Math.max(0, n));
     else h[k] = Math.max(0, n);
-    if (k === 'buyIn') delete h.buyFix; /* E-DATE1-4: a typed 'Not before (months)' is the date (0 = the app picks, as before) */
+    if (k === 'buyIn') {
+      delete h.buyFix; /* E-DATE1-4: a typed 'Not before (months)' is the date (0 = the app picks, as before) */
+      delete h.buyYm; /* PIN1: the calendar month goes with the flag */
+    }
     if (k === 'comp' && wasAuto) reArv(h);
     if (k === 'capex' && wasAuto) {
       if (h.capex > 0) {
@@ -9375,6 +9399,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       snap: JSON.stringify(S),
     });
     S = E.normalize(JSON.parse(JSON.stringify(x.state)));
+    E.pinSync(S, isoToday(), x.savedAt ? String(x.savedAt) : isoOfMs(x.ts)); /* PIN1: a legacy pinned date in a saved portfolio counts from the day it was saved, once */
     if (!S.p) S.p = E.samplePersonal();
     S.p = E.normalizePersonal(S.p);
     S.v = DATA_V;
@@ -11963,6 +11988,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       logEv('import', 'backup restored');
       const bk = { saved: pendingImport.saved, openOn: pendingImport.openOn, exOv: pendingImport.exOv, vehicles: pendingImport.vehicles, money: pendingImport.money };
       S = E.normalize(pendingImport);
+      E.pinSync(S, isoToday()); /* PIN1: a backup carries each pinned date's calendar month (buyYm); a backup made before PIN1 has none and counts from today (it has no date of its own) */
       delete S.saved;
       delete S.openOn;
       delete S.exOv;
