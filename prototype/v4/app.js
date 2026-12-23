@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'8d783742'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'545031e9'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -4453,9 +4453,9 @@
             '</span>)'; /* months from today, with the calendar date */
       const shortFix = tr.fixed && tr.short > 0.5 ? tr.short : 0; /* E-RV7-1: bought on the user's date (buyFix) short of cash: the shortfall is paid out of savings too */
       /* E-RV7-10: never more saved cash than you have on that date (tr.cashAt): the part beyond all your cash is 'short'; the part inside it below your cushion 'dips into your cushion' */
-      const cashAt = shortFix && typeof tr.cashAt === 'number' ? tr.cashAt : null,
-        usedFix = cashAt === null ? tr.savings + shortFix : Math.min(tr.need, cashAt),
-        beyond = cashAt === null ? shortFix : Math.max(0, tr.need - cashAt);
+      const spl = E.shortSplit(tr) /* E-RV7-12: the one split every page uses (asset note, Can I buy, date warnings) */,
+        usedFix = spl.used,
+        beyond = spl.beyond;
       const needTxt =
         tr.ok && !tr.pooled && S.p
           ? 'uses ' + $f(shortFix ? usedFix : tr.savings) + ' saved cash'
@@ -5369,12 +5369,20 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const exS = pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM ? pl.exits[h.id] : null;
     const exSold = !!exS;
     if (h.status === 'planned') TLS.sel = h.id; /* DATE1: the Buy date panel below acts on this asset (the Timeline opens with it picked) */
+    /* E-RV7-12: the same split as the Planned row, the Can I buy funding line and the date warnings (E.shortSplit): short beyond all your cash, the rest from your cushion */
+    const shortNote = (t) => {
+      const sp = E.shortSplit(t);
+      if (sp.cashAt === null) return 'The cash to close is ' + $f(sp.short) + ' short on that date' + (S.p ? ', taken from your savings. ' : '. ');
+      return sp.beyond > 0.5
+        ? 'The cash to close is ' + $f(sp.beyond) + ' short on that date: all ' + $f(sp.used) + ' of your cash goes in' + (sp.cushion > 0.5 ? ', ' + $f(sp.cushion) + ' of it from your cushion. ' : '. ')
+        : 'The cash to close dips ' + $f(sp.cushion) + ' into your cushion on that date. ';
+    };
     const bdPanel = h.status === 'planned' ? tlWhenPicker({ id: h.id }) : '';
     const timing =
       h.status === 'planned' && exSold
         ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="sold-timing">${isFinite(p0) ? 'Bought ' + at(p0) + ', then sold ' + at(pl.sellAt[h.id]) + '.' : 'Sold ' + at(pl.sellAt[h.id]) + '.'}</p>${bdPanel}`
         : h.status === 'planned'
-          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${tr && tr.fixed ? 'You set this date; the plan buys on it: ' + mond(tr.month) + ' (set in the Buy date panel or by a Timeline drag). ' + (tr.short > 0.5 ? 'The cash to close is ' + $f(tr.short) + ' short on that date' + (S.p ? ', taken from your savings. ' : '. ') : '') + 'Typing a number here makes it a no-sooner-than month instead.' : ''}${tr && tr.fixed ? '' /* E-RV7-5: a pinned date is not 'ready ... 0 = buy as soon as the money is there' */ : isFinite(p0) ? (tr && tr.pooled ? (tr.held ? 'You asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month. ' : '') + (tr.gated ? 'It then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs. ' : '') + (tr.gapWaived ? 'The ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs. ' : '') : 'Nothing comes before it, so it is paid from ' + (tr && tr.rsv > 0.5 ? 'your savings above your cushion' : 'your savings') + ' plus your job money, ready ' + at(p0) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + (tr && tr.gated ? ', then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs' : '') + (tr && tr.gapWaived ? ', and the ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs' : '') + '. ') + '0 = buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>${bdPanel}`
+          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${tr && tr.fixed ? 'You set this date; the plan buys on it: ' + mond(tr.month) + ' (set in the Buy date panel or by a Timeline drag). ' + (tr.short > 0.5 ? shortNote(tr) : '') + 'Typing a number here makes it a no-sooner-than month instead.' : ''}${tr && tr.fixed ? '' /* E-RV7-5: a pinned date is not 'ready ... 0 = buy as soon as the money is there' */ : isFinite(p0) ? (tr && tr.pooled ? (tr.held ? 'You asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month. ' : '') + (tr.gated ? 'It then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs. ' : '') + (tr.gapWaived ? 'The ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs. ' : '') : 'Nothing comes before it, so it is paid from ' + (tr && tr.rsv > 0.5 ? 'your savings above your cushion' : 'your savings') + ' plus your job money, ready ' + at(p0) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + (tr && tr.gated ? ', then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs' : '') + (tr && tr.gapWaived ? ', and the ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs' : '') + '. ') + '0 = buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>${bdPanel}`
           : field('Months already paid', P + 'paid', h.paid);
     const age0 = h.status === 'owned' ? Math.max(0, h.paid || 0) : 0,
       depM = (E.depCum(S, h, age0 + 13) - E.depCum(S, h, age0 + 1)) / 12,
@@ -5968,8 +5976,11 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       const tl = R.toLoans || [],
         t1 = tl.findIndex((v) => v > 0.5);
       if (t1 < 0) return '';
-      const yr = tl.slice(t1, Math.min(k.planEnd.month, t1 + 11) + 1).reduce((a, b) => a + b, 0);
-      return `<p class="note" data-testid="fin-loans-note" data-m="${t1}" data-v="${Math.round(yr)}">From ${mond(t1)}, the money left over each month (your job money and the rental profit) goes to extra payments on your loans, so your cash stays about flat while your debt falls: ${$f(yr)} extra paid off in the first year (${UNIT()}). You can switch this off in Settings, under Paying loans down.</p>`;
+      const t2 = Math.min(k.planEnd.month, t1 + 11) + 1,
+        yr = tl.slice(t1, t2).reduce((a, b) => a + b, 0),
+        jb = (R.toLoansJob || []).slice(t1, t2).reduce((a, b) => a + b, 0),
+        src = jb > 0.5 && yr - jb > 0.5 ? 'your job money and the rental profit' : jb > 0.5 ? 'your job money' : 'the rental profit'; /* E-RV7-13: name only the money that actually pays the loans */
+      return `<p class="note" data-testid="fin-loans-note" data-m="${t1}" data-v="${Math.round(yr)}">From ${mond(t1)}, the money left over each month (${src}) goes to extra payments on your loans, so your cash stays about flat while your debt falls: ${$f(yr)} extra paid off in the first year (${UNIT()}). You can switch this off in Settings, under Paying loans down.</p>`;
     })();
     /* E-FIN2-1 (Austin's living costs were still the sample $3,600 the app starts with): when that sample amount is why you spend more than you earn, say so */
     const sampleLiving = E.samplePersonal().living,

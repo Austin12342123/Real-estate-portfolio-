@@ -73,6 +73,7 @@
     Diag,
     FEAS,
     feasible,
+    shortSplit,
     todayTotals,
     kindOf,
     kindGroups,

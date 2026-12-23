@@ -180,6 +180,7 @@
       burn: N(T),
       runway: N(T),
       toLoans: N(T),
+      toLoansJob: N(T),
       ahead: N(T),
     };
     const saleInfo = {};
@@ -248,6 +249,7 @@
       R.reserve[t] = (p.emergencyMonths || 0) * (R.living[t] + R.debts[t] + R.veh[t]);
       /* E-FIN2-2: the job money and rental profit the plan pays onto the loans this month as extra payments (Settings, Paying loans down). It leaves your cash, so the cash line stays flat while the debt falls; ahead = your cash plus every such payment so far (display only, it moves no other figure) */
       R.toLoans[t] = S.houses.reduce((a, h) => a + (pl.autoAt ? pl.autoAt(h.id, t) : 0) + (pl.jobAt ? pl.jobAt(h.id, t) : 0), 0);
+      R.toLoansJob[t] = S.houses.reduce((a, h) => a + (pl.jobAt ? pl.jobAt(h.id, t) : 0), 0); /* E-RV7-13: the job-money part of toLoans (the rest is rental profit), so the Finances note names only the sources that pay */
       paidIn += R.toLoans[t];
       R.ahead[t] = R.total[t] + paidIn;
       /* HC1: 'if your job income stops' = the months your cash on hand lasts when every job pays 0 but ALL other money coming in continues: rent and business cash flow (after loan payments and tax) and the interest on your cash. A rental or business that loses money adds to the burn (the old formula ignored a negative one). Formula: runway = max(0, cash on hand) / (living + other debts + extra payments + manager pay - (portfolio cash flow after tax + cash interest)); no net burn = covered (Infinity). */
@@ -625,6 +627,7 @@
     'reserve',
     'burn',
     'toLoans',
+    'toLoansJob',
     'ahead',
   ];
   function finToday(S, f, pl) {

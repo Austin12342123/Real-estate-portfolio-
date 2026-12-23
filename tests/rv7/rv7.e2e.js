@@ -49,7 +49,7 @@ const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
       ok(math === 'uses ' + money(usedW) + ' saved cash' && usedW <= S.p.cash + 1, 'E-RV7-1/10 row cash = the saved cash used, never more than you have: "' + math + '" vs ' + money(usedW));
       ok(sh === (beyondW > 0.5 ? 'Bought on your date, ' + money(beyondW) + ' short' : 'Bought on your date, dips ' + money(tr.short) + ' into your cushion'), 'E-RV7-1/10 row says it is bought on your date and what it is short or dips into: "' + sh + '"');
       const fa = E.feasible(S, pl).assets[id];
-      ok(!!fa.dateWarn && /short/.test(fa.dateWarn.text), 'the engine warning says it is short: ' + (fa.dateWarn && fa.dateWarn.text));
+      ok(!!fa.dateWarn && fa.dateWarn.text.startsWith(beyondW > 0.5 ? 'Bought on your date, but you are ' + money(beyondW) + ' short' : 'Bought on your date, but it dips ' + money(tr.short) + ' into your cushion'), 'E-RV7-12 the engine warning names the same split as the row: ' + (fa.dateWarn && fa.dateWarn.text)); /* was /short/.test(text) */
       /* asset page */
       await page.evaluate((h) => { location.hash = h; }, '#house-' + id); await page.waitForSelector('[data-testid=buyin-note]', { state: 'attached' });
       const note = ((await page.locator('[data-testid=buyin-note]').textContent()) || '').trim();
@@ -68,6 +68,45 @@ const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
       const math = await page.locator(`[data-row="${id}"] [data-testid=plan-math]`).innerText(), sh = await page.locator(`[data-row="${id}"] [data-testid=plan-short]`).innerText().catch(() => '');
       ok(tr.need > SN.p.cash && math === 'uses ' + money(Math.min(tr.need, tr.cashAt)) + ' saved cash' && Math.min(tr.need, tr.cashAt) <= SN.p.cash + 1, 'E-RV7-10 x6 row uses at most the cash you have: "' + math + '" (cash ' + money(SN.p.cash) + ', need ' + money(tr.need) + ')');
       ok(sh === 'Bought on your date, ' + money(tr.need - tr.cashAt) + ' short', 'E-RV7-10 x6 row names the shortfall beyond your cash: "' + sh + '"');
+      await ctx.close();
+    }
+    /* E-RV7-12: x6 and x2: every page shows the same split of a pinned shortfall: beyond = need - cashAt (short beyond all your cash), cushion = short - beyond (from your cushion); never more from savings than cashAt */
+    for (const k of [6, 2]) {
+      const S = seed(), h = S.houses.find((x) => x.status !== 'owned'); h.price *= k; h.buyIn = 0; h.buyFix = true; const SN = E.normalize(S), id = h.id, pl = E.plan(SN), tr = pl.trust[id];
+      const beyond = Math.max(0, tr.need - tr.cashAt), cushion = tr.short - beyond, T = 'E-RV7-12 x' + k + ' ';
+      ok(typeof tr.cashAt === 'number' && tr.short > 0.5 && (k === 6 ? beyond > 0.5 && cushion > 0.5 : beyond === 0), T + 'setup need ' + Math.round(tr.need) + ' cashAt ' + Math.round(tr.cashAt) + ' short ' + Math.round(tr.short));
+      const rowW = beyond > 0.5 ? 'Bought on your date, ' + money(beyond) + ' short' : 'Bought on your date, dips ' + money(tr.short) + ' into your cushion';
+      const noteW = beyond > 0.5 ? 'The cash to close is ' + money(beyond) + ' short on that date: all ' + money(tr.cashAt) + ' of your cash goes in, ' + money(cushion) + ' of it from your cushion.' : 'The cash to close dips ' + money(tr.short) + ' into your cushion on that date.';
+      const warnW = beyond > 0.5 ? 'Bought on your date, but you are ' + money(beyond) + ' short (cash to close' : 'Bought on your date, but it dips ' + money(tr.short) + ' into your cushion (cash to close';
+      const fundW = beyond > 0.5 ? 'all ' + money(tr.cashAt) + ' of your cash goes in (' + money(cushion) + ' of it from your cushion) and ' + money(beyond) + ' is not covered' : money(tr.short) + ' comes out of your cushion';
+      const { ctx, page } = await open(SN); await expand(page);
+      const sh = await page.locator(`[data-row="${id}"] [data-testid=plan-short]`).innerText().catch(() => '');
+      ok(sh === rowW, T + 'row: "' + sh + '" want "' + rowW + '"');
+      await page.evaluate((x) => { location.hash = x; }, '#house-' + id); await page.waitForSelector('[data-testid=buyin-note]', { state: 'attached' });
+      const note = ((await page.locator('[data-testid=buyin-note]').textContent()) || '').replace(/\s+/g, ' ');
+      ok(note.includes(noteW), T + 'asset note: "' + note + '" want "' + noteW + '"');
+      const dw = ((await page.locator('[data-testid=date-warn]').first().textContent().catch(() => '')) || '').trim(), sw = ((await page.locator('[data-testid=sc-date-warn]').first().textContent().catch(() => '')) || '').trim();
+      ok(dw.startsWith('⚠ ' + warnW) && sw.startsWith('⚠ ' + warnW), T + 'date warnings: "' + dw + '" | "' + sw + '" want "' + warnW + '"');
+      if ((await page.locator('[data-testid=sc-funding]').count()) === 0) await page.click('[data-testid=scorecard-details]').catch(() => null);
+      const fu = ((await page.locator('[data-testid=sc-funding]').textContent().catch(() => '')) || '').replace(/\s+/g, ' ');
+      ok(fu.includes(fundW), T + 'Can I buy funding: "' + fu.slice(-260) + '" want "' + fundW + '"');
+      await page.evaluate(() => { location.hash = '#finances'; }); await page.waitForSelector('[data-testid=fin-date-warn]', { timeout: 8000 }).catch(() => null);
+      const fw = (await page.locator('[data-testid=fin-date-warn]').allTextContents()).map((x) => x.trim()).filter((x) => x.includes(h.addr));
+      ok(fw.length === 1 && fw[0].includes(warnW), T + 'Finances warning: ' + JSON.stringify(fw));
+      const all = [sh, note, dw, sw, fu].concat(fw).join(' | ');
+      ok(k !== 6 || !all.includes(money(tr.short)), T + 'no page claims the ' + money(tr.short) + ' (more than your cash) comes from savings: ' + all.slice(0, 400));
+      ok(!/you are \$[\d,]+ short/.test(all) || beyond > 0.5, T + 'no "you are $X short" when your cash covers the need');
+      await ctx.close();
+    }
+    /* E-RV7-13: the Finances loans note names only the sources that pay the loans (engine series toLoans / toLoansJob over the note's first year) */
+    for (const jobs of [true, false]) {
+      const S = seed(); if (!jobs) { S.p.jobs = []; S.p.cash = 400000; } S.p.living = 300; const SN = E.normalize(S), f = E.finance(SN, E.planR(SN)), R = f.series, t1 = R.toLoans.findIndex((v) => v > 0.5);
+      if (t1 < 0) { ok(false, 'E-RV7-13 setup jobs=' + jobs + ': no extra loan payments'); continue; }
+      const { ctx, page } = await open(SN, null, 'finances'); await page.waitForSelector('[data-testid=fin-loans-note]', { timeout: 8000 }).catch(() => null);
+      const n = ((await page.locator('[data-testid=fin-loans-note]').textContent().catch(() => '')) || '').trim(), m1 = +(await page.locator('[data-testid=fin-loans-note]').getAttribute('data-m').catch(() => -1));
+      const end = Math.min(R.toLoans.length - 1, f.kpis.planEnd.month, m1 + 11); let jb = 0, rt = 0; for (let t = m1; t <= end; t++) { jb += (R.toLoansJob || [])[t] || 0; rt += R.toLoans[t] - ((R.toLoansJob || [])[t] || 0); }
+      const want = jb > 0.5 && rt > 0.5 ? '(your job money and the rental profit)' : jb > 0.5 ? '(your job money)' : '(the rental profit)';
+      ok(n.includes('the money left over each month ' + want), 'E-RV7-13 jobs=' + jobs + ' loans note names ' + want + ' (job ' + Math.round(jb) + ', rental ' + Math.round(rt) + '): "' + n.slice(0, 160) + '"');
       await ctx.close();
     }
     /* E-RV7-6: nothing bought this month: the line says only what is owned */

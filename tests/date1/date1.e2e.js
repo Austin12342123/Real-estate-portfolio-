@@ -123,13 +123,13 @@ const ids = (() => { const hs = S0.houses, by = (t, k) => hs.filter((h) => h.typ
       await page.locator(bsel('tl-month')).selectOption(String((TM + 1) % 12)); await sleep(200);
       const hb = await H(bid), pb = E.plan(await st());
       ok(auto > 1 && hb.buyIn === 1 && hb.buyFix === true && pb.purchase[bid] === 1, t + 'an early date (auto month ' + auto + ') is the buy month: plan ' + pb.purchase[bid]);
-      const sh = pb.trust[bid].short, want = /^⚠ Bought on your date, but you are \$[\d,.]+[KM]? short \(cash to close/;
+      const sh = pb.trust[bid].short, want = E.shortSplit(pb.trust[bid]).beyond > 0.5 ? /^⚠ Bought on your date, but you are \$[\d,.]+[KM]? short \(cash to close/ : /^⚠ Bought on your date, but it dips \$[\d,.]+[KM]? into your cushion \(cash to close/; /* E-RV7-12: the one shortfall split */
       ok(sh > 0 && want.test(await page.locator('[data-testid=date-warn]').innerText().catch(() => '')), t + 'asset page: Bought on your date, but you are $X short (short ' + Math.round(sh) + ')');
       ok(/The plan buys on this date/.test(await page.locator('[data-testid=bd-mark]').innerText()), t + 'asset page: Buy date set by you. The plan buys on this date.');
       ok(want.test(await page.locator('[data-testid=sc-date-warn]').innerText().catch(() => '')), t + 'Can I buy this? shows the same warning');
       await go('', '#finances');
       const fw = await page.locator('[data-testid=fin-date-warn]').allInnerTexts().catch(() => []);
-      ok(fw.length === 1 && /Bought on your date, but you are \$/.test(fw[0]), t + 'Finances shows the warning (' + (fw[0] || 'none') + ')');
+      ok(fw.length === 1 && /Bought on your date, but (you are \$|it dips \$)/.test(fw[0]), t + 'Finances shows the warning (' + (fw[0] || 'none') + ')');
       await go('', '#timeline'); await page.waitForSelector('[data-testid=tl-box]');
       if (await page.locator('[data-testid=tl-seg-details]').count()) await page.click('[data-testid=tl-seg-details]');
       await page.evaluate((id) => { const b = document.querySelector('[data-testid=tl-box][data-tl-sel="' + id + '"]'); if (b) b.click(); }, bid); await sleep(200);
@@ -199,7 +199,7 @@ const ids = (() => { const hs = S0.houses, by = (t, k) => hs.filter((h) => h.typ
         const h1 = await H(id), p1 = E.plan(await st()).purchase[id];
         /* E-DATE1-10 ('Always buy on my date'): was 'kept, and the plan buys when the money is there (p1 > 1)'; now the plan buys ON the user's date and says what is short */
         ok(h1.buyIn === 1 && h1.buyFix === true && p1 === 1, t + L + ': an early date is the buy month (buyIn ' + h1.buyIn + ', plan ' + p1 + ')');
-        ok(/^⚠ Bought on your date, but you are \$[\d,.]+[KM]? short \(cash to close/.test(await page.locator('[data-testid=date-warn]').innerText().catch(() => '')), t + L + ': the page says it is bought on the date and how much is short');
+        ok((E.shortSplit(E.plan(await st()).trust[id]).beyond > 0.5 ? /^⚠ Bought on your date, but you are \$[\d,.]+[KM]? short \(cash to close/ : /^⚠ Bought on your date, but it dips \$[\d,.]+[KM]? into your cushion \(cash to close/).test(await page.locator('[data-testid=date-warn]').innerText().catch(() => '')), t + L + ': the page says it is bought on the date and how much is short');
       }
       /* Let the app pick, Undo, then pick again */
       await page.locator('[data-testid=tl-when][data-bd-id="' + id + '"] [data-testid=bd-auto]').click(); await sleep(120);

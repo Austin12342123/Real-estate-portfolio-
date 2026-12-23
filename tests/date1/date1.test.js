@@ -178,7 +178,8 @@ describe('DATE1 always buy on my date (buyFix)', () => {
       if (x.id !== h.id && isFinite(pl.purchase[x.id]) && pl.trust[x.id].pooled) expect(pl.trust[x.id].have).toBeGreaterThanOrEqual(pl.trust[x.id].need - 1e-6);
     for (let i = 0; i < k; i++) expect(pl.purchase[hs[i].id]).toBeGreaterThanOrEqual(pl0.purchase[hs[i].id]); /* in this plan the assets above the pinned one move later or stay (the pinned purchase takes money they would have used); this is what this seed does, not a promise that a pin can never move another asset sooner (E-RV7-8) */
     const A = E.feasible(S, pl).assets[h.id];
-    expect(A.dateWarn && A.dateWarn.text).toMatch(/^Bought on your date, but you are \$[\d,.]+[KM]? short \(cash to close/);
+    /* E-RV7-12: the warning follows the one shortfall split: 'you are $X short' only beyond all your cash, else 'it dips $Y into your cushion' */
+    expect(A.dateWarn && A.dateWarn.text).toMatch(E.shortSplit(tr).beyond > 0.5 ? /^Bought on your date, but you are \$[\d,.]+[KM]? short \(cash to close/ : /^Bought on your date, but it dips \$[\d,.]+[KM]? into your cushion \(cash to close/);
     expect(A.criteria.find((c) => c.id === 'funding').status).toBe('fail');
   });
   it('a pinned asset far down the list buys on its date even before an asset above it', () => {

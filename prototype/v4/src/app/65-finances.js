@@ -234,8 +234,11 @@
       const tl = R.toLoans || [],
         t1 = tl.findIndex((v) => v > 0.5);
       if (t1 < 0) return '';
-      const yr = tl.slice(t1, Math.min(k.planEnd.month, t1 + 11) + 1).reduce((a, b) => a + b, 0);
-      return `<p class="note" data-testid="fin-loans-note" data-m="${t1}" data-v="${Math.round(yr)}">From ${mond(t1)}, the money left over each month (your job money and the rental profit) goes to extra payments on your loans, so your cash stays about flat while your debt falls: ${$f(yr)} extra paid off in the first year (${UNIT()}). You can switch this off in Settings, under Paying loans down.</p>`;
+      const t2 = Math.min(k.planEnd.month, t1 + 11) + 1,
+        yr = tl.slice(t1, t2).reduce((a, b) => a + b, 0),
+        jb = (R.toLoansJob || []).slice(t1, t2).reduce((a, b) => a + b, 0),
+        src = jb > 0.5 && yr - jb > 0.5 ? 'your job money and the rental profit' : jb > 0.5 ? 'your job money' : 'the rental profit'; /* E-RV7-13: name only the money that actually pays the loans */
+      return `<p class="note" data-testid="fin-loans-note" data-m="${t1}" data-v="${Math.round(yr)}">From ${mond(t1)}, the money left over each month (${src}) goes to extra payments on your loans, so your cash stays about flat while your debt falls: ${$f(yr)} extra paid off in the first year (${UNIT()}). You can switch this off in Settings, under Paying loans down.</p>`;
     })();
     /* E-FIN2-1 (Austin's living costs were still the sample $3,600 the app starts with): when that sample amount is why you spend more than you earn, say so */
     const sampleLiving = E.samplePersonal().living,

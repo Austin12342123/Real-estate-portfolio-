@@ -294,7 +294,12 @@
                   ' - ' +
                   fm(c.need) +
                   ' needed = ' +
-                  sgn(c.have - c.need),
+                  sgn(c.have - c.need) +
+                  (() => {
+                    const sp = shortSplit(tr); /* E-RV7-12: a pinned buy names the same split as every other page */
+                    if (sp.cashAt === null || Math.abs(sp.short - c.short) > 1) return '';
+                    return sp.beyond > 0.5 ? '; on your date ' + (sp.cushion > 0.5 ? fm(sp.cushion) + ' of it comes from your cushion and ' : '') + fm(sp.beyond) + ' is beyond all your cash' : '; on your date it comes from your cushion';
+                  })(),
               }
             : {
                 label: 'Down payment covered',

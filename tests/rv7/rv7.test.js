@@ -71,7 +71,7 @@ describe('E-RV7-7 no Finances profile: no savings to take the shortfall from', (
     expect(c.how).not.toMatch(/out of your savings/);
     expect(c.how).toMatch(/not covered/);
   });
-  it('with a profile the shortfall still comes out of your savings', () => {
+  it('with a profile the shortfall still comes out of your savings (E-RV7-12: named as your cushion or your cash)', () => {
     const S = E.seedPlan();
     if (!S.p) S.p = E.samplePersonal();
     const hs = S.houses.filter((h) => h.status !== 'owned'),
@@ -80,7 +80,7 @@ describe('E-RV7-7 no Finances profile: no savings to take the shortfall from', (
     last.buyFix = true;
     const pl = E.plan(S),
       c = E.feasible(S, pl).assets[last.id].criteria.find((x) => x.id === 'funding');
-    expect(c.how).toMatch(/comes out of your savings/);
+    expect(c.how).toMatch(/comes out of your (savings|cushion)|of your cash goes in/); /* E-RV7-12: was /comes out of your savings/ */
   });
 });
 
@@ -134,5 +134,71 @@ describe('E-RV7-10 a pinned first purchase never uses more saved cash than you h
     const { S, id } = pinned(2), pl = E.plan(S), tr = pl.trust[id];
     if (tr.short > 0.5) expect(tr.cashAt).toBeGreaterThanOrEqual(0);
     expect(Math.min(tr.need, tr.cashAt)).toBeLessThanOrEqual(S.p.cash + 1);
+  });
+});
+
+/* E-RV7-12 (independent review of fin2): a pinned first purchase that needs more than the cash on hand shows ONE split everywhere:
+   beyond = need - cashAt (the real shortfall, beyond all your cash), cushion = tr.short - beyond (taken from savings below your cushion).
+   Seed, first planned price x6: need $73,300, cash $45,000, short $52,600 -> $28,300 short, $24,300 from the cushion; x2: cash covers the need, it only dips $20,400 into the cushion. */
+describe('E-RV7-12 one split of a pinned shortfall: beyond your cash vs from your cushion', () => {
+  const m$ = (n) => '$' + Math.round(n).toLocaleString('en-US');
+  const pinned = (k) => {
+    const S = E.seedPlan();
+    if (!S.p) S.p = E.samplePersonal();
+    const h = S.houses.find((x) => x.status !== 'owned');
+    h.price *= k;
+    h.buyIn = 0;
+    h.buyFix = true;
+    const SN = E.normalize(S),
+      pl = E.plan(SN),
+      tr = pl.trust[h.id],
+      a = E.feasible(SN, pl).assets[h.id];
+    return { SN, tr, a, c: a.criteria.find((x) => x.id === 'funding') };
+  };
+  it('x6: the split helper, the funding check and the date warning name $X short beyond your cash and $Y of your cushion', () => {
+    const { SN, tr, a, c } = pinned(6),
+      beyond = tr.need - tr.cashAt,
+      cushion = tr.short - beyond;
+    expect(tr.need).toBeGreaterThan(SN.p.cash);
+    expect(beyond).toBeGreaterThan(0.5);
+    expect(cushion).toBeGreaterThan(0.5);
+    const sp = E.shortSplit(tr);
+    expect(Math.round(sp.beyond)).toBe(Math.round(beyond));
+    expect(Math.round(sp.cushion)).toBe(Math.round(cushion));
+    expect(Math.round(sp.used)).toBe(Math.round(Math.min(tr.need, tr.cashAt)));
+    expect(a.dateWarn.text).toMatch(new RegExp('^Bought on your date, but you are \\' + m$(beyond) + ' short \\(cash to close'));
+    expect(c.text).toBe('Bought on your date, but you are ' + m$(beyond) + ' short of the cash to close');
+    expect(c.how).toContain('all ' + m$(tr.cashAt) + ' of your cash goes in (' + m$(cushion) + ' of it from your cushion)');
+    expect(c.how).toContain(m$(beyond) + ' is not covered');
+    /* never more out of savings than the cash you have */
+    expect(c.how).not.toContain(m$(tr.short));
+    expect(a.dateWarn.text).not.toContain(m$(tr.short));
+  });
+  it('x2: cash covers the need, so nothing says "short": it dips $Y into your cushion', () => {
+    const { tr, a, c } = pinned(2);
+    expect(tr.cashAt).toBeGreaterThanOrEqual(tr.need);
+    expect(tr.short).toBeGreaterThan(0.5);
+    const sp = E.shortSplit(tr);
+    expect(sp.beyond).toBe(0);
+    expect(Math.round(sp.cushion)).toBe(Math.round(tr.short));
+    expect(a.dateWarn.text).toMatch(new RegExp('^Bought on your date, but it dips \\' + m$(tr.short) + ' into your cushion \\(cash to close'));
+    expect(a.dateWarn.text).not.toMatch(/you are .* short/);
+    expect(c.text).toBe('Bought on your date, dipping ' + m$(tr.short) + ' into your cushion for the cash to close');
+    expect(c.how).toContain(m$(tr.short) + ' comes out of your cushion');
+  });
+});
+
+/* E-RV7-13 (review of fin2): the Finances loans note names only the money that actually pays the loans (job money, rental profit) */
+describe('E-RV7-13 series.toLoansJob splits the extra loan payments by source', () => {
+  it('toLoansJob is the job share of toLoans, never more', () => {
+    const S = E.seedPlan();
+    if (!S.p) S.p = E.samplePersonal();
+    const f = E.finance(S, E.planR(S)),
+      R = f.series;
+    expect(Array.isArray(R.toLoansJob)).toBe(true);
+    for (let t = 0; t < R.toLoans.length; t++) {
+      expect(R.toLoansJob[t]).toBeGreaterThanOrEqual(-0.01);
+      expect(R.toLoansJob[t]).toBeLessThanOrEqual(R.toLoans[t] + 0.01);
+    }
   });
 });

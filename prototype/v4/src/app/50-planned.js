@@ -160,9 +160,9 @@
             '</span>)'; /* months from today, with the calendar date */
       const shortFix = tr.fixed && tr.short > 0.5 ? tr.short : 0; /* E-RV7-1: bought on the user's date (buyFix) short of cash: the shortfall is paid out of savings too */
       /* E-RV7-10: never more saved cash than you have on that date (tr.cashAt): the part beyond all your cash is 'short'; the part inside it below your cushion 'dips into your cushion' */
-      const cashAt = shortFix && typeof tr.cashAt === 'number' ? tr.cashAt : null,
-        usedFix = cashAt === null ? tr.savings + shortFix : Math.min(tr.need, cashAt),
-        beyond = cashAt === null ? shortFix : Math.max(0, tr.need - cashAt);
+      const spl = E.shortSplit(tr) /* E-RV7-12: the one split every page uses (asset note, Can I buy, date warnings) */,
+        usedFix = spl.used,
+        beyond = spl.beyond;
       const needTxt =
         tr.ok && !tr.pooled && S.p
           ? 'uses ' + $f(shortFix ? usedFix : tr.savings) + ' saved cash'

@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"8d783742"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"545031e9"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -1063,7 +1063,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'8d783742'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'545031e9'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -3960,6 +3960,7 @@ fund[N.id] = {
       burn: N(T),
       runway: N(T),
       toLoans: N(T),
+      toLoansJob: N(T),
       ahead: N(T),
     };
     const saleInfo = {};
@@ -4028,6 +4029,7 @@ fund[N.id] = {
       R.reserve[t] = (p.emergencyMonths || 0) * (R.living[t] + R.debts[t] + R.veh[t]);
       /* E-FIN2-2: the job money and rental profit the plan pays onto the loans this month as extra payments (Settings, Paying loans down). It leaves your cash, so the cash line stays flat while the debt falls; ahead = your cash plus every such payment so far (display only, it moves no other figure) */
       R.toLoans[t] = S.houses.reduce((a, h) => a + (pl.autoAt ? pl.autoAt(h.id, t) : 0) + (pl.jobAt ? pl.jobAt(h.id, t) : 0), 0);
+      R.toLoansJob[t] = S.houses.reduce((a, h) => a + (pl.jobAt ? pl.jobAt(h.id, t) : 0), 0); /* E-RV7-13: the job-money part of toLoans (the rest is rental profit), so the Finances note names only the sources that pay */
       paidIn += R.toLoans[t];
       R.ahead[t] = R.total[t] + paidIn;
       /* HC1: 'if your job income stops' = the months your cash on hand lasts when every job pays 0 but ALL other money coming in continues: rent and business cash flow (after loan payments and tax) and the interest on your cash. A rental or business that loses money adds to the burn (the old formula ignored a negative one). Formula: runway = max(0, cash on hand) / (living + other debts + extra payments + manager pay - (portfolio cash flow after tax + cash interest)); no net burn = covered (Infinity). */
@@ -4405,6 +4407,7 @@ fund[N.id] = {
     'reserve',
     'burn',
     'toLoans',
+    'toLoansJob',
     'ahead',
   ];
   function finToday(S, f, pl) {
@@ -5085,6 +5088,14 @@ fund[N.id] = {
   };
   /* A3: ONE DSCR for every screen. Basis 'lender' (the default, S.g.dscrBasis): for a home or building, what a DSCR lender uses = gross monthly rent / the full payment (loan principal + interest + mortgage insurance + tax + insurance + HOA). Commercial and business assets, and basis 'noi', use income after costs / loan payment (P&I + mortgage insurance). Returns the value, the two parts, the minimum, whether it is tested, the basis and a one-line explanation. */
   const dscrBasisOf = (S) => (S && S.g && S.g.dscrBasis === 'noi' ? 'noi' : 'lender');
+  /* E-RV7-12: ONE split of a pinned (buyFix) purchase's shortfall, used by every page: tr.short = need - savings above the cushion; with tr.cashAt (your cash on that date, first purchase)
+     beyond = need - cashAt (short of ALL your cash), cushion = the rest (savings below your cushion), used = the cash that goes in (at most cashAt). No cashAt (pooled later asset): all of it is beyond, as before. */
+  function shortSplit(tr) {
+    const sh = tr && tr.fixed && tr.short > 0.5 ? tr.short : 0,
+      ca = sh && typeof tr.cashAt === 'number' ? tr.cashAt : null,
+      beyond = ca === null ? sh : Math.max(0, (tr.need || 0) - ca);
+    return { short: sh, beyond, cushion: Math.max(0, sh - beyond), used: ca === null ? (tr && tr.savings ? tr.savings : 0) + sh : Math.min(tr.need || 0, ca), cashAt: ca };
+  }
   function dscrOf(S, h) {
     const type = h.type || 'house',
       pay = payment(h) + mipMonthly(h),
@@ -5186,6 +5197,7 @@ fund[N.id] = {
         return c;
       };
     /* 1) funding */
+    let sp = null; /* E-RV7-12: shortSplit of a pinned purchase short of cash */
     const pc = Math.round(planM * FEAS.pace);
     const how1 =
       'needs ' +
@@ -5240,12 +5252,12 @@ fund[N.id] = {
           short: 'Late - funded ' + inM(m0),
         }),
       );
-    else if (tr.fixed && tr.short > 0.5)
+    else if (tr.fixed && tr.short > 0.5 && (sp = shortSplit(tr)))
       add(
-        mkC('funding', 'Cash to close', 'fail', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1 + ' - bought on your date anyway; ' + (S.p ? fm(tr.short) + ' comes out of your savings' : fm(tr.short) + ' is not covered (add your savings in Finances to see where it would come from)') /* E-RV7-7: no Finances profile = no savings to take it from */, {
+        mkC('funding', 'Cash to close', 'fail', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1 + ' - bought on your date anyway; ' + (!S.p ? fm(tr.short) + ' is not covered (add your savings in Finances to see where it would come from)' /* E-RV7-7: no Finances profile = no savings to take it from */ : sp.cashAt === null ? fm(tr.short) + ' comes out of your savings' : sp.beyond > 0.5 ? 'all ' + fm(sp.used) + ' of your cash goes in' + (sp.cushion > 0.5 ? ' (' + fm(sp.cushion) + ' of it from your cushion)' : '') + ' and ' + fm(sp.beyond) + ' is not covered by any cash you have' : fm(sp.cushion) + ' comes out of your cushion' /* E-RV7-12: never more out of savings than your cash on that date */), {
           kind: 'nofund',
-          text: 'Bought on your date, but you are ' + fm(tr.short) + ' short of the cash to close',
-          short: 'Short ' + fm(tr.short) + ' on your date',
+          text: sp.beyond > 0.5 ? 'Bought on your date, but you are ' + fm(sp.beyond) + ' short of the cash to close' : 'Bought on your date, dipping ' + fm(sp.cushion) + ' into your cushion for the cash to close',
+          short: sp.beyond > 0.5 ? 'Short ' + fm(sp.beyond) + ' on your date' : 'Dips ' + fm(sp.cushion) + ' into your cushion on your date',
         }),
       ); /* E-DATE1-10: a user-set date is kept even when the money is not there */
     else add(mkC('funding', 'Cash to close', 'ok', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1));
@@ -5765,9 +5777,10 @@ fund[N.id] = {
       bad = sortC(cs).filter((c) => c.status !== 'ok'),
       top = bad[0] || null;
     /* E-DATE1-10: the plain warning for an asset bought on the user's date while cash or a lender rule is not there */
-    const miss = tr.fixed ? (tr.short > 0.5 ? ['cash to close'] : []).concat(cs.filter((c) => c.status === 'fail' && c.kind === 'nolender').map((c) => c.label)) : [],
+    const sp0 = shortSplit(tr),
+      miss = tr.fixed ? (tr.short > 0.5 ? ['cash to close'] : []).concat(cs.filter((c) => c.status === 'fail' && c.kind === 'nolender').map((c) => c.label)) : [],
       dateWarn = miss.length
-        ? { short: tr.short > 0.5 ? tr.short : 0, missing: miss, text: tr.short > 0.5 ? 'Bought on your date, but you are ' + fm(tr.short) + ' short (' + miss.join(', ') + ').' : 'Bought on your date, but it does not meet: ' + miss.join(', ') + '.' }
+        ? { short: tr.short > 0.5 ? tr.short : 0, beyond: sp0.beyond, cushion: sp0.cushion, missing: miss, text: tr.short > 0.5 ? (sp0.beyond > 0.5 ? 'Bought on your date, but you are ' + fm(sp0.beyond) + ' short (' : 'Bought on your date, but it dips ' + fm(sp0.cushion) + ' into your cushion (') + miss.join(', ') + ').' : 'Bought on your date, but it does not meet: ' + miss.join(', ') + '.' } /* E-RV7-12: the same split as the Planned row and the funding check */
         : null;
     const verdict = hard.length ? 'no' : bad.length ? 'tight' : 'yes',
       kind = hard.length ? sortC(hard)[0].kind : '';
@@ -7024,7 +7037,12 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
                   ' - ' +
                   fm(c.need) +
                   ' needed = ' +
-                  sgn(c.have - c.need),
+                  sgn(c.have - c.need) +
+                  (() => {
+                    const sp = shortSplit(tr); /* E-RV7-12: a pinned buy names the same split as every other page */
+                    if (sp.cashAt === null || Math.abs(sp.short - c.short) > 1) return '';
+                    return sp.beyond > 0.5 ? '; on your date ' + (sp.cushion > 0.5 ? fm(sp.cushion) + ' of it comes from your cushion and ' : '') + fm(sp.beyond) + ' is beyond all your cash' : '; on your date it comes from your cushion';
+                  })(),
               }
             : {
                 label: 'Down payment covered',
@@ -16904,6 +16922,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     Diag,
     FEAS,
     feasible,
+    shortSplit,
     todayTotals,
     kindOf,
     kindGroups,
@@ -17150,7 +17169,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'8d783742'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'545031e9'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -17366,7 +17385,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'8d783742'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'545031e9'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -21821,9 +21840,9 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
             '</span>)'; /* months from today, with the calendar date */
       const shortFix = tr.fixed && tr.short > 0.5 ? tr.short : 0; /* E-RV7-1: bought on the user's date (buyFix) short of cash: the shortfall is paid out of savings too */
       /* E-RV7-10: never more saved cash than you have on that date (tr.cashAt): the part beyond all your cash is 'short'; the part inside it below your cushion 'dips into your cushion' */
-      const cashAt = shortFix && typeof tr.cashAt === 'number' ? tr.cashAt : null,
-        usedFix = cashAt === null ? tr.savings + shortFix : Math.min(tr.need, cashAt),
-        beyond = cashAt === null ? shortFix : Math.max(0, tr.need - cashAt);
+      const spl = E.shortSplit(tr) /* E-RV7-12: the one split every page uses (asset note, Can I buy, date warnings) */,
+        usedFix = spl.used,
+        beyond = spl.beyond;
       const needTxt =
         tr.ok && !tr.pooled && S.p
           ? 'uses ' + $f(shortFix ? usedFix : tr.savings) + ' saved cash'
@@ -22737,12 +22756,20 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const exS = pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM ? pl.exits[h.id] : null;
     const exSold = !!exS;
     if (h.status === 'planned') TLS.sel = h.id; /* DATE1: the Buy date panel below acts on this asset (the Timeline opens with it picked) */
+    /* E-RV7-12: the same split as the Planned row, the Can I buy funding line and the date warnings (E.shortSplit): short beyond all your cash, the rest from your cushion */
+    const shortNote = (t) => {
+      const sp = E.shortSplit(t);
+      if (sp.cashAt === null) return 'The cash to close is ' + $f(sp.short) + ' short on that date' + (S.p ? ', taken from your savings. ' : '. ');
+      return sp.beyond > 0.5
+        ? 'The cash to close is ' + $f(sp.beyond) + ' short on that date: all ' + $f(sp.used) + ' of your cash goes in' + (sp.cushion > 0.5 ? ', ' + $f(sp.cushion) + ' of it from your cushion. ' : '. ')
+        : 'The cash to close dips ' + $f(sp.cushion) + ' into your cushion on that date. ';
+    };
     const bdPanel = h.status === 'planned' ? tlWhenPicker({ id: h.id }) : '';
     const timing =
       h.status === 'planned' && exSold
         ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="sold-timing">${isFinite(p0) ? 'Bought ' + at(p0) + ', then sold ' + at(pl.sellAt[h.id]) + '.' : 'Sold ' + at(pl.sellAt[h.id]) + '.'}</p>${bdPanel}`
         : h.status === 'planned'
-          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${tr && tr.fixed ? 'You set this date; the plan buys on it: ' + mond(tr.month) + ' (set in the Buy date panel or by a Timeline drag). ' + (tr.short > 0.5 ? 'The cash to close is ' + $f(tr.short) + ' short on that date' + (S.p ? ', taken from your savings. ' : '. ') : '') + 'Typing a number here makes it a no-sooner-than month instead.' : ''}${tr && tr.fixed ? '' /* E-RV7-5: a pinned date is not 'ready ... 0 = buy as soon as the money is there' */ : isFinite(p0) ? (tr && tr.pooled ? (tr.held ? 'You asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month. ' : '') + (tr.gated ? 'It then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs. ' : '') + (tr.gapWaived ? 'The ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs. ' : '') : 'Nothing comes before it, so it is paid from ' + (tr && tr.rsv > 0.5 ? 'your savings above your cushion' : 'your savings') + ' plus your job money, ready ' + at(p0) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + (tr && tr.gated ? ', then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs' : '') + (tr && tr.gapWaived ? ', and the ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs' : '') + '. ') + '0 = buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>${bdPanel}`
+          ? `${field('Not before (months)', P + 'buyIn', h.buyIn, { date: 1 })}<p class="note" data-testid="buyin-note">${tr && tr.fixed ? 'You set this date; the plan buys on it: ' + mond(tr.month) + ' (set in the Buy date panel or by a Timeline drag). ' + (tr.short > 0.5 ? shortNote(tr) : '') + 'Typing a number here makes it a no-sooner-than month instead.' : ''}${tr && tr.fixed ? '' /* E-RV7-5: a pinned date is not 'ready ... 0 = buy as soon as the money is there' */ : isFinite(p0) ? (tr && tr.pooled ? (tr.held ? 'You asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month. ' : '') + (tr.gated ? 'It then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs. ' : '') + (tr.gapWaived ? 'The ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs. ' : '') : 'Nothing comes before it, so it is paid from ' + (tr && tr.rsv > 0.5 ? 'your savings above your cushion' : 'your savings') + ' plus your job money, ready ' + at(p0) + (tr && tr.held ? ', but you asked for no sooner than ' + mond(tr.buyIn) + ', so it waits for that month' : '') + (tr && tr.gated ? ', then waits for the ' + tr.gap + '-month gap after the asset above it (Settings): cash after buying would cover only ' + (tr.gapHeld ? tr.gapHeld.months.toFixed(1) : '0') + ' months of costs' : '') + (tr && tr.gapWaived ? ', and the ' + tr.gap + '-month gap is waived because cash after buying still covers ' + tr.gapWaived.months.toFixed(1) + ' months of costs' : '') + '. ') + '0 = buy as soon as the money is there.' : 'The trust cannot pay for it within 50 years.'}</p>${bdPanel}`
           : field('Months already paid', P + 'paid', h.paid);
     const age0 = h.status === 'owned' ? Math.max(0, h.paid || 0) : 0,
       depM = (E.depCum(S, h, age0 + 13) - E.depCum(S, h, age0 + 1)) / 12,
@@ -23336,8 +23363,11 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       const tl = R.toLoans || [],
         t1 = tl.findIndex((v) => v > 0.5);
       if (t1 < 0) return '';
-      const yr = tl.slice(t1, Math.min(k.planEnd.month, t1 + 11) + 1).reduce((a, b) => a + b, 0);
-      return `<p class="note" data-testid="fin-loans-note" data-m="${t1}" data-v="${Math.round(yr)}">From ${mond(t1)}, the money left over each month (your job money and the rental profit) goes to extra payments on your loans, so your cash stays about flat while your debt falls: ${$f(yr)} extra paid off in the first year (${UNIT()}). You can switch this off in Settings, under Paying loans down.</p>`;
+      const t2 = Math.min(k.planEnd.month, t1 + 11) + 1,
+        yr = tl.slice(t1, t2).reduce((a, b) => a + b, 0),
+        jb = (R.toLoansJob || []).slice(t1, t2).reduce((a, b) => a + b, 0),
+        src = jb > 0.5 && yr - jb > 0.5 ? 'your job money and the rental profit' : jb > 0.5 ? 'your job money' : 'the rental profit'; /* E-RV7-13: name only the money that actually pays the loans */
+      return `<p class="note" data-testid="fin-loans-note" data-m="${t1}" data-v="${Math.round(yr)}">From ${mond(t1)}, the money left over each month (${src}) goes to extra payments on your loans, so your cash stays about flat while your debt falls: ${$f(yr)} extra paid off in the first year (${UNIT()}). You can switch this off in Settings, under Paying loans down.</p>`;
     })();
     /* E-FIN2-1 (Austin's living costs were still the sample $3,600 the app starts with): when that sample amount is why you spend more than you earn, say so */
     const sampleLiving = E.samplePersonal().living,

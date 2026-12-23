@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'8d783742'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'545031e9'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -2895,6 +2895,7 @@ fund[N.id] = {
       burn: N(T),
       runway: N(T),
       toLoans: N(T),
+      toLoansJob: N(T),
       ahead: N(T),
     };
     const saleInfo = {};
@@ -2963,6 +2964,7 @@ fund[N.id] = {
       R.reserve[t] = (p.emergencyMonths || 0) * (R.living[t] + R.debts[t] + R.veh[t]);
       /* E-FIN2-2: the job money and rental profit the plan pays onto the loans this month as extra payments (Settings, Paying loans down). It leaves your cash, so the cash line stays flat while the debt falls; ahead = your cash plus every such payment so far (display only, it moves no other figure) */
       R.toLoans[t] = S.houses.reduce((a, h) => a + (pl.autoAt ? pl.autoAt(h.id, t) : 0) + (pl.jobAt ? pl.jobAt(h.id, t) : 0), 0);
+      R.toLoansJob[t] = S.houses.reduce((a, h) => a + (pl.jobAt ? pl.jobAt(h.id, t) : 0), 0); /* E-RV7-13: the job-money part of toLoans (the rest is rental profit), so the Finances note names only the sources that pay */
       paidIn += R.toLoans[t];
       R.ahead[t] = R.total[t] + paidIn;
       /* HC1: 'if your job income stops' = the months your cash on hand lasts when every job pays 0 but ALL other money coming in continues: rent and business cash flow (after loan payments and tax) and the interest on your cash. A rental or business that loses money adds to the burn (the old formula ignored a negative one). Formula: runway = max(0, cash on hand) / (living + other debts + extra payments + manager pay - (portfolio cash flow after tax + cash interest)); no net burn = covered (Infinity). */
@@ -3340,6 +3342,7 @@ fund[N.id] = {
     'reserve',
     'burn',
     'toLoans',
+    'toLoansJob',
     'ahead',
   ];
   function finToday(S, f, pl) {
@@ -4020,6 +4023,14 @@ fund[N.id] = {
   };
   /* A3: ONE DSCR for every screen. Basis 'lender' (the default, S.g.dscrBasis): for a home or building, what a DSCR lender uses = gross monthly rent / the full payment (loan principal + interest + mortgage insurance + tax + insurance + HOA). Commercial and business assets, and basis 'noi', use income after costs / loan payment (P&I + mortgage insurance). Returns the value, the two parts, the minimum, whether it is tested, the basis and a one-line explanation. */
   const dscrBasisOf = (S) => (S && S.g && S.g.dscrBasis === 'noi' ? 'noi' : 'lender');
+  /* E-RV7-12: ONE split of a pinned (buyFix) purchase's shortfall, used by every page: tr.short = need - savings above the cushion; with tr.cashAt (your cash on that date, first purchase)
+     beyond = need - cashAt (short of ALL your cash), cushion = the rest (savings below your cushion), used = the cash that goes in (at most cashAt). No cashAt (pooled later asset): all of it is beyond, as before. */
+  function shortSplit(tr) {
+    const sh = tr && tr.fixed && tr.short > 0.5 ? tr.short : 0,
+      ca = sh && typeof tr.cashAt === 'number' ? tr.cashAt : null,
+      beyond = ca === null ? sh : Math.max(0, (tr.need || 0) - ca);
+    return { short: sh, beyond, cushion: Math.max(0, sh - beyond), used: ca === null ? (tr && tr.savings ? tr.savings : 0) + sh : Math.min(tr.need || 0, ca), cashAt: ca };
+  }
   function dscrOf(S, h) {
     const type = h.type || 'house',
       pay = payment(h) + mipMonthly(h),
@@ -4121,6 +4132,7 @@ fund[N.id] = {
         return c;
       };
     /* 1) funding */
+    let sp = null; /* E-RV7-12: shortSplit of a pinned purchase short of cash */
     const pc = Math.round(planM * FEAS.pace);
     const how1 =
       'needs ' +
@@ -4175,12 +4187,12 @@ fund[N.id] = {
           short: 'Late - funded ' + inM(m0),
         }),
       );
-    else if (tr.fixed && tr.short > 0.5)
+    else if (tr.fixed && tr.short > 0.5 && (sp = shortSplit(tr)))
       add(
-        mkC('funding', 'Cash to close', 'fail', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1 + ' - bought on your date anyway; ' + (S.p ? fm(tr.short) + ' comes out of your savings' : fm(tr.short) + ' is not covered (add your savings in Finances to see where it would come from)') /* E-RV7-7: no Finances profile = no savings to take it from */, {
+        mkC('funding', 'Cash to close', 'fail', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1 + ' - bought on your date anyway; ' + (!S.p ? fm(tr.short) + ' is not covered (add your savings in Finances to see where it would come from)' /* E-RV7-7: no Finances profile = no savings to take it from */ : sp.cashAt === null ? fm(tr.short) + ' comes out of your savings' : sp.beyond > 0.5 ? 'all ' + fm(sp.used) + ' of your cash goes in' + (sp.cushion > 0.5 ? ' (' + fm(sp.cushion) + ' of it from your cushion)' : '') + ' and ' + fm(sp.beyond) + ' is not covered by any cash you have' : fm(sp.cushion) + ' comes out of your cushion' /* E-RV7-12: never more out of savings than your cash on that date */), {
           kind: 'nofund',
-          text: 'Bought on your date, but you are ' + fm(tr.short) + ' short of the cash to close',
-          short: 'Short ' + fm(tr.short) + ' on your date',
+          text: sp.beyond > 0.5 ? 'Bought on your date, but you are ' + fm(sp.beyond) + ' short of the cash to close' : 'Bought on your date, dipping ' + fm(sp.cushion) + ' into your cushion for the cash to close',
+          short: sp.beyond > 0.5 ? 'Short ' + fm(sp.beyond) + ' on your date' : 'Dips ' + fm(sp.cushion) + ' into your cushion on your date',
         }),
       ); /* E-DATE1-10: a user-set date is kept even when the money is not there */
     else add(mkC('funding', 'Cash to close', 'ok', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1));
@@ -4700,9 +4712,10 @@ fund[N.id] = {
       bad = sortC(cs).filter((c) => c.status !== 'ok'),
       top = bad[0] || null;
     /* E-DATE1-10: the plain warning for an asset bought on the user's date while cash or a lender rule is not there */
-    const miss = tr.fixed ? (tr.short > 0.5 ? ['cash to close'] : []).concat(cs.filter((c) => c.status === 'fail' && c.kind === 'nolender').map((c) => c.label)) : [],
+    const sp0 = shortSplit(tr),
+      miss = tr.fixed ? (tr.short > 0.5 ? ['cash to close'] : []).concat(cs.filter((c) => c.status === 'fail' && c.kind === 'nolender').map((c) => c.label)) : [],
       dateWarn = miss.length
-        ? { short: tr.short > 0.5 ? tr.short : 0, missing: miss, text: tr.short > 0.5 ? 'Bought on your date, but you are ' + fm(tr.short) + ' short (' + miss.join(', ') + ').' : 'Bought on your date, but it does not meet: ' + miss.join(', ') + '.' }
+        ? { short: tr.short > 0.5 ? tr.short : 0, beyond: sp0.beyond, cushion: sp0.cushion, missing: miss, text: tr.short > 0.5 ? (sp0.beyond > 0.5 ? 'Bought on your date, but you are ' + fm(sp0.beyond) + ' short (' : 'Bought on your date, but it dips ' + fm(sp0.cushion) + ' into your cushion (') + miss.join(', ') + ').' : 'Bought on your date, but it does not meet: ' + miss.join(', ') + '.' } /* E-RV7-12: the same split as the Planned row and the funding check */
         : null;
     const verdict = hard.length ? 'no' : bad.length ? 'tight' : 'yes',
       kind = hard.length ? sortC(hard)[0].kind : '';
@@ -5959,7 +5972,12 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
                   ' - ' +
                   fm(c.need) +
                   ' needed = ' +
-                  sgn(c.have - c.need),
+                  sgn(c.have - c.need) +
+                  (() => {
+                    const sp = shortSplit(tr); /* E-RV7-12: a pinned buy names the same split as every other page */
+                    if (sp.cashAt === null || Math.abs(sp.short - c.short) > 1) return '';
+                    return sp.beyond > 0.5 ? '; on your date ' + (sp.cushion > 0.5 ? fm(sp.cushion) + ' of it comes from your cushion and ' : '') + fm(sp.beyond) + ' is beyond all your cash' : '; on your date it comes from your cushion';
+                  })(),
               }
             : {
                 label: 'Down payment covered',
@@ -15839,6 +15857,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     Diag,
     FEAS,
     feasible,
+    shortSplit,
     todayTotals,
     kindOf,
     kindGroups,

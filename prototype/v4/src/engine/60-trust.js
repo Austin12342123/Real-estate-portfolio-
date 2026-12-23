@@ -47,6 +47,14 @@
   };
   /* A3: ONE DSCR for every screen. Basis 'lender' (the default, S.g.dscrBasis): for a home or building, what a DSCR lender uses = gross monthly rent / the full payment (loan principal + interest + mortgage insurance + tax + insurance + HOA). Commercial and business assets, and basis 'noi', use income after costs / loan payment (P&I + mortgage insurance). Returns the value, the two parts, the minimum, whether it is tested, the basis and a one-line explanation. */
   const dscrBasisOf = (S) => (S && S.g && S.g.dscrBasis === 'noi' ? 'noi' : 'lender');
+  /* E-RV7-12: ONE split of a pinned (buyFix) purchase's shortfall, used by every page: tr.short = need - savings above the cushion; with tr.cashAt (your cash on that date, first purchase)
+     beyond = need - cashAt (short of ALL your cash), cushion = the rest (savings below your cushion), used = the cash that goes in (at most cashAt). No cashAt (pooled later asset): all of it is beyond, as before. */
+  function shortSplit(tr) {
+    const sh = tr && tr.fixed && tr.short > 0.5 ? tr.short : 0,
+      ca = sh && typeof tr.cashAt === 'number' ? tr.cashAt : null,
+      beyond = ca === null ? sh : Math.max(0, (tr.need || 0) - ca);
+    return { short: sh, beyond, cushion: Math.max(0, sh - beyond), used: ca === null ? (tr && tr.savings ? tr.savings : 0) + sh : Math.min(tr.need || 0, ca), cashAt: ca };
+  }
   function dscrOf(S, h) {
     const type = h.type || 'house',
       pay = payment(h) + mipMonthly(h),
@@ -148,6 +156,7 @@
         return c;
       };
     /* 1) funding */
+    let sp = null; /* E-RV7-12: shortSplit of a pinned purchase short of cash */
     const pc = Math.round(planM * FEAS.pace);
     const how1 =
       'needs ' +
@@ -202,12 +211,12 @@
           short: 'Late - funded ' + inM(m0),
         }),
       );
-    else if (tr.fixed && tr.short > 0.5)
+    else if (tr.fixed && tr.short > 0.5 && (sp = shortSplit(tr)))
       add(
-        mkC('funding', 'Cash to close', 'fail', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1 + ' - bought on your date anyway; ' + (S.p ? fm(tr.short) + ' comes out of your savings' : fm(tr.short) + ' is not covered (add your savings in Finances to see where it would come from)') /* E-RV7-7: no Finances profile = no savings to take it from */, {
+        mkC('funding', 'Cash to close', 'fail', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1 + ' - bought on your date anyway; ' + (!S.p ? fm(tr.short) + ' is not covered (add your savings in Finances to see where it would come from)' /* E-RV7-7: no Finances profile = no savings to take it from */ : sp.cashAt === null ? fm(tr.short) + ' comes out of your savings' : sp.beyond > 0.5 ? 'all ' + fm(sp.used) + ' of your cash goes in' + (sp.cushion > 0.5 ? ' (' + fm(sp.cushion) + ' of it from your cushion)' : '') + ' and ' + fm(sp.beyond) + ' is not covered by any cash you have' : fm(sp.cushion) + ' comes out of your cushion' /* E-RV7-12: never more out of savings than your cash on that date */), {
           kind: 'nofund',
-          text: 'Bought on your date, but you are ' + fm(tr.short) + ' short of the cash to close',
-          short: 'Short ' + fm(tr.short) + ' on your date',
+          text: sp.beyond > 0.5 ? 'Bought on your date, but you are ' + fm(sp.beyond) + ' short of the cash to close' : 'Bought on your date, dipping ' + fm(sp.cushion) + ' into your cushion for the cash to close',
+          short: sp.beyond > 0.5 ? 'Short ' + fm(sp.beyond) + ' on your date' : 'Dips ' + fm(sp.cushion) + ' into your cushion on your date',
         }),
       ); /* E-DATE1-10: a user-set date is kept even when the money is not there */
     else add(mkC('funding', 'Cash to close', 'ok', fm(have) + ' of ' + fm(need), 'needs ' + fm(need), how1));
@@ -727,9 +736,10 @@
       bad = sortC(cs).filter((c) => c.status !== 'ok'),
       top = bad[0] || null;
     /* E-DATE1-10: the plain warning for an asset bought on the user's date while cash or a lender rule is not there */
-    const miss = tr.fixed ? (tr.short > 0.5 ? ['cash to close'] : []).concat(cs.filter((c) => c.status === 'fail' && c.kind === 'nolender').map((c) => c.label)) : [],
+    const sp0 = shortSplit(tr),
+      miss = tr.fixed ? (tr.short > 0.5 ? ['cash to close'] : []).concat(cs.filter((c) => c.status === 'fail' && c.kind === 'nolender').map((c) => c.label)) : [],
       dateWarn = miss.length
-        ? { short: tr.short > 0.5 ? tr.short : 0, missing: miss, text: tr.short > 0.5 ? 'Bought on your date, but you are ' + fm(tr.short) + ' short (' + miss.join(', ') + ').' : 'Bought on your date, but it does not meet: ' + miss.join(', ') + '.' }
+        ? { short: tr.short > 0.5 ? tr.short : 0, beyond: sp0.beyond, cushion: sp0.cushion, missing: miss, text: tr.short > 0.5 ? (sp0.beyond > 0.5 ? 'Bought on your date, but you are ' + fm(sp0.beyond) + ' short (' : 'Bought on your date, but it dips ' + fm(sp0.cushion) + ' into your cushion (') + miss.join(', ') + ').' : 'Bought on your date, but it does not meet: ' + miss.join(', ') + '.' } /* E-RV7-12: the same split as the Planned row and the funding check */
         : null;
     const verdict = hard.length ? 'no' : bad.length ? 'tight' : 'yes',
       kind = hard.length ? sortC(hard)[0].kind : '';
