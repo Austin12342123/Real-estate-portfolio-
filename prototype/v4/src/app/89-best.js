@@ -266,10 +266,73 @@
       <p class="note bcsub">${r.feasible ? 'Pick' : 'Example'} <span data-pick>${i + 1}</span> · ${esc(bestTypeName(r.cat))}${r.tierName && r.tierName !== 'Catalog' ? ' · ' + esc(r.tierName) : ''} · <span data-testid="best-price">${$k(r.price)}</span></p>
       ${bestFacts(r.ex)}<dl class="bkv">${kv('Cash needed', $k(r.cash), 'best-cash')}${kv('Cash flow', $s(r.cf) + '/mo', 'best-cf')}${kv('DSCR', r.dscr == null ? 'No loan' : r.dscr.toFixed(2), 'best-dscr')}${kv('Net worth added', $s(r.nwGain), 'best-nw')}${kv('Cash on cash', r.coc == null ? 'n/a' : r2(r.coc, 1) + '%/yr', 'best-coc')}${bestWhenKv(r)}</dl>
       <p class="bwhy" data-testid="best-why">${esc(r.why)}</p>${r.dscr != null && r.dscr >= 1 && r.cf < 0 ? '<p class="note bdscr" data-testid="best-dscr-note">DSCR counts only the rent against the loan payment, tax, insurance and HOA. Cash flow also pays for empty months, repairs and management, so it can be negative while DSCR looks fine.</p>' : ''}
-      <button type="button" class="btn" data-bestadd="${esc(r.id)}" data-testid="best-add" aria-label="Add ${esc(r.name)} to your plan as asset ${nPlan + 1}">Add to plan</button>
+      ${bestFinBox(r, nPlan)}<button type="button" class="btn" data-bestadd="${esc(r.id)}" data-testid="best-add" aria-label="Add ${esc(r.name)} to your plan as asset ${nPlan + 1}">Add to plan</button>
     </article>`;
   }
   const r2 = (n, d) => String(+(+n).toFixed(d));
+  /* ---------- BA13 + BA11: 'Finances behind this' on every card. Closed by default (a phone shows only the card); opened, it lists the finances of the asset (E.bestFinances: the plan with this example added LAST, as Add to plan does)
+     one line per figure with its meaning, then the Timeline sub-section (buy month, refinance what-if, loan paid off, plan end, buying 3 months earlier or later). Worked out only when opened; the engine memoises it per state.
+     Every point in time is written 'N months from today (Mon YYYY)' on the app's own calendar (RepDate). ---------- */
+  BEST.finOpen = BEST.finOpen || {};
+  const bfMoney = (l) => (l.f === '$' ? $f(l.v) : l.f === '$mo' ? $s(l.v) + '/mo' : l.f === '%' ? r2(l.v, 2) + '%' : l.f === 'x' ? (+l.v).toFixed(2) : l.f === 'mo' ? l.v + ' months (' + r2(l.v / 12, 1) + ' yr)' : l.f === 'n' ? String(l.v) : l.id === 'loanName' ? esc(l.text) : 'Yes');
+  const bfWhen = (m) => (m <= 0 ? 'now (' + dtm(0) + ')' : mond(m));
+  const bfRow = (k, label, val, meaning, v, wide) => `<div class="bfr${wide ? ' bfw' : ''}" data-testid="bf-line" data-k="${k}"><dt>${label}</dt><dd data-testid="bf-${k}"${v == null || !isFinite(v) ? '' : ` data-v="${Math.round(v * 100) / 100}"`}>${val}</dd>${meaning ? `<p class="bfm">${meaning}</p>` : ''}</div>`;
+  function bestFinHtml(r, nPlan) {
+    const F = E.bestFinances(S, r);
+    if (!F) return '<p class="note">No figures for this example.</p>';
+    const T = F.timeline;
+    let o = `<p class="note bfnote" data-testid="bf-basis">Your plan with this example added as asset ${nPlan + 1}. Money in today's dollars. Dates are months from today on your calendar.${infoBtn('bafin')}</p>`;
+    F.groups.forEach((g) => {
+      o += `<h4 class="bfh">${esc(g.title)}</h4><dl class="bfl" data-testid="bf-${g.id}">${g.lines.map((l) => bfRow(l.id, esc(l.label), bfMoney(l), l.id === 'loanName' ? '' : esc(l.text), l.f === 't' ? null : l.v)).join('')}</dl>`;
+    });
+    o += `<h4 class="bfh" data-testid="bf-timeline-h">Timeline</h4>`;
+    if (T.month === null) return o + `<p class="note" data-testid="bf-never">${esc(E.bestWhenText(null, E.bestBase(S).simYears))}, so there is no buy date, refinance or timing to show.</p>`;
+    const pct = (m) => Math.max(0, Math.min(100, (m / T.span) * 100));
+    o += `<div class="bftl" data-testid="bf-strip" aria-hidden="true">${T.events.map((e) => `<span class="bfdot bf-${e.k}" style="left:${r2(pct(e.m), 2)}%"></span>`).join('')}</div>`;
+    o += `<ol class="bfev" data-testid="bf-events">${T.events.map((e) => `<li data-testid="bf-ev" data-k="${e.k}" data-m="${e.m}"><span class="bfdot bf-${e.k}" aria-hidden="true"></span><b>${esc(e.label)}</b><span>${esc(bfWhen(e.m))}</span></li>`).join('')}</ol>`;
+    let tl = '';
+    if (T.refi) {
+      const R = T.refi;
+      tl += bfRow('refi-when', 'Refinance (what-if)', esc(bfWhen(R.month)), '6 months after buying, the usual wait before a lender will refinance.', null, 1);
+      tl += bfRow('refi-loan', 'New loan (' + r2(R.ltv, 1) + '% of the value)', $f(R.newLoan), 'The value then is about ' + $f(R.value) + '.', R.newLoan);
+      tl += bfRow('refi-costs', 'Closing costs (' + r2(R.costPct, 1) + '% of the new loan)', $f(R.costs), 'Fees to make the new loan.', R.costs);
+      tl += bfRow('refi-payoff', 'Old loan paid off', $f(R.payoff), 'What is still owed on the first loan then.', R.payoff);
+      tl += bfRow('refi-cash', 'Expected cash back', R.ok ? $f(R.proceeds) : '$0', R.ok ? 'New loan, less the old loan and the costs. The cash can go toward your next purchase.' : 'The new loan does not cover the old loan and the costs, so no cash comes out.', R.ok ? R.proceeds : 0);
+      tl += bfRow('refi-cf', 'Cash flow after it', $s(R.cfAfter) + '/mo', 'It was ' + $s(R.cfBefore) + '/mo before, in today\'s dollars. Not in your plan unless you apply it on the Timeline after adding this asset.', R.cfAfter);
+    }
+    if (T.due !== null) tl += bfRow('due', 'Loan comes due', esc(bfWhen(T.due)), 'The plan refinances what is left at the Settings refinance rate.', null, 1);
+    if (T.mi > 0.005) tl += bfRow('mi-t', 'Mortgage insurance', $f(T.mi) + '/mo', T.miFrom === 'loan' ? 'Charged from the buy month as part of the loan payment.' : 'Typed on the asset. The plan payment does not include it.', T.mi);
+    o += `<dl class="bfl" data-testid="bf-tl">${tl}</dl>`;
+    const need = T.sens.find((x) => x.d === 0);
+    o += `<h5 class="bfh2">Buying ${T.shift} months earlier or later</h5><p class="note bfm" data-testid="bf-sens-note">Cash needed stays ${$f(need && isFinite(need.need) ? need.need : F.nums.cash)}: the price and the loan do not change with the date. The money you have on that date does.</p><dl class="bfl" data-testid="bf-sens">`;
+    T.sens.forEach((x) => {
+      const k = x.d < 0 ? 'early' : x.d > 0 ? 'late' : 'base',
+        name = x.d < 0 ? T.shift + ' months earlier' : x.d > 0 ? T.shift + ' months later' : 'When the app buys it';
+      if (x.before) return void (o += bfRow('sens-' + k, name, 'not possible', 'That is before today.', null));
+      const m = x.month === null ? x.want : x.month;
+      o += `<div class="bfr bfw" data-testid="bf-line" data-k="sens-${k}" data-m="${m}" data-short="${Math.round(x.short)}" data-cf="${x.cf == null ? '' : Math.round(x.cf)}"><dt>${esc(name)}</dt><dd data-testid="bf-sens-${k}">${esc(bfWhen(m))}</dd><p class="bfm">${x.short > 0.5 ? 'Cash missing on that date: ' + $f(x.short) + '.' : 'The cash is there on that date.'} Cash flow in its first month: ${x.cf == null ? 'n/a' : $s(x.cf) + '/mo'}.${x.d ? ' Net worth at plan end: ' + $s(x.nwDelta) + ' against the month the app picks.' : ''}</p></div>`;
+    });
+    return o + '</dl>';
+  }
+  function bestFinBox(r, nPlan) {
+    const open = !!BEST.finOpen[r.id];
+    return `<details class="bfin" data-testid="best-fin" data-bestfin="${esc(r.id)}"${open ? ' open' : ''}><summary data-testid="best-fin-toggle">Finances behind this</summary><div class="bfinb" data-testid="best-fin-body">${open ? bestFinHtml(r, nPlan) : ''}</div></details>`;
+  }
+  const bestRecOf = (id) => (BEST.res && BEST.res.list.concat(BEST.res.extra || []).find((x) => x.id === id)) || BEST.seen[id];
+  /* 'toggle' does not bubble: listened to in the capture phase. Opening fills the body once (the engine memoises the figures); the open state survives a redraw of the list. */
+  app.addEventListener(
+    'toggle',
+    (e) => {
+      const d = e.target;
+      if (!d || !d.matches || !d.matches('details[data-bestfin]')) return;
+      const id = d.dataset.bestfin;
+      BEST.finOpen[id] = d.open;
+      const body = d.querySelector('[data-testid=best-fin-body]'),
+        r = bestRecOf(id);
+      if (d.open && body && !body.children.length && r) body.innerHTML = bestFinHtml(r, S.houses.filter((h) => h.status !== 'owned').length);
+    },
+    true,
+  );
   /* BA12 / BA12b: the card's buy-time line (E.bestWhenLine): 'Bought' only for the ones the plan can buy; the others say in words why not yet (E-BA12B-2). A long sentence takes the card's full width. */
   function bestWhenKv(r) {
     const L = r.monthPending ? { label: 'When', text: 'Working out when your plan could buy this' } : E.bestWhenLine(r, E.bestBase(S).simYears, window.RepDate && RepDate.dtm);
@@ -462,7 +525,7 @@
       return;
     }
     if ((n = t.closest('[data-bestadd]'))) {
-      const r = (BEST.res && BEST.res.list.concat(BEST.res.extra || []).find((x) => x.id === n.dataset.bestadd)) || BEST.seen[n.dataset.bestadd];
+      const r = bestRecOf(n.dataset.bestadd);
       if (!r) return;
       const h = E.bestAsset(r.ex);
       E.register(S, h);

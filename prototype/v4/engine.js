@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'c5476de8'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'80a26e51'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -14368,6 +14368,136 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       none,
     };
   }
+  /* ---------- BA13 + BA11: THE FINANCES BEHIND A BEST AVAILABLE CARD. E.bestFinances(S, r) -> { kind, month, groups[{ id, title, lines[{ id, label, v, f, text }] }], nums, timeline }.
+     Austin (BA13): "Every best available example should instead show the finances behind each asset. For a home it would show the total cash needed, value add, rent, etc". BA11: the card's buy timeline (loan terms, the refinance:
+     when, cash back, 2% closing costs; what buying 3 months earlier or later does; a small timeline in months from today).
+     No new money math: the candidate is appended as the LAST planned asset exactly as Add to plan does (bestAsset + bestStateWith, the fixed id 'ba-<example id>'), the plan runs once (planR, today's dollars), and every figure is read
+     from what the asset page and Can I buy this? read: pl.V[id] (income after costs, loan payment, mortgage insurance, cash flow, value added), needFor (cash to close), pl.trust[id] (cash needed / short), pl.loanEnd, pl.purchase,
+     E.cashOutRefi (the Timeline's refinance what-if, default 6 months after buying, 75% of the value capped by Settings, closing costs REFI_COST = 2% of the new loan). Timing: the same plan re-run with the candidate's date pinned
+     (buyIn = month -/+ 3, buyFix = true: a user-pinned date is the real buy date). f = how the page writes v: '$' money, '$mo' money a month (signed), '%' percent, 'mo' months, 'n' a count, 't' words in text only.
+     Pure (no DOM, storage, clock or random), never changes S, memoised per state like the scan. */
+  const BEST_FIN_SHIFT = 3; /* BA11: the timing what-if moves the buy date this many months earlier and later */
+  function bestFinances(S, r) {
+    const ex = r && r.ex ? r.ex : r;
+    if (!ex || !ex.f) return null;
+    const memo = bestMemoFor(S),
+      ck = 'FIN|' + bestCandFp({ ex });
+    if (memo.has(ck)) return memo.get(ck);
+    const id = 'ba-' + ex.id,
+      h = bestAsset(ex, id),
+      S2 = bestStateWith(S, h),
+      pl = planR(S2),
+      v = pl.V[id],
+      tr = pl.trust[id] || {},
+      month = pl.purchase[id],
+      type = h.type || 'house',
+      multi = isMulti(h),
+      kind = type === 'business' ? 'business' : type === 'commercial' ? 'commercial' : multi ? 'multi' : 'home',
+      lo = loanById(h.loanId),
+      L = loan(h),
+      hasLoan = L > 0.5,
+      down = downAmt(h),
+      closing = (h.price * clPct(S2, h)) / 100,
+      capex = Math.max(0, +h.capex || 0),
+      cash = needFor(S2, h),
+      pmiIn = isFinite(+h.pmi) && +h.pmi > 0 ? +h.pmi : 0 /* BA11: an h.pmi on the asset (none of the catalog has one today) is read when the loan itself has no mortgage insurance */,
+      mi = v.mip > 0 ? v.mip : pmiIn,
+      gross = type === 'business' ? h.rent : rentIn(h) + v.reimb,
+      lift = +h.liftIncome || 0,
+      ds = hasLoan ? dscrOf(S2, h) : null,
+      s8 = /section 8/i.test((ex.name || '') + ' ' + (ex.tierName || '') + ' ' + (ex.type || '')),
+      rent8 = isFinite(+ex.s8rent) && +ex.s8rent > 0 ? +ex.s8rent : isFinite(+(ex.f || {}).s8rent) && +ex.f.s8rent > 0 ? +ex.f.s8rent : 0;
+    const ln = (gid, lid, label, val, f, text) => ({ id: lid, label, v: val, f, text, g: gid });
+    const buy = [ln('buy', 'price', 'Price', h.price, '$', type === 'business' ? 'What you pay the seller for the business.' : 'What you pay the seller.')];
+    if (hasLoan) buy.push(ln('buy', 'down', 'Down payment (' + +(+h.dp).toFixed(2) + '% of the price)', down, '$', 'Your own cash toward the price. The loan pays the rest.'));
+    else buy.push(ln('buy', 'down', 'Paid in cash', down, '$', 'No loan: you pay the whole price yourself.'));
+    buy.push(ln('buy', 'closing', 'Closing costs (' + +(+clPct(S2, h)).toFixed(2) + '% of the price)', closing, '$', 'Lender, title and other fees paid on the day you buy.'));
+    if (capex > 0.5)
+      buy.push(h.finCapex ? ln('buy', 'repairs', 'Repairs paid by the loan', capex, '$', 'The repair work is part of the loan, so it is not in the cash below.') : ln('buy', 'repairs', 'Repairs paid in cash', capex, '$', 'Work done after you buy, paid from your own cash.'));
+    buy.push(ln('buy', 'cash', 'Total cash needed', cash, '$', 'Down payment, closing costs and cash repairs together. The same figure as Cash to close on Can I buy this?'));
+    const val = [];
+    if (+h.arv > 0) {
+      val.push(ln('value', 'arv', type === 'business' ? 'Value after the changes' : 'Value after repairs', +h.arv, '$', 'What it should be worth once the planned work is done.'));
+      val.push(ln('value', 'valueAdd', 'Value added', v.valueGain, '$', 'Value after repairs, less the price and the repairs. Equity you create, not cash in hand.'));
+    } else val.push(ln('value', 'valueAdd', 'Value added', 0, '$', 'No repair or upgrade plan in this example, so the value starts at the price.'));
+    if (lift > 0) val.push(ln('value', 'lift', 'Income after the upgrade (+' + +lift.toFixed(2) + '%)', h.rent * (1 + lift / 100), '$mo', 'What the asset should bring in each month once the upgrade is done.'));
+    const mon = [];
+    if (kind === 'business') {
+      mon.push(ln('month', 'revenue', 'Revenue', revOf(h), '$mo', 'All the money the business takes in each month.'));
+      mon.push(ln('month', 'margin', 'Profit margin', marginOf(h), '%', 'The share of revenue left after the business pays its own costs.'));
+      mon.push(ln('month', 'rent', 'Owner profit', h.rent, '$mo', 'Revenue times the margin: what the business pays you before the loan.'));
+    } else {
+      if (kind === 'multi') mon.push(ln('month', 'units', 'Units', unitsOf(h), 'n', 'Homes or apartments that pay rent.'));
+      mon.push(ln('month', 'rent', kind === 'multi' ? 'Total rent, all units' : kind === 'commercial' ? 'Rent, all tenants' : 'Rent', h.rent, '$mo', kind === 'multi' ? 'About ' + bestMoney(h.rent / unitsOf(h)) + ' a unit each month.' : 'What the tenant pays each month.'));
+      if (rent8 > 0) mon.push(ln('month', 's8', 'Section 8 rent', rent8, '$mo', 'The rent a housing voucher would pay.'));
+      else if (s8) mon.push(ln('month', 's8', 'Section 8', null, 't', 'The rent above is a Section 8 voucher rent. It sits under the government cap for the area.'));
+      if (v.reimb > 0.5) mon.push(ln('month', 'reimb', 'Tenants repay costs (' + +(+h.nnn || 0).toFixed(0) + '% NNN)', v.reimb, '$mo', 'Tenants pay back this share of tax, insurance and upkeep, on top of rent.'));
+      mon.push(ln('month', 'costs', 'Running costs', -(gross - v.noi), '$mo', 'Empty months, tax, insurance, ' + (kind === 'commercial' ? 'CAM' : 'HOA') + ', repairs and management.'));
+    }
+    mon.push(ln('month', 'noi', type === 'business' ? 'Income before the loan' : 'Income after running costs', v.noi, '$mo', 'What is left before the loan payment.'));
+    mon.push(ln('month', 'pay', 'Loan payment', -(v.P + v.mip), '$mo', hasLoan ? (h.io ? 'Interest only' : 'Principal and interest') + (v.mip > 0 ? ', plus mortgage insurance.' : '.') : 'No loan, so no payment.'));
+    if (mi > 0.005) mon.push(ln('month', 'mi', v.mip > 0 ? 'Mortgage insurance (in the payment)' : 'Mortgage insurance (PMI) on the asset', -mi, '$mo', v.mip > 0 ? 'Part of the loan payment above, charged by the lender.' : 'Typed on the asset; the plan payment above does not include it.'));
+    mon.push(ln('month', 'cf', 'Cash flow', v.cf, '$mo', 'What you keep each month after running costs and the loan. The same as Cash flow on the card and the asset page.'));
+    const lt = [];
+    if (hasLoan) {
+      lt.push(ln('loan', 'loanName', 'Loan', null, 't', lo ? lo.name : 'Custom loan'));
+      lt.push(ln('loan', 'loanAmt', 'Loan amount', L, '$', 'What you borrow' + ((h.mipUp || 0) > 0 ? ', with the upfront insurance added in.' : h.finCapex && capex > 0 ? ', with the repairs included.' : '.')));
+      lt.push(ln('loan', 'rate', 'Interest rate', +h.rate, '%', 'Yearly rate on the loan.'));
+      lt.push(ln('loan', 'term', 'Term', Math.round(h.term), 'mo', h.io ? 'Interest only: the balance is not paid down.' : 'Months to pay it off with the regular payment.'));
+      if (ds && ds.value !== null) lt.push(ln('loan', 'dscr', 'DSCR', ds.value, 'x', ds.tested ? 'Income divided by the payment. This lender wants ' + ds.min + ' or more.' : 'Income divided by the payment. This loan is approved on your income, not on this ratio.'));
+    } else lt.push(ln('loan', 'loanName', 'Loan', null, 't', 'No loan: bought with cash.'));
+    /* BA11: the timeline. Every month is months from today (month 0 = today); the page writes it with the app's calendar. */
+    const planEnd = pl.planM,
+      paid = pl.loanEnd ? pl.loanEnd[id] : Infinity,
+      due = v.refi && isFinite(month) ? month + v.refi.month : null;
+    let refi = null;
+    if (isFinite(month)) {
+      const c = cashOutRefi(S2, id, { _pl: pl, light: true });
+      refi = { ok: !!c.ok, month: c.month, value: c.value, newLoan: c.newLoan, ltv: c.ltv, costs: c.costs, costPct: c.costPct, payoff: c.payoff, proceeds: c.proceeds, cfBefore: c.cfBefore, cfAfter: c.cfAfter, newPay: c.newPay, reason: c.reason || '' };
+    }
+    const firstCf = (P, m) => {
+      if (!isFinite(m)) return null;
+      const a = P.assetsAt(Math.max(0, Math.round(m))).find((x) => x.id === id);
+      return a ? a.cf : null;
+    };
+    const sens = [];
+    if (isFinite(month)) {
+      const m0 = Math.max(0, Math.round(month));
+      [-BEST_FIN_SHIFT, 0, BEST_FIN_SHIFT].forEach((d) => {
+        if (!d) return void sens.push({ d: 0, want: m0, month: m0, short: Math.max(0, +tr.short || 0), need: tr.need, cf: firstCf(pl, m0), nwEnd: pl.horizon.nw, nwDelta: 0 });
+        const want = m0 + d;
+        if (want < 0) return void sens.push({ d, want, before: true });
+        const h3 = Object.assign({}, h, { buyIn: want, buyFix: true }),
+          P3 = planR(bestStateWith(S, h3)),
+          m3 = P3.purchase[id],
+          t3 = P3.trust[id] || {};
+        sens.push({ d, want, month: isFinite(m3) ? m3 : null, short: Math.max(0, +t3.short || 0), need: t3.need, cf: firstCf(P3, m3), nwEnd: P3.horizon.nw, nwDelta: P3.horizon.nw - pl.horizon.nw });
+      });
+    }
+    const events = [{ k: 'today', m: 0, label: 'Today' }];
+    if (isFinite(month)) events.push({ k: 'buy', m: Math.max(0, Math.round(month)), label: 'Bought' });
+    if (refi && refi.ok) events.push({ k: 'refi', m: refi.month, label: 'Refinance (what-if)' });
+    if (due !== null) events.push({ k: 'due', m: due, label: 'Loan comes due, refinanced' });
+    if (isFinite(month) && hasLoan && isFinite(paid) && paid > 0) events.push({ k: 'paid', m: paid, label: 'Loan paid off' });
+    events.push({ k: 'end', m: planEnd, label: 'Plan end' });
+    events.sort((a, b) => a.m - b.m);
+    const span = Math.max(12, ...events.map((e) => e.m));
+    const out = {
+      id,
+      kind,
+      month: isFinite(month) ? month : Infinity,
+      groups: [
+        { id: 'buy', title: 'To buy it', lines: buy },
+        { id: 'value', title: 'Value add', lines: val },
+        { id: 'month', title: 'Every month', lines: mon },
+        { id: 'loan', title: 'Loan terms', lines: lt },
+      ],
+      nums: { price: h.price, down, closing, capex, cash, arv: +h.arv || 0, valueAdd: v.valueGain, rent: h.rent, noi: v.noi, pay: v.P + v.mip, mi, cf: v.cf, loan: L, rate: +h.rate, term: h.term, io: !!h.io, dscr: ds ? ds.value : null, need: tr.need },
+      timeline: { month: isFinite(month) ? month : null, planEnd, paid: isFinite(paid) ? paid : null, due, refi, sens, shift: BEST_FIN_SHIFT, events, span, mi, miFrom: v.mip > 0 ? 'loan' : pmiIn > 0 ? 'pmi' : '' },
+    };
+    memo.set(ck, out);
+    return out;
+  }
   /* ---------- D4-21: A PERCENT TYPED IN A DOLLAR BOX. E.pctToDollars(path, text, ctx) -> { ok, v, live, note } | { ok:false, reason, live, end }
      Pure (no DOM, no storage). Austin's decision: "Yes accept it". The percent is turned into dollars with that field's NATURAL BASE, at the moment of typing:
      a SNAPSHOT, never a live link (the dollars are stored; nothing remembers the percent). ctx = { price, rent, units, wage } = what the form holds right now.
@@ -15907,6 +16037,8 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     bestCoverParts,
     bestMonthOf,
     bestAsset,
+    bestFinances,
+    BEST_FIN_SHIFT,
     ADDITIONS,
     managerFeeSuggest,
     managerFeeOf,

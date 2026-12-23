@@ -171,6 +171,8 @@
     bestCoverParts,
     bestMonthOf,
     bestAsset,
+    bestFinances,
+    BEST_FIN_SHIFT,
     ADDITIONS,
     managerFeeSuggest,
     managerFeeOf,
