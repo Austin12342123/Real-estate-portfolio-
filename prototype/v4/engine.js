@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'ca9f923c'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'4b40f5f3'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -1667,6 +1667,7 @@
     /* VH2: the ONE input for vehicles: S.veh (a clean vehicle list, set by the app only while the Vehicles switch is on). VS = their month-by-month net worth, loan payments and monthly cost; null = no vehicle, and then nothing below changes. A vehicle is never an asset of the plan: it has no purchase month and never touches the buy order or the rent. */
     const VS = S.veh && S.veh.length ? vehSeries(S.veh, TS + 1) : null,
       vcost = (t) => (VS ? VS.cost[Math.min(t, TS + 1)] : 0);
+    const RX = realLoad(S); /* SEP1: the owned assets' loans and rent, for the lender checks only (null on any list that is not a planned-only copy with owned assets) */
     const queue0 = hs.filter((h) => h.status !== 'owned'),
       skipped = {},
       hel = isFinite(+g.hrate) ? +g.hrate : GDEF.hrate;
@@ -2510,10 +2511,12 @@ fund[N.id] = {
         else debtAdd += -net;
       }
       /* E-RV7-3: the programs that lend above the cap (FHA, 203(k), VA) are for the home you live in, and you live in one home at a time: only ONE first loan gets the allowance in a month (the one bought first, list order on a tie); every other such first loan counts in full (debtXn says how many) */
+      const rxf = RX ? RX.fx(t) : 0; /* SEP1: a home you already live in on such a loan has the allowance first */
+      if (rxf > 0) xs.push({ fx: rxf, p: -Infinity, real: true });
       if (xs.length) {
-        xs.sort((x, y) => x.p - y.p);
+        xs.sort((x, y) => (y.real ? 1 : 0) - (x.real ? 1 : 0) || x.p - y.p);
         s.debtX[t] = xs[0].fx;
-        s.debtXn[t] = xs.length - 1;
+        s.debtXn[t] = xs.length - 1 + (RX ? RX.fxn(t) : 0);
       }
       savA[t] = pp ? (t === 0 ? (+pp.cash || 0) - outsideA[0] : LQ[t]) : 0;
       s.nw[t] = netWorth(
@@ -2527,8 +2530,8 @@ fund[N.id] = {
       s.outside[t] = outsideA[t];
       s.cf[t] = s.noi[t] - s.ds[t];
       s.cfx[t] = s.cf[t] - s.extra[t];
-      const inc = (g.p1 + g.p2) / 12 + jobsGross(S, t) + incAdd,
-        debts = g.otherDebt + housingAt(S, t) + debtAdd + (VS ? VS.pay[Math.min(t, TS + 1)] : 0); /* VH2: vehicle loan payments are debt */
+      const inc = (g.p1 + g.p2) / 12 + jobsGross(S, t) + incAdd + (RX ? RX.inc(t) : 0) /* SEP1: lenders count the homes you already own: their rent and their loans */,
+        debts = g.otherDebt + housingAt(S, t) + debtAdd + (RX ? RX.debt(t) : 0) + (VS ? VS.pay[Math.min(t, TS + 1)] : 0); /* VH2: vehicle loan payments are debt */
       s.dtiInc[t] = inc;
       s.dtiDebt[t] = debts;
       s.dti[t] = inc > 0 ? Math.min(999, (debts / inc) * 100) : debts > 0 ? 999 : 0;
@@ -2539,7 +2542,13 @@ fund[N.id] = {
       keys.forEach((k) => (o[k] = s[k][t]));
       if (VS) o.vcost = VS.cost[Math.min(t, TS + 1)]; /* VH2: this month's vehicle loans, insurance and upkeep (the year column of the Timeline takes them off the cash flow) */
       o.cltv = o.valueC ? (o.debt / o.valueC) * 100 : 0;
-      o.cltvCap = o.valueC ? (Math.max(0, o.debt - o.debtX) / o.valueC) * 100 : 0; /* FIN-NOW1: the debt the Debt vs value cap is tested on (first loans their program lets go above the cap are counted only up to the cap) */
+      if (RX) {
+        o.xDebt = RX.bal(t);
+        o.xValueC = RX.valC(t);
+      } /* SEP1: the loans and value of what you own today, counted in the cap test below and nowhere else */
+      const cD = o.debt + (o.xDebt || 0),
+        cV = o.valueC + (o.xValueC || 0);
+      o.cltvCap = cV ? (Math.max(0, cD - o.debtX) / cV) * 100 : 0; /* FIN-NOW1: the debt the Debt vs value cap is tested on (first loans their program lets go above the cap are counted only up to the cap) */
       o.dscr = o.ds ? o.noi / o.ds : 0;
       return o;
     };
@@ -2817,6 +2826,7 @@ fund[N.id] = {
       };
       if (trust[r.id]) trust[r.id].va = res.va[r.id];
     });
+    if (RX) res.realLoad = RX; /* SEP1: only on a planned-only copy with owned assets */
     if (VS) res.veh = VS; /* VH2: only present when vehicles are fed in, so a plan without them is byte-identical to before */
     /* CASH PROFIT of a sold asset = what the sale leaves in cash (sale price - selling costs - the loan and liens paid off) - the tax on the sale - the cash you put in (down payment + closing costs + improvements paid in cash, only the part paid before the sale: VA1). exits[id].profit; a loss is negative. */
     hs.forEach((h) => {
@@ -2938,7 +2948,9 @@ fund[N.id] = {
     });
     r.at = (t) => {
       const o = scaleKeys(pl.at(t), PL_K, f(Math.max(0, Math.min(T, Math.round(t)))));
-      if (o.vcost !== undefined) o.vcost /= f(Math.max(0, Math.min(T, Math.round(t))));
+      ['vcost', 'xDebt', 'xValueC'].forEach((k) => {
+        if (o[k] !== undefined) o[k] /= f(Math.max(0, Math.min(T, Math.round(t))));
+      });
       return o;
     };
     r.today = r.at(0);
@@ -3039,6 +3051,7 @@ fund[N.id] = {
     const g = S.g,
       s = pl.series,
       T = pl.T,
+      RX = pl.realLoad || null,
       infl = (p.inflation || 0) / 100,
       apy = (p.cashApy || 0) / 1200;
     const N = (n) => new Array(n + 1).fill(0);
@@ -3144,6 +3157,12 @@ fund[N.id] = {
       /* HC1: 'if your job income stops' = the months your cash on hand lasts when every job pays 0 but ALL other money coming in continues: rent and business cash flow (after loan payments and tax) and the interest on your cash. A rental or business that loses money adds to the burn (the old formula ignored a negative one). Formula: runway = max(0, cash on hand) / (living + other debts + extra payments + manager pay - (portfolio cash flow after tax + cash interest)); no net burn = covered (Infinity). */
       R.burn[t] =
         R.living[t] + R.debts[t] + R.veh[t] + R.extra[t] + R.gm[t] - (R.portfolio[t] - R.portTax[t] + R.interest[t]);
+      if (RX) {
+        /* SEP1: without the job, the loans on what you own are still due and its rent still comes in, so they count here (they never pay for a planned buy) */
+        const inflT = Math.pow(1 + infl, t / 12),
+          live = bizLive[t] || [];
+        R.burn[t] += bizManagerPay(p, live.concat(RX.biz(t)), inflT) - R.gm[t] - RX.cf(t);
+      }
       R.runway[t] = R.burn[t] > 0.5 ? Math.max(0, R.total[t]) / R.burn[t] : Infinity;
     }
     let minT = Infinity,
@@ -4009,6 +4028,27 @@ fund[N.id] = {
       };
     return { events, later, pulls, ideas, line, moves, sum, methods: REFI_METHODS, ltv: REFI_LTV, costPct: REFI_COST, seasoning: REFI_SEASON, T: pl.T, planM: pl.planM };
   }
+  /* SEP1: the Refinances page over both portfolios, each measured on its own plan. The purchases that borrow, the credit line and its moves are the planned portfolio's only; the loans you already have (due, planned cash-outs, ideas) are listed beside them, each with own = true. What you own is never a source for a planned buy. With nothing owned this is refiOverview of the planned assets. */
+  function refiAll(S, o) {
+    o = o || {};
+    const P = refiOverview(plannedOnly(S), o),
+      Sr = realOnly(S);
+    if (!Sr.houses.length) return P;
+    const R = refiOverview(Sr, o),
+      mine = (x) => Object.assign({}, x, { own: true }),
+      byMonth = (a, b) => a.month - b.month,
+      events = P.events.concat(R.events.map(mine)).sort(byMonth),
+      due = events.filter((e) => e.kind === 'due'),
+      sum = Object.assign({}, P.sum, { count: events.length, due: due.length, next: events.find((e) => e.month >= 0) || null });
+    ['cashOuts', 'later', 'refinanced', 'cash', 'costs'].forEach((k) => (sum[k] = P.sum[k] + R.sum[k]));
+    return Object.assign({}, P, {
+      events,
+      later: P.later.concat(R.later.map(mine)).sort(byMonth),
+      ideas: P.ideas.concat(R.ideas.map(mine)).sort((x, y) => (x.coc === y.coc ? y.proceeds - x.proceeds : y.coc - x.coc)).slice(0, o.ideaN || 5),
+      moves: P.moves.concat(R.moves.map(mine)).sort(byMonth),
+      sum,
+    });
+  }
   /* REFI1: the record that sets a loan that comes due to a method. PURE: returns { ok, cashOut } (cashOut undefined = remove the record) or { ok: false, reason }; the caller writes it on the asset.
      'rateterm' removes a cash-out record that sits in the due month (the plan then rolls the balance over at the asset's refinance rate and term).
      'cashout' writes h.cashOut for the due month (ltv, rate, term, costPct; defaults 75%, the asset's refinance rate and term, 2%), checked with applyCashOut on a copy without the old record. */
@@ -4481,7 +4521,7 @@ fund[N.id] = {
         },
         me = span(h),
         other = me
-          ? S.houses.filter((q) => {
+          ? S.houses.concat(S.realx || []).filter((q) => {
               if (q.id === h.id || !isFhaLoan(q.loanId)) return false;
               const o = span(q);
               return o && o[0] < me[1] && me[0] < o[1];
@@ -5011,7 +5051,7 @@ fund[N.id] = {
         pl.worst.dti > g.dti ? 'fail' : pl.worst.dti > FEAS.dtiCaution * g.dti ? 'caution' : 'ok',
         pl.worst.dti.toFixed(0) + '%',
         'max ' + g.dti + '%',
-        'highest debt payments / qualifying income = ' + pl.worst.dti.toFixed(0) + '% ' + inM(pl.worst.month),
+        'highest debt payments / qualifying income' + (pl.realLoad ? ' (the loans and rent of what you own count too)' : '') + ' = ' + pl.worst.dti.toFixed(0) + '% ' + inM(pl.worst.month),
         {
           hard: false,
           kind: 'nolender',
@@ -5041,7 +5081,7 @@ fund[N.id] = {
             badArv.length ? 'caution' : cl > g.cap + 0.5 ? 'fail' : 'ok',
             cl.toFixed(0) + '%',
             'max ' + g.cap + '%',
-            'all debt / all value when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap' + (clX > 0.5 ? ' (a first loan its program allows above the cap counts only up to the cap' + ((clQ.debtXn || 0) > 0 ? '; these programs are for one home you live in at a time, so only one first loan gets this and the other ' + clQ.debtXn + ' count in full' : '') + ')' : ''),
+            'all debt / all value ' + (pl.realLoad ? '(what you own counts too) ' : '') + 'when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap' + (clX > 0.5 ? ' (a first loan its program allows above the cap counts only up to the cap' + ((clQ.debtXn || 0) > 0 ? '; these programs are for one home you live in at a time, so only one first loan gets this and the other ' + clQ.debtXn + ' count in full' : '') + ')' : ''),
             badArv.length
               ? {
                   hard: false,
@@ -5321,7 +5361,8 @@ fund[N.id] = {
       planned = fe.planned.map((id) => fe.assets[id]),
       nPl = planned.length,
       noStart = nPl > 0 && pl.unfunded.length === nPl,
-      anyOwned = S.houses.some((h) => h.status === 'owned'),
+      anyOwned = !!pl.realLoad || S.houses.some((h) => h.status === 'owned'),
+      ownTxt = pl.realLoad ? ' The loans and rent of what you own (Real) count here too.' : '' /* SEP1 */,
       kp = fin ? fin.kpis : null,
       g = S.g;
     CHK_ORDER.forEach((k) => {
@@ -5337,11 +5378,14 @@ fund[N.id] = {
         const q = plIn.at(c.cltvMonth),
           when = root.RepDate && root.RepDate.dtm ? root.RepDate.dtm(c.cltvMonth) : inM(c.cltvMonth); /* the dollars in the money view the page shows (today's or future) */
         how = c.badInput ? 'An asset with a financed rehab has a new appraised value below its price: check that number. ' : '';
-        const qx = q.debtX || 0;
+        const qx = q.debtX || 0,
+          qD = q.debt + (q.xDebt || 0),
+          qV = q.valueC + (q.xValueC || 0);
         how +=
           qx > 0.5
-            ? fm(q.debt) + ' debt, less ' + fm(qx) + ' of a first loan that FHA, VA or a similar program lends above the cap, so ' + fm(Math.max(0, q.debt - qx)) + ' / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%. The cap still counts other liens, credit-line draws and refinances in full.' + ((q.debtXn || 0) > 0 ? ' These programs are for one home you live in at a time, so only one first loan gets this; the other ' + q.debtXn + ' count in full.' : '')
-            : fm(q.debt) + ' debt / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%.';
+            ? fm(qD) + ' debt, less ' + fm(qx) + ' of a first loan that FHA, VA or a similar program lends above the cap, so ' + fm(Math.max(0, qD - qx)) + ' / ' + fm(qV) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%. The cap still counts other liens, credit-line draws and refinances in full.' + ((q.debtXn || 0) > 0 ? ' These programs are for one home you live in at a time, so only one first loan gets this; the other ' + q.debtXn + ' count in full.' : '')
+            : fm(qD) + ' debt / ' + fm(qV) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%.';
+        how += ownTxt;
       }
       if (k === 'p-cash' && kp) {
         const cash0 = +S.p.cash || 0,
@@ -5378,14 +5422,14 @@ fund[N.id] = {
               inM(pl.worst.month) +
               ', over the ' +
               g.dti +
-              '% limit: a lender may decline a loan then.'
+              '% limit: a lender may decline a loan then.' + ownTxt
             : 'Highest debt payments are ' +
               pl.worst.dti.toFixed(0) +
               '% of qualifying income, ' +
               inM(pl.worst.month) +
               ' (limit ' +
               g.dti +
-              '%), so the monthly payments fit your income. This checks payments vs income only, not total debt vs value.';
+              '%), so the monthly payments fit your income. This checks payments vs income only, not total debt vs value.' + ownTxt;
       out.push({
         id: CHK_ID[k],
         key: k,
@@ -5849,8 +5893,62 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     const t = vehTotals(S && S.veh ? S.veh : []);
     return { n: t.n, nw: t.nw, cost: t.cost, pay: t.payment };
   };
-  /* a deep copy of a portfolio that keeps its vehicle input */
-  const cloneS = (S) => withVeh(JSON.parse(JSON.stringify(S)), S && S.veh);
+  /* SEP1 (Austin 12-17): Real and Planned are two separate plans. Homes you own do NOT fund or reorder a planned buy, but their loans and rent COUNT in every lender check.
+     S.realx = the owned assets a planned-only copy carries for those checks only (non-enumerable like S.veh: never saved, never in a backup). plan() never buys with them, borrows against them, or adds them to a total. */
+  const withRealx = (S, list) => {
+    if (S && typeof S === 'object' && ((list && list.length) || S.realx)) Object.defineProperty(S, 'realx', { value: list && list.length ? list : undefined, writable: true, configurable: true, enumerable: false });
+    return S;
+  };
+  /* a deep copy of a portfolio that keeps its vehicle input (and the owned assets a planned-only copy counts in its lender checks) */
+  const cloneS = (S) => withRealx(withVeh(JSON.parse(JSON.stringify(S)), S && S.veh), S && S.realx);
+  const ownedOf = (S) => {
+    const l = ((S && S.houses) || []).filter((h) => h.status === 'owned');
+    return l.length ? l : (S && S.realx) || [];
+  };
+  /* the two portfolios as plans of their own. realOnly: only what you own, as if nothing else is bought. plannedOnly: only the planned assets. Both share the house objects, savings, job pay and settings with S; S is not changed, and each may be applied twice. */
+  const realOnly = (S) => withVeh(Object.assign({}, S, { houses: ownedOf(S) }), S.veh);
+  const plannedOnly = (S) => withRealx(withVeh(Object.assign({}, S, { houses: (S.houses || []).filter((h) => h.status !== 'owned') }), S.veh), ownedOf(S));
+  /* what the owned assets add to a lender's view at month t, from the Real plan's own series (null = nothing owned): inc / debt = the debt-to-income parts (the counted rent less payments when positive, the shortfall when negative, asset by asset);
+     bal / valC / fx / fxn = loans, value, the one first loan allowed above the cap, and the others; cf = cash flow after loan payments, extra payments and tax; biz = the businesses held. After the Real plan's last month the last figures hold. Memoised on everything it reads. */
+  const REALLOAD = new Map();
+  function realLoad(S) {
+    const list = S.realx;
+    if (!list || !list.length) return null;
+    const key = JSON.stringify([list, S.g, S.p, S.veh || null]);
+    let r = REALLOAD.get(key);
+    if (r) return r;
+    const q = plan(realOnly(S)),
+      s = q.series,
+      T = q.T,
+      at = (t) => Math.max(0, Math.min(T, Math.round(t))),
+      VS = q.veh || null,
+      base = (t) => ((+S.g.p1 || 0) + (+S.g.p2 || 0)) / 12 + jobsGross(S, t),
+      owed = (t) => (+S.g.otherDebt || 0) + housingAt(S, t) + (VS ? VS.pay[Math.min(t, VS.pay.length - 1)] : 0),
+      inc = [],
+      debt = [],
+      cf = [];
+    for (let t = 0; t <= T; t++) {
+      inc.push(Math.max(0, s.dtiInc[t] - base(t)));
+      debt.push(Math.max(0, s.dtiDebt[t] - owed(t)));
+      cf.push(s.cf[t] - s.extra[t] - portTaxAt(S, t, s.txRE[t], s.txBiz[t]));
+    }
+    const of = (a) => (t) => a[at(t)] || 0;
+    r = {
+      n: list.length,
+      T,
+      inc: of(inc),
+      debt: of(debt),
+      cf: of(cf),
+      bal: of(s.debt),
+      valC: of(s.valueC),
+      fx: of(s.debtX),
+      fxn: of(s.debtXn),
+      biz: (t) => list.filter((h) => h.type === 'business' && at(t) < Math.min(q.sellAt[h.id], q.mergeAt[h.id])),
+    };
+    if (REALLOAD.size >= 6) REALLOAD.delete(REALLOAD.keys().next().value);
+    REALLOAD.set(key, r);
+    return r;
+  }
   /* The shortfall panel for one planned asset: the cash lines, the monthly lines and what would have to change, every number from the live plan. opts.sim = also try the plan with the asset moved to the end of the buy order (one extra plan run). */
   function shortfall(S, pl, fin, id, opts) {
     if (pl && pl.raw) pl = pl.raw;
@@ -8056,7 +8154,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     return { num, view, count };
   }
   function orderByBuy(S) {
-    const pl = plan(S),
+    const pl = plan(plannedOnly(S)) /* SEP1: what you own does not reorder the planned buys (an owned asset sorts by its own bought date) */,
       rk = (h) => buyKey(h, pl);
     S.houses = S.houses
       .map((h, i) => [h, i])
@@ -14064,7 +14162,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   }
   const BEST_MEMO = new Map(); /* fingerprint of the state -> { candidate fingerprint -> result }; at most 4 states are kept */
   const bestClearMemo = () => BEST_MEMO.clear(); /* BA9: tests (and the page, if it ever needs a cold scan) */
-  const bestFp = (S) => JSON.stringify([S.g, S.p, S.houses, S.veh || null, S.orderV || 0]); /* BA6: the whole user state the scan depends on (Finances = S.p, Settings = S.g, the assets, vehicles) */
+  const bestFp = (S) => JSON.stringify([S.g, S.p, (S.houses || []).filter((h) => h.status !== 'owned'), S.veh || null, S.orderV || 0].concat(ownedOf(S).length ? [ownedOf(S)] : [])); /* SEP1: the planned list is the plan; what you own is in the key only because its loans and rent count in the lender checks */ /* BA6: the whole user state the scan depends on (Finances = S.p, Settings = S.g, the assets, vehicles) */
   const bestCandFp = (c) => JSON.stringify([c.ex.id, c.ex.f, c.ex.loanId, c.ex.units || 0, !!c.ex.pack, c.ex.type]);
   function bestMemoFor(S) {
     const fp = bestFp(S);
@@ -14076,12 +14174,17 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     }
     return m;
   }
-  const bestStateWith = (S, h) => withVeh(Object.assign({}, S, { houses: (S.houses || []).concat([h]) }), S.veh);
+  /* SEP1: Best available always runs on the planned portfolio alone; what you own never pays for a candidate */
+  const bestStateWith = (S, h) => {
+    const P = plannedOnly(S);
+    P.houses.push(h);
+    return P;
+  };
   /* the plan without any candidate: plan-end net worth to compare with, and the cash ceiling for the prefilter (memoised per state) */
   function bestBase(S) {
     const memo = bestMemoFor(S);
     if (memo.base) return memo.base;
-    const pl = planR(withVeh(Object.assign({}, S), S.veh)),
+    const pl = planR(plannedOnly(S)),
       raw = pl.raw || pl;
     /* BA6 cash ceiling: the candidate is the LAST planned asset, so before its own purchase the plan is the base plan; the most cash it can ever find = the most (cash + savings + borrowing room) the base plan holds in any month of the horizon. Slack 1.25 on top. */
     let top = 0,
@@ -16141,6 +16244,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
   const jobDefault = (S, id, pl) => {
     const h0 = (S.houses || []).find((q) => q.id === id);
     if (!h0) return { amount: 0, from: -1 };
+    S = h0.status === 'owned' ? realOnly(S) : plannedOnly(S); /* SEP1: the asset's own portfolio */
     let q = plan(S);
     /* the raw plan (future dollars), whatever plan the caller holds */ if (
       (S.houses || []).some((x) => x.jobPay !== null && x.jobPay !== undefined)
@@ -16155,8 +16259,6 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     const f = q.jobWantFrom(id);
     return { amount: f >= 0 ? q.jobWantAt(id, f) / dfac(S, f) : 0, from: f };
   }; /* today's dollars (2026*), the unit the box takes */
-  /* PR1: a copy of the portfolio with only the Owned assets, as if nothing else is bought (the Finances "Real" view). The original is not changed. */
-  const realOnly = (S) => withVeh(Object.assign({}, S, { houses: (S.houses || []).filter((h) => h.status === 'owned') }), S.veh);
   const jobMoney = (S, pl) => {
     const surplus0 = (pl.jobs && pl.jobs.surplus[0]) || 0,
       set = (S.houses || []).filter((h) => h.jobPay !== null && h.jobPay !== undefined),
@@ -16328,6 +16430,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     planIn,
     planWide,
     realOnly,
+    plannedOnly,
     depCum,
     costBasis,
     saleTax,
@@ -16381,6 +16484,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     applyCashOut,
     rankRefi,
     refiOverview,
+    refiAll,
     coOverCap,
     refiSetMethod,
     refiSetPull,

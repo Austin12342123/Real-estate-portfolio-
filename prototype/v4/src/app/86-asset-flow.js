@@ -149,7 +149,10 @@
   /* months until the trust buys this draft as the LAST planned asset (the same trust queue as the plan) */
   function afMonths(h) {
     try {
-      const pl = E.plan(E.withVeh(Object.assign({}, S, { houses: S.houses.concat([h]) }), S.veh));
+      if (h.status === 'owned') return 0;
+      const C = SP(); /* SEP1: the draft joins the planned portfolio */
+      C.houses.push(h);
+      const pl = E.plan(C);
       return pl.purchase[h.id];
     } catch (e) {
       return NaN;
@@ -502,8 +505,10 @@
     return x && x.value > 0 ? x.value : h.price;
   }
   /* what a category dropdown on the main page opens to: owned cash flow, owned value, next buy, then the two buttons */
+  const afSold = (pl, h) => !!(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM);
   function afCatBody(tp, pl, bno, rows) { /* rows = the asset rows stay below (reorder, tap a row to edit); this adds the summary and View assets above them */
-    const all = S.houses.filter((h) => (h.type || 'house') === tp && !(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM)),
+    const plR = PLANR(S) /* SEP1: the owned figures come from what you own alone */,
+      all = S.houses.filter((h) => (h.type || 'house') === tp && !afSold(h.status === 'owned' ? plR : pl, h)),
       own = all.filter((h) => h.status === 'owned'),
       nxt = all.filter((h) => h.status !== 'owned').sort((a, b) => bno[a.id] - bno[b.id])[0],
       btns = rows
@@ -511,19 +516,18 @@
         : `<div><button class="btn plain" data-dkadd="${tp}" data-testid="dk-add-${tp}">+ Add an asset</button><button class="btn plain" data-viewassets="${tp}" data-testid="view-${tp}">View assets</button></div>`;
     if (rows && !all.length) return '';
     if (!all.length) return `<p class="none" data-testid="cat-empty-${tp}">Add one to see its ${tp === 'business' ? 'profit, cash flow and buy date' : tp === 'commercial' ? 'lease income, cap rate and buy date' : 'cash flow, value and buy date'}.</p>${btns}`;
-    const cf = own.length ? E.todayTotals(S, pl, own.map((h) => h.id)).cf : 0,
-      val = own.reduce((a, h) => a + afValue(pl, h), 0),
+    const cf = own.length ? E.todayTotals(SR(), plR, own.map((h) => h.id)).cf : 0,
+      val = own.reduce((a, h) => a + afValue(plR, h), 0),
       bm = nxt ? pl.purchase[nxt.id] : NaN;
     return `<p class="note" data-testid="cat-sum-${tp}">Owned cash flow <b class="${cf < -0.5 ? 'bad' : 'ok'}" data-testid="cat-cf-${tp}">${own.length ? $s(cf) + '/mo' : '-'}</b> · Owned value <b>${own.length ? $k(val) : '-'}</b> · Next buy ${infoBtn('nextbuy')} <b data-testid="cat-next-${tp}">${nxt ? (isFinite(bm) ? mond(bm) : 'not soon') : '-'}</b></p>${btns}`;
   }
   const AFCAT = { house: ['Homes', 'homes'], commercial: ['Commercial', 'commercial properties'], business: ['Businesses', 'businesses'] };
   let afSort = 'order';
   function assetsPage(tp) {
-    const pl = PLAN(S), bno = buyOrder(pl), snapBy = {};
-    pl.snap.forEach((x) => (snapBy[x.id] = x));
-    const list = S.houses.filter((h) => (h.type || 'house') === tp && !(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM));
+    const plP = PLAN(S), plR = PLANR(S) /* SEP1: each card reads its own portfolio's plan */, bno = buyOrder(plP);
+    const list = S.houses.filter((h) => (h.type || 'house') === tp && !afSold(h.status === 'owned' ? plR : plP, h));
     const rows = list.map((h, i) => {
-      const own = h.status === 'owned', m = afMetrics(h), v = pl.V[h.id], tt = E.todayTotals(S, pl, [h.id]), vd = own ? { word: AFV[afVerdict(m)][1], cls: afVerdict(m) } : verdictFor(pl, h), tr = pl.trust[h.id] || {}, bm = pl.purchase[h.id], need = tr.need || m.cash;
+      const own = h.status === 'owned', pl = own ? plR : plP, m = afMetrics(h), v = pl.V[h.id], tt = E.todayTotals(SFOR(pl), pl, [h.id]), vd = own ? { word: AFV[afVerdict(m)][1], cls: afVerdict(m) } : verdictFor(pl, h), tr = pl.trust[h.id] || {}, bm = pl.purchase[h.id], need = tr.need || m.cash;
       const planned = list.filter((q) => q.status !== 'owned').sort((a, b) => bno[a.id] - bno[b.id]), pi = planned.indexOf(h), prevA = pi > 0 ? planned[pi - 1] : null;
       const have = Math.min(need, Math.max(0, +tr.have || 0)), pct = need > 0 ? Math.min(100, (have / need) * 100) : 100;
       const when = !isFinite(bm) ? 'not funded in the plan' : bm <= 0 ? 'ready now' : 'ready in <b>' + bm + ' mo</b>';
@@ -536,7 +540,7 @@
       <div id="more-${h.id}" hidden><p class="note">${esc(h.loanId && E.loanById(h.loanId) ? E.loanById(h.loanId).name : 'Custom loan')} · ${r(h.rate, 2)}% · ${r(h.dp, 1)}% down</p><div class="kg">${g('Rent', $f(h.rent) + '/mo')}${g('Payment', $f(m.pay) + '/mo')}${own ? g('Down payment', $k(m.down)) : g('NOI', $f(m.noi) + '/mo', 'noi')}${own ? g('Loan left', $k(v ? v.B0 : 0)) : g('Cash needed', $k(m.cash), 'cashneeded')}</div></div></article>` };
     });
     rows.sort((a, b) => a.key[afSort] - b.key[afSort]);
-    const ownL = rows.filter((x) => x.h.status === 'owned'), cf = ownL.reduce((a, x) => a + x.m.cf, 0), val = ownL.reduce((a, x) => a + afValue(pl, x.h), 0);
+    const ownL = rows.filter((x) => x.h.status === 'owned'), cf = ownL.reduce((a, x) => a + x.m.cf, 0), val = ownL.reduce((a, x) => a + afValue(plR, x.h), 0);
     return `<div class="mast"><button class="ic" data-go="" aria-label="Back to Portfolio" data-testid="va-back">‹</button><span class="kick">${AFCAT[tp][0]}</span><button class="txtbtn" data-dkadd="${tp}" data-testid="va-add">+ Add</button></div><p class="note" data-testid="va-sum">${ownL.length} owned: <b class="${cf < 0 ? 'bad' : 'ok'}">${$s(cf)}/mo</b>, ${$k(val)} value · ${rows.length - ownL.length} planned</p><div role="group" aria-label="Sort by">${[['order', 'Buy order'], ['cf', 'Cash flow'], ['cap', 'Cap rate'], ['dscr', 'DSCR']].map(([k, l]) => `<button data-vsort="${k}" class="chip${afSort === k ? ' link' : ''}" aria-pressed="${afSort === k}">${l}</button>`).join('')}</div>${rows.length ? rows.map((x) => x.html).join('') : `<p class="note" data-testid="va-empty">Nothing here yet. Tap + Add to start.</p>`}`;
   }
   app.addEventListener('click', (e) => {

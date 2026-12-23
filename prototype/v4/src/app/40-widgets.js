@@ -93,13 +93,6 @@
   function nwChart(pl) {
     const T = Math.max(12, Math.min(pl.T, pl.planM)),
       s = pl.series.nw.slice(0, T + 1);
-    /* the Planned page covers the planned assets only: take the bought assets' equity out of the curve */
-    if (S.houses.some((h) => h.status === 'owned'))
-      for (let t = 0; t <= T; t++)
-        s[t] -= pl
-          .assetsAt(t)
-          .filter((x) => S.houses.some((q) => q.id === x.id && q.status === 'owned'))
-          .reduce((a, x) => a + x.equity, 0);
     /* D4-13: the cash flow a month at every month of the line: the engine's own figure (E.nwAtMonth, the same one the Planned net worth card shows for a chosen year: rent cash flow plus the job pay left after living costs), in the chart's own dollars */
     const cf = [];
     for (let t = 0; t <= T; t++) cf.push(Math.round(E.nwAtMonth(S, pl, t).cf));

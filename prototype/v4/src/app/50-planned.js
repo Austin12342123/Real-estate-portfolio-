@@ -1,54 +1,23 @@
   /* ---------- main page ---------- */
   function main() {
-    const pl = PLAN(S);
-    LASTPL = { S, pl, rn: RN };
+    /* SEP1: the page works on its own portfolio only: S below is the bought-only copy on Real and the planned-only copy on Planned, and pl is that portfolio's own plan (Real is the plan Finances shows in its Real view) */
+    const isReal = page === 'real',
+      S = isReal ? SR() : SP(),
+      nReal = ALLS().houses.filter((h) => h.status === 'owned').length,
+      pl = PLANX(S);
+    LASTPL = isReal ? null : { S: ALLS(), pl, rn: RN };
     const t0 = pl.today,
       tf = pl.final,
       th = pl.horizon,
       g = S.g,
       yrs = Math.max(g.planYears, Math.ceil(pl.planM / 12)),
       owned = S.houses.filter((h) => h.status === 'owned');
-    /* The Planned page totals cover the planned assets only: take the bought (Real) assets out of the plan totals, so each page's finances are its own */
-    const ownSn = pl.snap.filter(
-        (x) => x.type !== 'cash' && S.houses.some((q) => q.id === x.id && q.status === 'owned'),
-      ),
-      osum = (k) => ownSn.reduce((a, x) => a + (x[k] || 0), 0);
-    const subOwn = (px) => {
-        const th = px.horizon,
-          ownSn = px.snap.filter(
-            (x) => x.type !== 'cash' && S.houses.some((q) => q.id === x.id && q.status === 'owned'),
-          ),
-          osum = (k) => ownSn.reduce((a, x) => a + (x[k] || 0), 0);
-        if (!ownSn.length) return th;
-        const o = Object.assign({}, th);
-        o.nw = th.nw - osum('equity');
-        o.monthly = th.monthly - osum('payment');
-        o.cf = th.cf - osum('cf');
-        o.cfx = th.cfx - osum('cf');
-        o.noi = th.noi - osum('income');
-        o.value = th.value - osum('value');
-        o.debt = th.debt - osum('debt');
-        o.count = Math.max(0, (th.count || 0) - ownSn.length);
-        o.extra = Math.max(0, th.extra - osum('extra'));
-        const dsv = o.noi - o.cf;
-        o.ds = dsv;
-        o.dscr = dsv > 0.5 ? o.noi / dsv : 0;
-        o.cltv = o.value > 0 ? (o.debt / o.value) * 100 : 0;
-        return o;
-      },
-      sn = subOwn(pl),
-      snAlt = subOwn(isToday() ? E.realPlan(S, pl.raw || pl, FY(S) * 12) : E.realPlan(S, pl.raw || pl)),
+    const sn = th,
+      snAlt = (isToday() ? E.realPlan(S, pl.raw || pl, FY(S) * 12) : E.realPlan(S, pl.raw || pl)).horizon,
       snapBy = {};
     pl.snap.forEach((x) => (snapBy[x.id] = x));
     const tot = S.houses.reduce((s, h) => s + E.view(S, h).X, 0),
-      totNow = Math.max(
-        0,
-        pl.extraNow -
-          pl
-            .assetsAt(0)
-            .filter((x) => S.houses.some((q) => q.id === x.id && q.status === 'owned'))
-            .reduce((s, x) => s + (x.extra || 0), 0),
-      ) /* the bought assets' extra belongs to the Real page */,
+      totNow = Math.max(0, pl.extraNow),
       totLater = pl.extraLater;
     const n = S.houses.length,
       sched = n - pl.unfunded.length;
@@ -212,7 +181,7 @@
         business: ['business', 'businesses'],
       },
       ADD = { house: 'home', commercial: 'commercial property', business: 'business' };
-    const empty = !S.houses.length;
+    const empty = !ALLS().houses.length;
     const fin = S.p ? E.finance(S, pl) : null;
     /* the strip under a category name: number of assets, cash flow before and after the loans, total worth, DSCR, and how long cash lasts if ~45% of the assets stop earning (the biggest earners, rent gone, costs and loans still due) */
     const statStrip = (tp, list, key) => {
@@ -454,9 +423,9 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       );
     }
     /* ---------- Planned (the default page): the plan and its math ---------- */
-    const nOwn0 = S.houses.filter((x) => x.status === 'owned').length;
+    const nOwn0 = nReal;
     /* with nothing planned there is no plan to grade: the owned assets are shown and judged on Real, so no zero KPIs, verdict, Checks or target line here */
-    if (empty || nOwn0 === S.houses.length)
+    if (!S.houses.length)
       return (
         head +
         `<section class="card" data-testid="saved-now">${field('How much do you have saved now?', 'p.cash', grp(S.p.cash), { pre: '$' })}<p class="note">Before your first home this pays its down payment and closing costs. You can change it later under Finances, "Savings you have now".</p></section><p class="note" style="margin:0 4px 8px" data-testid="empty-note">${empty ? 'Nothing added yet.' : 'Nothing planned yet.'}</p>${nOwn0 ? `<p class="note" style="margin:0 4px 8px" data-testid="empty-bought-note">${nOwn0} bought asset${nOwn0 === 1 ? ' is' : 's are'} counted on Real. <button type="button" class="linkbtn" data-page="real" data-testid="empty-real-link">Open Real</button></p>` : ''}${sections}${manage}`
@@ -465,7 +434,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       `<tr><td>${label}</td><td data-k="c-${label}-a">${f(a)}</td><td data-k="c-${label}-b">${f(b)}</td><td class="${cls || ''}" data-k="c-${label}-c"><b>${f(c)}</b></td></tr>`;
     const nws = nwState(S, pl) /* NW1: the year the card shows; the breakdown follows it once a year is chosen or a non-default rule is set, else it stays at the plan end */,
       bm = nws.explicit ? nws.m : Math.min(pl.T, pl.planM),
-      bf = nws.explicit ? E.nwAtMonth(S, pl, bm) : { assets: pl.snap.filter((x) => !ownSn.includes(x)), sav: sn.sav, cash: sn.cash, nw: sn.nw } /* the default view is exactly the old plan-end breakdown */,
+      bf = nws.explicit ? E.nwAtMonth(S, pl, bm) : { assets: pl.snap, sav: sn.sav, cash: sn.cash, nw: sn.nw } /* the default view is exactly the old plan-end breakdown */,
       bYr = dtm(bm),
       bJm = nws.explicit && bm > 0 ? bm : 0 /* BUY2: the month the breakdown's job pay is taken at: the chosen year, else today (same as the KPI) */,
       restSn = bf.assets,
@@ -581,18 +550,14 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const extraCash = S.p
       ? Math.max(0, pl.outsideTotal - (+S.p.cash || 0))
       : 0; /* the cash beyond your savings the plan needs: the headline and Checks say the same thing */
-    const headline = nPl
-      ? pl.unfunded.length
-        ? `${n - nPl ? n - nPl + ' bought. ' : 'Nothing bought yet. '}${nPl - pl.unfunded.length} of ${nPl} planned ${nPl === 1 ? 'is' : 'are'} possible; ${pl.unfunded.length} cannot. `
-        : extraCash <= 0.5
-          ? `${n - nPl ? n - nPl + ' bought' : 'Nothing bought yet'} · last buy <b>${mond(lastReady)}</b>`
-          : `${n - nPl ? n - nPl + ' bought. ' : 'Nothing bought yet. '}${nPl === 1 ? 'The 1 planned asset is possible; it is' : 'All ' + nPl + ' planned are possible once you add ' + $f(extraCash) + ' from your own pocket; the last is'} funded at <b>${mond(lastReady)}</b>. `
-      : n === 1
-        ? 'Your 1 asset is bought. '
-        : `All ${n} assets are bought. `;
+    const nob = nReal ? '' : 'Nothing bought yet'; /* SEP1: a planned total never counts what you own; with something on Real the line starts at the plan itself */
+    const headline = pl.unfunded.length
+      ? `${nob ? nob + '. ' : ''}${nPl - pl.unfunded.length} of ${nPl} planned ${nPl === 1 ? 'is' : 'are'} possible; ${pl.unfunded.length} cannot. `
+      : extraCash <= 0.5
+        ? `${nob ? nob + ' · last' : 'Last'} buy <b>${mond(lastReady)}</b>`
+        : `${nob ? nob + '. ' : ''}${nPl === 1 ? 'The 1 planned asset is possible; it is' : 'All ' + nPl + ' planned are possible once you add ' + $f(extraCash) + ' from your own pocket; the last is'} funded at <b>${mond(lastReady)}</b>. `;
     const drv = pl
         .assetsAt(pl.planM)
-        .filter((x) => !ownSn.some((o) => o.id === x.id))
         .sort((a, b) => b.equity - a.equity),
       drvOpen = !UI.coll.drivers;
     const drivers = `<button class="linkbtn leftbtn" data-coll="drivers" aria-expanded="${drvOpen}">What drives net worth ${drvOpen ? '▾' : '▸'}</button>${
@@ -611,31 +576,22 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const dM = nPl > 0 && isFinite(pl.lastBuy) && pl.unfunded.length < nPl ? Math.min(pl.lastBuy, pl.T == null ? pl.lastBuy : pl.T) : 0,
       dQ = pl.at ? pl.at(dM) : sn,
       dPct = dQ.cltvCap !== undefined ? dQ.cltvCap : dQ.cltv; /* FIN-NOW1: the same number the Debt vs value check tests (a home's first loan its program lets go above the cap counts only up to the cap) */ /* the debt the Debt vs value check measures: all debt / all value when the last planned asset is bought (today when nothing is planned); the plan end is years later, when loans are mostly paid */
-    const bar = `<div class="bar"><i class="${dPct > g.cap ? 'over' : ''}" style="width:${Math.min(100, (dPct / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">${(dQ.debtX || 0) > 0.5 ? 'Debt tested vs the cap' : 'Debt'} ${r(dPct, 0)}% of value ${dM > 0 ? 'at the last buy' : 'today'}</span><span>cap ${g.cap}%</span></div>`;
+    const bar = `<div class="bar"><i class="${dPct > g.cap ? 'over' : ''}" style="width:${Math.min(100, (dPct / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">${(dQ.debtX || 0) > 0.5 ? 'Debt tested vs the cap' : 'Debt'} ${r(dPct, 0)}% of value ${dM > 0 ? 'at the last buy' : 'today'}${dQ.xDebt > 0.5 ? ' (with what you own)' : ''}</span><span>cap ${g.cap}%</span></div>`;
     const vn = E.vehNow(S) /* VH2: vehicles counted today (zeros when none): worth minus loans, and the monthly cost */,
-      nwNow =
-        E.todayTotals(
-          S,
-          pl,
-          ownedAll.map((h) => h.id),
-        ).nw + vn.nw; /* net worth NOW: bought assets + savings (one engine function, same as the Real page) + vehicles */
+      nwNow = E.todayTotals(S, pl, []).nw + vn.nw; /* net worth NOW of the planned portfolio: your savings + vehicles (nothing in it is bought; what you own is on Real) */
     const tdPlan = E.plannedToday(S, pl) /* E-PT1: the Portfolio total, Total monthly payments and DSCR are the planned assets the plan holds at its end (the rows below), in today's terms; they never follow the year the net worth card shows (td does, for the breakdown) */,
       cfPlanTot = S.p ? totCf(tdPlan.cf, pl, 0) : tdPlan.cf - vn.cost; /* BUY2: vehicles are already inside the job part (E.jobCfAt takes the vehicle cost off) */
     const nwF = nws.m > 0 ? E.nwAtMonth(S, pl, nws.m) : null /* NW1: figures at the chosen year (null = today, the unchanged default) */;
-    const plSn = pl.snap.filter((x) => x.type !== 'cash'),
-      isOwnSn = (x) => S.houses.some((h) => h.id === x.id && h.status === 'owned'),
-      bCf = plSn.filter(isOwnSn).reduce((a, x) => a + x.cf, 0),
-      bN = plSn.filter(isOwnSn).length;
     return (
       head +
       `
     <div class="pg"><aside class="side">
     <section class="card hero" data-testid="summary"><p class="plantarget" data-testid="plan-target">${isToday() ? nwPickHtml(nws, `<b data-testid="unit-label">${nws.year}*</b>`) : `<b data-testid="unit-label">Future dollars, year ${FY(S)}</b><span class="note" data-testid="unit-foot"> every figure in the dollars of that year · net worth for </span>${nwPickHtml(nws, nws.year)}`}${infoBtn('units')}</p>
       <div class="kg herokg">
-      ${nwF ? kpi('kpi-networth', 'Net worth', $f(nwF.nw), 'end of ' + nws.year, '', 0, '', $f(sn.nw)) : kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
+      ${nwF ? kpi('kpi-networth', 'Net worth', $f(nwF.nw), 'end of ' + nws.year, '', 0, '', $f(sn.nw)) : kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${nPl} planned`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
       ${nwF ? kpi('kpi-cashflow', 'Cash flow / mo', $s(nwF.cf), 'per month in ' + nws.year, cfc(nwF.cf), 1, '') : kpi('kpi-cashflow', 'Cash flow / mo', $s(cfPlanTot), cfPlanTot < -0.5 ? 'Negative income' : 'Positive total income', cfc(cfPlanTot), 1, '')}</div>
       ${S.p ? `<p class="note" data-testid="cf-basis">Includes ${$s(E.jobCfAt(pl, nwF ? nws.m : 0))}/mo of job pay.</p>` : ''}
-      <p class="note" data-testid="nw-note">${nwF ? '' : (n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' + (vn.n ? ' and your vehicles' : '') : 'Net worth today is your savings' + (vn.n ? ' and your vehicles' : '') + ' only: nothing is bought yet') + '. '}Plan end (${nws.list[nws.list.length - 1]}): <b data-testid="nw-planend">${$f(sn.nw)}</b>${nwF && vn.n ? ', vehicles included' : ''}</p>${vehNote()}
+      <p class="note" data-testid="nw-note">${nwF ? '' : 'Net worth today is your savings' + (vn.n ? ' and your vehicles' : '') + ' only: ' + (nReal ? 'what you own is on Real' : 'nothing is bought yet') + '. '}Plan end (${nws.list[nws.list.length - 1]}): <b data-testid="nw-planend">${$f(sn.nw)}</b>${nwF && vn.n ? ', vehicles included' : ''}</p>${vehNote()}
       ${fin ? `<div class="vrow big ${affS}" data-go="finances" data-testid="afford-line" role="link"><span class="vq"><b>Can I afford this?</b><span class="note">${esc(affS !== fin.status ? 'Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : fin.headline.replace(/^(Yes|Tight|Not yet)\.\s*/, ''))}</span></span><span class="vgo"><span class="vchip ${affS}" data-testid="afford-chip" data-lvl="${affS === 'yes' ? 'ok' : affS === 'tight' ? 'warn' : 'bad'}">${VL[affS]}</span> ›</span></div>` : ''}
       ${(() => {
         CDEF.afford = true;

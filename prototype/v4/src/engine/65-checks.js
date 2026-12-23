@@ -63,7 +63,8 @@
       planned = fe.planned.map((id) => fe.assets[id]),
       nPl = planned.length,
       noStart = nPl > 0 && pl.unfunded.length === nPl,
-      anyOwned = S.houses.some((h) => h.status === 'owned'),
+      anyOwned = !!pl.realLoad || S.houses.some((h) => h.status === 'owned'),
+      ownTxt = pl.realLoad ? ' The loans and rent of what you own (Real) count here too.' : '' /* SEP1 */,
       kp = fin ? fin.kpis : null,
       g = S.g;
     CHK_ORDER.forEach((k) => {
@@ -79,11 +80,14 @@
         const q = plIn.at(c.cltvMonth),
           when = root.RepDate && root.RepDate.dtm ? root.RepDate.dtm(c.cltvMonth) : inM(c.cltvMonth); /* the dollars in the money view the page shows (today's or future) */
         how = c.badInput ? 'An asset with a financed rehab has a new appraised value below its price: check that number. ' : '';
-        const qx = q.debtX || 0;
+        const qx = q.debtX || 0,
+          qD = q.debt + (q.xDebt || 0),
+          qV = q.valueC + (q.xValueC || 0);
         how +=
           qx > 0.5
-            ? fm(q.debt) + ' debt, less ' + fm(qx) + ' of a first loan that FHA, VA or a similar program lends above the cap, so ' + fm(Math.max(0, q.debt - qx)) + ' / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%. The cap still counts other liens, credit-line draws and refinances in full.' + ((q.debtXn || 0) > 0 ? ' These programs are for one home you live in at a time, so only one first loan gets this; the other ' + q.debtXn + ' count in full.' : '')
-            : fm(q.debt) + ' debt / ' + fm(q.valueC) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%.';
+            ? fm(qD) + ' debt, less ' + fm(qx) + ' of a first loan that FHA, VA or a similar program lends above the cap, so ' + fm(Math.max(0, qD - qx)) + ' / ' + fm(qV) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%. The cap still counts other liens, credit-line draws and refinances in full.' + ((q.debtXn || 0) > 0 ? ' These programs are for one home you live in at a time, so only one first loan gets this; the other ' + q.debtXn + ' count in full.' : '')
+            : fm(qD) + ' debt / ' + fm(qV) + ' value = ' + c.measured + ' when the last asset is bought (' + when + '), cap ' + g.cap + '%.';
+        how += ownTxt;
       }
       if (k === 'p-cash' && kp) {
         const cash0 = +S.p.cash || 0,
@@ -120,14 +124,14 @@
               inM(pl.worst.month) +
               ', over the ' +
               g.dti +
-              '% limit: a lender may decline a loan then.'
+              '% limit: a lender may decline a loan then.' + ownTxt
             : 'Highest debt payments are ' +
               pl.worst.dti.toFixed(0) +
               '% of qualifying income, ' +
               inM(pl.worst.month) +
               ' (limit ' +
               g.dti +
-              '%), so the monthly payments fit your income. This checks payments vs income only, not total debt vs value.';
+              '%), so the monthly payments fit your income. This checks payments vs income only, not total debt vs value.' + ownTxt;
       out.push({
         id: CHK_ID[k],
         key: k,

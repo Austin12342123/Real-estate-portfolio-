@@ -220,5 +220,59 @@
     const t = vehTotals(S && S.veh ? S.veh : []);
     return { n: t.n, nw: t.nw, cost: t.cost, pay: t.payment };
   };
-  /* a deep copy of a portfolio that keeps its vehicle input */
-  const cloneS = (S) => withVeh(JSON.parse(JSON.stringify(S)), S && S.veh);
+  /* SEP1 (Austin 12-17): Real and Planned are two separate plans. Homes you own do NOT fund or reorder a planned buy, but their loans and rent COUNT in every lender check.
+     S.realx = the owned assets a planned-only copy carries for those checks only (non-enumerable like S.veh: never saved, never in a backup). plan() never buys with them, borrows against them, or adds them to a total. */
+  const withRealx = (S, list) => {
+    if (S && typeof S === 'object' && ((list && list.length) || S.realx)) Object.defineProperty(S, 'realx', { value: list && list.length ? list : undefined, writable: true, configurable: true, enumerable: false });
+    return S;
+  };
+  /* a deep copy of a portfolio that keeps its vehicle input (and the owned assets a planned-only copy counts in its lender checks) */
+  const cloneS = (S) => withRealx(withVeh(JSON.parse(JSON.stringify(S)), S && S.veh), S && S.realx);
+  const ownedOf = (S) => {
+    const l = ((S && S.houses) || []).filter((h) => h.status === 'owned');
+    return l.length ? l : (S && S.realx) || [];
+  };
+  /* the two portfolios as plans of their own. realOnly: only what you own, as if nothing else is bought. plannedOnly: only the planned assets. Both share the house objects, savings, job pay and settings with S; S is not changed, and each may be applied twice. */
+  const realOnly = (S) => withVeh(Object.assign({}, S, { houses: ownedOf(S) }), S.veh);
+  const plannedOnly = (S) => withRealx(withVeh(Object.assign({}, S, { houses: (S.houses || []).filter((h) => h.status !== 'owned') }), S.veh), ownedOf(S));
+  /* what the owned assets add to a lender's view at month t, from the Real plan's own series (null = nothing owned): inc / debt = the debt-to-income parts (the counted rent less payments when positive, the shortfall when negative, asset by asset);
+     bal / valC / fx / fxn = loans, value, the one first loan allowed above the cap, and the others; cf = cash flow after loan payments, extra payments and tax; biz = the businesses held. After the Real plan's last month the last figures hold. Memoised on everything it reads. */
+  const REALLOAD = new Map();
+  function realLoad(S) {
+    const list = S.realx;
+    if (!list || !list.length) return null;
+    const key = JSON.stringify([list, S.g, S.p, S.veh || null]);
+    let r = REALLOAD.get(key);
+    if (r) return r;
+    const q = plan(realOnly(S)),
+      s = q.series,
+      T = q.T,
+      at = (t) => Math.max(0, Math.min(T, Math.round(t))),
+      VS = q.veh || null,
+      base = (t) => ((+S.g.p1 || 0) + (+S.g.p2 || 0)) / 12 + jobsGross(S, t),
+      owed = (t) => (+S.g.otherDebt || 0) + housingAt(S, t) + (VS ? VS.pay[Math.min(t, VS.pay.length - 1)] : 0),
+      inc = [],
+      debt = [],
+      cf = [];
+    for (let t = 0; t <= T; t++) {
+      inc.push(Math.max(0, s.dtiInc[t] - base(t)));
+      debt.push(Math.max(0, s.dtiDebt[t] - owed(t)));
+      cf.push(s.cf[t] - s.extra[t] - portTaxAt(S, t, s.txRE[t], s.txBiz[t]));
+    }
+    const of = (a) => (t) => a[at(t)] || 0;
+    r = {
+      n: list.length,
+      T,
+      inc: of(inc),
+      debt: of(debt),
+      cf: of(cf),
+      bal: of(s.debt),
+      valC: of(s.valueC),
+      fx: of(s.debtX),
+      fxn: of(s.debtXn),
+      biz: (t) => list.filter((h) => h.type === 'business' && at(t) < Math.min(q.sellAt[h.id], q.mergeAt[h.id])),
+    };
+    if (REALLOAD.size >= 6) REALLOAD.delete(REALLOAD.keys().next().value);
+    REALLOAD.set(key, r);
+    return r;
+  }

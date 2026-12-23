@@ -178,9 +178,8 @@
   /* AL1: job money per owned asset (Paying loans down). Reads the same plan engine as the asset page (month 0); box = h.jobPay, empty = Auto. */
   function jobAllocUI(g) {
     if (g.autoPay === false) return '';
-    const pl = PLAN(S),
+    const pl = PLANR(S) /* SEP1: what you own has its own plan; nothing there waits to be bought */,
       own = S.houses.filter((h) => h.status === 'owned'),
-      waiting = S.houses.some((h) => h.status === 'planned'),
       avail = (pl.jobs && pl.jobs.avail && pl.jobs.avail[0]) || 0;
     if (!own.length) return '';
     let used = 0;
@@ -196,7 +195,7 @@
       .join('');
     const short = (pl.jobs.short && pl.jobs.short[0]) || 0,
       left = Math.max(0, avail - used);
-    return `<div class="f" style="border-top:0"><span class="lb">Job money to each asset</span><button class="chip" data-testid="ja-auto" data-jaauto="1">Auto</button></div>${rows}<p class="note" data-testid="ja-total" data-left="${Math.round(left)}">Your income left each month: <b>${$f(left)}</b> ${waiting ? "to the trust's line and cash" : 'split across your loans'}.</p>${short > 0.5 ? `<p class="note bad" data-testid="ja-short">Short ${$f(short)}/mo to reach +$50 on every asset</p>` : ''}`;
+    return `<div class="f" style="border-top:0"><span class="lb">Job money to each asset</span><button class="chip" data-testid="ja-auto" data-jaauto="1">Auto</button></div>${rows}<p class="note" data-testid="ja-total" data-left="${Math.round(left)}">Your income left each month: <b>${$f(left)}</b> split across your loans.</p>${short > 0.5 ? `<p class="note bad" data-testid="ja-short">Short ${$f(short)}/mo to reach +$50 on every asset</p>` : ''}`;
   }
   /* ---------- settings ---------- */
   function settings() {

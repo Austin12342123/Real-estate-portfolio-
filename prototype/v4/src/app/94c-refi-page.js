@@ -40,7 +40,7 @@
       c = e.method === 'cashout' ? cx : rt,
       h = H(e.id),
       P = 'h.' + e.id + '.';
-    let b = `<article class="card rfcard" data-testid="rf-due" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}</h3><span class="vchip ${e.method === 'cashout' ? 'tight' : 'yes'}">${rfMon(e.month)}</span></div>
+    let b = `<article class="card rfcard" data-testid="rf-due" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}${e.own ? ' <span class="tag" data-testid="rf-own">Owned</span>' : ''}</h3><span class="vchip ${e.method === 'cashout' ? 'tight' : 'yes'}">${rfMon(e.month)}</span></div>
       <p class="note">${esc(e.whyText)}${e.loanName ? ' on its loan (' + esc(e.loanName) + ')' : ''}, so the plan has to refinance ${$f(e.balance)} in ${rfMon(e.month)}.</p>
       ${rfSeg('due', e.id, e.method, [['rateterm', 'Rate and term'], ['cashout', 'Cash-out', cx.ok]])}`;
     b += rfRow('Owed then', $f(e.balance)) + rfRow('Worth then', $f(e.value)) + rfRow('Owed vs worth', isFinite(e.ltvNow) ? r(e.ltvNow, 1) + '%' : '—', '', 'refiltv');
@@ -92,7 +92,7 @@
   }
   function rfPlanned(e) {
     const why = e.for ? 'Pays for ' + esc(e.forName) : e.replacesDue !== null ? 'Replaces the loan before it comes due in ' + rfMon(e.replacesDue) : 'Cash goes to your next down payment';
-    return `<article class="card rfcard" data-testid="rf-planned" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}</h3><span class="vchip tight">${rfMon(e.month)}</span></div><p class="note">${why}.</p>
+    return `<article class="card rfcard" data-testid="rf-planned" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}${e.own ? ' <span class="tag" data-testid="rf-own">Owned</span>' : ''}</h3><span class="vchip tight">${rfMon(e.month)}</span></div><p class="note">${why}.</p>
       ${rfRow('Owed then', $f(e.balance))}${rfRow('New loan', $f(e.newLoan) + ' (' + r(e.ltv, 0) + '%)')}${rfRow('Rate and term', r(e.rate, 2) + '%, ' + rfYears(e.term))}${rfRow('Closing costs', $f(e.costs))}${rfRow('Cash to your plan', $f(e.cash), 'ok')}${rfRow('Cash flow a month', rfTo(e.cfBefore, e.cfAfter, true), cfc(e.cfAfter))}
       ${e.ok ? '' : `<div class="warnbox">⚠ ${esc(e.reason)} The plan skips this refinance until it can.${e.overCap ? ' <button type="button" class="chip link" data-go="settings">Open Settings</button>' : ''}</div>`}${rfCapHelp(H(e.id))}<button type="button" class="chip" data-rf-undo="${esc(e.id)}" data-testid="rf-undo">Remove this refinance</button></article>`;
   }
@@ -118,7 +118,7 @@
   function refiPage() {
     const top = '<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2>Refinances</h2></div>';
     if (!S.houses.length) return `${top}<section class="card"><p class="note" data-testid="rf-empty">Add an asset to see the refinances in your plan.</p></section>`;
-    const R = E.refiOverview(S, { planOf: PLAN, _pl: PLAN(S) }),
+    const R = E.refiAll((VEH_SYNC(), S), { planOf: PLANX }) /* SEP1: planned and bought loans, each from its own plan */,
       due = R.events.filter((e) => e.kind === 'due'),
       planned = R.events.filter((e) => e.kind === 'cashout'),
       pulls = RFS.allPulls ? R.pulls : R.pulls.slice(0, RF_PULLS),
@@ -191,7 +191,7 @@
     const nm = (id) => (H(id) && H(id).addr) || 'Asset';
     if (t.matches('[data-rf-due]')) {
       const id = t.dataset.rfDue,
-        a = E.refiSetMethod(S, id, t.dataset.m);
+        a = E.refiSetMethod(SOF(H(id)), id, t.dataset.m);
       if (!a.ok) return rfToast(a.reason);
       safeCopy('before changing a refinance method');
       logEv('refi-method', 'set a refinance to ' + t.dataset.m);
@@ -202,7 +202,7 @@
     }
     if (t.matches('[data-rf-pull]')) {
       const id = t.dataset.rfPull,
-        a = E.refiSetPull(S, id, t.dataset.m);
+        a = E.refiSetPull(SP(), id, t.dataset.m);
       if (!a.ok) return rfToast(a.reason);
       safeCopy('before changing how a purchase is paid for');
       logEv('refi-pull', 'set a purchase to ' + t.dataset.m);
@@ -232,7 +232,7 @@
     }
     if (t.matches('[data-rf-plan]')) {
       const id = t.dataset.rfPlan,
-        a = E.applyCashOut(S, id, { month: +t.dataset.m, ltv: +t.dataset.ltv || 75 });
+        a = E.applyCashOut(SOF(H(id)), id, { month: +t.dataset.m, ltv: +t.dataset.ltv || 75 });
       if (!a.ok) return rfToast(a.reason);
       safeCopy('before a cash-out refinance');
       logEv('refi-apply', 'applied a cash-out refinance');

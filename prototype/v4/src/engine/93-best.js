@@ -117,7 +117,7 @@
   }
   const BEST_MEMO = new Map(); /* fingerprint of the state -> { candidate fingerprint -> result }; at most 4 states are kept */
   const bestClearMemo = () => BEST_MEMO.clear(); /* BA9: tests (and the page, if it ever needs a cold scan) */
-  const bestFp = (S) => JSON.stringify([S.g, S.p, S.houses, S.veh || null, S.orderV || 0]); /* BA6: the whole user state the scan depends on (Finances = S.p, Settings = S.g, the assets, vehicles) */
+  const bestFp = (S) => JSON.stringify([S.g, S.p, (S.houses || []).filter((h) => h.status !== 'owned'), S.veh || null, S.orderV || 0].concat(ownedOf(S).length ? [ownedOf(S)] : [])); /* SEP1: the planned list is the plan; what you own is in the key only because its loans and rent count in the lender checks */ /* BA6: the whole user state the scan depends on (Finances = S.p, Settings = S.g, the assets, vehicles) */
   const bestCandFp = (c) => JSON.stringify([c.ex.id, c.ex.f, c.ex.loanId, c.ex.units || 0, !!c.ex.pack, c.ex.type]);
   function bestMemoFor(S) {
     const fp = bestFp(S);
@@ -129,12 +129,17 @@
     }
     return m;
   }
-  const bestStateWith = (S, h) => withVeh(Object.assign({}, S, { houses: (S.houses || []).concat([h]) }), S.veh);
+  /* SEP1: Best available always runs on the planned portfolio alone; what you own never pays for a candidate */
+  const bestStateWith = (S, h) => {
+    const P = plannedOnly(S);
+    P.houses.push(h);
+    return P;
+  };
   /* the plan without any candidate: plan-end net worth to compare with, and the cash ceiling for the prefilter (memoised per state) */
   function bestBase(S) {
     const memo = bestMemoFor(S);
     if (memo.base) return memo.base;
-    const pl = planR(withVeh(Object.assign({}, S), S.veh)),
+    const pl = planR(plannedOnly(S)),
       raw = pl.raw || pl;
     /* BA6 cash ceiling: the candidate is the LAST planned asset, so before its own purchase the plan is the base plan; the most cash it can ever find = the most (cash + savings + borrowing room) the base plan holds in any month of the horizon. Slack 1.25 on top. */
     let top = 0,

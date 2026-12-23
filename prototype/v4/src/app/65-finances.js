@@ -35,7 +35,7 @@
   function finances() {
     if (!S.p) S.p = E.samplePersonal();
     const real = UI.finView === 'real',
-      SF = real ? E.realOnly(S) : S; /* the Real view runs the plan and finance on a copy with only the owned assets; S is never changed */
+      SF = real ? SR() : SP(); /* SEP1: each view runs the plan and finance on its own portfolio's copy; S is never changed */
     const topbar = '<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2>Finances</h2></div>',
       finToggle = `<div class="seg" role="radiogroup" aria-label="Finances view" data-testid="fin-view">${[
         ['plan', 'Planned'],
@@ -45,10 +45,10 @@
           ([k, l]) =>
             `<button type="button" role="radio" data-finview="${k}" class="${real === (k === 'real') ? 'on' : ''}" aria-checked="${real === (k === 'real')}" data-testid="finview-${k}">${l}</button>`,
         )
-        .join('')}</div><p class="note" data-testid="fin-view-note">${real ? 'Only what you own, no planned buys.' : 'What you own plus every planned buy.'}</p>`;
+        .join('')}</div><p class="note" data-testid="fin-view-note">${real ? 'Only what you own, no planned buys.' : 'Only your planned buys.' + (S.houses.some((h) => h.status === 'owned') ? ' What you own is on Real; its loans and rent count in the lender checks.' : '')}</p>`;
     if (real && !SF.houses.length)
       return `${topbar}${finToggle}<section class="card realempty" data-testid="real-empty"><b data-testid="bought-empty">Nothing bought yet</b><p class="note">Add a property or business you own to track its loan, line of credit and payoff.</p><button class="btn" data-add-owned data-testid="add-owned" aria-label="Add something you already own">+ Add owned</button></section>`;
-    const pl = PLAN(SF),
+    const pl = PLANX(SF),
       f = E.finance(SF, pl),
       p = S.p,
       g = S.g,
@@ -202,7 +202,7 @@
       const names = (l) => (l.length > 3 ? l.slice(0, 3).map((h) => esc(h.addr || 'Asset')).join(', ') + ' and ' + (l.length - 3) + ' more' : l.map((h) => esc(h.addr || 'Asset')).join(', ')),
         own = SF.houses.filter((h) => h.status === 'owned'),
         now0 = real ? [] : SF.houses.filter((h) => h.status !== 'owned' && isFinite(pl.purchase[h.id]) && pl.purchase[h.id] <= 0);
-      return `<p class="note" data-testid="fin-now-sub" data-own="${own.length}" data-now="${now0.length}">${own.length ? 'Owned today: ' + names(own) : 'Nothing is owned today'}${now0.length ? '. Bought this month in the plan, so also in this table: ' + names(now0) : ''}.</p>`;
+      return `<p class="note" data-testid="fin-now-sub" data-own="${own.length}" data-now="${now0.length}">${own.length ? 'Owned today: ' + names(own) : !real && S.houses.some((h) => h.status === 'owned') ? 'What you own is on Real, not in this table' /* SEP1 */ : 'Nothing is owned today'}${now0.length ? '. Bought this month in the plan, so also in this table: ' + names(now0) : ''}.</p>`;
     })();
     /* D4-6: red cash flow jumps = the months the engine (E.cashFlowJumps) says the monthly left-over drops sharply from the month before; shown in red with the plain reason */
     const cfJumpsCard = () => {

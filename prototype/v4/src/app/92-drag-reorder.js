@@ -4,7 +4,7 @@
     press = null,
     navSeen = 0;
   const visibleIds = (h0) => {
-    const pl = E.plan(S);
+    const pl = E.plan(SOF(h0)); /* SEP1: the plan of the list being moved in */
     return S.houses
       .filter(
         (x) =>

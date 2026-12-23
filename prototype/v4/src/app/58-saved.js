@@ -27,7 +27,8 @@
         if (!st.p) st.p = E.samplePersonal();
         st.p = E.normalizePersonal(st.p);
         E.pinSync(st, isoToday(), rec.savedAt ? String(rec.savedAt) : isoOfMs(rec.ts)); /* PIN1: its pinned buy dates are calendar months (a legacy one counts from the day it was saved) */
-        const p = E.plan(st),
+        const sp = E.plannedOnly(st) /* SEP1: the card shows the saved plan, as the Planned page would; what was bought is on Real */,
+          p = E.plan(sp),
           q = E.realPlan(st, p),
           qf = E.realPlan(st, p, FY(st) * 12),
           pf = UI.unit === 'future' ? qf : q,
@@ -85,7 +86,7 @@
       const snapOpen = ask === 'snap:' + id;
       const info = `<div style="cursor:pointer;min-height:44px" data-snap="${id}" role="button" tabindex="0" aria-expanded="${snapOpen}" data-testid="saved-info">
         <div class="smeta" data-testid="saved-date">${d ? 'Saved ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date unknown'}</div>
-        ${m ? `<div class="sstat"><span data-testid="saved-assets"><b>${m.n}</b> asset${m.n === 1 ? '' : 's'}</span><span data-testid="saved-nw">Net worth <b>${$f(m.nw)}</b></span><span data-testid="saved-cf">Cash flow (rent + job) <b class="${cfc(m.cf)}">${$s(m.cf)}/mo</b></span></div><div class="smeta" data-testid="saved-alt">${$f(m.nwA)} and ${$s(m.cfA)}/mo ${altLbl()}</div><div class="smeta" data-testid="saved-scope">whole portfolio (planned and bought) · numbers at year ${m.yrs}, in ${UNIT()}</div>` : '<p class="note">This saved portfolio could not be read.</p>'}
+        ${m ? `<div class="sstat"><span data-testid="saved-assets"><b>${m.n}</b> asset${m.n === 1 ? '' : 's'}</span><span data-testid="saved-nw">Net worth <b>${$f(m.nw)}</b></span><span data-testid="saved-cf">Cash flow (rent + job) <b class="${cfc(m.cf)}">${$s(m.cf)}/mo</b></span></div><div class="smeta" data-testid="saved-alt">${$f(m.nwA)} and ${$s(m.cfA)}/mo ${altLbl()}</div><div class="smeta" data-testid="saved-scope">the planned assets · numbers at year ${m.yrs}, in ${UNIT()}</div>` : '<p class="note">This saved portfolio could not be read.</p>'}
         <div class="smeta">${snapOpen ? 'Tap to hide what is in it' : 'Tap to see what is in it'}</div></div>${snapOpen ? snapshotView(rec) : ''}`;
       return `<section class="card scard" data-testid="saved-card" data-sid="${id}">
         ${ask === 'ren:' + id ? `<label class="f"><span class="lb">Name</span><span class="iw"><input type="text" data-renamed-name autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" data-testid="rename-input" maxlength="60" aria-label="New name" value="${esc(renameName)}"></span></label><button class="btn" data-ren-yes="${id}" data-testid="rename-confirm">Save name</button><button class="btn plain" data-ask-cancel>Cancel</button>` : `<b class="sname" data-testid="saved-name">${esc(rec.name)}</b>`}

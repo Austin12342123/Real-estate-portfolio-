@@ -5,8 +5,9 @@
     const raw = pl.raw || pl;
     let m = FEM.get(raw);
     if (!m) {
-      const fin = S.p ? E.finance(S, raw) : null;
-      m = { fin, fe: fin && fin.feas ? fin.feas : E.feasible(S, raw, null) };
+      const sx = SFOR(pl) /* SEP1: the portfolio this plan was made from */,
+        fin = S.p ? E.finance(sx, raw) : null;
+      m = { fin, fe: fin && fin.feas ? fin.feas : E.feasible(sx, raw, null) };
       FEM.set(raw, m);
     }
     return m;
@@ -56,7 +57,7 @@
   /* INT5 (E-INT5-1): a planned cash-out refinance the plan skips because it asks for more than the business limit (E.coOverCap, the plan's own test). Shown on the dashboard
      (above Health), the Timeline and the Refinances page, so a money change is never silent: the asset, the % asked, the limit used, and where to change either one. Display only. */
   const coCapNote = (onRefi) => {
-    const L = E.coOverCap(S);
+    const L = E.coOverCap(onRefi ? S : SP());
     if (!L.length) return '';
     const one = (x) => `<div data-testid="co-cap-item" data-id="${esc(x.id)}">${esc(x.name)} asks for a new loan of ${r(x.ltv, 1)}% of its value, more than your business limit of ${r(x.cap, 1)}%.</div>`;
     return `<div class="warnbox" role="status" data-testid="co-cap-note"><b>${L.length === 1 ? 'Your plan skips 1 planned cash-out refinance.' : 'Your plan skips ' + L.length + ' planned cash-out refinances.'}</b>${L.map(one).join('')}<p class="note">The plan keeps ${L.length === 1 ? 'that loan' : 'those loans'} as ${L.length === 1 ? 'it is' : 'they are'} and no cash comes out. To use it, lower the new loan on the Refinances page or raise Max loan vs value (business) in Settings.</p><button type="button" class="chip link" data-go="settings">Open Settings</button>${onRefi ? '' : '<button type="button" class="chip link" data-go="refi">Open Refinances</button>'}</div>`;
@@ -70,7 +71,7 @@
       return 'needs ' + $f(w.need) + ' of your own cash; ' + (S.p && S.p.emergencyMonths > 0 ? 'your savings above the cushion you set' : 'your savings') + ' plus the pay you save from your job reach at most ' + $f(w.have) + ', short ' + $f(w.short) + ', and never get there within ' + w.years + ' years';
     return 'needs ' + $f(w.need) + ' of cash; what your portfolio can pay (cash flow plus borrowing room) reaches at most ' + $f(w.have) + ', short ' + $f(w.short) + ', and never gets there within ' + w.years + ' years';
   };
-  const unfundedList = (pl) => S.houses.filter((h) => h.status !== 'owned' && !isFinite(pl.purchase[h.id])).map((h) => ({ h, why: RepTimeline.whyNot(S, pl, h.id) }));
+  const unfundedList = (pl) => S.houses.filter((h) => h.status !== 'owned' && !isFinite(pl.purchase[h.id])).map((h) => ({ h, why: RepTimeline.whyNot(SFOR(pl), pl, h.id) }));
   /* the shortfall panel (planned assets that are not 'yes') and the 'Can I buy this?' scorecard (every planned asset): both read E.feasible / E.shortfall for the live plan */
   /* stored values that break the allowed ranges (an old or imported portfolio): shown, never silently clamped or turned into $0 */
   const issuesBox = () => {
@@ -87,7 +88,7 @@
       A = m.fe.assets[h.id];
     if (!A) return '';
     const raw = pl.raw || pl,
-      sf = A.verdict !== 'yes' ? E.shortfall(S, raw, m.fin, h.id, { sim: true }) : null,
+      sf = A.verdict !== 'yes' ? E.shortfall(SFOR(pl), raw, m.fin, h.id, { sim: true }) : null,
       vd = verdictFor(pl, h);
     const sgnv = (n) => (n < -0.5 ? '−' : '') + $f(Math.abs(n));
     const ln = (k, cls, tid) => {

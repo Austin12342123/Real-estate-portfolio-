@@ -1,6 +1,7 @@
   /* ---------- house page ---------- */
   function house(h) {
-    const pl = PLAN(S),
+    const S = SOF(h) /* SEP1: this page works inside the asset's own portfolio (what you own, or the plan) */,
+      pl = PLANX(S),
       v = pl.V[h.id],
       g = S.g,
       a = E.afford(S, h, pl),
@@ -8,7 +9,7 @@
       P = `h.${h.id}.`,
       type = h.type || 'house';
     const Sw = E.without(S, h.id),
-      wo = PLAN(Sw),
+      wo = PLANX(Sw),
       p0 = pl.purchase[h.id];
     const nx = nextPlanned(h),
       nxOpen = nx ? pl.purchase[nx.id] : Infinity,
@@ -97,6 +98,7 @@
       ${
         h.exit === 'merge'
           ? `${field('Merge in (months)', P + 'exitMonth', h.exitMonth, { date: 1 })}<div class="f"><span class="lb">Merge into</span><select class="loansel" data-merge="${h.id}" aria-label="Merge into"><option value="">Choose…</option>${S.houses
+              .concat(h.mergeInto && !S.houses.some((x) => x.id === h.mergeInto) && H(h.mergeInto) ? [H(h.mergeInto)] : []) /* SEP1: a merge stays inside one portfolio; a link saved before to an asset in the other one still shows */
               .filter((x) => x.id !== h.id)
               .map(
                 (x) =>
@@ -114,7 +116,7 @@
       type === 'house' && v.cf < 0
         ? `<div class="warnbox" data-testid="home-loses">⚠ A home must cash flow positive. This one loses ${$f(-v.cf)} a month. Raise the rent, lower the price, or pick a loan with a smaller payment.</div>`
         : '';
-    /* the impact box: the whole portfolio (planned + bought = the Planned page plus the Real page), cash flow and payments in today's terms (2026*) like their KPIs, net worth at the plan end. Each line adds up: without it + this asset + the knock-on to the others = with it. */
+    /* the impact box: the asset's own portfolio (the Planned page for a planned asset, the Real page for a bought one; SEP1), cash flow and payments in today's terms (2026*) like their KPIs, net worth at the plan end. Each line adds up: without it + this asset + the knock-on to the others = with it. */
     const idsOf = (px, SS) => px.snap.filter((x) => x.type !== 'cash').map((x) => x.id),
       tdW = E.todayTotals(Sw, wo, idsOf(wo, Sw)),
       tdA = E.todayTotals(S, pl, idsOf(pl, S));
@@ -129,7 +131,8 @@
       if (ownV !== null && Math.abs(k) >= 1) parts.push($s(k) + ' other assets (timing, trust cash)');
       return `<div class="imp" data-testid="impact-${id}" data-before="${bf}" data-own="${o}" data-other="${ownV === null ? 0 : k}" data-after="${af}"><div class="f"><span class="lb">${lab}</span><span>${fmt(bf)} → <b${id === 'cf' ? ' class="' + cfc(af) + '"' : ''}>${fmt(af)}</b></span></div><p class="note imp-eq" data-testid="impact-${id}-sum" data-short="${esc(short)}">${esc(short.charAt(0).toUpperCase() + short.slice(1))}: ${parts.join(' · ')} = <b>${fmt(af)}</b> with it</p></div>`;
     };
-    const impRows = [
+    const own0 = h.status === 'owned',
+      impRows = [
       [
         'nw',
         'Net worth',
@@ -148,7 +151,7 @@
         tdA.cf,
         own.cf,
         $s,
-        'cash gained each month by all assets in the trust',
+        own0 ? 'cash gained each month by everything you own' : 'cash gained each month by all assets in the plan',
       ],
       [
         'pay',
@@ -299,8 +302,8 @@
               at(af) +
               ', about <b>' +
               $f(pl.autoAt(h.id, af)) +
-              "/mo</b>, once the trust's line of credit is paid and nothing is left to buy"
-            : 'none in this plan: its cash flow goes to the trust first (line of credit, then the next purchase)';
+              "/mo</b>, " + (h.status === 'owned' ? 'once the credit line and any planned work are paid for' /* SEP1: nothing is left to buy on Real */ : "once the trust's line of credit is paid and nothing is left to buy")
+            : h.status === 'owned' ? 'none: its cash flow is kept as cash or pays the credit line first' : 'none in this plan: its cash flow goes to the trust first (line of credit, then the next purchase)';
       const jobTxt =
         j1 > 0.5
           ? '<b>+' + $f(j1) + '/mo</b> now (your pay left after living costs, split equally across the loans)'
@@ -309,9 +312,9 @@
               at(jf) +
               ', about <b>+' +
               $f(pl.jobAt(h.id, jf)) +
-              '/mo</b>, once nothing is left to buy'
+              '/mo</b>, ' + (h.status === 'owned' ? 'once any planned work is paid for and your cushion is full' : 'once nothing is left to buy')
             : S.p && S.p.jobs.length
-              ? 'nothing yet: your job money goes to the trust for the next purchase first'
+              ? h.status === 'owned' ? 'nothing yet: your job money is kept as cash first' : 'nothing yet: your job money goes to the trust for the next purchase first'
               : 'no job income is set';
       return `<p class="note" data-testid="h-auto" data-v="${Math.round(a1)}">Automatic extra from its own profit: ${autoTxt}.</p><p class="note" data-testid="h-job" data-v="${Math.round(j1)}">From your job: ${jobTxt}.</p>`;
     })();
@@ -373,7 +376,7 @@
       ${field('Job money to this loan / month', P + 'jobPay', jmSet ? grp(h.jobPay) : '', { pre: '$', ph: grp(Math.round(jNow)) })}
       <p class="note" data-testid="jobmoney-now" data-v="${Math.round(jNow)}">From your job now: <b>${$f(jNow)}/mo</b> to this loan${jmSet ? ' (your amount; it overrides the plan)' : " (the plan's own split; the box above is empty = Auto)"}.</p>
       ${S.p && jobBasis ? `<p class="note" data-testid="jobmoney-basis" data-take="${Math.round(takeHome)}" data-total="${Math.round(jmAll.surplus0)}">Your income: ${jobBasis} = <b>${$f(takeHome)}/mo</b> take-home, minus living costs = <b>${$f(jmAll.surplus0)}/mo</b> added to the trust.</p><div class="f" data-testid="jobmoney-total"><span class="lb">Total from your job this month</span><b data-v="${Math.round(jmAll.surplus0)}">${$f(jmAll.surplus0)}/mo</b></div>` : ''}
-      <p class="note" data-testid="jobmoney-default" data-v="${Math.round(jmDef.amount)}">${jmSet ? 'You set ' + $f(h.jobPay) + ' a month' : "Default, the plan's own split: " + (jmDef.from >= 0 ? 'about <b>' + $f(jmDef.amount) + '/mo</b> from ' + at(jmDef.from) : 'none yet, your job money goes to the trust for the next purchase first')}${jmSet ? '. The plan would give about ' + $f(jmDef.amount) + '/mo' + (jmDef.from >= 0 ? ' from ' + at(jmDef.from) : '') + '.' : '.'}</p>
+      <p class="note" data-testid="jobmoney-default" data-v="${Math.round(jmDef.amount)}">${jmSet ? 'You set ' + $f(h.jobPay) + ' a month' : "Default, the plan's own split: " + (jmDef.from >= 0 ? 'about <b>' + $f(jmDef.amount) + '/mo</b> from ' + at(jmDef.from) : h.status === 'owned' ? 'none yet, your job money is kept as cash first' : 'none yet, your job money goes to the trust for the next purchase first')}${jmSet ? '. The plan would give about ' + $f(jmDef.amount) + '/mo' + (jmDef.from >= 0 ? ' from ' + at(jmDef.from) : '') + '.' : '.'}</p>
       ${jmSet ? '<button type="button" class="chip link" data-jobreset="' + h.id + '" data-testid="jobmoney-reset">Use the plan\'s split</button>' : ''}
       ${jmAll.over ? `<div class="warnbox" role="status" data-testid="jobmoney-warn">The job money you set for your homes adds up to ${$f(jmAll.assigned)} a month, more than the ${$f(jmAll.surplus0)} your job leaves after living costs. Nothing is cut silently: the part that cannot be paid is shown as a shortfall on Finances.</div>` : ''}</section>`,
             true,
@@ -517,7 +520,7 @@
       'loc',
       'Funded by the trust',
       h.status === 'owned'
-        ? 'in the trust today'
+        ? 'you own it'
         : isFinite(p0)
           ? verdictFor(pl, h).word +
             ' · ' +
@@ -525,11 +528,11 @@
           : 'not possible',
       `<section class="card" data-testid="trust-section">${
         h.status === 'owned'
-          ? `<p class="note" data-testid="trust-owned">Owned today, so it is already in the trust. Its borrowing room (${$f(v.head0)} now: ${v.cap}% of its ${$f(v.valueNow)} value less its loan and liens) and its cash flow (${$s(v.cf)}/mo) count toward paying for every planned asset below it in the list. Its cash flow first pays the trust's line of credit, then builds cash for the next purchase; once nothing is left to buy it goes to its own loan.</p>${nx ? `<p class="note" data-testid="trust-next">Next asset the trust funds: ${esc(nx.addr)}, ${isFinite(nxOpen) ? (nxOpen <= 0 ? 'now' : at(nxOpen)) : 'not reachable'}.</p>` : ''}${nxSooner > 0 ? `<span class="chip">+$100/mo extra → ${nxSooner} mo sooner</span>` : ''}`
+          ? `<p class="note" data-testid="trust-owned">You own this today, so it is on Real. It does not pay for anything in your plan; its loan and rent do count when lenders look at a planned buy. Its borrowing room is ${$f(v.head0)} now (${v.cap}% of its ${$f(v.valueNow)} value less its loan and liens), and its ${$s(v.cf)}/mo of cash flow stays with what you own.</p>`
           : `${field('Cash needed', P + 'need', grp(E.needFor(S, h)), { pre: '$', calc: 1, ro: 1 })}<div class="f"><span class="lb">Trust can pay at${infoBtn('nextdp')}</span><b data-testid="trust-months">${isFinite(p0) ? mond(tr && isFinite(tr.ready) ? tr.ready : p0) : 'never'}</b></div>${tr && tr.held ? `<div class="f"><span class="lb">Held until your date</span><b data-testid="trust-held">${mond(tr.buyIn)}</b></div>` : ''}
       ${
         tr && tr.pooled
-          ? `<p class="note" data-testid="trust-pool">Paid for by the trust: the pool of the ${tr.n} asset${tr.n === 1 ? '' : 's'} before it (everything you own today and the planned assets above it), at ${mond(tr.ready)}.</p>
+          ? `<p class="note" data-testid="trust-pool">Paid for by the trust: the pool of the ${tr.n} asset${tr.n === 1 ? '' : 's'} before it (the planned assets above it), at ${mond(tr.ready)}.</p>
       <div class="f"><span class="lb">How the pool is worked out${infoBtn('trustmath')}</span></div>
       <div class="f"><span class="lb">Borrowing room</span><b data-testid="pool-room">${$f(tr.room)}</b></div>
       <div class="f"><span class="lb">Cash the trust holds</span><b data-testid="pool-cash">${$f(tr.heldCash)}</b></div>
@@ -547,7 +550,7 @@
       false,
     )}
     ${exitSec}
-    ${colSec('impact', 'Impact on your plan' + infoBtn('impact'), impactLines.length ? impactLines.length + ' changes to this plan' : 'no change', `<section class="card" data-testid="impact">${impactLines.length ? impactLines.join('') : '<p class="note" style="margin:0">Adding or removing this does not change the numbers below.</p>'}</section>`, true)}
-    ${ask === 'del:' + h.id ? confirmBox('Remove ' + esc(h.addr) + '? The trust re-works the funding of every asset after it.', 'data-del-yes="' + h.id + '"', 'Yes, remove') : `<button class="btn plain" data-dup="${h.id}" data-testid="h-duplicate">Duplicate this ${TL[type].toLowerCase()}</button><button class="btn ghost" data-del="${h.id}" data-testid="h-delete">Remove</button>`}`;
+    ${colSec('impact', (own0 ? 'Impact on what you own' : 'Impact on your plan') + infoBtn('impact'), impactLines.length ? impactLines.length + (own0 ? ' changes on Real' : ' changes to this plan') : 'no change', `<section class="card" data-testid="impact">${impactLines.length ? impactLines.join('') : '<p class="note" style="margin:0">Adding or removing this does not change the numbers below.</p>'}</section>`, true)}
+    ${ask === 'del:' + h.id ? confirmBox('Remove ' + esc(h.addr) + '? ' + (own0 ? 'Your plan does not change, except the lender checks.' : 'The trust re-works the funding of every asset after it.'), 'data-del-yes="' + h.id + '"', 'Yes, remove') : `<button class="btn plain" data-dup="${h.id}" data-testid="h-duplicate">Duplicate this ${TL[type].toLowerCase()}</button><button class="btn ghost" data-del="${h.id}" data-testid="h-delete">Remove</button>`}`;
   }
 

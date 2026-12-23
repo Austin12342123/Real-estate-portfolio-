@@ -10,7 +10,7 @@
   const TL_FOLDH = 26;
   const tlPhone = () => window.innerWidth < 700;
   const tlClone = (over) => {
-    const C = E.cloneS(S);
+    const C = E.cloneS(SP()); /* SEP1: the Timeline is the planned portfolio's */
     C.houses.forEach((h) => Object.assign(h, over[h.id] || {}));
     return C;
   };
@@ -19,7 +19,7 @@
   const tlBlocked = (Sx, plx) => {
     const o = {};
     try {
-      const F = Sx === S && plx === PLAN(S) ? feasFor(plx).fe : E.feasible(Sx, plx.raw || plx, null);
+      const F = E.feasible(Sx, plx.raw || plx, null);
       Object.keys(F.assets).forEach((id) => {
         if (F.assets[id].verdict === 'no') o[id] = 1;
       });
@@ -29,7 +29,7 @@
   /* D4-13: the Timeline and its net worth chart run ten years past the end of the plan, on the engine's own longer plan (E.planWide: same months, same figures, ten more years). Kept for the last two inputs so a redraw does not recompute it. */
   const TLX = { k: [], v: [] };
   const tlWide = (Sx, pl) => {
-    const key = UI.unit + '|' + FY(Sx) + '|' + JSON.stringify([Sx.houses, Sx.g, Sx.p, Sx.veh]),
+    const key = UI.unit + '|' + FY(Sx) + '|' + JSON.stringify([Sx.houses, Sx.g, Sx.p, Sx.veh, Sx.realx]),
       i = TLX.k.indexOf(key);
     if (i >= 0) return TLX.v[i];
     const w = E.planWide(Sx, UI.unit, FY(S) * 12, pl);
@@ -42,14 +42,18 @@
     return w;
   };
   const tlModel = () => {
-    const C = tlWhatIf() ? tlClone(TLS.wi) : S,
-      pl = tlWhatIf() ? E.planIn(C, UI.unit, FY(S) * 12) : PLAN(S);
+    const C = tlWhatIf() ? tlClone(TLS.wi) : SP(),
+      pl = tlWhatIf() ? E.planIn(C, UI.unit, FY(S) * 12) : PLANX(C);
     const M = RepTimeline.model(C, pl, TODAY0, tlBlocked(C, pl), tlWide(C, pl));
     M.pl = pl; /* the plan behind these figures (what-ifs included): the pane's loan payment comes from it */
     M.wide = tlWide(C, pl); /* the longer plan behind the net worth chart and the last ten years */
     return M;
   };
-  const tlBase = () => RepTimeline.model(S, PLAN(S), TODAY0, tlBlocked(S, PLAN(S)), tlWide(S, PLAN(S)));
+  const tlBase = () => {
+    const C = SP(),
+      pl = PLANX(C);
+    return RepTimeline.model(C, pl, TODAY0, tlBlocked(C, pl), tlWide(C, pl));
+  };
   const tlName = (r) => esc(r.name);
   /* TLE1: the name a Timeline box shows: an address with its city and state ('704 Lost Creek Cir, Stone Mountain, GA 30088') shows its street part; the full name is in the box's title and the pane */
   const tlShort = (r) => {
@@ -468,7 +472,7 @@
   function tlYearPane(M) {
     if (TLS.year === null || TLS.year < M.Y0 || TLS.year > M.show) return '';
     const Y = M.years[TLS.year - M.Y0],
-      rows = RepTimeline.debtRows(S, M.wide || PLAN(S), M, TLS.year, TODAY0);
+      rows = RepTimeline.debtRows(SP(), M.wide || PLAN(S), M, TLS.year, TODAY0);
     const tb = rows.length
       ? `<table class="tlt" data-testid="tl-debt"><thead><tr><th>Asset</th><th>Loan left</th><th>Rate</th><th>Due</th></tr></thead><tbody>${rows.map((q) => `<tr><td>${esc(q.name)}</td><td class="num">${q.paid ? 'Paid off' : $f(q.left)}</td><td class="num">${r1(q.rate)}%</td><td class="num">${q.matYear === null ? '–' : MON[q.matMo] + ' ' + q.matYear}</td></tr>`).join('')}</tbody></table>`
       : '<p class="note">No loans yet.</p>';
@@ -488,7 +492,7 @@
     return o;
   };
   function tlRefiOut(r) {
-    const rf = E.cashOutRefi(S, r.id, tlRfOpts(r)),
+    const rf = E.cashOutRefi(SP(), r.id, tlRfOpts(r)),
       row = (k, v) => `<div class="tlrow"><span>${k}</span><b class="num">${v}</b></div>`;
     if (rf.month === undefined || !isFinite(rf.value))
       return `<p class="note" data-testid="tl-refi-msg">${esc(rf.reason || 'Nothing to show.')}</p>`;
@@ -507,7 +511,7 @@
     return `<section class="card tlbr" data-testid="tl-brrrr"><div class="tlbrh"><button type="button" class="chip link" data-tl-br aria-expanded="${!!TLS.br}" data-testid="tl-brrrr-toggle">Best returns on cash left in (BRRRR) ${TLS.br ? '▾' : '▸'}</button>${infoBtn('brrrr')}</div>${TLS.br ? `<div data-tl-rf-rank data-testid="tl-refi-rank">${tlRankTable()}</div>` : ''}</section>`;
   }
   function tlRankTable() {
-    const rows = E.rankRefi(S, { ltv: TLS.rf.ltv, seasoning: TLS.rf.season, _pl: PLAN(S) }).filter((x) => x.ok).slice(0, 8);
+    const rows = E.rankRefi(SP(), { ltv: TLS.rf.ltv, seasoning: TLS.rf.season, _pl: PLAN(S) }).filter((x) => x.ok).slice(0, 8);
     if (!rows.length) return '<p class="note">No asset can cash out at this loan size.</p>';
     return `<table class="tlt" data-testid="tl-rank"><thead><tr><th>#</th><th>Asset</th><th>Cash left in</th><th>Return</th></tr></thead><tbody>${rows.map((x) => `<tr><td class="num">${x.rank}</td><td>${esc(x.name)}</td><td class="num">${x.cashLeft > 0.5 ? $f(x.cashLeft) : 'None'}</td><td class="num">${isFinite(x.coc) ? x.coc.toFixed(1) + '%' : 'All cash back'}</td></tr>`).join('')}</tbody></table>`;
   }
@@ -522,7 +526,7 @@
       h = id && H(id),
       r = id && tlBase().assets[id];
     if (!h || !r) return;
-    const a = E.applyCashOut(S, id, tlRfOpts(r));
+    const a = E.applyCashOut(SP(), id, tlRfOpts(r));
     if (!a.ok) return tlToast(a.reason);
     safeCopy('before a cash-out refinance');
     logEv('refi-apply', 'applied a cash-out refinance');

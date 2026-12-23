@@ -26,7 +26,7 @@
     return { num, view, count };
   }
   function orderByBuy(S) {
-    const pl = plan(S),
+    const pl = plan(plannedOnly(S)) /* SEP1: what you own does not reorder the planned buys (an owned asset sorts by its own bought date) */,
       rk = (h) => buyKey(h, pl);
     S.houses = S.houses
       .map((h, i) => [h, i])

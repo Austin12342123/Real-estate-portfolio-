@@ -145,7 +145,7 @@
     if (!S.houses.length || typeof E.refiOverview !== 'function') return '';
     let R;
     try {
-      R = E.refiOverview(S, { planOf: PLAN, _pl: PLAN(S) });
+      R = E.refiAll((VEH_SYNC(), S), { planOf: PLANX });
     } catch (e) {
       return '';
     }

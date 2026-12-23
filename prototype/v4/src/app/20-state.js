@@ -195,12 +195,13 @@
   DIAG_MS += performance.now() - tDiag;
   /* the next planned asset below h in the list (the trust buys in list order), and the month it is bought if h's extra payment were x instead */
   const nextPlanned = (h) => {
+    if (h.status === 'owned') return null; /* SEP1: what you own does not pay for a planned buy */
     const i = S.houses.indexOf(h);
     for (let k = i + 1; k < S.houses.length; k++) if (S.houses[k].status === 'planned') return S.houses[k];
     return null;
   };
   const planWith = (h, x) => {
-    const c = E.cloneS(S),
+    const c = E.cloneS(SOF(h)) /* SEP1: inside the asset's own portfolio */,
       q = c.houses.find((y) => y.id === h.id);
     q.extra = x;
     q.driver = 'extra';
@@ -292,16 +293,34 @@
   applyTheme();
   const isSub = () => UI.moneyView === 'todaySub';
   let VEH_SYNC = () => {}; /* set by the Vehicles module: puts the vehicle list on S as the plan's one extra input */
+  /* SEP1 (Austin 12-17): Real and Planned are two separate plans. SP() / SR() = the planned-only / bought-only copy of the portfolio (the asset objects are the same ones, so an edit still lands on S); SOF(h) = the copy the asset h belongs to.
+     PLAN(s) = the plan of the planned assets of s, PLANR(s) = the plan of its bought assets; every page passes the copy that matches its plan to the engine (SFOR(pl) gives it back). PLANX(s) = the plan of exactly the list it is given (a copy that is already one portfolio). */
+  const ALLS = () => S;
+  const SP = () => (VEH_SYNC(), E.plannedOnly(S));
+  const SR = () => (VEH_SYNC(), E.realOnly(S));
+  const SOF = (h) => (h && h.status === 'owned' ? SR() : SP());
+  const PLS = new WeakMap();
+  const SFOR = (pl) => PLS.get(pl.raw || pl) || S;
   const PLAN = (s) => {
     if (s === S) VEH_SYNC();
+    return PLANX(E.plannedOnly(s));
+  };
+  const PLANR = (s) => {
+    if (s === S) VEH_SYNC();
+    return PLANX(E.realOnly(s));
+  };
+  const PLANOF = (h) => (h && h.status === 'owned' ? PLANR(S) : PLAN(S));
+  const PLANX = (s) => {
     try {
       E.pinSync(s, isoToday()); /* PIN1: a pinned buy date (buyFix) is a calendar month (h.buyYm); its buyIn is counted from today's month every time the plan runs, so it never drifts */
     } catch (e) {}
-    return E.planIn(
+    const pl = E.planIn(
       s,
       UI.unit,
       FY(s) * 12,
     );
+    PLS.set(pl.raw || pl, s);
+    return pl;
   }; /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */
   const UNIT = () => (isToday() ? "today's dollars" : 'future dollars');
   const PAGES = ['planned', 'real', 'saved'];

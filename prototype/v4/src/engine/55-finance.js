@@ -49,7 +49,9 @@
     });
     r.at = (t) => {
       const o = scaleKeys(pl.at(t), PL_K, f(Math.max(0, Math.min(T, Math.round(t)))));
-      if (o.vcost !== undefined) o.vcost /= f(Math.max(0, Math.min(T, Math.round(t))));
+      ['vcost', 'xDebt', 'xValueC'].forEach((k) => {
+        if (o[k] !== undefined) o[k] /= f(Math.max(0, Math.min(T, Math.round(t))));
+      });
       return o;
     };
     r.today = r.at(0);
@@ -150,6 +152,7 @@
     const g = S.g,
       s = pl.series,
       T = pl.T,
+      RX = pl.realLoad || null,
       infl = (p.inflation || 0) / 100,
       apy = (p.cashApy || 0) / 1200;
     const N = (n) => new Array(n + 1).fill(0);
@@ -255,6 +258,12 @@
       /* HC1: 'if your job income stops' = the months your cash on hand lasts when every job pays 0 but ALL other money coming in continues: rent and business cash flow (after loan payments and tax) and the interest on your cash. A rental or business that loses money adds to the burn (the old formula ignored a negative one). Formula: runway = max(0, cash on hand) / (living + other debts + extra payments + manager pay - (portfolio cash flow after tax + cash interest)); no net burn = covered (Infinity). */
       R.burn[t] =
         R.living[t] + R.debts[t] + R.veh[t] + R.extra[t] + R.gm[t] - (R.portfolio[t] - R.portTax[t] + R.interest[t]);
+      if (RX) {
+        /* SEP1: without the job, the loans on what you own are still due and its rent still comes in, so they count here (they never pay for a planned buy) */
+        const inflT = Math.pow(1 + infl, t / 12),
+          live = bizLive[t] || [];
+        R.burn[t] += bizManagerPay(p, live.concat(RX.biz(t)), inflT) - R.gm[t] - RX.cf(t);
+      }
       R.runway[t] = R.burn[t] > 0.5 ? Math.max(0, R.total[t]) / R.burn[t] : Infinity;
     }
     let minT = Infinity,

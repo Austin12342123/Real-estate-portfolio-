@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'ca9f923c'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'4b40f5f3'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2361,12 +2361,13 @@
   DIAG_MS += performance.now() - tDiag;
   /* the next planned asset below h in the list (the trust buys in list order), and the month it is bought if h's extra payment were x instead */
   const nextPlanned = (h) => {
+    if (h.status === 'owned') return null; /* SEP1: what you own does not pay for a planned buy */
     const i = S.houses.indexOf(h);
     for (let k = i + 1; k < S.houses.length; k++) if (S.houses[k].status === 'planned') return S.houses[k];
     return null;
   };
   const planWith = (h, x) => {
-    const c = E.cloneS(S),
+    const c = E.cloneS(SOF(h)) /* SEP1: inside the asset's own portfolio */,
       q = c.houses.find((y) => y.id === h.id);
     q.extra = x;
     q.driver = 'extra';
@@ -2458,16 +2459,34 @@
   applyTheme();
   const isSub = () => UI.moneyView === 'todaySub';
   let VEH_SYNC = () => {}; /* set by the Vehicles module: puts the vehicle list on S as the plan's one extra input */
+  /* SEP1 (Austin 12-17): Real and Planned are two separate plans. SP() / SR() = the planned-only / bought-only copy of the portfolio (the asset objects are the same ones, so an edit still lands on S); SOF(h) = the copy the asset h belongs to.
+     PLAN(s) = the plan of the planned assets of s, PLANR(s) = the plan of its bought assets; every page passes the copy that matches its plan to the engine (SFOR(pl) gives it back). PLANX(s) = the plan of exactly the list it is given (a copy that is already one portfolio). */
+  const ALLS = () => S;
+  const SP = () => (VEH_SYNC(), E.plannedOnly(S));
+  const SR = () => (VEH_SYNC(), E.realOnly(S));
+  const SOF = (h) => (h && h.status === 'owned' ? SR() : SP());
+  const PLS = new WeakMap();
+  const SFOR = (pl) => PLS.get(pl.raw || pl) || S;
   const PLAN = (s) => {
     if (s === S) VEH_SYNC();
+    return PLANX(E.plannedOnly(s));
+  };
+  const PLANR = (s) => {
+    if (s === S) VEH_SYNC();
+    return PLANX(E.realOnly(s));
+  };
+  const PLANOF = (h) => (h && h.status === 'owned' ? PLANR(S) : PLAN(S));
+  const PLANX = (s) => {
     try {
       E.pinSync(s, isoToday()); /* PIN1: a pinned buy date (buyFix) is a calendar month (h.buyYm); its buyIn is counted from today's month every time the plan runs, so it never drifts */
     } catch (e) {}
-    return E.planIn(
+    const pl = E.planIn(
       s,
       UI.unit,
       FY(s) * 12,
     );
+    PLS.set(pl.raw || pl, s);
+    return pl;
   }; /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */
   const UNIT = () => (isToday() ? "today's dollars" : 'future dollars');
   const PAGES = ['planned', 'real', 'saved'];
@@ -3319,13 +3338,6 @@
   function nwChart(pl) {
     const T = Math.max(12, Math.min(pl.T, pl.planM)),
       s = pl.series.nw.slice(0, T + 1);
-    /* the Planned page covers the planned assets only: take the bought assets' equity out of the curve */
-    if (S.houses.some((h) => h.status === 'owned'))
-      for (let t = 0; t <= T; t++)
-        s[t] -= pl
-          .assetsAt(t)
-          .filter((x) => S.houses.some((q) => q.id === x.id && q.status === 'owned'))
-          .reduce((a, x) => a + x.equity, 0);
     /* D4-13: the cash flow a month at every month of the line: the engine's own figure (E.nwAtMonth, the same one the Planned net worth card shows for a chosen year: rent cash flow plus the job pay left after living costs), in the chart's own dollars */
     const cf = [];
     for (let t = 0; t <= T; t++) cf.push(Math.round(E.nwAtMonth(S, pl, t).cf));
@@ -3416,8 +3428,9 @@
     const raw = pl.raw || pl;
     let m = FEM.get(raw);
     if (!m) {
-      const fin = S.p ? E.finance(S, raw) : null;
-      m = { fin, fe: fin && fin.feas ? fin.feas : E.feasible(S, raw, null) };
+      const sx = SFOR(pl) /* SEP1: the portfolio this plan was made from */,
+        fin = S.p ? E.finance(sx, raw) : null;
+      m = { fin, fe: fin && fin.feas ? fin.feas : E.feasible(sx, raw, null) };
       FEM.set(raw, m);
     }
     return m;
@@ -3467,7 +3480,7 @@
   /* INT5 (E-INT5-1): a planned cash-out refinance the plan skips because it asks for more than the business limit (E.coOverCap, the plan's own test). Shown on the dashboard
      (above Health), the Timeline and the Refinances page, so a money change is never silent: the asset, the % asked, the limit used, and where to change either one. Display only. */
   const coCapNote = (onRefi) => {
-    const L = E.coOverCap(S);
+    const L = E.coOverCap(onRefi ? S : SP());
     if (!L.length) return '';
     const one = (x) => `<div data-testid="co-cap-item" data-id="${esc(x.id)}">${esc(x.name)} asks for a new loan of ${r(x.ltv, 1)}% of its value, more than your business limit of ${r(x.cap, 1)}%.</div>`;
     return `<div class="warnbox" role="status" data-testid="co-cap-note"><b>${L.length === 1 ? 'Your plan skips 1 planned cash-out refinance.' : 'Your plan skips ' + L.length + ' planned cash-out refinances.'}</b>${L.map(one).join('')}<p class="note">The plan keeps ${L.length === 1 ? 'that loan' : 'those loans'} as ${L.length === 1 ? 'it is' : 'they are'} and no cash comes out. To use it, lower the new loan on the Refinances page or raise Max loan vs value (business) in Settings.</p><button type="button" class="chip link" data-go="settings">Open Settings</button>${onRefi ? '' : '<button type="button" class="chip link" data-go="refi">Open Refinances</button>'}</div>`;
@@ -3481,7 +3494,7 @@
       return 'needs ' + $f(w.need) + ' of your own cash; ' + (S.p && S.p.emergencyMonths > 0 ? 'your savings above the cushion you set' : 'your savings') + ' plus the pay you save from your job reach at most ' + $f(w.have) + ', short ' + $f(w.short) + ', and never get there within ' + w.years + ' years';
     return 'needs ' + $f(w.need) + ' of cash; what your portfolio can pay (cash flow plus borrowing room) reaches at most ' + $f(w.have) + ', short ' + $f(w.short) + ', and never gets there within ' + w.years + ' years';
   };
-  const unfundedList = (pl) => S.houses.filter((h) => h.status !== 'owned' && !isFinite(pl.purchase[h.id])).map((h) => ({ h, why: RepTimeline.whyNot(S, pl, h.id) }));
+  const unfundedList = (pl) => S.houses.filter((h) => h.status !== 'owned' && !isFinite(pl.purchase[h.id])).map((h) => ({ h, why: RepTimeline.whyNot(SFOR(pl), pl, h.id) }));
   /* the shortfall panel (planned assets that are not 'yes') and the 'Can I buy this?' scorecard (every planned asset): both read E.feasible / E.shortfall for the live plan */
   /* stored values that break the allowed ranges (an old or imported portfolio): shown, never silently clamped or turned into $0 */
   const issuesBox = () => {
@@ -3498,7 +3511,7 @@
       A = m.fe.assets[h.id];
     if (!A) return '';
     const raw = pl.raw || pl,
-      sf = A.verdict !== 'yes' ? E.shortfall(S, raw, m.fin, h.id, { sim: true }) : null,
+      sf = A.verdict !== 'yes' ? E.shortfall(SFOR(pl), raw, m.fin, h.id, { sim: true }) : null,
       vd = verdictFor(pl, h);
     const sgnv = (n) => (n < -0.5 ? '−' : '') + $f(Math.abs(n));
     const ln = (k, cls, tid) => {
@@ -4305,55 +4318,24 @@
     `<div class="sec">Net worth year on Home</div><section class="card" data-testid="nw-card"><div class="f stack"><span class="lb">Home opens on</span><select class="loansel" data-nwrule aria-label="Year the Home net worth opens on" data-testid="nwrule-sel">${NWRULES.map((x) => `<option value="${x[0]}"${NWR.rule === x[0] ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></div>${NWR.rule === 'after' ? `<div class="f stack"><span class="lb">Years after the last purchase</span><input class="loansel" type="number" inputmode="numeric" min="0" max="99" step="1" value="${NWR.n}" data-nwn aria-label="Years after the last purchase" data-testid="nwn-input"></div>` : ''}<p class="note">Saved on this device. It follows the plan when assets or dates change. You can still pick any year on the Home card.</p></section>`;
   /* ---------- main page ---------- */
   function main() {
-    const pl = PLAN(S);
-    LASTPL = { S, pl, rn: RN };
+    /* SEP1: the page works on its own portfolio only: S below is the bought-only copy on Real and the planned-only copy on Planned, and pl is that portfolio's own plan (Real is the plan Finances shows in its Real view) */
+    const isReal = page === 'real',
+      S = isReal ? SR() : SP(),
+      nReal = ALLS().houses.filter((h) => h.status === 'owned').length,
+      pl = PLANX(S);
+    LASTPL = isReal ? null : { S: ALLS(), pl, rn: RN };
     const t0 = pl.today,
       tf = pl.final,
       th = pl.horizon,
       g = S.g,
       yrs = Math.max(g.planYears, Math.ceil(pl.planM / 12)),
       owned = S.houses.filter((h) => h.status === 'owned');
-    /* The Planned page totals cover the planned assets only: take the bought (Real) assets out of the plan totals, so each page's finances are its own */
-    const ownSn = pl.snap.filter(
-        (x) => x.type !== 'cash' && S.houses.some((q) => q.id === x.id && q.status === 'owned'),
-      ),
-      osum = (k) => ownSn.reduce((a, x) => a + (x[k] || 0), 0);
-    const subOwn = (px) => {
-        const th = px.horizon,
-          ownSn = px.snap.filter(
-            (x) => x.type !== 'cash' && S.houses.some((q) => q.id === x.id && q.status === 'owned'),
-          ),
-          osum = (k) => ownSn.reduce((a, x) => a + (x[k] || 0), 0);
-        if (!ownSn.length) return th;
-        const o = Object.assign({}, th);
-        o.nw = th.nw - osum('equity');
-        o.monthly = th.monthly - osum('payment');
-        o.cf = th.cf - osum('cf');
-        o.cfx = th.cfx - osum('cf');
-        o.noi = th.noi - osum('income');
-        o.value = th.value - osum('value');
-        o.debt = th.debt - osum('debt');
-        o.count = Math.max(0, (th.count || 0) - ownSn.length);
-        o.extra = Math.max(0, th.extra - osum('extra'));
-        const dsv = o.noi - o.cf;
-        o.ds = dsv;
-        o.dscr = dsv > 0.5 ? o.noi / dsv : 0;
-        o.cltv = o.value > 0 ? (o.debt / o.value) * 100 : 0;
-        return o;
-      },
-      sn = subOwn(pl),
-      snAlt = subOwn(isToday() ? E.realPlan(S, pl.raw || pl, FY(S) * 12) : E.realPlan(S, pl.raw || pl)),
+    const sn = th,
+      snAlt = (isToday() ? E.realPlan(S, pl.raw || pl, FY(S) * 12) : E.realPlan(S, pl.raw || pl)).horizon,
       snapBy = {};
     pl.snap.forEach((x) => (snapBy[x.id] = x));
     const tot = S.houses.reduce((s, h) => s + E.view(S, h).X, 0),
-      totNow = Math.max(
-        0,
-        pl.extraNow -
-          pl
-            .assetsAt(0)
-            .filter((x) => S.houses.some((q) => q.id === x.id && q.status === 'owned'))
-            .reduce((s, x) => s + (x.extra || 0), 0),
-      ) /* the bought assets' extra belongs to the Real page */,
+      totNow = Math.max(0, pl.extraNow),
       totLater = pl.extraLater;
     const n = S.houses.length,
       sched = n - pl.unfunded.length;
@@ -4517,7 +4499,7 @@
         business: ['business', 'businesses'],
       },
       ADD = { house: 'home', commercial: 'commercial property', business: 'business' };
-    const empty = !S.houses.length;
+    const empty = !ALLS().houses.length;
     const fin = S.p ? E.finance(S, pl) : null;
     /* the strip under a category name: number of assets, cash flow before and after the loans, total worth, DSCR, and how long cash lasts if ~45% of the assets stop earning (the biggest earners, rent gone, costs and loans still due) */
     const statStrip = (tp, list, key) => {
@@ -4759,9 +4741,9 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       );
     }
     /* ---------- Planned (the default page): the plan and its math ---------- */
-    const nOwn0 = S.houses.filter((x) => x.status === 'owned').length;
+    const nOwn0 = nReal;
     /* with nothing planned there is no plan to grade: the owned assets are shown and judged on Real, so no zero KPIs, verdict, Checks or target line here */
-    if (empty || nOwn0 === S.houses.length)
+    if (!S.houses.length)
       return (
         head +
         `<section class="card" data-testid="saved-now">${field('How much do you have saved now?', 'p.cash', grp(S.p.cash), { pre: '$' })}<p class="note">Before your first home this pays its down payment and closing costs. You can change it later under Finances, "Savings you have now".</p></section><p class="note" style="margin:0 4px 8px" data-testid="empty-note">${empty ? 'Nothing added yet.' : 'Nothing planned yet.'}</p>${nOwn0 ? `<p class="note" style="margin:0 4px 8px" data-testid="empty-bought-note">${nOwn0} bought asset${nOwn0 === 1 ? ' is' : 's are'} counted on Real. <button type="button" class="linkbtn" data-page="real" data-testid="empty-real-link">Open Real</button></p>` : ''}${sections}${manage}`
@@ -4770,7 +4752,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       `<tr><td>${label}</td><td data-k="c-${label}-a">${f(a)}</td><td data-k="c-${label}-b">${f(b)}</td><td class="${cls || ''}" data-k="c-${label}-c"><b>${f(c)}</b></td></tr>`;
     const nws = nwState(S, pl) /* NW1: the year the card shows; the breakdown follows it once a year is chosen or a non-default rule is set, else it stays at the plan end */,
       bm = nws.explicit ? nws.m : Math.min(pl.T, pl.planM),
-      bf = nws.explicit ? E.nwAtMonth(S, pl, bm) : { assets: pl.snap.filter((x) => !ownSn.includes(x)), sav: sn.sav, cash: sn.cash, nw: sn.nw } /* the default view is exactly the old plan-end breakdown */,
+      bf = nws.explicit ? E.nwAtMonth(S, pl, bm) : { assets: pl.snap, sav: sn.sav, cash: sn.cash, nw: sn.nw } /* the default view is exactly the old plan-end breakdown */,
       bYr = dtm(bm),
       bJm = nws.explicit && bm > 0 ? bm : 0 /* BUY2: the month the breakdown's job pay is taken at: the chosen year, else today (same as the KPI) */,
       restSn = bf.assets,
@@ -4886,18 +4868,14 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const extraCash = S.p
       ? Math.max(0, pl.outsideTotal - (+S.p.cash || 0))
       : 0; /* the cash beyond your savings the plan needs: the headline and Checks say the same thing */
-    const headline = nPl
-      ? pl.unfunded.length
-        ? `${n - nPl ? n - nPl + ' bought. ' : 'Nothing bought yet. '}${nPl - pl.unfunded.length} of ${nPl} planned ${nPl === 1 ? 'is' : 'are'} possible; ${pl.unfunded.length} cannot. `
-        : extraCash <= 0.5
-          ? `${n - nPl ? n - nPl + ' bought' : 'Nothing bought yet'} · last buy <b>${mond(lastReady)}</b>`
-          : `${n - nPl ? n - nPl + ' bought. ' : 'Nothing bought yet. '}${nPl === 1 ? 'The 1 planned asset is possible; it is' : 'All ' + nPl + ' planned are possible once you add ' + $f(extraCash) + ' from your own pocket; the last is'} funded at <b>${mond(lastReady)}</b>. `
-      : n === 1
-        ? 'Your 1 asset is bought. '
-        : `All ${n} assets are bought. `;
+    const nob = nReal ? '' : 'Nothing bought yet'; /* SEP1: a planned total never counts what you own; with something on Real the line starts at the plan itself */
+    const headline = pl.unfunded.length
+      ? `${nob ? nob + '. ' : ''}${nPl - pl.unfunded.length} of ${nPl} planned ${nPl === 1 ? 'is' : 'are'} possible; ${pl.unfunded.length} cannot. `
+      : extraCash <= 0.5
+        ? `${nob ? nob + ' · last' : 'Last'} buy <b>${mond(lastReady)}</b>`
+        : `${nob ? nob + '. ' : ''}${nPl === 1 ? 'The 1 planned asset is possible; it is' : 'All ' + nPl + ' planned are possible once you add ' + $f(extraCash) + ' from your own pocket; the last is'} funded at <b>${mond(lastReady)}</b>. `;
     const drv = pl
         .assetsAt(pl.planM)
-        .filter((x) => !ownSn.some((o) => o.id === x.id))
         .sort((a, b) => b.equity - a.equity),
       drvOpen = !UI.coll.drivers;
     const drivers = `<button class="linkbtn leftbtn" data-coll="drivers" aria-expanded="${drvOpen}">What drives net worth ${drvOpen ? '▾' : '▸'}</button>${
@@ -4916,31 +4894,22 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const dM = nPl > 0 && isFinite(pl.lastBuy) && pl.unfunded.length < nPl ? Math.min(pl.lastBuy, pl.T == null ? pl.lastBuy : pl.T) : 0,
       dQ = pl.at ? pl.at(dM) : sn,
       dPct = dQ.cltvCap !== undefined ? dQ.cltvCap : dQ.cltv; /* FIN-NOW1: the same number the Debt vs value check tests (a home's first loan its program lets go above the cap counts only up to the cap) */ /* the debt the Debt vs value check measures: all debt / all value when the last planned asset is bought (today when nothing is planned); the plan end is years later, when loans are mostly paid */
-    const bar = `<div class="bar"><i class="${dPct > g.cap ? 'over' : ''}" style="width:${Math.min(100, (dPct / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">${(dQ.debtX || 0) > 0.5 ? 'Debt tested vs the cap' : 'Debt'} ${r(dPct, 0)}% of value ${dM > 0 ? 'at the last buy' : 'today'}</span><span>cap ${g.cap}%</span></div>`;
+    const bar = `<div class="bar"><i class="${dPct > g.cap ? 'over' : ''}" style="width:${Math.min(100, (dPct / g.cap) * 100)}%"></i></div><div class="cap"><span data-k="cltv">${(dQ.debtX || 0) > 0.5 ? 'Debt tested vs the cap' : 'Debt'} ${r(dPct, 0)}% of value ${dM > 0 ? 'at the last buy' : 'today'}${dQ.xDebt > 0.5 ? ' (with what you own)' : ''}</span><span>cap ${g.cap}%</span></div>`;
     const vn = E.vehNow(S) /* VH2: vehicles counted today (zeros when none): worth minus loans, and the monthly cost */,
-      nwNow =
-        E.todayTotals(
-          S,
-          pl,
-          ownedAll.map((h) => h.id),
-        ).nw + vn.nw; /* net worth NOW: bought assets + savings (one engine function, same as the Real page) + vehicles */
+      nwNow = E.todayTotals(S, pl, []).nw + vn.nw; /* net worth NOW of the planned portfolio: your savings + vehicles (nothing in it is bought; what you own is on Real) */
     const tdPlan = E.plannedToday(S, pl) /* E-PT1: the Portfolio total, Total monthly payments and DSCR are the planned assets the plan holds at its end (the rows below), in today's terms; they never follow the year the net worth card shows (td does, for the breakdown) */,
       cfPlanTot = S.p ? totCf(tdPlan.cf, pl, 0) : tdPlan.cf - vn.cost; /* BUY2: vehicles are already inside the job part (E.jobCfAt takes the vehicle cost off) */
     const nwF = nws.m > 0 ? E.nwAtMonth(S, pl, nws.m) : null /* NW1: figures at the chosen year (null = today, the unchanged default) */;
-    const plSn = pl.snap.filter((x) => x.type !== 'cash'),
-      isOwnSn = (x) => S.houses.some((h) => h.id === x.id && h.status === 'owned'),
-      bCf = plSn.filter(isOwnSn).reduce((a, x) => a + x.cf, 0),
-      bN = plSn.filter(isOwnSn).length;
     return (
       head +
       `
     <div class="pg"><aside class="side">
     <section class="card hero" data-testid="summary"><p class="plantarget" data-testid="plan-target">${isToday() ? nwPickHtml(nws, `<b data-testid="unit-label">${nws.year}*</b>`) : `<b data-testid="unit-label">Future dollars, year ${FY(S)}</b><span class="note" data-testid="unit-foot"> every figure in the dollars of that year · net worth for </span>${nwPickHtml(nws, nws.year)}`}${infoBtn('units')}</p>
       <div class="kg herokg">
-      ${nwF ? kpi('kpi-networth', 'Net worth', $f(nwF.nw), 'end of ' + nws.year, '', 0, '', $f(sn.nw)) : kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${n - nPl} bought${nPl ? ' · ' + nPl + ' planned' : ''}`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
+      ${nwF ? kpi('kpi-networth', 'Net worth', $f(nwF.nw), 'end of ' + nws.year, '', 0, '', $f(sn.nw)) : kpi('kpi-networth', 'Net worth', $f(isToday() ? nwNow : sn.nw), `${nPl} planned`, '', 0, `${$f(snAlt.nw)} at year ${yrs}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(sn.nw))}
       ${nwF ? kpi('kpi-cashflow', 'Cash flow / mo', $s(nwF.cf), 'per month in ' + nws.year, cfc(nwF.cf), 1, '') : kpi('kpi-cashflow', 'Cash flow / mo', $s(cfPlanTot), cfPlanTot < -0.5 ? 'Negative income' : 'Positive total income', cfc(cfPlanTot), 1, '')}</div>
       ${S.p ? `<p class="note" data-testid="cf-basis">Includes ${$s(E.jobCfAt(pl, nwF ? nws.m : 0))}/mo of job pay.</p>` : ''}
-      <p class="note" data-testid="nw-note">${nwF ? '' : (n - nPl ? 'Net worth today: the ' + (n - nPl) + ' bought asset' + (n - nPl === 1 ? '' : 's') + ' plus your savings' + (vn.n ? ' and your vehicles' : '') : 'Net worth today is your savings' + (vn.n ? ' and your vehicles' : '') + ' only: nothing is bought yet') + '. '}Plan end (${nws.list[nws.list.length - 1]}): <b data-testid="nw-planend">${$f(sn.nw)}</b>${nwF && vn.n ? ', vehicles included' : ''}</p>${vehNote()}
+      <p class="note" data-testid="nw-note">${nwF ? '' : 'Net worth today is your savings' + (vn.n ? ' and your vehicles' : '') + ' only: ' + (nReal ? 'what you own is on Real' : 'nothing is bought yet') + '. '}Plan end (${nws.list[nws.list.length - 1]}): <b data-testid="nw-planend">${$f(sn.nw)}</b>${nwF && vn.n ? ', vehicles included' : ''}</p>${vehNote()}
       ${fin ? `<div class="vrow big ${affS}" data-go="finances" data-testid="afford-line" role="link"><span class="vq"><b>Can I afford this?</b><span class="note">${esc(affS !== fin.status ? 'Lenders may decline a loan around ' + mond(pl.worst.month) + '.' : fin.headline.replace(/^(Yes|Tight|Not yet)\.\s*/, ''))}</span></span><span class="vgo"><span class="vchip ${affS}" data-testid="afford-chip" data-lvl="${affS === 'yes' ? 'ok' : affS === 'tight' ? 'warn' : 'bad'}">${VL[affS]}</span> ›</span></div>` : ''}
       ${(() => {
         CDEF.afford = true;
@@ -5141,7 +5110,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         if (!st.p) st.p = E.samplePersonal();
         st.p = E.normalizePersonal(st.p);
         E.pinSync(st, isoToday(), rec.savedAt ? String(rec.savedAt) : isoOfMs(rec.ts)); /* PIN1: its pinned buy dates are calendar months (a legacy one counts from the day it was saved) */
-        const p = E.plan(st),
+        const sp = E.plannedOnly(st) /* SEP1: the card shows the saved plan, as the Planned page would; what was bought is on Real */,
+          p = E.plan(sp),
           q = E.realPlan(st, p),
           qf = E.realPlan(st, p, FY(st) * 12),
           pf = UI.unit === 'future' ? qf : q,
@@ -5199,7 +5169,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       const snapOpen = ask === 'snap:' + id;
       const info = `<div style="cursor:pointer;min-height:44px" data-snap="${id}" role="button" tabindex="0" aria-expanded="${snapOpen}" data-testid="saved-info">
         <div class="smeta" data-testid="saved-date">${d ? 'Saved ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date unknown'}</div>
-        ${m ? `<div class="sstat"><span data-testid="saved-assets"><b>${m.n}</b> asset${m.n === 1 ? '' : 's'}</span><span data-testid="saved-nw">Net worth <b>${$f(m.nw)}</b></span><span data-testid="saved-cf">Cash flow (rent + job) <b class="${cfc(m.cf)}">${$s(m.cf)}/mo</b></span></div><div class="smeta" data-testid="saved-alt">${$f(m.nwA)} and ${$s(m.cfA)}/mo ${altLbl()}</div><div class="smeta" data-testid="saved-scope">whole portfolio (planned and bought) · numbers at year ${m.yrs}, in ${UNIT()}</div>` : '<p class="note">This saved portfolio could not be read.</p>'}
+        ${m ? `<div class="sstat"><span data-testid="saved-assets"><b>${m.n}</b> asset${m.n === 1 ? '' : 's'}</span><span data-testid="saved-nw">Net worth <b>${$f(m.nw)}</b></span><span data-testid="saved-cf">Cash flow (rent + job) <b class="${cfc(m.cf)}">${$s(m.cf)}/mo</b></span></div><div class="smeta" data-testid="saved-alt">${$f(m.nwA)} and ${$s(m.cfA)}/mo ${altLbl()}</div><div class="smeta" data-testid="saved-scope">the planned assets · numbers at year ${m.yrs}, in ${UNIT()}</div>` : '<p class="note">This saved portfolio could not be read.</p>'}
         <div class="smeta">${snapOpen ? 'Tap to hide what is in it' : 'Tap to see what is in it'}</div></div>${snapOpen ? snapshotView(rec) : ''}`;
       return `<section class="card scard" data-testid="saved-card" data-sid="${id}">
         ${ask === 'ren:' + id ? `<label class="f"><span class="lb">Name</span><span class="iw"><input type="text" data-renamed-name autocorrect="on" autocapitalize="words" spellcheck="true" autocomplete="off" enterkeyhint="done" data-testid="rename-input" maxlength="60" aria-label="New name" value="${esc(renameName)}"></span></label><button class="btn" data-ren-yes="${id}" data-testid="rename-confirm">Save name</button><button class="btn plain" data-ask-cancel>Cancel</button>` : `<b class="sname" data-testid="saved-name">${esc(rec.name)}</b>`}
@@ -5213,7 +5183,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
 
   /* ---------- house page ---------- */
   function house(h) {
-    const pl = PLAN(S),
+    const S = SOF(h) /* SEP1: this page works inside the asset's own portfolio (what you own, or the plan) */,
+      pl = PLANX(S),
       v = pl.V[h.id],
       g = S.g,
       a = E.afford(S, h, pl),
@@ -5221,7 +5192,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       P = `h.${h.id}.`,
       type = h.type || 'house';
     const Sw = E.without(S, h.id),
-      wo = PLAN(Sw),
+      wo = PLANX(Sw),
       p0 = pl.purchase[h.id];
     const nx = nextPlanned(h),
       nxOpen = nx ? pl.purchase[nx.id] : Infinity,
@@ -5310,6 +5281,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       ${
         h.exit === 'merge'
           ? `${field('Merge in (months)', P + 'exitMonth', h.exitMonth, { date: 1 })}<div class="f"><span class="lb">Merge into</span><select class="loansel" data-merge="${h.id}" aria-label="Merge into"><option value="">Choose…</option>${S.houses
+              .concat(h.mergeInto && !S.houses.some((x) => x.id === h.mergeInto) && H(h.mergeInto) ? [H(h.mergeInto)] : []) /* SEP1: a merge stays inside one portfolio; a link saved before to an asset in the other one still shows */
               .filter((x) => x.id !== h.id)
               .map(
                 (x) =>
@@ -5327,7 +5299,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       type === 'house' && v.cf < 0
         ? `<div class="warnbox" data-testid="home-loses">⚠ A home must cash flow positive. This one loses ${$f(-v.cf)} a month. Raise the rent, lower the price, or pick a loan with a smaller payment.</div>`
         : '';
-    /* the impact box: the whole portfolio (planned + bought = the Planned page plus the Real page), cash flow and payments in today's terms (2026*) like their KPIs, net worth at the plan end. Each line adds up: without it + this asset + the knock-on to the others = with it. */
+    /* the impact box: the asset's own portfolio (the Planned page for a planned asset, the Real page for a bought one; SEP1), cash flow and payments in today's terms (2026*) like their KPIs, net worth at the plan end. Each line adds up: without it + this asset + the knock-on to the others = with it. */
     const idsOf = (px, SS) => px.snap.filter((x) => x.type !== 'cash').map((x) => x.id),
       tdW = E.todayTotals(Sw, wo, idsOf(wo, Sw)),
       tdA = E.todayTotals(S, pl, idsOf(pl, S));
@@ -5342,7 +5314,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       if (ownV !== null && Math.abs(k) >= 1) parts.push($s(k) + ' other assets (timing, trust cash)');
       return `<div class="imp" data-testid="impact-${id}" data-before="${bf}" data-own="${o}" data-other="${ownV === null ? 0 : k}" data-after="${af}"><div class="f"><span class="lb">${lab}</span><span>${fmt(bf)} → <b${id === 'cf' ? ' class="' + cfc(af) + '"' : ''}>${fmt(af)}</b></span></div><p class="note imp-eq" data-testid="impact-${id}-sum" data-short="${esc(short)}">${esc(short.charAt(0).toUpperCase() + short.slice(1))}: ${parts.join(' · ')} = <b>${fmt(af)}</b> with it</p></div>`;
     };
-    const impRows = [
+    const own0 = h.status === 'owned',
+      impRows = [
       [
         'nw',
         'Net worth',
@@ -5361,7 +5334,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         tdA.cf,
         own.cf,
         $s,
-        'cash gained each month by all assets in the trust',
+        own0 ? 'cash gained each month by everything you own' : 'cash gained each month by all assets in the plan',
       ],
       [
         'pay',
@@ -5512,8 +5485,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
               at(af) +
               ', about <b>' +
               $f(pl.autoAt(h.id, af)) +
-              "/mo</b>, once the trust's line of credit is paid and nothing is left to buy"
-            : 'none in this plan: its cash flow goes to the trust first (line of credit, then the next purchase)';
+              "/mo</b>, " + (h.status === 'owned' ? 'once the credit line and any planned work are paid for' /* SEP1: nothing is left to buy on Real */ : "once the trust's line of credit is paid and nothing is left to buy")
+            : h.status === 'owned' ? 'none: its cash flow is kept as cash or pays the credit line first' : 'none in this plan: its cash flow goes to the trust first (line of credit, then the next purchase)';
       const jobTxt =
         j1 > 0.5
           ? '<b>+' + $f(j1) + '/mo</b> now (your pay left after living costs, split equally across the loans)'
@@ -5522,9 +5495,9 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
               at(jf) +
               ', about <b>+' +
               $f(pl.jobAt(h.id, jf)) +
-              '/mo</b>, once nothing is left to buy'
+              '/mo</b>, ' + (h.status === 'owned' ? 'once any planned work is paid for and your cushion is full' : 'once nothing is left to buy')
             : S.p && S.p.jobs.length
-              ? 'nothing yet: your job money goes to the trust for the next purchase first'
+              ? h.status === 'owned' ? 'nothing yet: your job money is kept as cash first' : 'nothing yet: your job money goes to the trust for the next purchase first'
               : 'no job income is set';
       return `<p class="note" data-testid="h-auto" data-v="${Math.round(a1)}">Automatic extra from its own profit: ${autoTxt}.</p><p class="note" data-testid="h-job" data-v="${Math.round(j1)}">From your job: ${jobTxt}.</p>`;
     })();
@@ -5586,7 +5559,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       ${field('Job money to this loan / month', P + 'jobPay', jmSet ? grp(h.jobPay) : '', { pre: '$', ph: grp(Math.round(jNow)) })}
       <p class="note" data-testid="jobmoney-now" data-v="${Math.round(jNow)}">From your job now: <b>${$f(jNow)}/mo</b> to this loan${jmSet ? ' (your amount; it overrides the plan)' : " (the plan's own split; the box above is empty = Auto)"}.</p>
       ${S.p && jobBasis ? `<p class="note" data-testid="jobmoney-basis" data-take="${Math.round(takeHome)}" data-total="${Math.round(jmAll.surplus0)}">Your income: ${jobBasis} = <b>${$f(takeHome)}/mo</b> take-home, minus living costs = <b>${$f(jmAll.surplus0)}/mo</b> added to the trust.</p><div class="f" data-testid="jobmoney-total"><span class="lb">Total from your job this month</span><b data-v="${Math.round(jmAll.surplus0)}">${$f(jmAll.surplus0)}/mo</b></div>` : ''}
-      <p class="note" data-testid="jobmoney-default" data-v="${Math.round(jmDef.amount)}">${jmSet ? 'You set ' + $f(h.jobPay) + ' a month' : "Default, the plan's own split: " + (jmDef.from >= 0 ? 'about <b>' + $f(jmDef.amount) + '/mo</b> from ' + at(jmDef.from) : 'none yet, your job money goes to the trust for the next purchase first')}${jmSet ? '. The plan would give about ' + $f(jmDef.amount) + '/mo' + (jmDef.from >= 0 ? ' from ' + at(jmDef.from) : '') + '.' : '.'}</p>
+      <p class="note" data-testid="jobmoney-default" data-v="${Math.round(jmDef.amount)}">${jmSet ? 'You set ' + $f(h.jobPay) + ' a month' : "Default, the plan's own split: " + (jmDef.from >= 0 ? 'about <b>' + $f(jmDef.amount) + '/mo</b> from ' + at(jmDef.from) : h.status === 'owned' ? 'none yet, your job money is kept as cash first' : 'none yet, your job money goes to the trust for the next purchase first')}${jmSet ? '. The plan would give about ' + $f(jmDef.amount) + '/mo' + (jmDef.from >= 0 ? ' from ' + at(jmDef.from) : '') + '.' : '.'}</p>
       ${jmSet ? '<button type="button" class="chip link" data-jobreset="' + h.id + '" data-testid="jobmoney-reset">Use the plan\'s split</button>' : ''}
       ${jmAll.over ? `<div class="warnbox" role="status" data-testid="jobmoney-warn">The job money you set for your homes adds up to ${$f(jmAll.assigned)} a month, more than the ${$f(jmAll.surplus0)} your job leaves after living costs. Nothing is cut silently: the part that cannot be paid is shown as a shortfall on Finances.</div>` : ''}</section>`,
             true,
@@ -5730,7 +5703,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       'loc',
       'Funded by the trust',
       h.status === 'owned'
-        ? 'in the trust today'
+        ? 'you own it'
         : isFinite(p0)
           ? verdictFor(pl, h).word +
             ' · ' +
@@ -5738,11 +5711,11 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
           : 'not possible',
       `<section class="card" data-testid="trust-section">${
         h.status === 'owned'
-          ? `<p class="note" data-testid="trust-owned">Owned today, so it is already in the trust. Its borrowing room (${$f(v.head0)} now: ${v.cap}% of its ${$f(v.valueNow)} value less its loan and liens) and its cash flow (${$s(v.cf)}/mo) count toward paying for every planned asset below it in the list. Its cash flow first pays the trust's line of credit, then builds cash for the next purchase; once nothing is left to buy it goes to its own loan.</p>${nx ? `<p class="note" data-testid="trust-next">Next asset the trust funds: ${esc(nx.addr)}, ${isFinite(nxOpen) ? (nxOpen <= 0 ? 'now' : at(nxOpen)) : 'not reachable'}.</p>` : ''}${nxSooner > 0 ? `<span class="chip">+$100/mo extra → ${nxSooner} mo sooner</span>` : ''}`
+          ? `<p class="note" data-testid="trust-owned">You own this today, so it is on Real. It does not pay for anything in your plan; its loan and rent do count when lenders look at a planned buy. Its borrowing room is ${$f(v.head0)} now (${v.cap}% of its ${$f(v.valueNow)} value less its loan and liens), and its ${$s(v.cf)}/mo of cash flow stays with what you own.</p>`
           : `${field('Cash needed', P + 'need', grp(E.needFor(S, h)), { pre: '$', calc: 1, ro: 1 })}<div class="f"><span class="lb">Trust can pay at${infoBtn('nextdp')}</span><b data-testid="trust-months">${isFinite(p0) ? mond(tr && isFinite(tr.ready) ? tr.ready : p0) : 'never'}</b></div>${tr && tr.held ? `<div class="f"><span class="lb">Held until your date</span><b data-testid="trust-held">${mond(tr.buyIn)}</b></div>` : ''}
       ${
         tr && tr.pooled
-          ? `<p class="note" data-testid="trust-pool">Paid for by the trust: the pool of the ${tr.n} asset${tr.n === 1 ? '' : 's'} before it (everything you own today and the planned assets above it), at ${mond(tr.ready)}.</p>
+          ? `<p class="note" data-testid="trust-pool">Paid for by the trust: the pool of the ${tr.n} asset${tr.n === 1 ? '' : 's'} before it (the planned assets above it), at ${mond(tr.ready)}.</p>
       <div class="f"><span class="lb">How the pool is worked out${infoBtn('trustmath')}</span></div>
       <div class="f"><span class="lb">Borrowing room</span><b data-testid="pool-room">${$f(tr.room)}</b></div>
       <div class="f"><span class="lb">Cash the trust holds</span><b data-testid="pool-cash">${$f(tr.heldCash)}</b></div>
@@ -5760,8 +5733,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       false,
     )}
     ${exitSec}
-    ${colSec('impact', 'Impact on your plan' + infoBtn('impact'), impactLines.length ? impactLines.length + ' changes to this plan' : 'no change', `<section class="card" data-testid="impact">${impactLines.length ? impactLines.join('') : '<p class="note" style="margin:0">Adding or removing this does not change the numbers below.</p>'}</section>`, true)}
-    ${ask === 'del:' + h.id ? confirmBox('Remove ' + esc(h.addr) + '? The trust re-works the funding of every asset after it.', 'data-del-yes="' + h.id + '"', 'Yes, remove') : `<button class="btn plain" data-dup="${h.id}" data-testid="h-duplicate">Duplicate this ${TL[type].toLowerCase()}</button><button class="btn ghost" data-del="${h.id}" data-testid="h-delete">Remove</button>`}`;
+    ${colSec('impact', (own0 ? 'Impact on what you own' : 'Impact on your plan') + infoBtn('impact'), impactLines.length ? impactLines.length + (own0 ? ' changes on Real' : ' changes to this plan') : 'no change', `<section class="card" data-testid="impact">${impactLines.length ? impactLines.join('') : '<p class="note" style="margin:0">Adding or removing this does not change the numbers below.</p>'}</section>`, true)}
+    ${ask === 'del:' + h.id ? confirmBox('Remove ' + esc(h.addr) + '? ' + (own0 ? 'Your plan does not change, except the lender checks.' : 'The trust re-works the funding of every asset after it.'), 'data-del-yes="' + h.id + '"', 'Yes, remove') : `<button class="btn plain" data-dup="${h.id}" data-testid="h-duplicate">Duplicate this ${TL[type].toLowerCase()}</button><button class="btn ghost" data-del="${h.id}" data-testid="h-delete">Remove</button>`}`;
   }
 
   /* ---------- finances page: your jobs, cash and expenses, and whether the plan is affordable ---------- */
@@ -5801,7 +5774,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   function finances() {
     if (!S.p) S.p = E.samplePersonal();
     const real = UI.finView === 'real',
-      SF = real ? E.realOnly(S) : S; /* the Real view runs the plan and finance on a copy with only the owned assets; S is never changed */
+      SF = real ? SR() : SP(); /* SEP1: each view runs the plan and finance on its own portfolio's copy; S is never changed */
     const topbar = '<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2>Finances</h2></div>',
       finToggle = `<div class="seg" role="radiogroup" aria-label="Finances view" data-testid="fin-view">${[
         ['plan', 'Planned'],
@@ -5811,10 +5784,10 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
           ([k, l]) =>
             `<button type="button" role="radio" data-finview="${k}" class="${real === (k === 'real') ? 'on' : ''}" aria-checked="${real === (k === 'real')}" data-testid="finview-${k}">${l}</button>`,
         )
-        .join('')}</div><p class="note" data-testid="fin-view-note">${real ? 'Only what you own, no planned buys.' : 'What you own plus every planned buy.'}</p>`;
+        .join('')}</div><p class="note" data-testid="fin-view-note">${real ? 'Only what you own, no planned buys.' : 'Only your planned buys.' + (S.houses.some((h) => h.status === 'owned') ? ' What you own is on Real; its loans and rent count in the lender checks.' : '')}</p>`;
     if (real && !SF.houses.length)
       return `${topbar}${finToggle}<section class="card realempty" data-testid="real-empty"><b data-testid="bought-empty">Nothing bought yet</b><p class="note">Add a property or business you own to track its loan, line of credit and payoff.</p><button class="btn" data-add-owned data-testid="add-owned" aria-label="Add something you already own">+ Add owned</button></section>`;
-    const pl = PLAN(SF),
+    const pl = PLANX(SF),
       f = E.finance(SF, pl),
       p = S.p,
       g = S.g,
@@ -5968,7 +5941,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       const names = (l) => (l.length > 3 ? l.slice(0, 3).map((h) => esc(h.addr || 'Asset')).join(', ') + ' and ' + (l.length - 3) + ' more' : l.map((h) => esc(h.addr || 'Asset')).join(', ')),
         own = SF.houses.filter((h) => h.status === 'owned'),
         now0 = real ? [] : SF.houses.filter((h) => h.status !== 'owned' && isFinite(pl.purchase[h.id]) && pl.purchase[h.id] <= 0);
-      return `<p class="note" data-testid="fin-now-sub" data-own="${own.length}" data-now="${now0.length}">${own.length ? 'Owned today: ' + names(own) : 'Nothing is owned today'}${now0.length ? '. Bought this month in the plan, so also in this table: ' + names(now0) : ''}.</p>`;
+      return `<p class="note" data-testid="fin-now-sub" data-own="${own.length}" data-now="${now0.length}">${own.length ? 'Owned today: ' + names(own) : !real && S.houses.some((h) => h.status === 'owned') ? 'What you own is on Real, not in this table' /* SEP1 */ : 'Nothing is owned today'}${now0.length ? '. Bought this month in the plan, so also in this table: ' + names(now0) : ''}.</p>`;
     })();
     /* D4-6: red cash flow jumps = the months the engine (E.cashFlowJumps) says the monthly left-over drops sharply from the month before; shown in red with the plain reason */
     const cfJumpsCard = () => {
@@ -6582,9 +6555,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   /* AL1: job money per owned asset (Paying loans down). Reads the same plan engine as the asset page (month 0); box = h.jobPay, empty = Auto. */
   function jobAllocUI(g) {
     if (g.autoPay === false) return '';
-    const pl = PLAN(S),
+    const pl = PLANR(S) /* SEP1: what you own has its own plan; nothing there waits to be bought */,
       own = S.houses.filter((h) => h.status === 'owned'),
-      waiting = S.houses.some((h) => h.status === 'planned'),
       avail = (pl.jobs && pl.jobs.avail && pl.jobs.avail[0]) || 0;
     if (!own.length) return '';
     let used = 0;
@@ -6600,7 +6572,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       .join('');
     const short = (pl.jobs.short && pl.jobs.short[0]) || 0,
       left = Math.max(0, avail - used);
-    return `<div class="f" style="border-top:0"><span class="lb">Job money to each asset</span><button class="chip" data-testid="ja-auto" data-jaauto="1">Auto</button></div>${rows}<p class="note" data-testid="ja-total" data-left="${Math.round(left)}">Your income left each month: <b>${$f(left)}</b> ${waiting ? "to the trust's line and cash" : 'split across your loans'}.</p>${short > 0.5 ? `<p class="note bad" data-testid="ja-short">Short ${$f(short)}/mo to reach +$50 on every asset</p>` : ''}`;
+    return `<div class="f" style="border-top:0"><span class="lb">Job money to each asset</span><button class="chip" data-testid="ja-auto" data-jaauto="1">Auto</button></div>${rows}<p class="note" data-testid="ja-total" data-left="${Math.round(left)}">Your income left each month: <b>${$f(left)}</b> split across your loans.</p>${short > 0.5 ? `<p class="note bad" data-testid="ja-short">Short ${$f(short)}/mo to reach +$50 on every asset</p>` : ''}`;
   }
   /* ---------- settings ---------- */
   function settings() {
@@ -6940,7 +6912,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   const TL_FOLDH = 26;
   const tlPhone = () => window.innerWidth < 700;
   const tlClone = (over) => {
-    const C = E.cloneS(S);
+    const C = E.cloneS(SP()); /* SEP1: the Timeline is the planned portfolio's */
     C.houses.forEach((h) => Object.assign(h, over[h.id] || {}));
     return C;
   };
@@ -6949,7 +6921,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   const tlBlocked = (Sx, plx) => {
     const o = {};
     try {
-      const F = Sx === S && plx === PLAN(S) ? feasFor(plx).fe : E.feasible(Sx, plx.raw || plx, null);
+      const F = E.feasible(Sx, plx.raw || plx, null);
       Object.keys(F.assets).forEach((id) => {
         if (F.assets[id].verdict === 'no') o[id] = 1;
       });
@@ -6959,7 +6931,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   /* D4-13: the Timeline and its net worth chart run ten years past the end of the plan, on the engine's own longer plan (E.planWide: same months, same figures, ten more years). Kept for the last two inputs so a redraw does not recompute it. */
   const TLX = { k: [], v: [] };
   const tlWide = (Sx, pl) => {
-    const key = UI.unit + '|' + FY(Sx) + '|' + JSON.stringify([Sx.houses, Sx.g, Sx.p, Sx.veh]),
+    const key = UI.unit + '|' + FY(Sx) + '|' + JSON.stringify([Sx.houses, Sx.g, Sx.p, Sx.veh, Sx.realx]),
       i = TLX.k.indexOf(key);
     if (i >= 0) return TLX.v[i];
     const w = E.planWide(Sx, UI.unit, FY(S) * 12, pl);
@@ -6972,14 +6944,18 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     return w;
   };
   const tlModel = () => {
-    const C = tlWhatIf() ? tlClone(TLS.wi) : S,
-      pl = tlWhatIf() ? E.planIn(C, UI.unit, FY(S) * 12) : PLAN(S);
+    const C = tlWhatIf() ? tlClone(TLS.wi) : SP(),
+      pl = tlWhatIf() ? E.planIn(C, UI.unit, FY(S) * 12) : PLANX(C);
     const M = RepTimeline.model(C, pl, TODAY0, tlBlocked(C, pl), tlWide(C, pl));
     M.pl = pl; /* the plan behind these figures (what-ifs included): the pane's loan payment comes from it */
     M.wide = tlWide(C, pl); /* the longer plan behind the net worth chart and the last ten years */
     return M;
   };
-  const tlBase = () => RepTimeline.model(S, PLAN(S), TODAY0, tlBlocked(S, PLAN(S)), tlWide(S, PLAN(S)));
+  const tlBase = () => {
+    const C = SP(),
+      pl = PLANX(C);
+    return RepTimeline.model(C, pl, TODAY0, tlBlocked(C, pl), tlWide(C, pl));
+  };
   const tlName = (r) => esc(r.name);
   /* TLE1: the name a Timeline box shows: an address with its city and state ('704 Lost Creek Cir, Stone Mountain, GA 30088') shows its street part; the full name is in the box's title and the pane */
   const tlShort = (r) => {
@@ -7398,7 +7374,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   function tlYearPane(M) {
     if (TLS.year === null || TLS.year < M.Y0 || TLS.year > M.show) return '';
     const Y = M.years[TLS.year - M.Y0],
-      rows = RepTimeline.debtRows(S, M.wide || PLAN(S), M, TLS.year, TODAY0);
+      rows = RepTimeline.debtRows(SP(), M.wide || PLAN(S), M, TLS.year, TODAY0);
     const tb = rows.length
       ? `<table class="tlt" data-testid="tl-debt"><thead><tr><th>Asset</th><th>Loan left</th><th>Rate</th><th>Due</th></tr></thead><tbody>${rows.map((q) => `<tr><td>${esc(q.name)}</td><td class="num">${q.paid ? 'Paid off' : $f(q.left)}</td><td class="num">${r1(q.rate)}%</td><td class="num">${q.matYear === null ? '–' : MON[q.matMo] + ' ' + q.matYear}</td></tr>`).join('')}</tbody></table>`
       : '<p class="note">No loans yet.</p>';
@@ -7418,7 +7394,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     return o;
   };
   function tlRefiOut(r) {
-    const rf = E.cashOutRefi(S, r.id, tlRfOpts(r)),
+    const rf = E.cashOutRefi(SP(), r.id, tlRfOpts(r)),
       row = (k, v) => `<div class="tlrow"><span>${k}</span><b class="num">${v}</b></div>`;
     if (rf.month === undefined || !isFinite(rf.value))
       return `<p class="note" data-testid="tl-refi-msg">${esc(rf.reason || 'Nothing to show.')}</p>`;
@@ -7437,7 +7413,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     return `<section class="card tlbr" data-testid="tl-brrrr"><div class="tlbrh"><button type="button" class="chip link" data-tl-br aria-expanded="${!!TLS.br}" data-testid="tl-brrrr-toggle">Best returns on cash left in (BRRRR) ${TLS.br ? '▾' : '▸'}</button>${infoBtn('brrrr')}</div>${TLS.br ? `<div data-tl-rf-rank data-testid="tl-refi-rank">${tlRankTable()}</div>` : ''}</section>`;
   }
   function tlRankTable() {
-    const rows = E.rankRefi(S, { ltv: TLS.rf.ltv, seasoning: TLS.rf.season, _pl: PLAN(S) }).filter((x) => x.ok).slice(0, 8);
+    const rows = E.rankRefi(SP(), { ltv: TLS.rf.ltv, seasoning: TLS.rf.season, _pl: PLAN(S) }).filter((x) => x.ok).slice(0, 8);
     if (!rows.length) return '<p class="note">No asset can cash out at this loan size.</p>';
     return `<table class="tlt" data-testid="tl-rank"><thead><tr><th>#</th><th>Asset</th><th>Cash left in</th><th>Return</th></tr></thead><tbody>${rows.map((x) => `<tr><td class="num">${x.rank}</td><td>${esc(x.name)}</td><td class="num">${x.cashLeft > 0.5 ? $f(x.cashLeft) : 'None'}</td><td class="num">${isFinite(x.coc) ? x.coc.toFixed(1) + '%' : 'All cash back'}</td></tr>`).join('')}</tbody></table>`;
   }
@@ -7452,7 +7428,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       h = id && H(id),
       r = id && tlBase().assets[id];
     if (!h || !r) return;
-    const a = E.applyCashOut(S, id, tlRfOpts(r));
+    const a = E.applyCashOut(SP(), id, tlRfOpts(r));
     if (!a.ok) return tlToast(a.reason);
     safeCopy('before a cash-out refinance');
     logEv('refi-apply', 'applied a cash-out refinance');
@@ -9601,7 +9577,10 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   /* months until the trust buys this draft as the LAST planned asset (the same trust queue as the plan) */
   function afMonths(h) {
     try {
-      const pl = E.plan(E.withVeh(Object.assign({}, S, { houses: S.houses.concat([h]) }), S.veh));
+      if (h.status === 'owned') return 0;
+      const C = SP(); /* SEP1: the draft joins the planned portfolio */
+      C.houses.push(h);
+      const pl = E.plan(C);
       return pl.purchase[h.id];
     } catch (e) {
       return NaN;
@@ -9954,8 +9933,10 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     return x && x.value > 0 ? x.value : h.price;
   }
   /* what a category dropdown on the main page opens to: owned cash flow, owned value, next buy, then the two buttons */
+  const afSold = (pl, h) => !!(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM);
   function afCatBody(tp, pl, bno, rows) { /* rows = the asset rows stay below (reorder, tap a row to edit); this adds the summary and View assets above them */
-    const all = S.houses.filter((h) => (h.type || 'house') === tp && !(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM)),
+    const plR = PLANR(S) /* SEP1: the owned figures come from what you own alone */,
+      all = S.houses.filter((h) => (h.type || 'house') === tp && !afSold(h.status === 'owned' ? plR : pl, h)),
       own = all.filter((h) => h.status === 'owned'),
       nxt = all.filter((h) => h.status !== 'owned').sort((a, b) => bno[a.id] - bno[b.id])[0],
       btns = rows
@@ -9963,19 +9944,18 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         : `<div><button class="btn plain" data-dkadd="${tp}" data-testid="dk-add-${tp}">+ Add an asset</button><button class="btn plain" data-viewassets="${tp}" data-testid="view-${tp}">View assets</button></div>`;
     if (rows && !all.length) return '';
     if (!all.length) return `<p class="none" data-testid="cat-empty-${tp}">Add one to see its ${tp === 'business' ? 'profit, cash flow and buy date' : tp === 'commercial' ? 'lease income, cap rate and buy date' : 'cash flow, value and buy date'}.</p>${btns}`;
-    const cf = own.length ? E.todayTotals(S, pl, own.map((h) => h.id)).cf : 0,
-      val = own.reduce((a, h) => a + afValue(pl, h), 0),
+    const cf = own.length ? E.todayTotals(SR(), plR, own.map((h) => h.id)).cf : 0,
+      val = own.reduce((a, h) => a + afValue(plR, h), 0),
       bm = nxt ? pl.purchase[nxt.id] : NaN;
     return `<p class="note" data-testid="cat-sum-${tp}">Owned cash flow <b class="${cf < -0.5 ? 'bad' : 'ok'}" data-testid="cat-cf-${tp}">${own.length ? $s(cf) + '/mo' : '-'}</b> · Owned value <b>${own.length ? $k(val) : '-'}</b> · Next buy ${infoBtn('nextbuy')} <b data-testid="cat-next-${tp}">${nxt ? (isFinite(bm) ? mond(bm) : 'not soon') : '-'}</b></p>${btns}`;
   }
   const AFCAT = { house: ['Homes', 'homes'], commercial: ['Commercial', 'commercial properties'], business: ['Businesses', 'businesses'] };
   let afSort = 'order';
   function assetsPage(tp) {
-    const pl = PLAN(S), bno = buyOrder(pl), snapBy = {};
-    pl.snap.forEach((x) => (snapBy[x.id] = x));
-    const list = S.houses.filter((h) => (h.type || 'house') === tp && !(pl.exits[h.id] && pl.sellAt[h.id] <= pl.planM));
+    const plP = PLAN(S), plR = PLANR(S) /* SEP1: each card reads its own portfolio's plan */, bno = buyOrder(plP);
+    const list = S.houses.filter((h) => (h.type || 'house') === tp && !afSold(h.status === 'owned' ? plR : plP, h));
     const rows = list.map((h, i) => {
-      const own = h.status === 'owned', m = afMetrics(h), v = pl.V[h.id], tt = E.todayTotals(S, pl, [h.id]), vd = own ? { word: AFV[afVerdict(m)][1], cls: afVerdict(m) } : verdictFor(pl, h), tr = pl.trust[h.id] || {}, bm = pl.purchase[h.id], need = tr.need || m.cash;
+      const own = h.status === 'owned', pl = own ? plR : plP, m = afMetrics(h), v = pl.V[h.id], tt = E.todayTotals(SFOR(pl), pl, [h.id]), vd = own ? { word: AFV[afVerdict(m)][1], cls: afVerdict(m) } : verdictFor(pl, h), tr = pl.trust[h.id] || {}, bm = pl.purchase[h.id], need = tr.need || m.cash;
       const planned = list.filter((q) => q.status !== 'owned').sort((a, b) => bno[a.id] - bno[b.id]), pi = planned.indexOf(h), prevA = pi > 0 ? planned[pi - 1] : null;
       const have = Math.min(need, Math.max(0, +tr.have || 0)), pct = need > 0 ? Math.min(100, (have / need) * 100) : 100;
       const when = !isFinite(bm) ? 'not funded in the plan' : bm <= 0 ? 'ready now' : 'ready in <b>' + bm + ' mo</b>';
@@ -9988,7 +9968,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       <div id="more-${h.id}" hidden><p class="note">${esc(h.loanId && E.loanById(h.loanId) ? E.loanById(h.loanId).name : 'Custom loan')} · ${r(h.rate, 2)}% · ${r(h.dp, 1)}% down</p><div class="kg">${g('Rent', $f(h.rent) + '/mo')}${g('Payment', $f(m.pay) + '/mo')}${own ? g('Down payment', $k(m.down)) : g('NOI', $f(m.noi) + '/mo', 'noi')}${own ? g('Loan left', $k(v ? v.B0 : 0)) : g('Cash needed', $k(m.cash), 'cashneeded')}</div></div></article>` };
     });
     rows.sort((a, b) => a.key[afSort] - b.key[afSort]);
-    const ownL = rows.filter((x) => x.h.status === 'owned'), cf = ownL.reduce((a, x) => a + x.m.cf, 0), val = ownL.reduce((a, x) => a + afValue(pl, x.h), 0);
+    const ownL = rows.filter((x) => x.h.status === 'owned'), cf = ownL.reduce((a, x) => a + x.m.cf, 0), val = ownL.reduce((a, x) => a + afValue(plR, x.h), 0);
     return `<div class="mast"><button class="ic" data-go="" aria-label="Back to Portfolio" data-testid="va-back">‹</button><span class="kick">${AFCAT[tp][0]}</span><button class="txtbtn" data-dkadd="${tp}" data-testid="va-add">+ Add</button></div><p class="note" data-testid="va-sum">${ownL.length} owned: <b class="${cf < 0 ? 'bad' : 'ok'}">${$s(cf)}/mo</b>, ${$k(val)} value · ${rows.length - ownL.length} planned</p><div role="group" aria-label="Sort by">${[['order', 'Buy order'], ['cf', 'Cash flow'], ['cap', 'Cap rate'], ['dscr', 'DSCR']].map(([k, l]) => `<button data-vsort="${k}" class="chip${afSort === k ? ' link' : ''}" aria-pressed="${afSort === k}">${l}</button>`).join('')}</div>${rows.length ? rows.map((x) => x.html).join('') : `<p class="note" data-testid="va-empty">Nothing here yet. Tap + Add to start.</p>`}`;
   }
   app.addEventListener('click', (e) => {
@@ -12250,7 +12230,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     press = null,
     navSeen = 0;
   const visibleIds = (h0) => {
-    const pl = E.plan(S);
+    const pl = E.plan(SOF(h0)); /* SEP1: the plan of the list being moved in */
     return S.houses
       .filter(
         (x) =>
@@ -12860,7 +12840,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     if (!S.houses.length || typeof E.refiOverview !== 'function') return '';
     let R;
     try {
-      R = E.refiOverview(S, { planOf: PLAN, _pl: PLAN(S) });
+      R = E.refiAll((VEH_SYNC(), S), { planOf: PLANX });
     } catch (e) {
       return '';
     }
@@ -13070,7 +13050,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       c = e.method === 'cashout' ? cx : rt,
       h = H(e.id),
       P = 'h.' + e.id + '.';
-    let b = `<article class="card rfcard" data-testid="rf-due" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}</h3><span class="vchip ${e.method === 'cashout' ? 'tight' : 'yes'}">${rfMon(e.month)}</span></div>
+    let b = `<article class="card rfcard" data-testid="rf-due" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}${e.own ? ' <span class="tag" data-testid="rf-own">Owned</span>' : ''}</h3><span class="vchip ${e.method === 'cashout' ? 'tight' : 'yes'}">${rfMon(e.month)}</span></div>
       <p class="note">${esc(e.whyText)}${e.loanName ? ' on its loan (' + esc(e.loanName) + ')' : ''}, so the plan has to refinance ${$f(e.balance)} in ${rfMon(e.month)}.</p>
       ${rfSeg('due', e.id, e.method, [['rateterm', 'Rate and term'], ['cashout', 'Cash-out', cx.ok]])}`;
     b += rfRow('Owed then', $f(e.balance)) + rfRow('Worth then', $f(e.value)) + rfRow('Owed vs worth', isFinite(e.ltvNow) ? r(e.ltvNow, 1) + '%' : '—', '', 'refiltv');
@@ -13122,7 +13102,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   }
   function rfPlanned(e) {
     const why = e.for ? 'Pays for ' + esc(e.forName) : e.replacesDue !== null ? 'Replaces the loan before it comes due in ' + rfMon(e.replacesDue) : 'Cash goes to your next down payment';
-    return `<article class="card rfcard" data-testid="rf-planned" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}</h3><span class="vchip tight">${rfMon(e.month)}</span></div><p class="note">${why}.</p>
+    return `<article class="card rfcard" data-testid="rf-planned" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}${e.own ? ' <span class="tag" data-testid="rf-own">Owned</span>' : ''}</h3><span class="vchip tight">${rfMon(e.month)}</span></div><p class="note">${why}.</p>
       ${rfRow('Owed then', $f(e.balance))}${rfRow('New loan', $f(e.newLoan) + ' (' + r(e.ltv, 0) + '%)')}${rfRow('Rate and term', r(e.rate, 2) + '%, ' + rfYears(e.term))}${rfRow('Closing costs', $f(e.costs))}${rfRow('Cash to your plan', $f(e.cash), 'ok')}${rfRow('Cash flow a month', rfTo(e.cfBefore, e.cfAfter, true), cfc(e.cfAfter))}
       ${e.ok ? '' : `<div class="warnbox">⚠ ${esc(e.reason)} The plan skips this refinance until it can.${e.overCap ? ' <button type="button" class="chip link" data-go="settings">Open Settings</button>' : ''}</div>`}${rfCapHelp(H(e.id))}<button type="button" class="chip" data-rf-undo="${esc(e.id)}" data-testid="rf-undo">Remove this refinance</button></article>`;
   }
@@ -13148,7 +13128,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   function refiPage() {
     const top = '<div class="top"><button class="ic" data-go="" aria-label="Back">‹</button><h2>Refinances</h2></div>';
     if (!S.houses.length) return `${top}<section class="card"><p class="note" data-testid="rf-empty">Add an asset to see the refinances in your plan.</p></section>`;
-    const R = E.refiOverview(S, { planOf: PLAN, _pl: PLAN(S) }),
+    const R = E.refiAll((VEH_SYNC(), S), { planOf: PLANX }) /* SEP1: planned and bought loans, each from its own plan */,
       due = R.events.filter((e) => e.kind === 'due'),
       planned = R.events.filter((e) => e.kind === 'cashout'),
       pulls = RFS.allPulls ? R.pulls : R.pulls.slice(0, RF_PULLS),
@@ -13221,7 +13201,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const nm = (id) => (H(id) && H(id).addr) || 'Asset';
     if (t.matches('[data-rf-due]')) {
       const id = t.dataset.rfDue,
-        a = E.refiSetMethod(S, id, t.dataset.m);
+        a = E.refiSetMethod(SOF(H(id)), id, t.dataset.m);
       if (!a.ok) return rfToast(a.reason);
       safeCopy('before changing a refinance method');
       logEv('refi-method', 'set a refinance to ' + t.dataset.m);
@@ -13232,7 +13212,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     }
     if (t.matches('[data-rf-pull]')) {
       const id = t.dataset.rfPull,
-        a = E.refiSetPull(S, id, t.dataset.m);
+        a = E.refiSetPull(SP(), id, t.dataset.m);
       if (!a.ok) return rfToast(a.reason);
       safeCopy('before changing how a purchase is paid for');
       logEv('refi-pull', 'set a purchase to ' + t.dataset.m);
@@ -13262,7 +13242,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     }
     if (t.matches('[data-rf-plan]')) {
       const id = t.dataset.rfPlan,
-        a = E.applyCashOut(S, id, { month: +t.dataset.m, ltv: +t.dataset.ltv || 75 });
+        a = E.applyCashOut(SOF(H(id)), id, { month: +t.dataset.m, ltv: +t.dataset.ltv || 75 });
       if (!a.ok) return rfToast(a.reason);
       safeCopy('before a cash-out refinance');
       logEv('refi-apply', 'applied a cash-out refinance');

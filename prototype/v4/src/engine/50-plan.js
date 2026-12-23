@@ -18,6 +18,7 @@
     /* VH2: the ONE input for vehicles: S.veh (a clean vehicle list, set by the app only while the Vehicles switch is on). VS = their month-by-month net worth, loan payments and monthly cost; null = no vehicle, and then nothing below changes. A vehicle is never an asset of the plan: it has no purchase month and never touches the buy order or the rent. */
     const VS = S.veh && S.veh.length ? vehSeries(S.veh, TS + 1) : null,
       vcost = (t) => (VS ? VS.cost[Math.min(t, TS + 1)] : 0);
+    const RX = realLoad(S); /* SEP1: the owned assets' loans and rent, for the lender checks only (null on any list that is not a planned-only copy with owned assets) */
     const queue0 = hs.filter((h) => h.status !== 'owned'),
       skipped = {},
       hel = isFinite(+g.hrate) ? +g.hrate : GDEF.hrate;
@@ -861,10 +862,12 @@ fund[N.id] = {
         else debtAdd += -net;
       }
       /* E-RV7-3: the programs that lend above the cap (FHA, 203(k), VA) are for the home you live in, and you live in one home at a time: only ONE first loan gets the allowance in a month (the one bought first, list order on a tie); every other such first loan counts in full (debtXn says how many) */
+      const rxf = RX ? RX.fx(t) : 0; /* SEP1: a home you already live in on such a loan has the allowance first */
+      if (rxf > 0) xs.push({ fx: rxf, p: -Infinity, real: true });
       if (xs.length) {
-        xs.sort((x, y) => x.p - y.p);
+        xs.sort((x, y) => (y.real ? 1 : 0) - (x.real ? 1 : 0) || x.p - y.p);
         s.debtX[t] = xs[0].fx;
-        s.debtXn[t] = xs.length - 1;
+        s.debtXn[t] = xs.length - 1 + (RX ? RX.fxn(t) : 0);
       }
       savA[t] = pp ? (t === 0 ? (+pp.cash || 0) - outsideA[0] : LQ[t]) : 0;
       s.nw[t] = netWorth(
@@ -878,8 +881,8 @@ fund[N.id] = {
       s.outside[t] = outsideA[t];
       s.cf[t] = s.noi[t] - s.ds[t];
       s.cfx[t] = s.cf[t] - s.extra[t];
-      const inc = (g.p1 + g.p2) / 12 + jobsGross(S, t) + incAdd,
-        debts = g.otherDebt + housingAt(S, t) + debtAdd + (VS ? VS.pay[Math.min(t, TS + 1)] : 0); /* VH2: vehicle loan payments are debt */
+      const inc = (g.p1 + g.p2) / 12 + jobsGross(S, t) + incAdd + (RX ? RX.inc(t) : 0) /* SEP1: lenders count the homes you already own: their rent and their loans */,
+        debts = g.otherDebt + housingAt(S, t) + debtAdd + (RX ? RX.debt(t) : 0) + (VS ? VS.pay[Math.min(t, TS + 1)] : 0); /* VH2: vehicle loan payments are debt */
       s.dtiInc[t] = inc;
       s.dtiDebt[t] = debts;
       s.dti[t] = inc > 0 ? Math.min(999, (debts / inc) * 100) : debts > 0 ? 999 : 0;
@@ -890,7 +893,13 @@ fund[N.id] = {
       keys.forEach((k) => (o[k] = s[k][t]));
       if (VS) o.vcost = VS.cost[Math.min(t, TS + 1)]; /* VH2: this month's vehicle loans, insurance and upkeep (the year column of the Timeline takes them off the cash flow) */
       o.cltv = o.valueC ? (o.debt / o.valueC) * 100 : 0;
-      o.cltvCap = o.valueC ? (Math.max(0, o.debt - o.debtX) / o.valueC) * 100 : 0; /* FIN-NOW1: the debt the Debt vs value cap is tested on (first loans their program lets go above the cap are counted only up to the cap) */
+      if (RX) {
+        o.xDebt = RX.bal(t);
+        o.xValueC = RX.valC(t);
+      } /* SEP1: the loans and value of what you own today, counted in the cap test below and nowhere else */
+      const cD = o.debt + (o.xDebt || 0),
+        cV = o.valueC + (o.xValueC || 0);
+      o.cltvCap = cV ? (Math.max(0, cD - o.debtX) / cV) * 100 : 0; /* FIN-NOW1: the debt the Debt vs value cap is tested on (first loans their program lets go above the cap are counted only up to the cap) */
       o.dscr = o.ds ? o.noi / o.ds : 0;
       return o;
     };
@@ -1168,6 +1177,7 @@ fund[N.id] = {
       };
       if (trust[r.id]) trust[r.id].va = res.va[r.id];
     });
+    if (RX) res.realLoad = RX; /* SEP1: only on a planned-only copy with owned assets */
     if (VS) res.veh = VS; /* VH2: only present when vehicles are fed in, so a plan without them is byte-identical to before */
     /* CASH PROFIT of a sold asset = what the sale leaves in cash (sale price - selling costs - the loan and liens paid off) - the tax on the sale - the cash you put in (down payment + closing costs + improvements paid in cash, only the part paid before the sale: VA1). exits[id].profit; a loss is negative. */
     hs.forEach((h) => {

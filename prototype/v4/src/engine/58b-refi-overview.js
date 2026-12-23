@@ -214,6 +214,27 @@
       };
     return { events, later, pulls, ideas, line, moves, sum, methods: REFI_METHODS, ltv: REFI_LTV, costPct: REFI_COST, seasoning: REFI_SEASON, T: pl.T, planM: pl.planM };
   }
+  /* SEP1: the Refinances page over both portfolios, each measured on its own plan. The purchases that borrow, the credit line and its moves are the planned portfolio's only; the loans you already have (due, planned cash-outs, ideas) are listed beside them, each with own = true. What you own is never a source for a planned buy. With nothing owned this is refiOverview of the planned assets. */
+  function refiAll(S, o) {
+    o = o || {};
+    const P = refiOverview(plannedOnly(S), o),
+      Sr = realOnly(S);
+    if (!Sr.houses.length) return P;
+    const R = refiOverview(Sr, o),
+      mine = (x) => Object.assign({}, x, { own: true }),
+      byMonth = (a, b) => a.month - b.month,
+      events = P.events.concat(R.events.map(mine)).sort(byMonth),
+      due = events.filter((e) => e.kind === 'due'),
+      sum = Object.assign({}, P.sum, { count: events.length, due: due.length, next: events.find((e) => e.month >= 0) || null });
+    ['cashOuts', 'later', 'refinanced', 'cash', 'costs'].forEach((k) => (sum[k] = P.sum[k] + R.sum[k]));
+    return Object.assign({}, P, {
+      events,
+      later: P.later.concat(R.later.map(mine)).sort(byMonth),
+      ideas: P.ideas.concat(R.ideas.map(mine)).sort((x, y) => (x.coc === y.coc ? y.proceeds - x.proceeds : y.coc - x.coc)).slice(0, o.ideaN || 5),
+      moves: P.moves.concat(R.moves.map(mine)).sort(byMonth),
+      sum,
+    });
+  }
   /* REFI1: the record that sets a loan that comes due to a method. PURE: returns { ok, cashOut } (cashOut undefined = remove the record) or { ok: false, reason }; the caller writes it on the asset.
      'rateterm' removes a cash-out record that sits in the due month (the plan then rolls the balance over at the asset's refinance rate and term).
      'cashout' writes h.cashOut for the due month (ltv, rate, term, costPct; defaults 75%, the asset's refinance rate and term, 2%), checked with applyCashOut on a copy without the old record. */

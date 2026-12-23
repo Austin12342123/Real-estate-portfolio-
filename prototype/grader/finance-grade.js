@@ -254,7 +254,8 @@ exports.run = async function run(X) {
   const rd = (pg) => pg.evaluate(() => { const t = (s) => { const e = document.querySelector(s); return e ? e.textContent.trim() : null; };
     return { chip: t('[data-testid=verdict-chip]'), head: t('[data-testid=verdict-headline]'), rows: [...document.querySelectorAll('[data-testid=monthly-picture] tr')].map((tr) => [...tr.children].map((c) => c.textContent.trim())), low: t('[data-testid=lowest-cash]'), fixes: [...document.querySelectorAll('[data-testid=fixes] li')].map((x) => x.textContent.trim()), body: document.getElementById('app').innerText }; });
   const numTol = (a, b) => Math.abs(a - b) <= 1.01 + Math.abs(b) * 0.006;
-  function matchUI(P, d, S, label, w) {
+  function matchUI(P, d, Sall, label, w) {
+    const So = clone(Sall); E.orderByBuy(So); /* the app sorts the list into buy order once on load (orderV) */ const S = E.plannedOnly(So); /* SEP1 EXPECTATION CHANGE: the Planned view of Finances is the planned assets' own plan (was: the plan of everything, bought homes included) */
     const f = E.finance(S, E.planR(S)), k = f.kpis; const want = [k.takeHome, k.portfolioAfterTax, -k.managerCost0, -k.extra, -k.living, -k.debts, k.net0];
     const lenderNo = f.status === 'tight' && E.planR(S).worst.dti > S.g.dti; /* JB1: the page shows lenders-would-decline as Not yet (same rule as the Checks) */
     P.t(lenderNo ? d.chip === 'Not yet' && /^Not yet\. Lenders may decline a loan around /.test(d.head) : d.chip === VL[f.status] && d.head === f.headline.replace(/^Yes\.\s*/, ""), label + ': verdict chip + headline equal the engine (' + VL[f.status] + ')', w, `${d.chip} / ${d.head} vs ${VL[f.status]} / ${f.headline}`);

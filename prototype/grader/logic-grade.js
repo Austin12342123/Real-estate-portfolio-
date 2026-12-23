@@ -578,7 +578,7 @@ chk('L9', 'L9.pt1', 'Planned page total (E-PT1): E.plannedToday is the planned a
   if (typeof E.plannedToday !== 'function') return { pass: false, detail: 'E.plannedToday missing' };
   const bad = [];
   for (const k of ['seed', 'seedStretch', 'seedBig', 'seedStradella']) {
-    const s = E.normalize(JSON.parse(JSON.stringify(E[k]()))), pl = E.planIn(JSON.parse(JSON.stringify(s)), 'today'), pt = E.plannedToday(s, pl), ref = E.Diag.plannedParts(s, pl).today;
+    const s = E.normalize(JSON.parse(JSON.stringify(E[k]()))), pl = E.planIn(E.plannedOnly(JSON.parse(JSON.stringify(s))) /* SEP1: the page's plan is the planned assets' own */, 'today'), pt = E.plannedToday(s, pl), ref = E.Diag.plannedParts(s, pl).today;
     const own = {}; s.houses.forEach((h) => { if (h.status === 'owned') own[h.id] = 1; });
     const rows = pt.ids.reduce((a, id) => a + E.todayTotals(s, pl, [id]).cf, 0), soldIn = pt.ids.filter((id) => pl.exits && pl.exits[id]), ownIn = pt.ids.filter((id) => own[id]);
     if (Math.abs(pt.cf - rows) > 1) bad.push(k + ': cf ' + Math.round(pt.cf) + ' != rows ' + Math.round(rows));

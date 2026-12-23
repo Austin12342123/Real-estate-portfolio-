@@ -95,15 +95,21 @@ const austin = (o) => {
       ok(tb.boxes === 1 && !/\bCar\b/.test(tb.txt), 'E-FIN2-5 the Timeline has one box (the home) and no Car box or line (boxes ' + tb.boxes + ')');
       await ctx.close();
     }
-    /* 3 Real == Planned for the same owned home */
+    /* 3 the Real view of an owned home is its own plan. EXPECTATION CHANGE (SEP1, Austin 12-17: Real and Planned are separate plans): was "Real and Planned cash lines agree for the same owned home";
+       the Planned view no longer holds an owned home, so now: the Real lines are the same with and without something planned, and equal the engine's plan of the owned home alone */
     {
-      const S = austin({ p: { living: 300, housing: 0 }, h: { status: 'owned' } });
+      const S = austin({ p: { living: 300, housing: 0 }, h: { status: 'owned' } }), S2 = JSON.parse(JSON.stringify(S)), RS = E.realOnly(S), fr = E.finance(RS, E.planR(RS));
+      S2.houses.push(Object.assign(JSON.parse(JSON.stringify(S.houses[0])), { id: 'p2', addr: '2 Planned St', status: 'planned', boughtOn: null, paid: 0 }));
+      const o2 = await open(S2);
+      await o2.page.click('[data-testid=finview-real]'); await o2.page.waitForTimeout(250);
+      const b = await chart(o2.page), hb = await txt(o2.page, 'verdict-headline');
+      await o2.ctx.close();
       const { ctx, page } = await open(S);
-      const a = await chart(page), ha = await txt(page, 'verdict-headline');
       await page.click('[data-testid=finview-real]'); await page.waitForTimeout(250);
-      const b = await chart(page), hb = await txt(page, 'verdict-headline');
-      ok(a.nw.join(',') === b.nw.join(','), 'E-FIN2-4 Real and Planned cash lines agree for the same owned home');
-      ok((a.ah || []).join(',') === (b.ah || []).join(','), 'E-FIN2-4 Real and Planned upper lines agree');
+      const a = await chart(page), ha = await txt(page, 'verdict-headline');
+      ok(a.nw.length > 100 && a.nw.join(',') === b.nw.join(',') && ha === hb, 'E-FIN2-4 the Real cash line is the same with and without a planned home');
+      ok((a.ah || []).join(',') === (b.ah || []).join(','), 'E-FIN2-4 the Real upper line is the same with and without a planned home');
+      ok(Math.abs(Math.min.apply(null, a.nw) - fr.kpis.minLiquid) <= 1, 'E-FIN2-4 the Real line is the engine plan of the owned home alone');
       ok(Math.min.apply(null, a.nw) >= 0, 'E-FIN2-4 owned home cash never below $0');
       ok(ha.length > 0 && hb.length > 0, 'both views have a verdict: "' + ha + '" / "' + hb + '"');
       await ctx.close();

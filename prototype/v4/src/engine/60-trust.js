@@ -331,7 +331,7 @@
         },
         me = span(h),
         other = me
-          ? S.houses.filter((q) => {
+          ? S.houses.concat(S.realx || []).filter((q) => {
               if (q.id === h.id || !isFhaLoan(q.loanId)) return false;
               const o = span(q);
               return o && o[0] < me[1] && me[0] < o[1];
@@ -861,7 +861,7 @@
         pl.worst.dti > g.dti ? 'fail' : pl.worst.dti > FEAS.dtiCaution * g.dti ? 'caution' : 'ok',
         pl.worst.dti.toFixed(0) + '%',
         'max ' + g.dti + '%',
-        'highest debt payments / qualifying income = ' + pl.worst.dti.toFixed(0) + '% ' + inM(pl.worst.month),
+        'highest debt payments / qualifying income' + (pl.realLoad ? ' (the loans and rent of what you own count too)' : '') + ' = ' + pl.worst.dti.toFixed(0) + '% ' + inM(pl.worst.month),
         {
           hard: false,
           kind: 'nolender',
@@ -891,7 +891,7 @@
             badArv.length ? 'caution' : cl > g.cap + 0.5 ? 'fail' : 'ok',
             cl.toFixed(0) + '%',
             'max ' + g.cap + '%',
-            'all debt / all value when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap' + (clX > 0.5 ? ' (a first loan its program allows above the cap counts only up to the cap' + ((clQ.debtXn || 0) > 0 ? '; these programs are for one home you live in at a time, so only one first loan gets this and the other ' + clQ.debtXn + ' count in full' : '') + ')' : ''),
+            'all debt / all value ' + (pl.realLoad ? '(what you own counts too) ' : '') + 'when the last asset is bought = ' + cl.toFixed(0) + '% vs the ' + g.cap + '% cap' + (clX > 0.5 ? ' (a first loan its program allows above the cap counts only up to the cap' + ((clQ.debtXn || 0) > 0 ? '; these programs are for one home you live in at a time, so only one first loan gets this and the other ' + clQ.debtXn + ' count in full' : '') + ')' : ''),
             badArv.length
               ? {
                   hard: false,
