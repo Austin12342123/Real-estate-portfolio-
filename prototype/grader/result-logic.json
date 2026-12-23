@@ -1,72 +1,72 @@
 {
- "run": "2026-12-23T07:59:50.789Z",
- "total": 99.6,
+ "run": "2026-12-17T03:40:12.719Z",
+ "total": 99.58,
  "max": 100,
  "categories": {
   "L1": {
    "name": "Loan / amortization / payoff math",
-   "earned": 6.48,
-   "max": 6.48
+   "earned": 6.78,
+   "max": 6.78
   },
   "L2": {
    "name": "Income, expense and NOI model",
-   "earned": 4.05,
-   "max": 4.05
+   "earned": 4.24,
+   "max": 4.24
   },
   "L3": {
    "name": "Leverage, LTV/CLTV and credit-line rules",
-   "earned": 7.89,
-   "max": 7.89
+   "earned": 8.26,
+   "max": 8.26
   },
   "L4": {
    "name": "Lender qualification (DTI / DSCR / rental haircut)",
-   "earned": 5.67,
-   "max": 6.07
+   "earned": 5.93,
+   "max": 6.35
   },
   "L5": {
    "name": "Loan-product terms vs sources (every LOANS preset)",
-   "earned": 3.47,
-   "max": 3.47
+   "earned": 3.63,
+   "max": 3.63
   },
   "L6": {
    "name": "Appreciation, rent growth, inflation and time basis",
-   "earned": 6.07,
-   "max": 6.07
+   "earned": 6.35,
+   "max": 6.35
   },
   "L7": {
    "name": "Taxes, selling costs and depreciation",
-   "earned": 6.27,
-   "max": 6.27
+   "earned": 6.57,
+   "max": 6.57
   },
   "L8": {
    "name": "Business valuation, growth and operating model",
-   "earned": 6.48,
-   "max": 6.48
+   "earned": 6.78,
+   "max": 6.78
   },
   "L9": {
    "name": "Plan integrity (ordering, trust funding, cash recycling, stress test)",
-   "earned": 15.18,
-   "max": 15.18
+   "earned": 15.89,
+   "max": 15.89
   },
   "L10": {
    "name": "Disclosure, labels, units and glossary accuracy",
-   "earned": 5.26,
-   "max": 5.26
+   "earned": 5.51,
+   "max": 5.51
   },
   "L13": {
    "name": "Loan types, the cash-out refinance what-if and Apply (B1, B2)",
-   "earned": 4.45,
-   "max": 4.45
+   "earned": 4.66,
+   "max": 4.66
   },
   "L12": {
    "name": "Can-I-buy-this feasibility, shortfall and buy order (engine)",
-   "earned": 21.45,
-   "max": 21.45
+   "earned": 17.79,
+   "max": 17.79
   },
   "L11": {
    "name": "Purchase examples (16 typical purchases)",
-   "earned": 6.88,
-   "max": 6.88
+   "earned": 7.2,
+   "max": 7.2
   }
  },
  "checks": [
@@ -429,7 +429,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "peak DTI 36.2% at month 126 vs limit 43",
+   "detail": "peak DTI 36.1% at month 126 vs limit 43",
    "source": "",
    "disclosedOnly": false
   },
@@ -803,7 +803,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "NW (today's dollars) 25y $80.7M, 28y $129.5M (future $296.4M); step ratios 1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23; assets 36; business growth 4",
+   "detail": "NW (today's dollars) 25y $80.7M, 28y $129.6M (future $296.4M); step ratios 1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23,1.23; assets 36; business growth 4",
    "source": "",
    "disclosedOnly": false
   },
@@ -814,7 +814,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "after-tax cash flow today's dollars $1301865/mo (before tax $1859606, tax $557741), NW $129.5M, verdict yes",
+   "detail": "after-tax cash flow today's dollars $1301899/mo (before tax $1859626, tax $557727), NW $129.6M, verdict yes",
    "source": "",
    "disclosedOnly": false
   },
@@ -825,7 +825,7 @@
    "pts": 1.5,
    "earned": 1.5,
    "pass": true,
-   "detail": "today's dollars NW $129.55M, cash flow $1.860M/mo; future dollars NW $296.40M, cash flow $4.255M/mo (rows $4.255M), income before loans $4.416M, loan payments $0.161M",
+   "detail": "today's dollars NW $129.56M, cash flow $1.860M/mo; future dollars NW $296.42M, cash flow $4.255M/mo (rows $4.255M), income before loans $4.416M, loan payments $0.161M",
    "source": "",
    "disclosedOnly": false
   },
@@ -847,7 +847,7 @@
    "pts": 1.5,
    "earned": 1.5,
    "pass": true,
-   "detail": "0,6,6,14,20,24,28,32,40,46,54,65,85,94,102,117,126,130,134,138,151,155,164,175,193,197,203,212,226,230,239,249,260,265,274,278; verdict yes, lowest liquid cash $25044",
+   "detail": "6,11,14,18,18,22,26,30,39,45,54,65,85,93,102,117,126,130,134,138,151,155,164,175,193,197,203,212,226,230,239,249,260,265,274,278; verdict yes, lowest liquid cash $24844",
    "source": "",
    "disclosedOnly": false
   },
@@ -1067,7 +1067,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "owned false first pooled false no-job (reserve only) unfunded 36 no-job last buy 478 vs 278 NW 101.3 vs 296.4 NW on/off 296.4/164.8",
+   "detail": "owned false first pooled false no-job unfunded 36 NW on/off 296.4/107.6",
    "source": "",
    "disclosedOnly": false
   },
@@ -1155,7 +1155,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "default NW $296.4M, cf $4.25M, DTI 36%, last buy month 278; weak profile (job money $580/mo): NW $103.8M, verdict no, last buy month 345",
+   "detail": "default NW $296.4M, cf $4.25M, DTI 36%, last buy month 278; weak profile (job money $580/mo): NW $105.4M, verdict no, last buy month 386",
    "source": "",
    "disclosedOnly": false
   },
@@ -1177,7 +1177,7 @@
    "pts": 2,
    "earned": 2,
    "pass": true,
-   "detail": "bought in month 165 (plan 240), verdict tight, NW end $548M, cash flow after $2110788 vs carry $287500/mo",
+   "detail": "bought in month 166 (plan 240), verdict tight, NW end $546M, cash flow after $2148420 vs carry $287500/mo",
    "source": "",
    "disclosedOnly": false
   },
@@ -1349,7 +1349,7 @@
   {
    "cat": "L12",
    "id": "L12.7",
-   "name": "The screenshot case ($20,000 cash, $96,000 salary, $27M business, $6.75M down, $3.01M of work paid after the buy (VA1): cash to close $7.29M): verdict no (not tight), headline starts Not yet, first reason 'Not possible: needs $7.29M, the plan never reaches it'",
+   "name": "The screenshot case ($20,000 cash, $96,000 salary, $27M business needing $10.3M, $6.75M down): verdict no (not tight), headline starts Not yet, first reason 'Not possible: needs $10.3M, the plan never reaches it'",
    "pts": 2,
    "earned": 2,
    "pass": true,
@@ -1386,7 +1386,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "yes  129548974",
+   "detail": "yes  129558091",
    "source": "",
    "disclosedOnly": false
   },
@@ -1534,17 +1534,6 @@
    "disclosedOnly": false
   },
   {
-   "cat": "L12",
-   "id": "L12.23",
-   "name": "E-PIN1-1 (Austin 12-17, 'Yes' to storing pinned buy dates as a calendar month): a pinned (buyFix) date is kept as its calendar month h.buyYm, so it does not drift: pin Mar 2027 on 2026-12-17 (buyIn 3) -> on 2027-02-16 buyIn 1 and the plan buys in month 1; on 2027-05-01 the month has passed: bought now (month 0), buyYm kept, buyDate says passed; a legacy buyFix without buyYm gets it once from its save date; assets without buyFix are untouched",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "Mar 2027 stays Mar 2027; passed -> now",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
    "cat": "L4",
    "id": "L4.B1",
    "name": "A3 One DSCR: the asset page, the Can-I-buy-this test and the portfolio total give the SAME value for a home (rent / full payment incl. mortgage insurance, tax, insurance, HOA), a switch (S.g.dscrBasis = noi) gives income after costs / loan payment everywhere, a custom loan wants 1.25 (the default, unchanged), and every value comes with a one-line explanation",
@@ -1628,7 +1617,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "[[1436,207784,43322313,234677,100],[10807,1063051,317072891,3174606,269],[3121,408651,548330922,1127669,165]]",
+   "detail": "[[1436,207784,43319852,234677,100],[10818,1049970,316006481,3172440,269],[3125,408651,546489693,1127339,166]]",
    "source": "",
    "disclosedOnly": false
   },
@@ -1793,7 +1782,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": " 75% -> 32, 95% -> 32, plan 32",
+   "detail": " 75% -> 39, 95% -> 39, plan 39",
    "source": "",
    "disclosedOnly": false
   },
@@ -1815,7 +1804,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": " nw=296398683",
+   "detail": " nw=296419542",
    "source": "",
    "disclosedOnly": false
   },
@@ -1859,7 +1848,7 @@
    "pts": 1,
    "earned": 1,
    "pass": true,
-   "detail": "27 multi-buy years stacked",
+   "detail": "32 multi-buy years stacked",
    "source": "",
    "disclosedOnly": false
   },
@@ -1882,116 +1871,6 @@
    "earned": 1,
    "pass": true,
    "detail": "default plan 28/36, realistic 13/14, stretch 18/20, $120M 17/20, $38.7M 17/20",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L12",
-   "id": "VA1.1",
-   "name": "VA1 split: a value-add budget is paid in equal amounts that add up to it to the cent; $8,000 or more = at least 2 amounts (default one per month to finish), under $8,000 = one amount unless the user sets more",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L12",
-   "id": "VA1.2",
-   "name": "VA1 the buy passes on the cash to close: every planned asset with cash-paid work needs only down payment + closing (E.needClose), and a pooled buy had room + cash covering it",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L12",
-   "id": "VA1.3",
-   "name": "VA1 instalments: the planned amounts in order, at most one a month, never before the buy or the user start (a user start pays on its months), cash + line + savings = each amount (option A: the room left on the credit line may pay), paid + left = the budget",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "73 schedules; ",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L12",
-   "id": "VA1.4",
-   "name": "VA1 cash is never double-spent: the trust's cash is never below 0 in any month, and the instalments paid from it in a month never exceed the cash held at the end of the month before plus that month's inflow",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L12",
-   "id": "VA1.5",
-   "name": "VA1 the lift starts only when the work is done: the rent increase is 0 every month before the done month and the full increase from it (and never while any amount is unpaid)",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "48 lifts; ",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L12",
-   "id": "VA1.6",
-   "name": "VA1 money in = money out: with the lift off and no line room, savings + trust cash after the last amount are lower by exactly the budget than the same plan with no budget",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L12",
-   "id": "VA1.7",
-   "name": "VA1 owned assets (paid today) and rehabs financed in the loan (203(k)) have no after-the-buy schedule",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L12",
-   "id": "VA1.8",
-   "name": "VA1 timeline wording: 'Can be bought: Mon YYYY', 'Renovations: Mon-Mon YYYY' (first amount to done), 'Renovations: finish Mon YYYY' for an owned home, nothing without a budget",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "[{\"buy\":\"\",\"reno\":\"Renovations: finish Mar 2027\",\"todo\":\"\",\"warn\":\"\",\"box\":\"\"},{\"buy\":\"Can be bought: Mar 2027\",\"reno\":\"Renovations: Mar-Jul 2027\",\"todo\":\"$12,000 of work still to fund, planned for Apr-Jun 2027\",\"warn\":\"Warning: $14,253 of the renovation money is borrowed on the credit line\",\"box\":\"Reno Mar-Jul\"},{\"buy\":\"Can be bought: Sep 2027\",\"reno\":\"\",\"todo\":\"\",\"warn\":\"\",\"box\":\"\"}]",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L12",
-   "id": "VA1.9",
-   "name": "VA1 option A (Austin DECIDED Dec 23): the plain warning 'Warning: $X of the renovation money is borrowed on the credit line' shows exactly when the credit line paid part of the work (X = the line part), never otherwise; at least one schedule in the set uses the line and one does not",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "66 with the line, 7 without; ",
-   "source": "",
-   "disclosedOnly": false
-  },
-  {
-   "cat": "L12",
-   "id": "VA1.10",
-   "name": "VA1 E-VA1-2 (L9.SB2 sample sold at -$19,517): a home sold before its work is paid counts only the work paid before the sale in its cash put in (exits.cashIn) and cost basis (exits.cost); no amount is paid after the sale",
-   "pts": 1,
-   "earned": 1,
-   "pass": true,
-   "detail": "",
    "source": "",
    "disclosedOnly": false
   }
