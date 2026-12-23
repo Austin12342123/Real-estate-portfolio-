@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'545031e9'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'c189ae6b'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -6117,7 +6117,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         dateOk(h.boughtOn) /* DATE1: 1900-01-01 or later, a real day */
           ? h.boughtOn
           : null; /* the day the user marked it bought (YYYY-MM-DD); old owned assets have none: the page says 'date not recorded' */
-      if (!(h.buyFix === true && h.status !== 'owned')) delete h.buyFix; /* E-DATE1-4/10: buyFix = the user set this buy date on the Buy date panel or by a Timeline drag: the plan buys ON it (additive; old saves have none, so their buyIn stays 'not before') */
+      if (!(h.buyFix === true && h.status !== 'owned')) delete h.buyFix;
+      if (h.buyFix !== true || !ymOk(h.buyYm)) delete h.buyYm; /* PIN1: buyYm = the calendar month ('YYYY-MM') of a user-set (buyFix) buy date; additive: a legacy buyFix without it gets one from E.pinSync (its save date + buyIn), once */ /* E-DATE1-4/10: buyFix = the user set this buy date on the Buy date panel or by a Timeline drag: the plan buys ON it (additive; old saves have none, so their buyIn stays 'not before') */
       /* BUY2: the "Job money saved up" box is gone (it replaced the plan's own savings and froze them). A stored value is never lost: a nonzero one becomes ONE note on the asset (fixed id, so it is added once); 0 or empty carries no information and is dropped. */
       if ('jobSavedOverride' in h) {
         const jv = +h.jobSavedOverride;
@@ -6281,15 +6282,17 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     return Math.max(0, n);
   }
   /* a planned asset's buy date. buyIn > 0 = the user's date (set on the asset page, in the Timeline Buy date panel or by a Timeline drag): the plan never moves it and buys no sooner; when the money is not there by then it buys later and the date is kept (met = false). buyIn 0 = the app picks (as soon as the money is there), unless buyFix is true. E-DATE1-10 ('Always buy on my date'): buyFix = set on the Buy date panel or by a Timeline drag: the plan buys IN that month even when the money or a lender rule is not there (fixed; the shortfall is reported); buyIn > 0 without the flag (older saves, the typed Not before box) keeps 'no sooner than'. */
-  const buyDate = (S, id, pl) => {
+  const buyDate = (S, id, pl, todayIso) => {
     const h = (S.houses || []).find((x) => x.id === id);
     if (!h) return null;
     const want = Math.max(0, Math.round(+h.buyIn || 0)),
       m = pl && pl.purchase ? pl.purchase[id] : undefined,
       month = isFinite(m) ? m : null;
     const fixed = h.buyFix === true,
-      userSet = want > 0 || fixed;
-    return { userSet, fixed, want, month, met: !userSet || (month !== null && (fixed ? month === want : month <= want)) };
+      userSet = want > 0 || fixed,
+      ym = fixed && ymOk(h.buyYm) ? h.buyYm : null,
+      passed = !!(ym && todayIso && ymIndex(todayIso, ym) < 0); /* PIN1: the pinned month is already behind this month: the plan buys it now (month 0) and the month is kept, not moved */
+    return { userSet, fixed, want, month, ym, passed, met: !userSet || (month !== null && (fixed ? month === want : month <= want)) };
   };
   /* 'Let the app pick': back to automatic */
   const buyDateAuto = (S, id) => {
@@ -6298,8 +6301,41 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     h.buyIn = 0;
     delete h.buyPart;
     delete h.buyFix;
+    delete h.buyYm;
     return true;
   };
+  /* PIN1 (Austin 12-17, 'Yes' to storing pinned buy dates as a calendar month): a buy date the user SET (buyFix) is kept as its calendar month h.buyYm ('YYYY-MM'), so it never drifts as the months go by; buyIn (months from today) is derived from it.
+     ymOk: a 'YYYY-MM' from 1900-01 to 2999-12. ymAt(iso, n): the month n months after the month of iso. ymIndex(todayIso, ym): months from today's month to ym (negative = already passed). */
+  function ymOk(s) {
+    return typeof s === 'string' && /^(19|2\d)\d{2}-(0[1-9]|1[0-2])$/.test(s);
+  }
+  function ymAt(iso, n) {
+    const y = +String(iso).slice(0, 4),
+      m = +String(iso).slice(5, 7) - 1 + Math.round(+n || 0),
+      yy = y + Math.floor(m / 12),
+      mm = ((m % 12) + 12) % 12;
+    return yy + '-' + String(mm + 1).padStart(2, '0');
+  }
+  function ymIndex(todayIso, ym) {
+    return (+ym.slice(0, 4) - +String(todayIso).slice(0, 4)) * 12 + (+ym.slice(5, 7) - +String(todayIso).slice(5, 7));
+  }
+  /* pinSync(S, todayIso, savedIso): for each planned buyFix asset, buyIn = max(0, months from today's month to buyYm); a date whose month has passed buys this month (buyIn 0) and keeps its buyYm.
+     A legacy buyFix without buyYm (saved before PIN1) gets buyYm ONCE from the save's own date (savedIso, a YYYY-MM-DD or ISO time string) plus its buyIn, or today when the save has no date. Assets without buyFix are not touched (their buyIn keeps its meaning: months from today, 'not before'). Returns the number of assets changed. */
+  function pinSync(S, todayIso, savedIso) {
+    if (!S || !Array.isArray(S.houses) || typeof todayIso !== 'string' || !/^\d{4}-\d{2}/.test(todayIso)) return 0;
+    const base = typeof savedIso === 'string' && /^\d{4}-\d{2}/.test(savedIso) && savedIso.slice(0, 7) <= todayIso.slice(0, 7) ? savedIso : todayIso;
+    let n = 0;
+    S.houses.forEach((h) => {
+      if (!h || h.buyFix !== true || h.status === 'owned') return;
+      if (!ymOk(h.buyYm)) h.buyYm = ymAt(base, Math.max(0, Math.round(+h.buyIn || 0)));
+      const b = Math.max(0, ymIndex(todayIso, h.buyYm));
+      if (h.buyIn !== b) {
+        h.buyIn = b;
+        n++;
+      }
+    });
+    return n;
+  }
   const seedStretch = () => {
     const A = newAsset;
     return netCosts(
@@ -16081,6 +16117,10 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     monthsSince,
     buyDate,
     buyDateAuto,
+    ymOk,
+    ymAt,
+    ymIndex,
+    pinSync,
     vehList,
     vehNew,
     vehCalc,

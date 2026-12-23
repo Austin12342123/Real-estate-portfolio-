@@ -284,6 +284,7 @@
       snap: JSON.stringify(S),
     });
     S = E.normalize(JSON.parse(JSON.stringify(it.state)));
+    E.pinSync(S, isoToday(), isoOfMs(it.ts)); /* PIN1: a legacy pinned date in a safety copy counts from the day the copy was made, once */
     if (!S.p) S.p = E.samplePersonal();
     S.p = E.normalizePersonal(S.p);
     S.v = DATA_V;

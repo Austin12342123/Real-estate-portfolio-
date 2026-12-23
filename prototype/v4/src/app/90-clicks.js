@@ -920,6 +920,7 @@
       logEv('import', 'backup restored');
       const bk = { saved: pendingImport.saved, openOn: pendingImport.openOn, exOv: pendingImport.exOv, vehicles: pendingImport.vehicles, money: pendingImport.money };
       S = E.normalize(pendingImport);
+      E.pinSync(S, isoToday()); /* PIN1: a backup carries each pinned date's calendar month (buyYm); a backup made before PIN1 has none and counts from today (it has no date of its own) */
       delete S.saved;
       delete S.openOn;
       delete S.exOv;

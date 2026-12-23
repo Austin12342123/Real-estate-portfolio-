@@ -132,6 +132,7 @@
     }
     h.buyIn = v.m;
     h.buyFix = true; /* E-DATE1-10: a drop is the user's buy date: the plan buys on it */
+    h.buyYm = E.ymAt(isoToday(), v.m); /* PIN1: kept as its calendar month, so it does not drift */
     save();
     TLS.sel = id;
     const was = tlBoxPos();
@@ -381,12 +382,17 @@
     const h = H(id);
     if (!h || h.status === 'owned') return null;
     const c = RepTimeline.clock(TODAY0),
-      d = E.buyDate(S, id, PLAN(S)),
+      d = E.buyDate(S, id, PLAN(S), isoToday()),
       m = d.userSet ? d.want : d.month !== null ? d.month : 0;
     return { id, d, none: !d.userSet && d.month === null /* E-DATE1-6: the plan cannot buy it at all: the panel says so instead of showing this month */, buyMonth: m, buyYear: c.yearOf(m), buyMo: c.monthOf(m), planWhen: d.month === null ? '' : MON[c.monthOf(d.month)] + ' ' + c.yearOf(d.month) };
   }
   /* the plain sentence under the panel: whose date it is and whether the money is there by then */
+  /* PIN1: the user's pinned month, written 'Mar 2027' (from h.buyYm) */
+  const ymName = (ym) => (ym && /^\d{4}-\d{2}$/.test(ym) ? MON[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4) : '');
+  /* PIN1: one plain sentence when a pinned month is already behind this month: the month is kept, the plan buys it now */
+  const pinPassedSay = (d) => (d && d.passed ? 'Your date, ' + ymName(d.ym) + ', has passed, so the plan buys it now (' + dtm(0) + ').' : '');
   function bdSay(b) {
+    if (b.d.passed) return pinPassedSay(b.d) + ' Pick a month or a day to set a new date.';
     if (b.none) return 'The app picks this date, but the money is not there within the plan, so it cannot buy it. Pick a month or a day to set your own.';
     if (b.d.fixed) return 'Your date: ' + MON[b.buyMo] + ' ' + b.buyYear + '. The plan buys it on this date' + (b.warn ? ', even though the money or a lender rule is not there.' : '.');
     if (!b.d.userSet) return 'The app picks this date: as soon as the money is there' + (b.planWhen ? ' (' + b.planWhen + ')' : '') + '. Pick a month or a day to set your own.';
@@ -405,6 +411,7 @@
       onAsset = routeOf() !== 'timeline';
     h.buyIn = Math.max(0, c.indexOf(y, m));
     h.buyFix = true; /* E-DATE1-4/10: a date picked here is the user's buy date (also this month, buyIn 0): the plan buys on it; buyIn alone keeps its old meaning */
+    h.buyYm = E.ymAt(isoToday(), h.buyIn); /* PIN1: the picked calendar month (YYYY-MM): it stays this month as time passes */
     h.buyPart = RepTimeline.PARTS.indexOf(part || h.buyPart) >= 0 ? part || h.buyPart : 'early';
     const wasOpen = !!(document.querySelector('[data-testid=tl-when]') || {}).open; /* D4-4: the panel stays open (and the tapped day keeps focus) after a pick */
     const r2 = bdRow(id),
@@ -454,7 +461,7 @@
       mine = r.d.userSet,
       A = feasFor(PLAN(S)).fe.assets[r.id];
     r.warn = !!(A && A.dateWarn);
-    return `<p class="note" data-testid="bd-mark" data-bd-user="${mine ? 1 : 0}">${mine ? (r.d.fixed ? 'Buy date set by you. The plan buys on this date.' : 'Buy date set by you. The plan buys no sooner than this date.') : 'Buy date picked by the app.'}</p>${dateWarnBox(A, 'date-warn')}<details class="tlwhen" data-testid="tl-when" data-bd-id="${esc(r.id)}" data-bd-user="${mine ? 1 : 0}"><summary class="chip">Buy date: ${r.none ? 'not within the plan' : MON[r.buyMo] + ' ' + r.buyYear + ', ' + part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div>${tlCalHtml(r, part)}<div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note" data-testid="tl-when-note">${nm[part]} means the ${ordn(rg[0])} to ${part === 'late' ? 'the end of the month' : 'the ' + ordn(rg[1])}. The plan can still buy it later if the money is not there yet.</p><p class="note" data-testid="bd-say">${bdSay(r)}</p>${mine ? `<button type="button" class="chip" data-bd-auto="${esc(r.id)}" data-testid="bd-auto">Let the app pick</button>` : ''}</details>`;
+    return `<p class="note" data-testid="bd-mark" data-bd-user="${mine ? 1 : 0}" data-bd-passed="${r.d.passed ? 1 : 0}" data-bd-ym="${r.d.ym || ''}">${mine ? (r.d.passed ? 'Buy date set by you. ' + pinPassedSay(r.d) : r.d.fixed ? 'Buy date set by you. The plan buys on this date.' : 'Buy date set by you. The plan buys no sooner than this date.') : 'Buy date picked by the app.'}</p>${dateWarnBox(A, 'date-warn')}<details class="tlwhen" data-testid="tl-when" data-bd-id="${esc(r.id)}" data-bd-user="${mine ? 1 : 0}"><summary class="chip">Buy date: ${r.none ? 'not within the plan' : MON[r.buyMo] + ' ' + r.buyYear + ', ' + part}</summary><div class="tlsl"><label for="tl-mo">Month</label><select id="tl-mo" data-tl-mo data-testid="tl-month" aria-label="Month">${MON.map((n, i) => `<option value="${i}"${i === r.buyMo ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="tl-yr">Year</label><select id="tl-yr" data-tl-yr data-testid="tl-yearsel" aria-label="Year">${yrs.map((y) => `<option value="${y}"${y === r.buyYear ? ' selected' : ''}>${y}</option>`).join('')}</select></div>${tlCalHtml(r, part)}<div class="tlseg2" role="group" aria-label="Part of the month">${RepTimeline.PARTS.map((q) => `<button type="button" class="chip${q === part ? ' on' : ''}" data-tl-part="${q}" aria-pressed="${q === part}" data-testid="tl-part-${q}">${nm[q]} (${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[0]}-${RepTimeline.partRange(q, r.buyYear, r.buyMo || 0)[1]})</button>`).join('')}</div><p class="note" data-testid="tl-when-note">${nm[part]} means the ${ordn(rg[0])} to ${part === 'late' ? 'the end of the month' : 'the ' + ordn(rg[1])}. The plan can still buy it later if the money is not there yet.</p><p class="note" data-testid="bd-say">${bdSay(r)}</p>${mine ? `<button type="button" class="chip" data-bd-auto="${esc(r.id)}" data-testid="bd-auto">Let the app pick</button>` : ''}</details>`;
   }
   /* the picked year: cash flow, cash and net worth from the plan, and the debt at the end of that year with each loan's due month */
   function tlYearPane(M) {
