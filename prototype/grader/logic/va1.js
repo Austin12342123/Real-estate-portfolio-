@@ -1,12 +1,15 @@
 /* VA1 (Austin, Dec 17): value-add timing. Money in = money out for the work paid after the buy.
    VA1.1 split: equal amounts that add up to the budget to the cent; $8,000 or more = at least 2 amounts, under $8,000 = 1 by default
    VA1.2 cash to close excludes the work: every planned asset's need = down + closing (E.needClose) and the buy passes when room + cash (or savings) cover it
-   VA1.3 instalments: in order, the planned amounts, at most one a month, never before the buy (or the user's start), cash + savings = the amount, paid + left = budget; a user start pays on its months
+   VA1.3 instalments: in order, the planned amounts, at most one a month, never before the buy (or the user's start), cash + line + savings = the amount, paid + left = budget; a user start pays on its months
+         (EXPECTATION CHANGE, Austin DECIDED option A Dec 23: was cash + savings = the amount; the room left on the credit line may pay too)
    VA1.4 cash never double-spent: the trust's cash never goes below 0 in any month, and the cash part of an instalment never exceeds the cash there was
    VA1.5 the lift starts only when the work is done: no rent increase before the done month, the full increase at it
    VA1.6 money in = money out: with the lift off, savings + trust cash after the last amount are lower by exactly the budget than the same plan without it
    VA1.7 owned assets and rehabs financed in the loan have no schedule
-   VA1.8 the timeline lines read 'Can be bought: Mon YYYY' and 'Renovations: Mon-Mon YYYY' / 'Renovations: finish Mon YYYY' */
+   VA1.8 the timeline lines read 'Can be bought: Mon YYYY' and 'Renovations: Mon-Mon YYYY' / 'Renovations: finish Mon YYYY'
+   VA1.9 option A warning: a plain warning ('Warning: $X of the renovation money is borrowed on the credit line') exactly when the credit line paid part of the work, with X = the line part; never otherwise
+   VA1.10 E-VA1-2 (L9.SB2 sold at -$19,517): a home sold before its work is paid counts only the work paid before the sale in its cash put in and cost basis; nothing is paid after the sale */
 'use strict';
 exports.checks = (E) => {
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
@@ -65,7 +68,7 @@ exports.checks = (E) => {
     });
     return { pass: !bad.length, detail: bad.slice(0, 4).join('; ') };
   });
-  add('VA1.3', 'VA1 instalments: the planned amounts in order, at most one a month, never before the buy or the user start (a user start pays on its months), cash + savings = each amount, paid + left = the budget', () => {
+  add('VA1.3', 'VA1 instalments: the planned amounts in order, at most one a month, never before the buy or the user start (a user start pays on its months), cash + line + savings = each amount (option A: the room left on the credit line may pay), paid + left = the budget', () => {
     const bad = [];
     let n = 0;
     cases().forEach((S, ci) => {
@@ -82,7 +85,7 @@ exports.checks = (E) => {
           if (p.t <= prev) bad.push(ci + ':' + id + ' two in a month');
           if (p.t < pl.purchase[id] || p.t < v.start) bad.push(ci + ':' + id + ' before the buy/start');
           if (v.fixed && p.t !== v.start + i) bad.push(ci + ':' + id + ' off the user schedule');
-          if (Math.abs(p.cash + p.savings - p.amt) > 0.001 || p.cash < -1e-9 || p.savings < -1e-9) bad.push(ci + ':' + id + ' sources');
+          if (Math.abs(p.cash + (p.line || 0) + p.savings - p.amt) > 0.001 || p.cash < -1e-9 || p.savings < -1e-9 || !((p.line || 0) >= -1e-9)) bad.push(ci + ':' + id + ' sources');
           prev = p.t;
           sum += p.amt;
         });
@@ -126,11 +129,11 @@ exports.checks = (E) => {
     });
     return { pass: !bad.length && n > 3, detail: n + ' lifts; ' + bad.slice(0, 4).join('; ') };
   });
-  add('VA1.6', 'VA1 money in = money out: with the lift off, savings + trust cash after the last amount are lower by exactly the budget than the same plan with no budget', () => {
+  add('VA1.6', 'VA1 money in = money out: with the lift off and no line room, savings + trust cash after the last amount are lower by exactly the budget than the same plan with no budget', () => {
     const bad = [];
     [4000, 9000, 16000, 30000].forEach((b) =>
       [null, 2].forEach((vs) => {
-        const S = (c) => mk([home('p', { capex: c, capexMonths: 3, arv: 200000, liftIncome: 0, vaStart: vs })], { cash: 110000, living: 2200 });
+        const S = (c) => mk([home('p', { capex: c, capexMonths: 3, arv: 200000, liftIncome: 0, vaStart: vs })], { cash: 110000, living: 2200 }, { cap: 50 }); /* option A: a 50% line cap leaves no room, so every dollar of the work is cash or savings */
         const a = E.plan(S(0)),
           x = E.plan(S(b)),
           v = x.va.p;
@@ -163,6 +166,44 @@ exports.checks = (E) => {
       q = E.timeLines(S, pl, 'q', dtm);
     const ok = o.reno === 'Renovations: finish Mar 2027' && o.buy === '' && p.buy === 'Can be bought: Mar 2027' && p.reno === 'Renovations: Mar-Jul 2027' && q.buy === 'Can be bought: Sep 2027' && q.reno === '';
     return { pass: ok, detail: JSON.stringify([o, p, q]) };
+  });
+  add('VA1.9', "VA1 option A (Austin DECIDED Dec 23): the plain warning 'Warning: $X of the renovation money is borrowed on the credit line' shows exactly when the credit line paid part of the work (X = the line part), never otherwise; at least one schedule in the set uses the line and one does not", () => {
+    const bad = [];
+    let wl = 0,
+      nl = 0;
+    cases().forEach((S, ci) => {
+      const pl = E.plan(S);
+      Object.keys(pl.va).forEach((id) => {
+        const v = pl.va[id],
+          L = E.timeLines(S, pl, id, dtm),
+          ln = v.paid.reduce((a, p) => a + (p.line || 0), 0);
+        if (Math.abs(ln - v.line) > 0.02) bad.push(ci + ':' + id + ' line ' + v.line + ' != ' + ln.toFixed(2));
+        if (v.line > 0.5) {
+          wl++;
+          if (L.warn !== 'Warning: $' + Math.round(v.line).toLocaleString('en-US') + ' of the renovation money is borrowed on the credit line') bad.push(ci + ':' + id + ' warn ' + JSON.stringify(L.warn));
+        } else {
+          nl++;
+          if (L.warn !== '') bad.push(ci + ':' + id + ' warns without a line part');
+        }
+      });
+    });
+    return { pass: !bad.length && wl > 0 && nl > 0, detail: wl + ' with the line, ' + nl + ' without; ' + bad.slice(0, 4).join('; ') };
+  });
+  add('VA1.10', 'VA1 E-VA1-2 (L9.SB2 sample sold at -$19,517): a home sold before its work is paid counts only the work paid before the sale in its cash put in (exits.cashIn) and cost basis (exits.cost); no amount is paid after the sale', () => {
+    const bad = [];
+    [[30000, 2, 3], [16000, 0, 2], [9000, 4, 5]].forEach(([b, vs, xm]) => {
+      const S = mk([home('p', { capex: b, capexMonths: 4, vaStart: vs, exit: 'sell', exitMonth: xm })], { cash: 200000 }, { cap: 50 }),
+        pl = E.plan(S),
+        ex = pl.exits.p,
+        v = pl.va.p;
+      if (!ex || !v) return bad.push(b + ' no sale/schedule');
+      const paid = v.paid.filter((p) => p.t < ex.month).reduce((a, p) => a + p.amt, 0),
+        un = b - paid;
+      if (v.paid.some((p) => p.t >= ex.month)) bad.push(b + ' paid after the sale');
+      if (Math.abs(ex.cashIn - (E.needFor(S, S.houses[0]) - un)) > 0.01) bad.push(b + ' cashIn ' + Math.round(ex.cashIn));
+      if (Math.abs(ex.cost - (E.costBasis(S, S.houses[0]) - un)) > 0.01) bad.push(b + ' cost ' + Math.round(ex.cost));
+    });
+    return { pass: !bad.length, detail: bad.join('; ') };
   });
   return C;
 };

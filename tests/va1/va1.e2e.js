@@ -1,7 +1,8 @@
 /* VA1 e2e (Austin, Dec 17: value-add timing). At 320 and 390 px, light and dark:
    1 a planned row with renovation work shows 'Can be bought: Mon YYYY · Renovations: Mon-Mon YYYY' = the engine's timeLines; 12 px or more; no overlap with the line above or the Extra button; no sideways scroll
    2 the asset page: 'Work starts (months after buy)' and 'Paid over (months)' next to the improvement fields, each (i) opens; the note says the work is paid after the buy; typing 2 / 6 saves vaStart / vaMonths and moves the schedule; blank goes back to 'as soon as affordable'
-   3 the Timeline pane of the picked asset says when it can be bought and when the renovations happen
+   3 the Timeline pane of the picked asset says when it can be bought and when the renovations happen; its box shows the renovation months (timeLines().box)
+   4 option A (Austin DECIDED Dec 23): when the credit line pays part of the work, the plain warning timeLines().warn shows on the Planned row, the asset page and the Timeline pane
    Run: NODE_PATH=/opt/node-tools/node_modules PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node tests/va1/va1.e2e.js */
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -93,6 +94,11 @@ const ovl = (a, b) => a && b && a.x < b.x + b.width - 0.5 && b.x < a.x + a.width
           const dp = await row.locator('[data-testid=dp-line]').boundingBox().catch(() => null),
             xt = await row.locator('[data-testid=row-extra-toggle]').boundingBox().catch(() => null);
           ok(!ovl(m.r, dp) && !ovl(m.r, xt), tag + ' row line overlaps nothing (dp-line / Extra)');
+          ok(/^Warning: \$[\d,]+ of the renovation money is borrowed on the credit line$/.test(want0.warn), 'setup: the default plan\'s first renovation uses the line: ' + want0.warn);
+          const wt = ((await row.locator('[data-testid=row-va-warn]').textContent().catch(() => '')) || '').trim();
+          ok(wt === want0.warn, tag + ' row credit-line warning = engine: "' + wt + '"');
+          const wfs = await row.locator('[data-testid=row-va-warn]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)).catch(() => 0);
+          ok(wfs >= 12, tag + ' row warning font ' + wfs + 'px >= 12');
           ok(await noSide(page), tag + ' Planned page: no sideways scroll');
           if (vp === 320 && scheme === 'dark') await page.screenshot({ path: path.join(__dirname, 'va1-row-320-dark.png'), clip: Object.assign({}, await row.boundingBox(), { x: 0, width: vp }) });
           await ctx.close();
@@ -106,9 +112,9 @@ const ovl = (a, b) => a && b && a.x < b.x + b.width - 0.5 && b.x < a.x + a.width
           const vs = page.locator('[data-p="h.' + id + '.vaStart"]'),
             vm = page.locator('[data-p="h.' + id + '.vaMonths"]');
           ok((await vs.count()) === 1 && (await vm.count()) === 1, tag + ' the two timing boxes are on the asset page');
-          ok((await vs.getAttribute('placeholder')) === 'when affordable' && (await vm.getAttribute('placeholder')) === 'auto', tag + ' blank boxes say "when affordable" / "auto"');
+          ok((await vs.getAttribute('placeholder')) === 'soonest' && (await vm.getAttribute('placeholder')) === 'auto', tag + ' blank boxes say "soonest" / "auto"');
           const note0 = ((await page.locator('[data-testid=va-note]').textContent().catch(() => '')) || '').trim();
-          ok(/^Paid after the buy, not at closing: /.test(note0) && note0.includes(want0.buy) && note0.includes(want0.reno) && /as soon as your cash covers it/.test(note0), tag + ' va-note: "' + note0 + '"');
+          ok(/^Paid after the buy, not at closing: /.test(note0) && note0.includes(want0.buy) && note0.includes(want0.reno) && /as soon as it can be paid \(rent, job pay and savings first, then any room left on the credit line\)/.test(note0) && (!want0.warn || note0.includes(want0.warn)), tag + ' va-note: "' + note0 + '"');
           for (const k of ['vastart', 'vamonths']) {
             const b = page.locator(`[data-testid=exit-section] [data-info=${k}]`);
             ok((await b.count()) === 1, tag + ' (i) for ' + k);
@@ -122,6 +128,8 @@ const ovl = (a, b) => a && b && a.x < b.x + b.width - 0.5 && b.x < a.x + a.width
               await page.keyboard.press('Escape');
             }
           }
+          const clip = await vs.evaluate((el) => { const c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(el); c.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; return { w: c.measureText(el.placeholder).width, box: el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) }; });
+          ok(clip.w <= clip.box + 0.5, tag + ' the timing placeholder fits its box (design K30/K39): ' + Math.round(clip.w) + ' <= ' + Math.round(clip.box));
           const ir = await vs.boundingBox();
           ok(ir && ir.height >= 44 - 0.5, tag + ' timing box tap height ' + (ir && ir.height));
           ok(await noSide(page), tag + ' asset page: no sideways scroll');
@@ -161,6 +169,12 @@ const ovl = (a, b) => a && b && a.x < b.x + b.width - 0.5 && b.x < a.x + a.width
           ok(t === want0.buy + ' · ' + want0.reno, tag + ' Timeline pane: "' + t + '"');
           const fs2 = await page.locator('[data-testid=tl-times]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)).catch(() => 0);
           ok(fs2 >= 12, tag + ' Timeline line ' + fs2 + 'px');
+          const tw = ((await page.locator('[data-testid=tl-va-warn]').textContent().catch(() => '')) || '').trim();
+          ok(tw === want0.warn, tag + ' Timeline pane credit-line warning: "' + tw + '"');
+          const bt = ((await box.locator('.tbt').textContent().catch(() => '')) || '').trim(),
+            ti = (await box.getAttribute('title')) || '';
+          ok(bt.endsWith(' · ' + want0.box + (want0.warn ? ' (credit line)' : '')) && /\d{4}/.test(bt), tag + ' Timeline box shows the renovation months: "' + bt + '"');
+          ok(ti.includes(want0.reno) && ti.includes(want0.warn), tag + ' Timeline box title has the renovation line and the warning');
           ok(await noSide(page), tag + ' Timeline: no sideways scroll');
           await ctx.close();
         }

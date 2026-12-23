@@ -99,14 +99,21 @@ function trustSim(spec) {
     const close = (a.closingPct == null ? g.closing : a.closingPct), L = a.price * (1 - a.dp / 100), P = L <= 0 ? 0 : paymentClosed(L, a.rate, a.term), age0 = a.status === 'owned' ? (a.paid || 0) : 0;
     const B0 = a.status === 'owned' ? balanceAfter(L, a.rate, P, age0) : L, gr = a.growth == null ? g.appr : a.growth, sim = loanSim({ B0, ratePct: a.rate, pay: P, extra: a.extra || 0, mat: 0, months: TS + 5 });
     const noi0 = a.type === 'business' ? a.rent : noiRental(a.rent, a.price, a.tax || 0, a.ins || 0, a.hoa || 0, g.vac, g.mgmt, g.maint, a.nnn || 0);
-    return { a, close, need: a.price * a.dp / 100 + a.price * close / 100 + (a.capex || 0), age0, gr, sim, noi0, cap: a.type === 'business' ? g.capBiz : g.cap, buy: Math.max(0, Math.round(a.buyIn || 0)) };
+    /* VA1 (Austin Dec 17) + option A (Dec 23): a planned asset's improvement budget is NOT in the cash to close; it is paid after the buy in equal amounts (1 under $8,000, else
+       one per month to finish, at least 2), one a month from the buy month: the trust's cash first, then the room left on the line (drawn on that asset), the rest from outside money.
+       EXPECTATION CHANGE: was need = down + closing + improvements (paid at closing). */
+    const later = a.status !== 'owned' && (a.capex || 0) > 0, b = later ? a.capex : 0, nva = b <= 0 ? 0 : Math.max(b >= 8000 ? 2 : 1, Math.min(60, b >= 8000 ? Math.round(a.capexMonths || 0) || 1 : 1)), cents = Math.round(b * 100), base = nva ? Math.floor(cents / nva) : 0;
+    const vaAmts = new Array(nva).fill(0).map((_, i) => (base + (i < cents - base * nva ? 1 : 0)) / 100);
+    return { a, close, need: a.price * a.dp / 100 + a.price * close / 100 + (later ? 0 : (a.capex || 0)), vaAmts, age0, gr, sim, noi0, cap: a.type === 'business' ? g.capBiz : g.cap, buy: Math.max(0, Math.round(a.buyIn || 0)) };
   });
   const at = (x, age) => ({ val: valueAt(x.a.price, x.gr, x.age0 + age), bal: x.sim.bal[age], pay: x.sim.pay[age], noi: x.noi0 * Math.pow(1 + x.gr / 100, age / 12) });
   for (let round = 0; round <= A.length + 1; round++) {
-    const P0 = {}, fund = {}, draw = {}, held = [], queue = info.filter((x) => x.a.status !== 'owned' && !skipped[x.a.id]); let C = 0, qi = 0;
+    const P0 = {}, fund = {}, draw = {}, held = [], queue = info.filter((x) => x.a.status !== 'owned' && !skipped[x.a.id]), va = []; let C = 0, qi = 0;
     info.forEach((x) => { P0[x.a.id] = x.a.status === 'owned' ? 0 : Infinity; draw[x.a.id] = 0; if (x.a.status === 'owned') held.push(x); });
     for (let t = 0; t <= TS; t++) {
       const room = () => held.reduce((s2, x) => { const o = at(x, t - P0[x.a.id]); return s2 + Math.max(0, x.cap / 100 * (1 - g.haircut / 100) * o.val - o.bal - (x.a.liens || 0)) - draw[x.a.id]; }, 0);
+      const payVA = () => { let rm = null; va.forEach((v) => { if (v.i >= v.x.vaAmts.length || v.last === t) return; const amt = v.x.vaAmts[v.i], c = Math.min(Math.max(0, C), amt); if (rm === null) rm = Math.max(0, room()); const d = Math.min(rm, amt - c); C -= c; draw[v.x.a.id] += d; rm -= d; v.i++; v.last = t; }); };
+      payVA(); /* VA1: work on assets bought before this month first */
       while (qi < queue.length) {
         const x = queue[qi], pool = held.length > 0, gp = Math.max(0, Math.min(36, Math.round(isFinite(+g.gap) ? +g.gap : 0)));
         const gate = x.buy <= 0 && qi > 0 && isFinite(P0[queue[qi - 1].a.id]) ? P0[queue[qi - 1].a.id] + gp : 0;
@@ -116,10 +123,13 @@ function trustSim(spec) {
         if (pool) { const head = room(); if (Math.max(0, head) + C < x.need - 1e-6) break; const useC = Math.min(C, x.need);
           if (t < gate) { let out = (x.need - useC) * g.hrate / 1200 + x.sim.pay[0] + opex(x, 0); held.forEach((y) => { const age = t - P0[y.a.id]; out += y.sim.pay[age] + draw[y.a.id] * g.hrate / 1200 + opex(y, age); }); if (C - useC < gp * out - 1e-6) break; }
           C -= useC; draw[x.a.id] = x.need - useC; fund[x.a.id] = { n: held.length, room: Math.max(0, head), cash: useC, draw: x.need - useC }; } else { if (t < gate) break; fund[x.a.id] = { n: 0, room: 0, cash: 0, draw: 0 }; }
-        P0[x.a.id] = t; held.push(x); qi++;
+        P0[x.a.id] = t; held.push(x); qi++; if (x.vaAmts.length) va.push({ x, i: 0, last: -1 });
       }
+      payVA(); /* VA1: the first amount of an asset bought this month */
       let cf = 0; held.forEach((x) => { const o = at(x, t - P0[x.a.id]); cf += o.noi - o.pay - draw[x.a.id] * g.hrate / 1200; });
-      if (cf > 0) { let rem = cf; for (const x of held) { if (rem <= 0) break; const p = Math.min(draw[x.a.id], rem); draw[x.a.id] -= p; rem -= p; } if (qi < queue.length) C += rem; }
+      const vaOpen = va.some((v) => v.i < v.x.vaAmts.length), due = va.reduce((s2, v) => s2 + (v.i < v.x.vaAmts.length ? v.x.vaAmts[v.i] : 0), 0);
+      if (cf > 0) { const toVA = Math.min(cf, Math.max(0, due - Math.max(0, C))); C += toVA; let rem = cf - toVA; /* VA1: the month's cash flow covers next month's amounts before paying the line down */
+        for (const x of held) { if (rem <= 0) break; const p = Math.min(draw[x.a.id], rem); draw[x.a.id] -= p; rem -= p; } if (qi < queue.length || vaOpen) C += rem; }
     }
     if (qi < queue.length) { skipped[queue[qi].a.id] = 1; continue; }
     return { purchase: P0, fund, skipped: Object.keys(skipped) };

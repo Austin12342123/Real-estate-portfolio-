@@ -16,3 +16,11 @@ Rollback: revert the va1 commit on agent/va1.
 - commit BLOCKED: fin2 live claim covers prototype/v4/* and playbook docs; commit-owned.sh needs my claim
 ## self-audit
 budget: 3 of 4 slices (1 void), 0 full. Would do differently: never wrap run-grader in a shorter shell timeout; ask about funding source (line room vs rent/job pay) before re-pinning goldens.
+
+## option A (Austin DECIDED Dec 23, relayed): renovation money may also come from the room left on the credit line, with a plain warning
+- engine: 50-plan payVA pays each amount from the trust's cash, then the line's room (drawn on that asset, cur[id]), then savings (asap: above the cushion; vaStart: even below). pl.va[id].line + paid[].line; snapshot refreshed after a draw (E-VA1-3)
+- E-VA1-2 (L9.SB2 -$19,517): exits.cost/cashIn exclude unpaid work (exits.vaUnpaid)
+- 51-va timeLines: .warn ('Warning: $X of the renovation money is borrowed on the credit line') and .box ('Reno Mar-Jul'); shown on Planned row (row-va-warn), asset page (va-note, reno-note, va-warn), Timeline pane (tl-va-warn), box tag + title
+- default plan NW at 28 y (today's $): 129,548,973.86 (base 129,558,090.85; WIP 124,409,870.02)
+- graders: logic/va1.js VA1.3 (+line), VA1.6 (cap 50 fixture), new VA1.9/VA1.10; ref.js trustSim pays the work after the buy; logic-grade L9.vh2/L9.jb1/L12.7/L12.15/L9.12 re-pinned; jobmoney GOLDEN re-pinned
+- runs: logic 20261223T044257-23392 (failing L12.15, L12.7, L9.12 + pre-existing L4.B1)

@@ -1,5 +1,8 @@
 /* VA1 (Austin, relayed Dec 17): value-add (renovation) timing.
-   - cash to close a planned home = down payment + closing costs; the value-add budget is paid AFTER the buy, from the trust's cash and your savings above the cushion (rent and job pay), never the credit line
+   - cash to close a planned home = down payment + closing costs; the value-add budget is paid AFTER the buy, from the trust's cash, then the room left on the credit line,
+     then your savings above the cushion (rent and job pay fill cash and savings). EXPECTATION CHANGE (Austin DECIDED option A, Dec 23): was 'never the credit line'; the app
+     shows a plain warning wherever the renovations are shown when the line pays part of the work (timeLines().warn)
+   - NOLINE = Settings line cap 50%: a 20%-down home then has no line room, so the tests that pin 'paid later from rent and job pay' keep their meaning
    - a budget of $8,000 or more is split into equal monthly amounts (default: one per month of 'Months to finish', at least 2); under $8,000 = one amount; h.vaMonths overrides
    - h.vaStart null = as soon as affordable; a number k = the amounts are paid k, k+1, ... months after the buy, on those dates (a shortfall comes out of savings)
    - the value-add lift (new appraisal, rent increase) starts only the month the work is done
@@ -15,6 +18,7 @@ const P0 = (o) => Object.assign({ rsvV: 1, cash: 0, cashApy: 0, living: 0, infla
 const JOB = (gross) => ({ jobs: [{ id: 'j1', name: 'Job', kind: 'salary', gross, hours: 40, raise: 0, tax: 20, start: 0, end: null }] });
 const mk = (houses, p, g) => E.normalize({ g: Object.assign({}, E.GDEF, { closing: 3, autoPay: false, gap: 0 }, g || {}), p: p === null ? null : P0(p), houses });
 const home = (id, o) => A('house', 'conv30', Object.assign({ id, addr: id + ' Oak St', price: 200000, rent: 1900, tax: 200, ins: 100, dp: 20, cushion: 0 }, o || {}));
+const NOLINE = { cap: 50 }; /* option A: no room on the line (an 80% loan is above a 50% cap, even as the value grows) */
 const close = (S, h) => E.needFor(S, Object.assign({}, h, { capex: 0 })); /* down payment + closing costs */
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -44,9 +48,9 @@ describe('VA1 split', () => {
 describe('VA1 the buy passes on cash to close; the work is funded after', () => {
   it('cash covers down + closing but not $4,000 of work: bought today, the work paid later from job pay', () => {
     const h = home('p1', { capex: 4000, capexMonths: 2, liftIncome: 10 }),
-      S0 = mk([h], Object.assign({ cash: 0, living: 3000 }, JOB(60000)));
+      S0 = mk([h], Object.assign({ cash: 0, living: 3000 }, JOB(60000)), NOLINE);
     const need = close(S0, h);
-    const S = mk([home('p1', { capex: 4000, capexMonths: 2, liftIncome: 10 })], Object.assign({ cash: need + 500, living: 3000 }, JOB(60000)));
+    const S = mk([home('p1', { capex: 4000, capexMonths: 2, liftIncome: 10 })], Object.assign({ cash: need + 500, living: 3000 }, JOB(60000)), NOLINE);
     const pl = E.plan(S);
     expect(pl.purchase.p1).toBe(0);
     expect(pl.trust.p1.need).toBeCloseTo(need, 2);
@@ -58,13 +62,47 @@ describe('VA1 the buy passes on cash to close; the work is funded after', () => 
     expect(va.left).toBe(0);
     expect(va.done).toBeGreaterThanOrEqual(va.paid[0].t + 1);
   });
-  it('the work is never paid from the credit line', () => {
+  /* EXPECTATION CHANGE (option A, Dec 23): was 'the work is never paid from the credit line' (p.cash + p.savings = p.amt); now the line pays what the trust's cash does not, up to its room */
+  it('option A: the trust cash first, then the room left on the credit line, then savings; every amount adds up; the line part is reported (va.line)', () => {
     const S = mk([home('o1', { status: 'owned', paid: 60, bal: 0 }), home('p1', { capex: 20000, capexMonths: 4 })], Object.assign({ cash: 0, living: 3500 }, JOB(50000)));
     const pl = E.plan(S),
       va = pl.va.p1;
     expect(isFinite(pl.purchase.p1)).toBe(true);
-    va.paid.forEach((p) => expect(p.cash + p.savings).toBeCloseTo(p.amt, 6));
+    va.paid.forEach((p) => {
+      expect(p.cash + p.line + p.savings).toBeCloseTo(p.amt, 6);
+      if (p.savings > 0.005) expect(p.line).toBeGreaterThanOrEqual(0);
+    });
     expect(Math.round(sum(va.paid.map((p) => p.amt)) * 100) / 100).toBe(20000);
+    expect(va.line).toBeGreaterThan(0); /* the paid-off owned home leaves plenty of room */
+    expect(va.line).toBeCloseTo(sum(va.paid.map((p) => p.line)), 1);
+    expect(E.timeLines(S, pl, 'p1', dtm).warn).toBe('Warning: ' + '$' + Math.round(va.line).toLocaleString('en-US') + ' of the renovation money is borrowed on the credit line');
+  });
+  it('option A: no line room = never the line and no warning; the same plan with room pays sooner', () => {
+    const P = () => Object.assign({ cash: 0, living: 3000 }, JOB(60000)),
+      h0 = home('p1', { capex: 4000, capexMonths: 2 }),
+      need = close(mk([h0], P(), NOLINE), h0) + 500;
+    const a = mk([home('p1', { capex: 4000, capexMonths: 2 })], Object.assign(P(), { cash: need }), NOLINE),
+      b = mk([home('p1', { capex: 4000, capexMonths: 2 })], Object.assign(P(), { cash: need }));
+    const pa = E.plan(a),
+      pb = E.plan(b);
+    expect(pa.va.p1.line).toBe(0);
+    expect(E.timeLines(a, pa, 'p1', dtm).warn).toBe('');
+    expect(pb.va.p1.line).toBeGreaterThan(0);
+    expect(pb.va.p1.first).toBeLessThan(pa.va.p1.first);
+    expect(E.timeLines(b, pb, 'p1', dtm).warn).toMatch(/^Warning: \$[\d,]+ of the renovation money is borrowed on the credit line$/);
+  });
+  it('E-VA1-2 (L9.SB2 -$19,517): a home sold before its work is paid counts only the work paid in its cash put in and cost basis', () => {
+    const S = mk([home('p1', { capex: 30000, capexMonths: 4, vaStart: 2, exit: 'sell', exitMonth: 3 })], Object.assign({ cash: 200000 }, JOB(60000)), NOLINE);
+    const pl = E.plan(S),
+      ex = pl.exits.p1,
+      va = pl.va.p1,
+      paidBy = sum(va.paid.filter((p) => p.t < ex.month).map((p) => p.amt));
+    expect(ex.month).toBe(3);
+    expect(paidBy).toBeLessThan(30000);
+    expect(ex.vaUnpaid).toBeCloseTo(30000 - paidBy, 2);
+    expect(ex.cashIn).toBeCloseTo(E.needFor(S, S.houses[0]) - (30000 - paidBy), 2);
+    expect(ex.cost).toBeCloseTo(E.costBasis(S, S.houses[0]) - (30000 - paidBy), 2);
+    expect(va.paid.every((p) => p.t < ex.month)).toBe(true); /* nothing is paid after the sale */
   });
   it('instalments: equal, one per month at most, in order, never before the buy; they add up to the budget', () => {
     const S = mk([home('p1', { capex: 16000, capexMonths: 4 })], Object.assign({ cash: 200000 }, JOB(80000)));
@@ -84,7 +122,7 @@ describe('VA1 the buy passes on cash to close; the work is funded after', () => 
 
 describe('VA1 the lift starts when the work is done', () => {
   it('rent lift and new appraisal only from the done month', () => {
-    const S = mk([home('p1', { capex: 4000, capexMonths: 2, liftIncome: 10, arv: 230000 })], Object.assign({ cash: 0, living: 3000 }, JOB(60000)));
+    const S = mk([home('p1', { capex: 4000, capexMonths: 2, liftIncome: 10, arv: 230000 })], Object.assign({ cash: 0, living: 3000 }, JOB(60000)), NOLINE);
     S.p.cash = close(S, S.houses[0]) + 200;
     const pl = E.plan(S),
       va = pl.va.p1,
@@ -134,7 +172,7 @@ describe('VA1 user timing', () => {
 
 describe('VA1 money in = money out', () => {
   it('savings fall by exactly what the work takes from them (same plan with and without the budget, no lift)', () => {
-    const base = (capex) => mk([home('p1', { capex, capexMonths: 4, arv: 200000, arvAuto: false, liftIncome: 0 })], Object.assign({ cash: 120000, living: 2000 }, JOB(70000)));
+    const base = (capex) => mk([home('p1', { capex, capexMonths: 4, arv: 200000, arvAuto: false, liftIncome: 0 })], Object.assign({ cash: 120000, living: 2000 }, JOB(70000)), NOLINE);
     const a = E.plan(base(0)),
       S1 = base(16000),
       b = E.plan(S1);
@@ -174,6 +212,9 @@ describe('VA1 timeline lines', () => {
       L = E.timeLines(S, pl, 'p1', dtm);
     expect(L.buy).toBe('Can be bought: Mar 2027');
     expect(L.reno).toBe('Renovations: Mar-Jul 2027');
+    expect(L.box).toBe('Reno Mar-Jul'); /* VA1: the Timeline box shows the renovation months too */
+    const L2 = E.timeLines(S, pl, 'p1', (m) => dtm(m + 8));
+    expect(L2.box).toBe('Reno Nov 27-Mar 28');
   });
   it('owned with a budget: Renovations: finish Mon YYYY; no budget: no renovation line', () => {
     const S = mk([home('o1', { status: 'owned', paid: 24, capex: 10000, capexMonths: 3 }), home('o2', { status: 'owned', paid: 24 })], Object.assign({ cash: 50000 }, JOB(60000)));
@@ -182,7 +223,7 @@ describe('VA1 timeline lines', () => {
     expect(E.timeLines(S, pl, 'o2', dtm).reno).toBe('');
   });
   it('the work still to fund at the buy is said plainly', () => {
-    const S = mk([home('p1', { capex: 4000, capexMonths: 2 })], Object.assign({ cash: 0, living: 3000 }, JOB(60000)));
+    const S = mk([home('p1', { capex: 4000, capexMonths: 2 })], Object.assign({ cash: 0, living: 3000 }, JOB(60000)), NOLINE);
     S.p.cash = close(S, S.houses[0]) + 500;
     const pl = E.plan(S),
       L = E.timeLines(S, pl, 'p1', dtm);

@@ -96,7 +96,7 @@ describe('VH2 vehicles count in the plan', () => {
       expect(b.series.dtiInc[t]).toBeCloseTo(a.series.dtiInc[t], 6);
     });
   });
-  it('switch off or no vehicles: the default plan is byte-identical (month 0, 36 buys, NW 284,640,784.75, D4-2 rule)', () => {
+  it('switch off or no vehicles: the default plan is byte-identical (month 0, 36 buys, NW 296,398,682.65, D4-2 rule)', () => {
     const S = E.seedPlan(), ref = JSON.stringify(E.plan(S)), refF = JSON.stringify(E.finance(S, E.plan(S)));
     [undefined, null, []].forEach((v) => {
       const S2 = JSON.parse(JSON.stringify(S));
@@ -105,9 +105,9 @@ describe('VH2 vehicles count in the plan', () => {
       expect(JSON.stringify(E.finance(S2, E.plan(S2)))).toBe(refF);
     });
     const pl = E.plan(S), buys = Object.values(pl.purchase).filter(isFinite).sort((x, y) => x - y);
-    /* EXPECTATION CHANGE (VA1, Austin Dec 17: a planned home's value-add budget is paid after the buy, not in the cash to close): first buy 6 -> 0, horizon NW 296419541.6760633 -> 284640784.7472701 (the lifts now start when the work is paid from rent and job pay) */ expect(buys[0]).toBe(0);
+    /* EXPECTATION CHANGE (VA1, Austin Dec 17 + option A Dec 23: the value-add budget is paid after the buy, from cash, then the line's room, then savings): first buy 6 -> 0, horizon NW 296419541.6760633 -> 296398682.6528977 (rvfix 1af0523 -> now) */ expect(buys[0]).toBe(0);
     expect(buys.length).toBe(36);
-    expect(pl.horizon.nw).toBeCloseTo(284640784.7472701, 0);
+    expect(pl.horizon.nw).toBeCloseTo(296398682.6528977, 0);
   });
   it('a vehicle never changes the buy order, the rent or an asset: it is no row of the plan and no queue entry', () => {
     const S = E.seedPlan(), a = E.plan(S), b = E.plan(E.withVeh(JSON.parse(JSON.stringify(S)), VL()));

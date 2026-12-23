@@ -199,7 +199,7 @@
           const w = factsOf(h, soldBy),
             vt = !soldBy && h.capex > 0 ? E.timeLines(S, pl, h.id, dtm) : null, /* VA1: a row with renovation work says when it can be bought and when the work happens */
             vtl = vt ? [vt.buy, vt.reno].filter(Boolean).join(' · ') : '';
-          return (w ? `<span class="locline" data-testid="dp-line">${w}</span>` : '') + (vtl ? `<span class="locline vat" data-testid="row-times">${esc(vtl)}</span>` : '');
+          return (w ? `<span class="locline" data-testid="dp-line">${w}</span>` : '') + (vtl ? `<span class="locline vat" data-testid="row-times">${esc(vtl)}</span>` : '') + (vt && vt.warn ? `<span class="locline vat" data-testid="row-va-warn">${esc(vt.warn)}</span>` : '') /* VA1 option A: the credit line pays for work */;
         })()}</div>${soldBy ? '' : `<button type="button" class="xtog" data-panel="${h.id}" aria-expanded="${sel}" data-testid="row-extra-toggle" aria-label="Extra payment">Extra ${sel ? '▴' : '▾'}</button>`}</div></div>${sel ? panelOf(h, soldBy, vis, ci) : ''}</div>`;
     };
     const NOUN = {

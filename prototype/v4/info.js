@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'7dd87071'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'99b5ec41'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -56,7 +56,7 @@
     comp: { t: 'Average comp value', b: "The average sale price of similar nearby assets, used to check your new value. Optional. When filled, the auto appraisal becomes the midpoint of price plus 1.4 times the budget and this value.", e: '$100,000 price and a $20,000 budget give $128,000. With comps at $160,000 the auto appraisal is $144,000.' },
     gain: { t: 'Value gained', b: "How much the new appraisal is above the price plus the repair cost. Type a gain and the new appraisal fills itself in." },
     capex: { t: 'Improvement budget', b: 'Money spent to renovate or improve the asset. For a home you plan to buy, the plan pays it after the buy, when your cash allows: a budget of $8,000 or more is paid in equal monthly amounts. A loan that finances the work (like a 203(k) loan) pays it at the buy instead.' },
-    vastart: { t: 'Work starts', b: 'When the plan pays for the work, in months after the buy. Blank = as soon as your cash allows, from rent and job pay (never from the credit line). A number pays on those months even if cash is short: the rest comes out of your savings.', e: '3 = the first amount is paid 3 months after the buy.' },
+    vastart: { t: 'Work starts', b: 'When the plan pays for the work, in months after the buy. Blank = as soon as it can be paid: the trust\'s cash (rent and job pay), then any room left on the credit line, then your savings above the cushion. When the credit line pays part of it, the app shows a warning. A number pays on those months even if cash is short: the line pays what it can and the rest comes out of your savings.', e: '3 = the first amount is paid 3 months after the buy.' },
     vamonths: { t: 'Paid over (months)', b: 'How many equal monthly amounts the work is paid in. Blank = one amount under $8,000; $8,000 or more is split over the months to finish (at least 2). The new value and rent start the month the work is done.', e: '$12,000 over 4 months = 4 payments of $3,000.' },
     capexmonths: { t: 'Months to finish', b: "How many months the work takes. The new value and higher rent start the month the work is done." },
     liftincome: { t: 'Rent increase', b: "How much more rent (profit, for a business) you expect after the improvement, as a percent.", e: '10% on $2,000 of rent means $2,200.' },
