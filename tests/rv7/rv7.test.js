@@ -130,8 +130,8 @@ describe('E-RV7-10 a pinned first purchase never uses more saved cash than you h
     expect(tr.need).toBeGreaterThan(tr.cashAt);
     expect(tr.short).toBeGreaterThanOrEqual(tr.need - tr.cashAt - 1); /* short counts from the cushion; the part beyond all cash is smaller or equal */
   });
-  it('price x2: enough cash on hand, only the cushion is used (no shortfall beyond your cash)', () => {
-    const { S, id } = pinned(2), pl = E.plan(S), tr = pl.trust[id];
+  it('price x3 (was x2 before VA1 took the $25,000 work budget out of the cash to close): enough cash on hand, only the cushion is used (no shortfall beyond your cash)', () => {
+    const { S, id } = pinned(3), pl = E.plan(S), tr = pl.trust[id];
     if (tr.short > 0.5) expect(tr.cashAt).toBeGreaterThanOrEqual(0);
     expect(Math.min(tr.need, tr.cashAt)).toBeLessThanOrEqual(S.p.cash + 1);
   });
@@ -139,7 +139,8 @@ describe('E-RV7-10 a pinned first purchase never uses more saved cash than you h
 
 /* E-RV7-12 (independent review of fin2): a pinned first purchase that needs more than the cash on hand shows ONE split everywhere:
    beyond = need - cashAt (the real shortfall, beyond all your cash), cushion = tr.short - beyond (taken from savings below your cushion).
-   Seed, first planned price x6: need $73,300, cash $45,000, short $52,600 -> $28,300 short, $24,300 from the cushion; x2: cash covers the need, it only dips $20,400 into the cushion. */
+   Seed, first planned price x6: need $73,300, cash $45,000, short $52,600 -> $28,300 short, $24,300 from the cushion; x2: cash covers the need, it only dips $20,400 into the cushion.
+   VA1 (int8): the $25,000 work budget is no longer in the cash to close: x6 needs $48,300 ($3,300 short, $24,300 from the cushion); the cushion-only case is now x3 (needs $24,150, dips $3,450; x2 needs $16,100 and dips nothing). */
 describe('E-RV7-12 one split of a pinned shortfall: beyond your cash vs from your cushion', () => {
   const m$ = (n) => '$' + Math.round(n).toLocaleString('en-US');
   const pinned = (k) => {
@@ -174,8 +175,8 @@ describe('E-RV7-12 one split of a pinned shortfall: beyond your cash vs from you
     expect(c.how).not.toContain(m$(tr.short));
     expect(a.dateWarn.text).not.toContain(m$(tr.short));
   });
-  it('x2: cash covers the need, so nothing says "short": it dips $Y into your cushion', () => {
-    const { tr, a, c } = pinned(2);
+  it('x3 (was x2 before VA1): cash covers the need, so nothing says "short": it dips $Y into your cushion', () => {
+    const { tr, a, c } = pinned(3);
     expect(tr.cashAt).toBeGreaterThanOrEqual(tr.need);
     expect(tr.short).toBeGreaterThan(0.5);
     const sp = E.shortSplit(tr);

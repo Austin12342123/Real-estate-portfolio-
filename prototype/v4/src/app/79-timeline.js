@@ -353,9 +353,10 @@
           on = b.grp ? isSel : b.id === sel,
           name = b.grp ? u.ids.length + ' assets' : esc(tlShort(r)),
           sm = BS[j].w < b.need ? ' sm' : '', /* the name would be cut at 13px: show it at 12px, which fits most names */
-          tag = b.grp ? (isSel ? esc(tlShort(M.assets[sel])) : '') : r.owned ? '✔ Owned' : (r.blocked ? '⚠ ' : '◷ ') + tlWhen(r), /* A5: ⚠ = the Plan marks it Not possible */
+          vtb = b.grp ? null : E.timeLines(S, M.pl || PLAN(S), b.id, dtm) /* VA1: when it can be bought and when the renovations happen */,
+          tag = b.grp ? (isSel ? esc(tlShort(M.assets[sel])) : '') : r.owned ? '✔ Owned' : (r.blocked ? '⚠ ' : '◷ ') + tlWhen(r) + (vtb.box ? ' · ' + vtb.box + (vtb.warn ? ' (credit line)' : '') : ''), /* A5: ⚠ = the Plan marks it Not possible; VA1: the renovation months, '(credit line)' when the line pays part of it (the full warning is in the title and the pane) */
           drg = !b.grp && !r.owned ? ' data-tl-drag="1"' : '',
-          tip = b.grp ? u.ids.map((id) => M.assets[id].name).join(', ') + '. Tap to show each one.' : r.name + (drg ? '. Hold and drag up or down to change the buy year, or press Alt with the up or down arrow.' : '');
+          tip = b.grp ? u.ids.map((id) => M.assets[id].name).join(', ') + '. Tap to show each one.' : r.name + (vtb.reno ? '. ' + vtb.reno : '') + (vtb.warn ? '. ' + vtb.warn : '') + (drg ? '. Hold and drag up or down to change the buy year, or press Alt with the up or down arrow.' : '');
         h += `<button class="box${on ? ' on' : ''}${sm}" data-tl-sel="${esc(b.id)}"${drg}${b.grp ? ` data-tl-open="${u.year}" data-testid="tl-box-group"` : ''} data-testid="tl-box"${folded(u.year) ? ' data-fold="1"' : ''}${!b.grp && r.blocked ? ' data-blocked="1"' : ''} aria-pressed="${on}"${b.grp ? ` aria-label="${u.ids.length} assets bought in ${u.year}. Show each one"` : ''} style="left:${BS[j].x}px;top:${bTop(b)}px;width:${BS[j].w}px;height:${folded(u.year) ? TL_FOLDH - 2 : ph ? rowH : rowH - 6}px" title="${esc(tip)}">${drg ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="tbn">${name}</span><span class="tbt">${tag}</span></button>`;
       });
     });
@@ -554,7 +555,9 @@
       tr = (M.pl || PLAN(S)).trust[sel];
     const row = (k, v, i, c) => `<div class="tlrow"><span>${k}${i ? ' ' + infoBtn(i) : ''}</span><b class="num${c ? ' ' + c : ''}">${v}</b></div>`;
     const cf = r.cfM[M.show] || 0;
-    let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${r.blocked ? '<div class="warnbox" data-testid="tl-blocked">⚠ The Plan marks this asset Not possible (see Can I buy this? on its page). It is shown here, not dropped.</div>' : ''}${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.fixed ? ' (your date)' : tr && tr.held ? ' (held to your date)' : +hh.buyIn > 0 ? ' (your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf), '', cfc(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
+    const vt = E.timeLines(S, M.pl || PLAN(S), sel, dtm), /* VA1: when it can be bought and when the renovations happen */
+      vtl = [vt.buy, vt.reno].filter(Boolean).join(' · ');
+    let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${vtl ? `<p class="note" data-testid="tl-times">${esc(vtl)}</p>` : ''}${vt.warn ? `<p class="note" data-testid="tl-va-warn">${esc(vt.warn)}</p>` : ''}${r.blocked ? '<div class="warnbox" data-testid="tl-blocked">⚠ The Plan marks this asset Not possible (see Can I buy this? on its page). It is shown here, not dropped.</div>' : ''}${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.fixed ? ' (your date)' : tr && tr.held ? ' (held to your date)' : +hh.buyIn > 0 ? ' (your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf), '', cfc(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
     if (!r.owned)
       h += `<details class="tlwi" data-testid="tl-whatif"><summary class="chip">What if? (does not change your portfolio)</summary>${TL_WI.map((w) => tlSlider(r, w)).join('')}<button type="button" class="chip" data-tl-reset data-testid="tl-reset2">Reset what-ifs</button></details>`;
     if (!r.owned) h += tlWhenPicker(r);

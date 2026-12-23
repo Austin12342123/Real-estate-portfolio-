@@ -15,7 +15,7 @@ const srv = http.createServer((q, r) => { const f = path.join(V4, path.normalize
 let fails = 0, passes = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' + m); fails++; } else { passes++; if (process.env.VERBOSE) console.log('PASS ' + m); } };
 const seed = () => { const S = E.seedPlan(); if (!S.p) S.p = E.samplePersonal(); S.v = DATA_V; return S; };
 /* the first planned asset, price doubled, pinned to this month: bought on the date, short of cash (engine numbers) */
-const pinnedS = () => { const S = seed(), h = S.houses.find((x) => x.status !== 'owned'); h.price *= 2; h.buyIn = 0; h.buyFix = true; return { S: E.normalize(S), id: h.id }; };
+const pinnedS = () => { const S = seed(), h = S.houses.find((x) => x.status !== 'owned'); h.price *= 3 /* int8: was x2; VA1 took the work budget out of the cash to close, x2 is no longer short */; h.buyIn = 0; h.buyFix = true; return { S: E.normalize(S), id: h.id }; };
 const BAN = '[data-testid=undo-banner]';
 const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
 (async () => {
@@ -70,8 +70,8 @@ const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
       ok(sh === 'Bought on your date, ' + money(tr.need - tr.cashAt) + ' short', 'E-RV7-10 x6 row names the shortfall beyond your cash: "' + sh + '"');
       await ctx.close();
     }
-    /* E-RV7-12: x6 and x2: every page shows the same split of a pinned shortfall: beyond = need - cashAt (short beyond all your cash), cushion = short - beyond (from your cushion); never more from savings than cashAt */
-    for (const k of [6, 2]) {
+    /* E-RV7-12: x6 and x3 (was x2 before VA1): every page shows the same split of a pinned shortfall: beyond = need - cashAt (short beyond all your cash), cushion = short - beyond (from your cushion); never more from savings than cashAt */
+    for (const k of [6, 3]) {
       const S = seed(), h = S.houses.find((x) => x.status !== 'owned'); h.price *= k; h.buyIn = 0; h.buyFix = true; const SN = E.normalize(S), id = h.id, pl = E.plan(SN), tr = pl.trust[id];
       const beyond = Math.max(0, tr.need - tr.cashAt), cushion = tr.short - beyond, T = 'E-RV7-12 x' + k + ' ';
       ok(typeof tr.cashAt === 'number' && tr.short > 0.5 && (k === 6 ? beyond > 0.5 && cushion > 0.5 : beyond === 0), T + 'setup need ' + Math.round(tr.need) + ' cashAt ' + Math.round(tr.cashAt) + ' short ' + Math.round(tr.short));

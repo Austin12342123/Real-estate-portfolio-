@@ -100,6 +100,10 @@
         delete h.jobSavedOverride;
       }
       h.cushion = h.cushion === null || h.cushion === '' || h.cushion === undefined || !isFinite(+h.cushion) ? null : Math.min(36, Math.max(0, +h.cushion)); /* BUY1: months of outflow this asset's purchase must leave in cash; null = the Finances cushion */
+      ['vaStart', 'vaMonths'].forEach((k) => {
+        if (h[k] === null || h[k] === undefined) return;
+        h[k] = h[k] === '' || !isFinite(+h[k]) ? null : Math.max(k === 'vaMonths' ? 1 : 0, Math.min(k === 'vaMonths' ? 60 : 600, Math.round(+h[k])));
+      }); /* VA1: optional; null = as soon as affordable / the default split (no field added to older saves) */
       h.comp =
         h.comp === null || h.comp === '' || h.comp === undefined || !isFinite(+h.comp) || +h.comp <= 0
           ? null

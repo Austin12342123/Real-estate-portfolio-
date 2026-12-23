@@ -76,10 +76,10 @@ describe('JB1-B jobs with start and end months', () => {
     const S = E.seedPlan(), pl = E.plan(S), f = E.finance(S, pl);
     const buys = Object.values(pl.purchase).filter(isFinite).sort((a, b) => a - b);
     expect(f.status).toBe('yes');
-    expect(buys[0]).toBe(6);
+    /* EXPECTATION CHANGE (VA1, Austin Dec 17: a planned home's value-add budget is paid after the buy, not in the cash to close; option A Dec 23: from cash, then the line's room, then savings): first buy 6 -> 0, last buy 278 (same), horizon NW 296419541.6760633 -> 296398682.6528977 (rvfix 1af0523 -> now) */ expect(buys[0]).toBe(0);
     expect(buys.length).toBe(36);
     expect(buys[buys.length - 1]).toBe(278);
-    close(pl.horizon.nw, 296419541.6760633, 0.01);
+    close(pl.horizon.nw, 296398682.6528977, 0.01);
     expect(pl.worst.dti).toBeLessThan(43);
   });
 });

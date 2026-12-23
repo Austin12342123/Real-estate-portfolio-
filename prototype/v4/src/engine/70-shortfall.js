@@ -61,7 +61,7 @@
         .map((l) => ({
           id: l.id,
           name: l.name,
-          need: (h.price * (l.dp + l.closing)) / 100 + (h.finCapex ? 0 : Math.max(0, h.capex || 0)),
+          need: (h.price * (l.dp + l.closing)) / 100 + (h.finCapex || vaLater(h) ? 0 : Math.max(0, h.capex || 0)) /* VA1 */,
           dp: l.dp,
         }))
         .sort((a, b) => a.need - b.need);

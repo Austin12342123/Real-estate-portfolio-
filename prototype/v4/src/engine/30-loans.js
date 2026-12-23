@@ -36,21 +36,39 @@
     Math.max(0, i ? B0 * Math.pow(1 + i, k) - (A * (Math.pow(1 + i, k) - 1)) / i : B0 - A * k);
   const valK = (S, h, k) => h.price * Math.pow(1 + gr(S, h) / 100, (age0(h) + k) / 12);
   /* value k months after the asset's start. After the improvement finishes, the value IS the new appraisal (arv), then it keeps growing from there. */
-  const valAt = (S, h, k) => {
-    const cm = Math.max(0, h.capexMonths || 0);
+  const valAt = (S, h, k, cmV) => {
+    const cm = cmV === undefined ? Math.max(0, h.capexMonths || 0) : cmV; /* VA1: cmV = the plan's month (since the buy) the work is done; Infinity = not done */
     return +h.arv > 0 && k >= cm ? h.arv * Math.pow(1 + gr(S, h) / 100, (k - cm) / 12) : valK(S, h, k);
   };
   /* value for the DEBT-VS-VALUE test only: a financed rehab (203(k)/FHA) puts the rehab in the loan from day one, so the value is the finished (appraised) value from purchase, not the as-is price until the work ends. An appraisal below the price is a bad input: it is not used here (the as-is value stays) and the test flags it instead. */
   const arvBad = (h) => !!(h.finCapex && (+h.capex || 0) > 0 && (+h.arv || 0) > 0 && +h.arv < (+h.price || 0));
-  const valCltv = (S, h, k) => {
+  const valCltv = (S, h, k, cmV) => {
     const cm = Math.max(0, h.capexMonths || 0);
-    if (!(h.finCapex && (+h.capex || 0) > 0) || k >= cm || arvBad(h)) return valAt(S, h, k);
+    if (!(h.finCapex && (+h.capex || 0) > 0) || k >= cm || arvBad(h)) return valAt(S, h, k, cmV);
     const a = +h.arv > 0 ? +h.arv : autoArv(h);
     return a > 0 ? a : valAt(S, h, k);
   };
-  /* cash a planned asset needs the day it is bought: down payment + closing costs + improvements paid in cash (a financed rehab is part of the loan) */
+  /* all the cash an asset takes: down payment + closing costs + improvements paid in cash (a financed rehab is part of the loan). VA1: for a planned asset the improvement part is paid after the buy (needClose is the cash to close) */
   const needFor = (S, h) =>
     downAmt(h) + (h.price * clPct(S, h)) / 100 + (h.finCapex ? 0 : Math.max(0, h.capex || 0));
+  /* VA1 (Austin, Dec 17: 'value-add money is spent when it can be afforded'): a PLANNED asset's improvement budget paid in cash is not part of the cash to close; the plan pays it after the buy
+     (pl.va). Owned assets (paid today) and a rehab financed in the loan (203(k)) are unchanged. vaSplit: the budget in equal amounts that add up to it exactly: under $8,000 one amount
+     (h.vaMonths can split it), $8,000 or more at least 2 (default one per month of 'Months to finish'). h.vaStart null = as soon as affordable; a number = months after the buy. */
+  const VA_SPLIT = 8000;
+  const vaLater = (h) => !!h && h.status !== 'owned' && !h.finCapex && (+h.capex || 0) > 0;
+  const vaSplit = (h) => {
+    const b = Math.max(0, +h.capex || 0),
+      um = h.vaMonths === null || h.vaMonths === undefined || !isFinite(+h.vaMonths) ? 0 : Math.round(+h.vaMonths),
+      n0 = um > 0 ? um : b >= VA_SPLIT ? Math.round(+h.capexMonths || 0) : 1,
+      n = Math.max(b >= VA_SPLIT ? 2 : 1, Math.min(60, n0 || 1)),
+      cents = Math.round(b * 100),
+      base = Math.floor(cents / n),
+      amts = new Array(n).fill(0).map((_, i) => (base + (i < cents - base * n ? 1 : 0)) / 100); /* equal to the cent; the odd cents go to the first amounts */
+    return { budget: b, n, amts };
+  };
+  const vaStartOf = (h) => (h.vaStart === null || h.vaStart === undefined || h.vaStart === '' || !isFinite(+h.vaStart) ? null : Math.max(0, Math.round(+h.vaStart)));
+  /* cash to close a planned asset: down payment + closing costs (+ an improvement paid at closing, which VA1 leaves only to owned assets) */
+  const needClose = (S, h) => downAmt(h) + (h.price * clPct(S, h)) / 100 + (h.finCapex || vaLater(h) ? 0 : Math.max(0, h.capex || 0));
   const need = (S, h) => {
     const t = H(S, h.target);
     return t ? downAmt(t) + (t.price * clPct(S, t)) / 100 : 0;

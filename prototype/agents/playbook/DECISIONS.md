@@ -7,3 +7,5 @@
 - 2026-11-19 (user): ACCEPTED the loosened sync-grade basis-label check (/portfolio row/) after the asset-note text was cut at the user's request.
 
 - 2026-12-05 (Austin): When a test run fails for a reason outside the feature (timeout, worker count, load, lost process), change only the run's parameters (for example the timeout, one worker, nothing else running, tracked background launch) and run it again. A changed parameter must never affect the feature's score: never loosen a check, threshold or grade to get a pass.
+
+- 2026-12-23 (Austin, relayed by the orchestrator to va1): VA1 funding OPTION A: renovation money (value-add amounts paid after the buy) may be paid from rent, job pay, savings and cash, PLUS any room left on the credit line, with a plain warning wherever the plan, the asset or the timeline shows the renovations whenever the credit line pays for work.

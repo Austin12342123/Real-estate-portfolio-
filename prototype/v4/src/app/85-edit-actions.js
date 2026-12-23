@@ -56,10 +56,10 @@
       H(x).addr = s;
       return true;
     }
-    if (t === 'h' && (k === 'comp' || k === 'cushion') && String(s).trim() === '') {
+    if (t === 'h' && (k === 'comp' || k === 'cushion' || k === 'vaStart' || k === 'vaMonths') && String(s).trim() === '') {
       const hj = H(x);
       if (!hj) return false;
-      if (k === 'cushion') hj.cushion = null;
+      if (k === 'cushion' || k === 'vaStart' || k === 'vaMonths') hj[k] = null; /* VA1: blank = as soon as affordable / the default split */
       else {
         const wa = E.arvIsAuto(hj);
         hj.comp = null;
@@ -259,6 +259,10 @@
       h.driver = 'extra';
     } else if (k === 'cushion') {
       h.cushion = Math.min(36, Math.max(0, n));
+    } else if (k === 'vaStart') {
+      h.vaStart = Math.min(600, Math.max(0, Math.round(n))); /* VA1: months after the buy */
+    } else if (k === 'vaMonths') {
+      h.vaMonths = Math.min(60, Math.max(1, Math.round(n))); /* VA1: equal monthly amounts (the engine keeps at least 2 for $8,000 or more) */
     } else if (k === 'comp') {
       h.comp = n > 0 ? n : null;
     } else if (k === 'price') {

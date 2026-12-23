@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'c189ae6b'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'28b845df'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -55,7 +55,9 @@
     arv: { t: 'New appraised value', b: "What an appraiser says the asset will be worth once the work is finished (after-repair value). Type your own value to override the automatic one.", e: '$100,000 price and a $20,000 budget give $128,000.' },
     comp: { t: 'Average comp value', b: "The average sale price of similar nearby assets, used to check your new value. Optional. When filled, the auto appraisal becomes the midpoint of price plus 1.4 times the budget and this value.", e: '$100,000 price and a $20,000 budget give $128,000. With comps at $160,000 the auto appraisal is $144,000.' },
     gain: { t: 'Value gained', b: "How much the new appraisal is above the price plus the repair cost. Type a gain and the new appraisal fills itself in." },
-    capex: { t: 'Improvement budget', b: 'Money spent to renovate or improve the asset. You pay it from your cash, unless the loan finances it (like a 203(k) loan).' },
+    capex: { t: 'Improvement budget', b: 'Money spent to renovate or improve the asset. For a home you plan to buy, the plan pays it after the buy, when your cash allows: a budget of $8,000 or more is paid in equal monthly amounts. A loan that finances the work (like a 203(k) loan) pays it at the buy instead.' },
+    vastart: { t: 'Work starts', b: 'When the plan pays for the work, in months after the buy. Blank = as soon as it can be paid: the trust\'s cash (rent and job pay), then any room left on the credit line, then your savings above the cushion. When the credit line pays part of it, the app shows a warning. A number pays on those months even if cash is short: the line pays what it can and the rest comes out of your savings.', e: '3 = the first amount is paid 3 months after the buy.' },
+    vamonths: { t: 'Paid over (months)', b: 'How many equal monthly amounts the work is paid in. Blank = one amount under $8,000; $8,000 or more is split over the months to finish (at least 2). The new value and rent start the month the work is done.', e: '$12,000 over 4 months = 4 payments of $3,000.' },
     capexmonths: { t: 'Months to finish', b: "How many months the work takes. The new value and higher rent start the month the work is done." },
     liftincome: { t: 'Rent increase', b: "How much more rent (profit, for a business) you expect after the improvement, as a percent.", e: '10% on $2,000 of rent means $2,200.' },
     exit: { t: 'Hold, sell or merge', b: 'Hold keeps the asset. Sell turns it into cash (after selling costs and paying off the loan). Merge folds a business into another business you own for a boost in value and income.' },
@@ -194,7 +196,7 @@
   const LABEL = {
     'Other liens': 'liens', 'Down payment': 'downpayment', 'Down payment $': 'downamt', 'Loan amount': 'loanamount', 'Interest rate': 'rate', 'Term (years)': 'term', 'Closing costs': 'closing', 'Extra / month': 'extra',
     'Paid off in (months)': 'payoff', 'Value growth / yr': 'growth', 'Business growth / yr': 'growth', 'Total revenue': 'revenue', 'Profit margin': 'margin', 'Owner profit / month': 'ownerprofit', 'Owner profit / year': 'ownerprofit', 'Growth / yr': 'growth', 'Cap rate': 'caprate', 'Price ÷ yearly profit': 'multiple',
-    'Improvement budget': 'capex', 'Months to finish': 'capexmonths', 'New appraised value': 'arv', 'Value gained (vs price + rehab)': 'gain', 'Rent increase': 'liftincome', 'Profit increase': 'liftincome', 'Property manager (of rent)': 'mgmt', 'Property manager $ / mo': 'mgmt', 'Bought on': 'boughton', 'Selling costs': 'sellcost', 'Net proceeds': 'proceeds',
+    'Improvement budget': 'capex', 'Months to finish': 'capexmonths', 'Work starts (months after buy)': 'vastart', 'Paid over (months)': 'vamonths', 'New appraised value': 'arv', 'Value gained (vs price + rehab)': 'gain', 'Rent increase': 'liftincome', 'Profit increase': 'liftincome', 'Property manager (of rent)': 'mgmt', 'Property manager $ / mo': 'mgmt', 'Bought on': 'boughton', 'Selling costs': 'sellcost', 'Net proceeds': 'proceeds',
     'Synergy lift': 'merge', 'Months already paid': 'paid', 'Not before (months)': 'buyin', 'Cash needed': 'cashneeded', 'Max loan vs value': 'debtcap', 'Appraisal cut': 'haircut',
     'Closing costs': 'closing', 'Line of credit rate': 'creditline', 'Co-signer 1 / yr': 'cosigner', 'Co-signer 2 / yr': 'cosigner', 'Debt-to-income limit': 'dti', 'Rent counted': 'rentcount',
     'Other monthly debts': 'otherdebts', 'Other debts / month': 'otherdebts', 'Vacancy': 'vacancy', 'Management (of rent)': 'mgmt', 'Repairs / yr': 'repairs', 'Projection length (years)': 'projection',
