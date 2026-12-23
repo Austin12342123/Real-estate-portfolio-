@@ -5,18 +5,18 @@
       test: 'load-realistic',
       title: 'Realistic sample',
       name: 'realistic sample',
-      sub: 'A few assets already bought; market-checked prices and loans',
+      sub: 'Starts with $150,000 saved; market-checked prices and loans',
       seed: () => E.seed(),
-      what: 'It keeps a few assets already bought, to show the Real page.',
+      what: 'It starts with $150,000 saved: an auto repair shop first, then homes and small buildings.',
     },
     {
       k: 'stretch',
       test: 'load-stretch',
       title: 'Stretch: 607 Siena Way',
       name: 'stretch scenario (607 Siena Way)',
-      sub: 'Stretch scenario: buys 607 Siena Way, Bel Air ($135M) in month 167',
+      sub: 'Stretch scenario: buys 607 Siena Way, Bel Air ($135M) in month 171',
       seed: () => E.seedStretch(),
-      what: 'It buys 607 Siena Way, Bel Air, for $135M in month 167 and needs 21-25% yearly business growth.',
+      what: 'It buys 607 Siena Way, Bel Air, for $135M in month 171 and needs 21-25% yearly business growth.',
     },
     {
       k: 'big',
@@ -42,7 +42,7 @@
       nr = 0;
     try {
       ny = sc.seed().g.planYears;
-      nr = E.realAssetsOf(S).length;
+      nr = S.houses.filter((h) => h.status === 'owned').length;
     } catch (e) {}
     const cy = S.g.planYears;
     return (
@@ -60,7 +60,7 @@
         ? 'The projection length changes from ' + cy + ' to ' + ny + (ny === 1 ? ' year. ' : ' years. ')
         : '') +
       esc(sc.what) +
-      (nr ? ' Your ' + nr + ' real asset' + (nr === 1 ? ' is' : 's are') + ' included, in buy order.' : '')
+      (nr ? ' Your ' + nr + ' asset' + (nr === 1 ? '' : 's') + ' on Real stay' + (nr === 1 ? 's' : '') + ' as ' + (nr === 1 ? 'it is.' : 'they are.') : '')
     );
   };
   const planCount = () => S.houses.filter((h) => h.status !== 'owned').length;
@@ -163,7 +163,7 @@
       snap,
       sid,
     });
-    S = E.sampleFor(sc.seed, S); /* SMP1: the sample plus your real (owned) assets, at their place in the buy order; your own portfolio is only read */
+    S = E.sampleFor(sc.seed, S); /* SEP1: the sample is the new plan; what you own stays on Real untouched */
     S.v = DATA_V;
     fixOrder(S);
     selId = null;
@@ -252,7 +252,7 @@
     ${vehSettings()}
     <details class="card" data-testid="model-notes" style="margin:0 0 8px;padding:10px 12px"><summary style="cursor:pointer;font-weight:600">How the numbers are built</summary><ul class="note" style="margin:8px 0 0 16px;padding:0">
       <li>Rent, profit and costs of each asset grow at that asset's growth rate, the same rate as its value. Property taxes are assumed to rise with value (some states cap this).</li>
-      <li>Every asset sits in one trust and the trust borrows against all of it. Walking down the list, each planned asset is bought the first month the pool of everything before it (what you own today plus the planned assets above it) can pay its down payment, closing costs and improvements: the pool's borrowing room plus the cash it holds. Each asset adds room up to the max loan vs value (85% is the regulators' ceiling for real estate) less the appraisal cut, its own loan balance and other liens; a business is not backed by real estate, so it uses a separate, lower cap (50% by default, a conservative choice you can change). What the trust has already drawn on its line is subtracted. The pool's whole cash flow (income minus costs, loan payments and line interest, after the managers and taxes) goes first to paying the line down, which raises the room, then is held for the next purchase. Each asset's cash flow grows with its income, and extra payments still shorten loans and raise room. Move an asset up or down the list and the funding order changes with it. Savings are not counted; sale proceeds are held as cash. Planned assets are always funded in list order, so none is bought before one above it. Every time on screen is one clock: months from today.</li>
+      <li>Every asset sits in one trust and the trust borrows against all of it. Walking down the list, each planned asset is bought the first month the pool of everything before it (the planned assets above it) can pay its down payment, closing costs and improvements: the pool's borrowing room plus the cash it holds. Each asset adds room up to the max loan vs value (85% is the regulators' ceiling for real estate) less the appraisal cut, its own loan balance and other liens; a business is not backed by real estate, so it uses a separate, lower cap (50% by default, a conservative choice you can change). What the trust has already drawn on its line is subtracted. The pool's whole cash flow (income minus costs, loan payments and line interest, after the managers and taxes) goes first to paying the line down, which raises the room, then is held for the next purchase. Each asset's cash flow grows with its income, and extra payments still shorten loans and raise room. Move an asset up or down the list and the funding order changes with it. Savings are not counted; sale proceeds are held as cash. Planned assets are always funded in list order, so none is bought before one above it. Every time on screen is one clock: months from today.</li>
       <li>Where the money goes, in order: (1) the trust's pooled cash flow pays the line of credit down; (2) while a planned asset is waiting, the rest is held as cash for it; (3) once nothing is left to buy, each asset's profit pays down its own loan as an automatic extra payment (in proportion to the profit it earned), so its payoff comes sooner. Your job's take-home pay minus living costs, other debts and your extra payments is split the same way (equally across the loans at the end), and it never takes your cash below the cushion you set (none unless you type one under Finances). Both can be switched off under Paying loans down.</li>
       <li>Debt-to-income counts 75% of rent (minus the property's payment) plus your other debts and your own rent or mortgage (set in Finances). Banks also look at each asset's DSCR (income over loan payment): about 1.25 for bank loans, 1.15 for SBA.</li>
       <li>Taxes are worked out: profit = net operating income - loan interest - depreciation (27.5 / 39 years for buildings, 15 years for business goodwill, 7 for equipment), taxed at the extra rate your wages plus the profit owe, plus 3.8% where it applies. Sales pay capital-gains rates, up to 25% on depreciation taken, and 3.8% where it applies. State tax is 0 until you enter it. You can type your own flat rates. Closing costs are a percent of price. FHA insurance is charged on the falling loan balance.</li>
@@ -286,7 +286,7 @@
       'Sample portfolios',
       'load a sample',
       `<section class="card" data-testid="samples-card">${SCN.map((sc) => (ask === sc.k ? confirmBox(scnConfirm(sc), 'data-' + sc.k + '-yes', 'Yes, load it') : `<button type="button" class="scn" data-${sc.k} data-testid="${sc.test}"><b>${sc.title}</b><span>${sc.sub}</span></button>`)).join('')}
-      <p class="note" data-testid="samples-real-note"><b>Samples include your real assets.</b>${infoBtn('samplereal')} Loading one files your current plan in Saved first (as “Portfolio N (before …)”) and shows an Undo, so nothing is lost. The samples keep a few assets already bought, to show the Real page; your default plan starts with nothing bought. Every scenario is funded by the trust: an asset is bought when the pooled cash flow and borrowing room of the assets before it can pay for it. None of them needs outside money for the purchases.</p></section>`,
+      <p class="note" data-testid="samples-real-note"><b>A sample replaces your plan, not Real.</b>${infoBtn('samplereal')} Loading one files your current plan in Saved first (as “Portfolio N (before …)”) and shows an Undo, so nothing is lost. Every sample starts with nothing bought, like your default plan. Every scenario is funded by the trust: an asset is bought when the pooled cash flow and borrowing room of the assets before it can pay for it. None of them needs outside money for the purchases.</p></section>`,
       true,
     )}
     ${ACCT.on ? acctSettingsHtml() : ''}

@@ -275,11 +275,11 @@ exports.run = async function run(X) {
   });
 
   /* ---------- J13 Finances dates ---------- */
-  await jcheck('J13', 'Finances writes every point in time as "N months from today (Mon YYYY)" (or "today"), including the Biggest cash calls rows; the Breakdown table keeps every figure inside the card at 320px', 6, 'Finances page with a cash call; Planned breakdown at 320px', async () => {
+  await jcheck('J13', 'Finances writes every point in time as "N months from today (Mon YYYY)" (or "today"), including the Largest one-time cash needs rows; the Breakdown table keeps every figure inside the card at 320px', 6, 'Finances page with a cash call; Planned breakdown at 320px', async () => {
     const P = new Parts(); await page.setViewportSize({ width: 390, height: 844 });
     const S = withV(E.seedPlan()); S.p.cash = 0; S.p.living = 3000; await load(S, '#finances'); await openAllColl();
     const calls = await page.evaluate(() => [...document.querySelectorAll('#app .drv span:first-child')].map((e) => e.textContent.trim()));
-    P.t(calls.length >= 1 && calls.every((t) => /^(\d+ months? from today \([A-Z][a-z]{2} \d{4}\)|Today)/.test(t)), 'Biggest cash calls rows start with "N months from today (Mon YYYY)"', 2.5, calls.join(' | '));
+    P.t(calls.length >= 1 && calls.every((t) => /^(\d+ months? from today \([A-Z][a-z]{2} \d{4}\)|Today)/.test(t)), 'Largest one-time cash needs rows start with "N months from today (Mon YYYY)"', 2.5, calls.join(' | '));
     const txt = await page.evaluate(() => document.getElementById('app').innerText), bare = txt.match(/\b[Mm]onth \d+(?!\d)(?! \([A-Z][a-z]{2} \d{4}\))/g);
     P.t(!bare, 'no month number on Finances is missing its date', 2, (bare || []).join(', '));
     await page.setViewportSize({ width: 320, height: 700 }); await load(withV(E.seedPlan()), ''); await page.waitForSelector('[data-testid=breakdown]');
@@ -422,9 +422,9 @@ exports.run = async function run(X) {
     const sv = JSON.parse(await page.evaluate((k) => localStorage.getItem(k), SKEY) || '[]'); P.t(sv.length === 1 && /^Portfolio 1 \(before Stretch: 607 Siena Way\)$/.test(sv[0].name) && !/\([^)]*\(/.test(sv[0].name), 'saved name has no nested parentheses', 1, sv.map((x) => x.name).join());
     await page.setViewportSize({ width: 390, height: 844 }); return P;
   });
-  await jcheck('J22', 'Planned page: headline says what Checks says (savings $0 -> "once you add $X from your own pocket"); Open Finances shows with Details closed; sold asset page has no "Can the plan buy it?" or trust-timing text; no "1 years"', 6, 'savings 0; #house-birch', async () => {
+  await jcheck('J22', 'Planned page: headline says what Checks says (savings $0 -> "once you add $X of outside cash (estimate)"; SEP1: was "from your own pocket"); Open Finances shows with Details closed; sold asset page has no "Can the plan buy it?" or trust-timing text; no "1 years"', 6, 'savings 0; #house-birch', async () => {
     const P = new Parts(); const S = withV(E.seedPlan()); S.p.cash = 0; await load(S, ''); await openCats(); await openHealth(); const hl = await page.locator('[data-testid=plan-headline]').textContent(), oc = await page.locator('[data-testid=outside-cash]').textContent().catch(() => '');
-    const need = Math.round(E.planR(S).outsideTotal) /* the page's own basis: today's dollars (E.plan is future dollars) */; P.t(/once you add \$[\d,]+ from your own pocket/.test(hl) && Math.abs(num((hl.match(/add (\$[\d,]+)/) || [])[1]) - need) <= 1 && need > 0, 'HP1: headline names the engine outside total (no outside-cash row any more): ' + hl.slice(0, 90), 2, hl + ' | ' + oc.slice(0, 40));
+    const need = Math.round(E.planR(S).outsideTotal) /* the page's own basis: today's dollars (E.plan is future dollars) */; P.t(/once you add \$[\d,]+ of outside cash \(estimate\)/.test(hl) && Math.abs(num((hl.match(/add (\$[\d,]+)/) || [])[1]) - need) <= 1 && need > 0, 'HP1: headline names the engine outside total (no outside-cash row any more): ' + hl.slice(0, 90), 2, hl + ' | ' + oc.slice(0, 40));
     await load(withV(E.seedPlan()), ''); await openCats(); P.t(await page.locator('[data-testid=checks-ok]').count() === 1 && await page.locator('[data-testid=checks-finances]').count() === 1 && await page.locator('[data-testid=checks-list]').count() === 0, 'Open Finances link shows while the safe Checks card is folded', 1.5, '');
     await load(withV(E.seedPlan()), '#house-birch'); await openAllColl(); const txt = await page.evaluate(() => document.getElementById('app').innerText);
     P.t(!/Can the plan buy it/.test(txt) && /Bought .*then sold/.test(txt) && !/The trust can pay for this at/.test(txt) && !/Before the sale it was/.test(txt) && /Sold in/.test(txt), 'sold asset page: no plan-buy verdict, no trust-timing note (a one-line "Bought ..., then sold ..." instead)', 2, '');

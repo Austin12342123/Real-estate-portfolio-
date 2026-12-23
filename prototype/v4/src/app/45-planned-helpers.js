@@ -56,8 +56,8 @@
   }
   /* INT5 (E-INT5-1): a planned cash-out refinance the plan skips because it asks for more than the business limit (E.coOverCap, the plan's own test). Shown on the dashboard
      (above Health), the Timeline and the Refinances page, so a money change is never silent: the asset, the % asked, the limit used, and where to change either one. Display only. */
-  const coCapNote = (onRefi) => {
-    const L = E.coOverCap(onRefi ? S : SP());
+  const coCapNote = (onRefi, on) => {
+    const L = E.coOverCap(on || (onRefi ? S : SP()));
     if (!L.length) return '';
     const one = (x) => `<div data-testid="co-cap-item" data-id="${esc(x.id)}">${esc(x.name)} asks for a new loan of ${r(x.ltv, 1)}% of its value, more than your business limit of ${r(x.cap, 1)}%.</div>`;
     return `<div class="warnbox" role="status" data-testid="co-cap-note"><b>${L.length === 1 ? 'Your plan skips 1 planned cash-out refinance.' : 'Your plan skips ' + L.length + ' planned cash-out refinances.'}</b>${L.map(one).join('')}<p class="note">The plan keeps ${L.length === 1 ? 'that loan' : 'those loans'} as ${L.length === 1 ? 'it is' : 'they are'} and no cash comes out. To use it, lower the new loan on the Refinances page or raise Max loan vs value (business) in Settings.</p><button type="button" class="chip link" data-go="settings">Open Settings</button>${onRefi ? '' : '<button type="button" class="chip link" data-go="refi">Open Refinances</button>'}</div>`;

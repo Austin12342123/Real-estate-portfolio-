@@ -1,4 +1,7 @@
-/* SMP1 (Austin): every sample portfolio the app can load includes the user's REAL (owned) assets, each at its proper place in the sample's buy order.
+/* EXPECTATION CHANGE (SEP1, Austin 2026-12-17: Real and Planned are fully separate; samples stop forcing owned homes onto Real). SMP1 is superseded:
+   was: a loaded sample held its own 3 owned assets plus the user's, merged into one buy order; now: a loaded sample brings planned assets only and every owned asset of the device stays on Real, byte for byte.
+   The seeds themselves (golden hashes) are unchanged: E.sampleFor turns their 3 owned assets into the first planned buys. SMP2 (assets the user added inside a sample are kept) still holds. New sample checks: tests/sep1/sep1b.test.js.
+   Original text: every sample portfolio the app can load includes the user's REAL (owned) assets, each at its proper place in the sample's buy order.
    Derived at view/load time; the user's own portfolio is never modified. With no real assets every sample is byte-identical to before (golden hashes taken from the unmodified engine at a8f7e3e).
    Run: npx vitest run tests/smp1 */
 import { describe, it, expect } from 'vitest';
@@ -22,74 +25,47 @@ describe('SMP1: with no real assets every sample is unchanged (no number moves)'
       const S = SEEDS[k](), pl = E.plan(S);
       expect([hash(S), hash(pl.purchase), hash(pl.trust), S.houses.length]).toEqual(GOLD[k]);
     });
-    it(k + ': withReal with nothing real returns the very same sample', () => {
-      const S = SEEDS[k](), before = JSON.stringify(S);
-      expect(E.withReal(S, [])).toBe(S);
-      expect(E.withReal(S, mine([]))).toBe(S);
-      expect(E.withReal(S, mine([E.newHouse({ id: 'pl', status: 'planned' })]))).toBe(S); /* planned assets are not real */
-      expect(JSON.stringify(S)).toBe(before);
-    });
-    it(k + ': sampleFor with an empty real portfolio plans exactly like the seed', () => {
-      const S = E.sampleFor(SEEDS[k], mine([])), pl = E.plan(S);
-      expect(hash(pl.purchase)).toBe(GOLD[k][1]); expect(hash(pl.trust)).toBe(GOLD[k][2]);
-      expect(S.houses.length).toBe(GOLD[k][3]);
+    it(k + ': loaded with nothing on Real, it holds the seed\'s assets, all planned, each with the seed\'s own numbers', () => { /* was: plans exactly like the seed (hashes of the mixed list); withReal(S, []) returned the same object */
+      const S = E.sampleFor(SEEDS[k], mine([])), seed = SEEDS[k](), num = (h) => [h.id, h.price, h.rent, h.loanId, h.rate, h.dp, h.growth];
+      expect(S.houses.every((h) => h.status === 'planned')).toBe(true);
+      expect(S.houses.map(num).sort()).toEqual(seed.houses.map(num).sort());
+      if (k === 'plan') { const pl = E.plan(S); expect([hash(pl.purchase), hash(pl.trust)]).toEqual(GOLD.plan.slice(1, 3)); }
     });
   }
 });
-describe('SMP1: with a real asset every sample includes it at its buy position', () => {
+describe('SEP1: what the user owns stays on Real, first in the list, untouched', () => {
   for (const k of Object.keys(SEEDS)) {
-    it(k + ': the real asset is in the sample, owned, the rest in their old order', () => {
-      const base = loaded(SEEDS[k]), S = E.sampleFor(SEEDS[k], mine([real()]));
+    it(k + ': the real asset is there, owned; the sample keeps its order', () => {
+      const base = loaded(() => E.sampleFor(SEEDS[k], mine([]))), S = loaded(() => E.sampleFor(SEEDS[k], mine([real()])));
       expect(S.houses.length).toBe(base.houses.length + 1);
-      const r = S.houses.find((h) => h.id === 'realhome');
-      expect(r.status).toBe('owned'); expect(r.addr).toBe('12 Real St');
+      expect(S.houses.filter((h) => h.status === 'owned')).toEqual([JSON.parse(JSON.stringify(real({ created: S.houses[0].created })))]);
       expect(S.houses.filter((h) => h.id !== 'realhome').map((h) => h.id)).toEqual(base.houses.map((h) => h.id));
-      const pl = E.plan(S); /* SMP2: was `Number.isFinite(plan.final) || true` (vacuous; plan.final is an object). Now: the plan counts the extra asset and its figures are finite */
-      expect(Number.isFinite(pl.final.nw)).toBe(true); expect(pl.final.count).toBe(E.plan(base).final.count + 1);
+      expect(E.plan(E.plannedOnly(S)).final.nw).toBe(E.plan(base).final.nw); /* was: the plan counts one more asset (SMP1) */
     });
   }
-  it('position: among owned assets oldest first (paid months); before every planned one', () => {
-    const own = (S) => S.houses.filter((h) => h.status === 'owned').map((h) => [h.id, h.paid]);
-    const S = E.sampleFor(E.seed, mine([real({ id: 'r40', addr: '40 Old Rd', paid: 40 }), real({ id: 'r15', addr: '15 Mid Rd', paid: 15 }), real({ id: 'r0', addr: '0 New Rd', paid: 0 })]));
-    const o = S.houses.filter((h) => h.status === 'owned');
-    const sorted = o.map((h) => +h.paid || 0);
-    expect(sorted).toEqual([...sorted].sort((a, b) => b - a));
-    expect(o[0].id).toBe('r40');
-    const firstPlanned = S.houses.findIndex((h) => h.status !== 'owned');
-    expect(S.houses.slice(0, firstPlanned).every((h) => h.status === 'owned')).toBe(true);
-    expect(own(S).length).toBe(6);
-  });
-  it('a sample with nothing owned gets the real asset first, ahead of all planned assets', () => {
-    const S = E.sampleFor(E.seedPlan, mine([real()]));
-    expect(S.houses[0].id).toBe('realhome');
-  });
-  it('after the app sorts by buy order nothing moves (order is stable)', () => {
-    const S = E.sampleFor(E.seed, mine([real({ paid: 24 })])), ids = S.houses.map((h) => h.id), S2 = JSON.parse(JSON.stringify(S));
-    E.orderByBuy(S2);
-    expect(S2.houses.map((h) => h.id)).toEqual(ids);
-  });
-  it('the plan counts the real asset (its rent and loan are in the sample)', () => {
-    const S = E.sampleFor(E.seedBig, mine([real()])), pl = E.plan(S);
-    expect(pl.purchase.realhome).toBe(0); /* SMP2: was `undefined || finite || true` (vacuous). An owned asset is already bought: purchase month 0 */
-    expect(pl.final.count).toBe(E.plan(E.seedBig()).final.count + 1);
-    expect(E.plan(S).final).not.toEqual(E.plan(E.seedBig()).final);
+  it('several owned assets keep the order they had', () => { /* was: sorted into the sample's buy order, oldest first */
+    const S = E.sampleFor(E.seed, mine([real({ id: 'r40', paid: 40 }), real({ id: 'r15', addr: '15 Mid Rd', paid: 15 }), real({ id: 'r60', addr: '0 New Rd', paid: 60 })]));
+    expect(S.houses.filter((h) => h.status === 'owned').map((h) => h.id)).toEqual(['r40', 'r15', 'r60']);
   });
 });
 describe('SMP1: no duplicates, real data untouched', () => {
-  it('an asset the sample already has (same id or same address, any case) is not added again', () => {
-    const base = E.seed(), m = base.houses[0];
-    const byId = E.sampleFor(E.seed, mine([real({ id: m.id, addr: 'Elsewhere' })]));
-    const byAddr = E.sampleFor(E.seed, mine([real({ id: 'zzz', addr: '  ' + m.addr.toUpperCase() })]));
-    expect(byId.houses.length).toBe(base.houses.length); expect(byAddr.houses.length).toBe(base.houses.length);
+  it('an asset the sample also has (same id or same address) is on Real as the user has it, and in the plan as the sample has it', () => { /* was: only one of the two was kept */
+    const m = E.seed().houses[0], n = E.seed().houses.length;
+    const byId = E.sampleFor(E.seed, mine([real({ id: m.id, addr: 'Elsewhere' })])), byAddr = E.sampleFor(E.seed, mine([real({ id: 'zzz', addr: '  ' + m.addr.toUpperCase() })]));
+    [byId, byAddr].forEach((S) => {
+      expect(S.houses.length).toBe(n + 1);
+      expect(S.houses.filter((h) => h.status === 'owned').map((h) => h.rent)).toEqual([1500]);
+      expect(S.houses.filter((h) => h.status === 'planned' && h.addr === m.addr).map((h) => h.price)).toEqual([m.price]);
+    });
   });
   it('loading twice (the merged result as the new real portfolio) never duplicates', () => {
     const once = E.sampleFor(E.seedBig, mine([real()])), twice = E.sampleFor(E.seedBig, once);
     expect(twice.houses.filter((h) => h.addr === '12 Real St').length).toBe(1);
     expect(twice.houses.length).toBe(once.houses.length);
   });
-  it('an id clash means the same asset (ids are never reused): left as the sample has it, ids stay unique', () => {
+  it('an id clash gives the sample asset another id: ids stay unique', () => { /* was: taken for the same asset, one kept */
     const base = E.seed(), S = E.sampleFor(E.seed, mine([real({ id: base.houses[3].id, addr: '99 Other Ave' })]));
-    expect(S.houses.length).toBe(base.houses.length);
+    expect(S.houses.length).toBe(base.houses.length + 1);
     expect(new Set(S.houses.map((h) => h.id)).size).toBe(S.houses.length);
   });
   it('the user portfolio and its assets are not modified or aliased', () => {
@@ -99,14 +75,17 @@ describe('SMP1: no duplicates, real data untouched', () => {
     expect(JSON.stringify(user)).toBe(before);
     expect(S.houses.some((h) => h.id === 'plan1')).toBe(false); /* only owned assets are real */
   });
-  it('assets a sample brought itself are not treated as real when loading the next sample', () => {
-    const a = E.sampleFor(E.seed, mine([])); /* Realistic sample: owns maple, cedar, auto */
-    expect(E.realAssetsOf(a).length).toBe(0);
-    const b = E.sampleFor(E.seedBig, a);
-    expect(b.houses.length).toBe(E.seedBig().houses.length);
-    const c = E.sampleFor(E.seed, mine([real()])); /* the real one stays real next time */
-    expect(E.realAssetsOf(c).map((h) => h.id)).toEqual(['realhome']);
-    expect(E.sampleFor(E.seedBig, c).houses.some((h) => h.id === 'realhome')).toBe(true);
+  it('loading the next sample replaces the first one\'s plan and keeps the real asset', () => { /* was: also dropped the owned assets the first sample had brought; a sample brings none now */
+    const b = E.sampleFor(E.seedBig, E.sampleFor(E.seed, mine([real()])));
+    expect(b.houses.length).toBe(E.seedBig().houses.length + 1);
+    expect(b.houses.filter((h) => h.status === 'owned').map((h) => h.id)).toEqual(['realhome']);
+  });
+  it('a device that loaded a sample before SEP1 keeps the owned assets it has, listed in sampleOwned as before', () => {
+    const old = Object.assign(E.seed(), { sampleIds: E.seed().houses.map((h) => h.id), sampleOwned: ['maple', 'cedar', 'auto'] });
+    const S = E.sampleFor(E.seedBig, old);
+    expect(S.houses.filter((h) => h.status === 'owned').map((h) => h.id)).toEqual(['maple', 'cedar', 'auto']);
+    expect(E.normalize(JSON.parse(JSON.stringify(S))).sampleOwned).toEqual(['maple', 'cedar', 'auto']);
+    expect(new Set(S.houses.map((h) => h.id)).size).toBe(S.houses.length);
   });
 });
 /* SMP2: assets the user adds while a sample is loaded are the user's own and must survive the next sample load (data-loss class bug). */
@@ -141,7 +120,7 @@ describe('SMP2: assets added while a sample is loaded are never dropped', () => 
     a.houses.find((h) => h.id === pid).status = 'owned'; a.houses.find((h) => h.id === pid).rent = 4321;
     const b = E.sampleFor(E.seedBig, a);
     expect(b.houses.filter((h) => h.addr === addr && h.status === 'owned').length).toBe(1);
-    expect(b.houses.filter((h) => h.id === pid || h.addr === addr).map((h) => [h.status, h.rent])).toEqual([['owned', 4321]]); /* E-SMP3-1: the user's copy (rent 4321), not the sample's; fails if sampleOwned is ignored */
+    expect(b.houses.filter((h) => h.addr === addr && h.status === 'owned').map((h) => h.rent)).toEqual([4321]); /* E-SMP3-1: the user's copy (rent 4321). SEP1: the next sample's own planned one is no longer dropped for it */
   });
   it('sample assets (same sample reloaded) are replaced, not kept as the user\'s', () => {
     const a = E.sampleFor(E.seed, mine([])); const b = E.sampleFor(E.seed, a);
@@ -180,24 +159,17 @@ describe('E-SMP3-1: a bought/edited sample asset survives loading any other samp
       const h = A.houses.find((x) => x.status === 'planned');
       h.status = 'owned'; h.rent = 4321;
       const B = E.sampleFor(SEED4[b], A);
-      const hits = B.houses.filter((x) => x.id === h.id || norm(x.addr) === norm(h.addr));
+      const hits = B.houses.filter((x) => x.status === 'owned'); /* SEP1: was every asset with that id or address, planned ones included */
       expect(hits.length).toBe(1);
+      expect(hits[0].id).toBe(h.id);
       expect(hits[0].status).toBe('owned');
       expect(hits[0].rent).toBe(4321);
       expect(new Set(B.houses.map((x) => x.id)).size).toBe(B.houses.length);
       /* and it stays the user's on the load after that (the carried id is not listed as the sample's) */
-      const C = E.sampleFor(SEED4[a], B), c = C.houses.filter((x) => x.id === h.id || norm(x.addr) === norm(h.addr));
+      const C = E.sampleFor(SEED4[a], B), c = C.houses.filter((x) => x.status === 'owned');
       expect(c.length).toBe(1); expect(c[0].status).toBe('owned'); expect(c[0].rent).toBe(4321);
     });
   }
-  it('a user-added OWNED asset with the address of a sample asset wins over the sample copy (one copy, the user\'s values)', () => {
-    const sa = E.seedBig().houses.find((x) => x.id === 'ridge');
-    const S = E.sampleFor(E.seedBig, mine([real({ id: 'myridge', addr: '  ' + sa.addr.toUpperCase(), rent: 2468 })]));
-    const hits = S.houses.filter((x) => norm(x.addr) === norm(sa.addr));
-    expect(hits.length).toBe(1); expect(hits[0].id).toBe('myridge'); expect(hits[0].rent).toBe(2468); expect(hits[0].status).toBe('owned');
-    expect(S.houses.length).toBe(E.seedBig().houses.length);
-    expect(S.sampleIds).not.toContain('myridge');
-  });
   it('a user-added PLANNED asset (inside a loaded sample) with a sample address wins over the next sample\'s copy', () => {
     const A = E.sampleFor(E.seed, mine([]));
     const sa = E.seedBig().houses.find((x) => x.id === 'bridgeway');
@@ -210,12 +182,5 @@ describe('E-SMP3-1: a bought/edited sample asset survives loading any other samp
     const B = E.sampleFor(E.seedPlan, A), r = B.houses.find((x) => x.id === 'ridge');
     expect(r.rent).toBe(E.seedPlan().houses.find((x) => x.id === 'ridge').rent);
     expect(B.houses.length).toBe(E.seedPlan().houses.length);
-  });
-  it('sampleOwned survives a JSON round trip + normalize, defined and non-empty', () => {
-    const a = E.sampleFor(E.seedBig, mine([]));
-    const back = E.normalize(JSON.parse(JSON.stringify(a)));
-    expect(Array.isArray(back.sampleOwned)).toBe(true);
-    expect(back.sampleOwned.length).toBeGreaterThan(0);
-    expect(back.sampleOwned).toEqual(a.sampleOwned);
   });
 });

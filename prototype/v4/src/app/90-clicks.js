@@ -669,6 +669,14 @@
       render();
       return;
     }
+    if (t.dataset.loadreal !== undefined) {
+      if (t.dataset.loadreal === 'yes') loadReal();
+      else {
+        ask = 'loadreal';
+        render();
+      }
+      return;
+    }
     if (t.dataset.clearAsk !== undefined) {
       ask = 'clearplan';
       render();
@@ -851,13 +859,10 @@
       return;
     }
     if (t.dataset.status) {
-      const h = H(routeOf().slice(2)),
-        was = h.status;
-      h.status = t.dataset.status;
-      if (h.status === 'owned' && was !== 'owned') h.boughtOn = isoToday();
-      else if (h.status !== 'owned') h.boughtOn = null;
-      /* the day it was marked bought */ save();
-      render();
+      const h = H(routeOf().slice(2));
+      if (h.status === t.dataset.status) return;
+      if (t.dataset.status === 'owned') markBought(h);
+      else unmarkBought(h);
       return;
     }
     const ca = t.closest('[data-closing-auto]');

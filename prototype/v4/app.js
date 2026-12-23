@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'4b40f5f3'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'6695b56e'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2371,7 +2371,7 @@
       q = c.houses.find((y) => y.id === h.id);
     q.extra = x;
     q.driver = 'extra';
-    return E.plan(c);
+    return planOnce('extra', c, () => E.plan(c));
   };
   const monthWith = (h, x, id) => planWith(h, x).purchase[id];
   /* how long this asset's loan lasts in the plan (months from today when owned, months after it is bought when planned); it includes the automatic extra from its own profit and from your job */
@@ -2476,15 +2476,24 @@
     return PLANX(E.realOnly(s));
   };
   const PLANOF = (h) => (h && h.status === 'owned' ? PLANR(S) : PLAN(S));
+  /* the last few plans, by everything they are worked out from. One page asks for the same plan several times, and every tap that opens or closes a section draws the page again: an unchanged portfolio is not planned again. Any edit changes the key. */
+  const PLMEMO = new Map();
+  const planOnce = (kind, s, make) => {
+    const k = kind + JSON.stringify([s, s.veh || 0, s.realx || 0]);
+    let pl = PLMEMO.get(k);
+    if (pl) PLMEMO.delete(k);
+    else pl = make();
+    PLMEMO.set(k, pl); /* most recent last */
+    if (PLMEMO.size > 6) PLMEMO.delete(PLMEMO.keys().next().value);
+    return pl;
+  };
   const PLANX = (s) => {
     try {
       E.pinSync(s, isoToday()); /* PIN1: a pinned buy date (buyFix) is a calendar month (h.buyYm); its buyIn is counted from today's month every time the plan runs, so it never drifts */
     } catch (e) {}
-    const pl = E.planIn(
-      s,
-      UI.unit,
-      FY(s) * 12,
-    );
+    const u = UI.unit,
+      fy = FY(s) * 12,
+      pl = planOnce(u + fy + '|', s, () => E.planIn(E.cloneS(s), u, fy)); /* on a copy: a kept plan reads its assets later, and the live ones may be edited in place by then */
     PLS.set(pl.raw || pl, s);
     return pl;
   }; /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */
@@ -3479,8 +3488,8 @@
   }
   /* INT5 (E-INT5-1): a planned cash-out refinance the plan skips because it asks for more than the business limit (E.coOverCap, the plan's own test). Shown on the dashboard
      (above Health), the Timeline and the Refinances page, so a money change is never silent: the asset, the % asked, the limit used, and where to change either one. Display only. */
-  const coCapNote = (onRefi) => {
-    const L = E.coOverCap(onRefi ? S : SP());
+  const coCapNote = (onRefi, on) => {
+    const L = E.coOverCap(on || (onRefi ? S : SP()));
     if (!L.length) return '';
     const one = (x) => `<div data-testid="co-cap-item" data-id="${esc(x.id)}">${esc(x.name)} asks for a new loan of ${r(x.ltv, 1)}% of its value, more than your business limit of ${r(x.cap, 1)}%.</div>`;
     return `<div class="warnbox" role="status" data-testid="co-cap-note"><b>${L.length === 1 ? 'Your plan skips 1 planned cash-out refinance.' : 'Your plan skips ' + L.length + ' planned cash-out refinances.'}</b>${L.map(one).join('')}<p class="note">The plan keeps ${L.length === 1 ? 'that loan' : 'those loans'} as ${L.length === 1 ? 'it is' : 'they are'} and no cash comes out. To use it, lower the new loan on the Refinances page or raise Max loan vs value (business) in Settings.</p><button type="button" class="chip link" data-go="settings">Open Settings</button>${onRefi ? '' : '<button type="button" class="chip link" data-go="refi">Open Refinances</button>'}</div>`;
@@ -4673,7 +4682,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     /* the quiet group at the bottom of Planned: the actions that are not the plan itself */
     const manage =
       page === 'planned'
-        ? `<section class="card listg" data-testid="manage">${S.houses.filter((x) => x.status !== 'owned').length > 1 ? '<button type="button" class="rowbtn" data-go="order" data-testid="buy-order-link"><span>Change the buy order</span><span class="chev" aria-hidden="true">›</span></button>' : ''}<button class="rowbtn" data-go="best" data-testid="best-link"><span>Best available: let the app pick</span><span class="chev" aria-hidden="true">›</span></button><button class="rowbtn" data-go="import/new" data-testid="import-link"><span>Import from a listing</span><span class="chev" aria-hidden="true">›</span></button><button class="rowbtn dngrow" data-clear-ask data-testid="clear-plan-btn"><span>Remove all planned assets</span></button>${ask === 'clearplan' ? clearBox() : ''}</section>`
+        ? `<section class="card listg" data-testid="manage">${S.houses.filter((x) => x.status !== 'owned').length > 1 ? '<button type="button" class="rowbtn" data-go="order" data-testid="buy-order-link"><span>Change the buy order</span><span class="chev" aria-hidden="true">›</span></button>' : ''}<button class="rowbtn" data-go="best" data-testid="best-link"><span>Best available: let the app pick</span><span class="chev" aria-hidden="true">›</span></button><button class="rowbtn" data-go="import/new" data-testid="import-link"><span>Import from a listing</span><span class="chev" aria-hidden="true">›</span></button>${loadRealBtn()}<button class="rowbtn dngrow" data-clear-ask data-testid="clear-plan-btn"><span>Remove all planned assets</span></button>${ask === 'clearplan' ? clearBox() : ''}</section>`
         : '';
     if (page === 'saved') return head + savedPage(pl);
     /* ---------- Real: only what you have bought. Its totals are the sums of the rows shown (plan-end numbers, like every row) ---------- */
@@ -4727,6 +4736,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
           : 'not every loan is paid off within the plan';
       return (
         head +
+        coCapNote(false, SR()) +
         `<section class="card" data-testid="summary"><div class="kg">
         ${kpi('kpi-networth', 'Net worth', $f(isToday() ? tdR.nw : rs.nw), `${ownedAll.length} bought asset${ownedAll.length === 1 ? '' : 's'}`, '', 0, `${$f(rsA.nw)} at year ${endYr}${isToday() ? '' : ' (' + altLbl() + ')'}`, $f(rs.nw))}
         ${kpi('kpi-monthly', 'Total monthly payments', $f(tdR.payment), signR, '', 0, `${$f(y28.pay)}/mo at year ${endYr}${fut}`)}
@@ -4746,7 +4756,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     if (!S.houses.length)
       return (
         head +
-        `<section class="card" data-testid="saved-now">${field('How much do you have saved now?', 'p.cash', grp(S.p.cash), { pre: '$' })}<p class="note">Before your first home this pays its down payment and closing costs. You can change it later under Finances, "Savings you have now".</p></section><p class="note" style="margin:0 4px 8px" data-testid="empty-note">${empty ? 'Nothing added yet.' : 'Nothing planned yet.'}</p>${nOwn0 ? `<p class="note" style="margin:0 4px 8px" data-testid="empty-bought-note">${nOwn0} bought asset${nOwn0 === 1 ? ' is' : 's are'} counted on Real. <button type="button" class="linkbtn" data-page="real" data-testid="empty-real-link">Open Real</button></p>` : ''}${sections}${manage}`
+        `<section class="card" data-testid="saved-now">${field('How much do you have saved now?', 'p.cash', grp(S.p.cash), { pre: '$' })}<p class="note">The plan uses this for your first home's down payment and closing costs. It is an estimate: nothing is charged. You can change it later under Finances, "Savings you have now".</p></section><p class="note" style="margin:0 4px 8px" data-testid="empty-note">${empty ? 'Nothing added yet.' : 'Nothing planned yet.'}</p>${nOwn0 ? `<p class="note" style="margin:0 4px 8px" data-testid="empty-bought-note">${nOwn0} bought asset${nOwn0 === 1 ? ' is' : 's are'} counted on Real. <button type="button" class="linkbtn" data-page="real" data-testid="empty-real-link">Open Real</button></p>` : ''}${sections}${manage}`
       );
     const c3 = (label, a, b, c, f, cls) =>
       `<tr><td>${label}</td><td data-k="c-${label}-a">${f(a)}</td><td data-k="c-${label}-b">${f(b)}</td><td class="${cls || ''}" data-k="c-${label}-c"><b>${f(c)}</b></td></tr>`;
@@ -4792,7 +4802,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const savNote = nws.explicit && Math.abs(bf.sav || 0) > 0.5
       ? (() => {
           const rem = bf.sav - bf.startSav - bf.jobSaved;
-          return `<p class="note" data-testid="sav-breakdown" data-total="${Math.round(bf.sav)}">Your savings at ${bYr} (${UNIT()}): ${$f(bf.startSav)} saved now + ${$f(bf.jobSaved)} job money saved through ${dateAt(bm).getFullYear()}${Math.abs(rem) > 0.5 ? (rem < 0 ? ' − ' : ' + ') + $f(Math.abs(rem)) + (rem < 0 ? ' spent on purchases and other costs' : ' from rent and other changes') : ''} = <b>${$f(bf.sav)}</b>.</p>`;
+          return `<p class="note" data-testid="sav-breakdown" data-total="${Math.round(bf.sav)}">Your savings at ${bYr} (${UNIT()}): ${$f(bf.startSav)} saved now + ${$f(bf.jobSaved)} job money saved through ${dateAt(bm).getFullYear()}${Math.abs(rem) > 0.5 ? (rem < 0 ? ' − ' : ' + ') + $f(Math.abs(rem)) + (rem < 0 ? ' for purchases and other costs in the plan' : ' from rent and other changes') : ''} = <b>${$f(bf.sav)}</b>.</p>`;
         })()
       : '';
     /* Checks: one plain row per number; a row is highlighted only when its number passes a safe amount (see SAFE). One root cause is one row: debt-to-income covers the lenders too. */
@@ -4873,7 +4883,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       ? `${nob ? nob + '. ' : ''}${nPl - pl.unfunded.length} of ${nPl} planned ${nPl === 1 ? 'is' : 'are'} possible; ${pl.unfunded.length} cannot. `
       : extraCash <= 0.5
         ? `${nob ? nob + ' · last' : 'Last'} buy <b>${mond(lastReady)}</b>`
-        : `${nob ? nob + '. ' : ''}${nPl === 1 ? 'The 1 planned asset is possible; it is' : 'All ' + nPl + ' planned are possible once you add ' + $f(extraCash) + ' from your own pocket; the last is'} funded at <b>${mond(lastReady)}</b>. `;
+        : `${nob ? nob + '. ' : ''}${nPl === 1 ? 'The 1 planned asset is possible; it is' : 'All ' + nPl + ' planned are possible once you add ' + $f(extraCash) + ' of outside cash (estimate); the last is'} funded at <b>${mond(lastReady)}</b>. `;
     const drv = pl
         .assetsAt(pl.planM)
         .sort((a, b) => b.equity - a.equity),
@@ -5081,6 +5091,89 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     }
     return false;
   }
+  /* ---------- SEP1 round 2: the same home on Real and in Planned (E.buyCopy, E.planFromReal) ---------- */
+  const nameOf = (h) => h.addr || 'Untitled asset';
+  /* 'Owned' on a planned asset: it stays in Planned and a copy goes on Real, with Undo. Already on Real: nothing is added, that page opens. */
+  function markBought(h) {
+    const snap = JSON.stringify(S),
+      r = E.buyCopy(S, h.id, { on: isoToday() });
+    if (r.added) {
+      logEv('bought', 'copied a planned asset to Real');
+      setUndo({ text: nameOf(h) + ' is on Real now. It also stays in Planned.', label: nameOf(h), snap, stay: true });
+    }
+    save();
+    if (r.added) render();
+    else goto('h/' + r.id);
+  }
+  /* one line under Status when the home is on the other page too */
+  const onBoth = (h) => {
+    const own = h.status === 'owned',
+      t = own ? E.planTwin(S, h) : E.realTwin(S, h);
+    return t ? `<p class="note" data-testid="on-both">${own ? 'Also in Planned.' : 'You own it: it is on Real too.'} <button type="button" class="linkbtn leftbtn" data-go="h/${esc(t.id)}" data-testid="on-both-link">${own ? 'Open the planned one' : 'Open it on Real'}</button></p>` : '';
+  };
+  /* 'Planned' on an owned asset. One that also has its planned twin leaves Real (Undo brings it back) and the planned one opens; any other becomes a planned asset, as before. */
+  function unmarkBought(h) {
+    const twin = E.planTwin(S, h);
+    if (!twin) {
+      h.status = 'planned';
+      h.boughtOn = null;
+      save();
+      render();
+      return;
+    }
+    const snap = JSON.stringify(S);
+    S = E.without(S, h.id);
+    const p = H(twin.id);
+    if (p.realId === h.id) delete p.realId;
+    setUndo({ text: nameOf(h) + ' is off Real. It is still in Planned.', label: nameOf(h), snap, stay: true });
+    save();
+    goto('h/' + twin.id);
+  }
+  /* at start: a buy month the user pinned has come. The copy is made once; realId stays after an Undo, so it is not made again. */
+  function copyDue() {
+    const due = E.dueCopies(S, isoToday()),
+      had = due.map((h) => E.realTwin(S, h));
+    if (!due.length) return;
+    due.forEach((h, i) => (h.realId = had[i] ? had[i].id : h.id + '-r'));
+    const snap = JSON.stringify(S),
+      made = due.filter((h) => {
+        const months = -E.ymIndex(isoToday(), h.buyYm);
+        return E.buyCopy(S, h.id, { on: h.buyYm + '-01', paid: months }).added;
+      });
+    if (made.length) {
+      logEv('bought', 'copied ' + made.length + ' planned assets to Real: their pinned month came');
+      setUndo({
+        text: (made.length === 1 ? nameOf(made[0]) + ' reached its buy month, so it is on Real now. It also stays' : made.length + ' assets reached their buy month, so they are on Real now. They also stay') + ' in Planned.',
+        label: 'bought assets',
+        snap,
+        stay: true,
+      });
+    }
+    save();
+  }
+  /* one tap on Planned: a planned copy of each Real home that is not in the plan yet, after everything already there */
+  const loadRealBtn = () => {
+    const n = E.realToPlan(S).length;
+    return n ? `<button type="button" class="rowbtn" data-loadreal="ask" data-testid="load-real"><span>Load my Real homes into Planned</span><span class="chev" aria-hidden="true">›</span></button>${ask === 'loadreal' ? loadRealBox() : ''}` : '';
+  };
+  function loadRealBox() {
+    const L = E.realToPlan(S),
+      n = L.length,
+      skip = S.houses.filter((h) => h.status === 'owned').length - n;
+    return `<div class="confirm lrbox" role="alertdialog" aria-label="Load my Real homes into Planned" data-testid="load-real-box"><p>Add ${n === 1 ? 'this asset' : 'these ' + n + ' assets'} to the end of your plan?</p><ul class="lrlist">${L.map((h) => `<li>${esc(nameOf(h))} <span class="num">${$f(h.price)}</span></li>`).join('')}</ul><p class="note">${n === 1 ? 'It is' : 'They are'} added as ${n === 1 ? 'a new buy' : 'new buys'}, at the price you paid. Real and the plan above stay the same.${skip ? ' ' + skip + ' already in Planned ' + (skip === 1 ? 'is' : 'are') + ' left out.' : ''}</p><button type="button" class="btn" data-loadreal="yes" data-testid="load-real-yes">Add ${n === 1 ? 'it' : 'all ' + n}</button><button type="button" class="btn plain" data-ask-cancel>Cancel</button></div>`;
+  }
+  function loadReal() {
+    ask = null;
+    const snap = JSON.stringify(S),
+      ids = E.planFromReal(S);
+    if (ids.length) {
+      logEv('load-real', 'copied ' + ids.length + ' Real assets into Planned');
+      ids.forEach((id) => (UI.coll['cat-' + (H(id).type || 'house')] = false));
+      setUndo({ text: 'Added ' + ids.length + (ids.length === 1 ? ' asset' : ' assets') + ' from Real to the end of your plan.', label: 'Real homes', snap });
+    }
+    save();
+    render();
+  }
   /* ---------- Saved page: portfolios kept on this device ---------- */
   const savedMemo = new Map();
   /* D1: the green Saved / Duplicated / Renamed banner leaves by itself (same idea as the 'Kept $3,600' note) */
@@ -5275,7 +5368,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
                     return `<p class="note" data-testid="sale-tax">Net proceeds before tax ${$f(sq.N)}; estimated tax ${$f(sq.T)} (${r(sx.rate, 1)}% of the ${$f(Math.max(0, sx.gain))} gain; ${$f(sx.dep)} of depreciation taken is taxed back${sx.short ? ', and held under a year so all of it is ordinary income' : ''}); cash profit after tax ${$s(sq.F)}. The tax is paid from your cash after the proceeds above. Rates are in Finances under Taxes.</p>`;
                   })()
                 : ''
-            }<p class="note">Proceeds go to cash and count in net worth. Later purchases use that cash before outside money.</p>`
+            }<p class="note">Proceeds go to cash and count in net worth. Later purchases in the plan use that cash first.</p>`
           : ''
       }
       ${
@@ -5354,7 +5447,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         pl.outsideTotal,
         null,
         $f,
-        'cash from your own pocket',
+        'estimated cash the plan needs from outside the trust',
       ],
     ];
     const impactLines = impRows
@@ -5672,7 +5765,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         }
         return '<b>Keeping it.</b> Pick Sell or Merge to plan an exit.';
       })()}</p>
-      ${exS ? `<div class="f" style="border-top:0;min-height:30px" data-testid="sold-status"><span class="lb">Status</span><b>Sold in ${mond(pl.sellAt[h.id])}</b></div><div class="f" style="border-top:0;min-height:30px"><span class="lb">Until the sale it is</span></div>` : `<div class="f" style="border-top:0;min-height:30px"><span class="lb">Status</span></div>`}<div class="seg" style="margin-top:0"><button class="${h.status === 'owned' ? 'on' : ''}" data-status="owned">Owned</button><button class="${h.status === 'planned' ? 'on' : ''}" data-status="planned">Planned</button></div>${h.status === 'planned' ? field('Buy position', P + 'pos', NUMB.num[h.id], { info: 'buypos' }) : ''}${timing}</section>
+      ${exS ? `<div class="f" style="border-top:0;min-height:30px" data-testid="sold-status"><span class="lb">Status</span><b>Sold in ${mond(pl.sellAt[h.id])}</b></div><div class="f" style="border-top:0;min-height:30px"><span class="lb">Until the sale it is</span></div>` : `<div class="f" style="border-top:0;min-height:30px"><span class="lb">Status</span></div>`}<div class="seg" style="margin-top:0"><button class="${h.status === 'owned' ? 'on' : ''}" data-status="owned">Owned</button><button class="${h.status === 'planned' ? 'on' : ''}" data-status="planned">Planned</button></div>${onBoth(h)}${h.status === 'planned' ? field('Buy position', P + 'pos', NUMB.num[h.id], { info: 'buypos' }) : ''}${timing}</section>
     ${h.status !== 'owned' && !exSold ? buyPanel(pl, h) : ''}
     ${h.listingUrl ? `<p class="note" style="margin:10px 4px 0">Imported from a listing${h.info && h.info.beds ? ' · ' + h.info.beds + ' bd / ' + h.info.baths + ' ba · ' + (h.info.sqft || '?') + ' sqft' : ''}.</p>` : ''}
     ${statusCard}
@@ -5881,7 +5974,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         bar = (a, b, cls) => `<span class="ymtr"><i class="ymz" style="left:${X(0).toFixed(2)}%"></i><i class="ymb ${cls}" style="left:${X(Math.min(a, b)).toFixed(2)}%;width:${Math.max(0.8, Math.abs(X(b) - X(a))).toFixed(2)}%"></i></span>`,
         line = (lb, v, a, b, cls, tot) => `<div class="yms${tot ? ' tot' : ''}" data-testid="ym-step" data-v="${Math.round(v)}"><span class="ymh"><span class="yml" data-l="${esc(lb)}"></span><b class="${cls === 'neg' || (tot && v < 0) ? 'bad' : ''}">${$s(v)}</b></span>${bar(a, b, tot ? (v < 0 ? 'neg tot' : 'tot') : cls)}</div>`;
       const alt = rows.map((x) => x.lb + ' ' + $s(x.v)).join(', ') + '; left over each month ' + $s(run);
-      return `<div class="ymsteps" data-testid="ym-steps" role="img" aria-label="${esc('Your month as steps: ' + alt + '. The table below has the same numbers.')}">${rows.map((x) => line(x.lb, x.v, x.a, x.b, x.v < -0.5 ? 'neg' : 'pos', false)).join('')}${line('Left over each month', run, 0, run, '', true)}</div>`;
+      return `<div class="ymsteps" data-testid="ym-steps" role="img" aria-label="${esc('Your month as steps: ' + alt + '. The table below has the same numbers.')}">${rows.map((x) => line(x.lb, x.v, x.a, x.b, x.v < -0.5 ? 'neg' : 'pos', false)).join('')}${line('Left over each month', run, 0, run, '', true)}</div><p class="note" data-testid="ym-est">Estimates for planning. Nothing here is charged or paid by the app.</p>`;
     })();
     const picture = `${ymSteps}<table class="cmp" data-testid="monthly-picture"><tbody>
       ${row('Your take-home pay', k.takeHome)}${row('Portfolio cash flow', k.portfolioAfterTax, cfc(k.portfolioAfterTax))}${row('Managers (not you)', -k.managerCost0)}${row('Extra payments', -k.extra)}${row('Living costs', -k.living)}${row('Other debts', -k.debts)}${k.vehicles > 0.5 ? row('Vehicles', -k.vehicles) : ''}${row('Left over each month', k.net0, k.net0 < 0 ? 'bad' : '', true)}</tbody></table>`;
@@ -5907,15 +6000,15 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
                 ? ` and only ${$f(k.jobSplit0)}/mo is split now.`
                 : ', so nothing is split yet.')
             : k.jobSplit0 < js - 0.5 && (waiting || !real)
-              ? 'It stays in your cash for now: it builds up toward the first purchase, which is paid from your savings (above any cushion you set) plus this money. It is split across the trust and the loans once nothing is waiting on it.' +
+              ? 'The plan assumes it stays in your cash for now: it builds up toward the first purchase, which is paid from your savings (above any cushion you set) plus this money. It is split across the trust and the loans once nothing is waiting on it.' +
                 tail
               : waiting
-                ? `It goes to the trust's pool, which holds ${nPool} of your ${SF.houses.length} asset${SF.houses.length === 1 ? '' : 's'} today (it grows as each planned asset is bought): first it pays down the trust's line of credit, then it builds cash for the next planned purchase. After the last purchase it is split equally across the loans of ${nLoans || 'your'} asset${nLoans === 1 ? '' : 's'}.` +
+                ? `The plan assumes it goes to the trust's pool, which holds ${nPool} of your ${SF.houses.length} asset${SF.houses.length === 1 ? '' : 's'} today (it grows as each planned asset is bought): first it pays down the trust's line of credit, then it builds cash for the next planned purchase. After the last purchase it is split equally across the loans of ${nLoans || 'your'} asset${nLoans === 1 ? '' : 's'}.` +
                   tail
-                : `It is split equally across ${nLoans} asset${nLoans === 1 ? '' : 's'} with a loan, as extra payments.` +
+                : `The plan assumes it is split equally across ${nLoans} asset${nLoans === 1 ? '' : 's'} with a loan, as extra payments.` +
                   tail;
       if (js > 0.5 && cash0 >= cush - 0.5 && waiting) /* F2 */
-        return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Until the first buy, this <b>${$s(js)}</b> a month builds up in your cash. After that it goes to the trust and the loans${(p.emergencyMonths || 0) > 0 ? ', never below your cushion' : ''}.</p>`;
+        return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Until the first buy, the plan adds this <b>${$s(js)}</b> a month to your cash. After that it goes to the trust and the loans${(p.emergencyMonths || 0) > 0 ? ', never below your cushion' : ''}.</p>`;
       return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Of your job income, <b>${$f(js)}/mo</b> is left after living costs, other debts and extra payments. With the portfolio's after-tax cash flow (less managers) that is the <b>${$s(k.net0)}</b> left over each month in the table above. ${body}</p>`;
     })();
     /* FIN-NOW1 (Austin: "Why is there no positive portfolio cash flow when the asset I have is plus 350"): the table above is THIS month, so a planned home is not in it until it is bought. One line says when the first planned buy starts paying and what it adds: that asset's cash flow in its buy month from the plan (rent after costs, loan payment and any line interest, before tax), in the page's dollars. Planned view only; nothing planned = no line. */
@@ -6033,8 +6126,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     <div class="sec">Cash over time</div><section class="card" data-testid="cash-card">${finChart(f)}
       <div class="f"><span class="lb">Lowest cash</span><b data-testid="lowest-cash">${$f(k.minLiquid)} · ${mond(k.minLiquidMonth)}</b></div>
       <div class="f stack"><span class="lb">Months you could last if your job income stops</span><b>${isFinite(k.minRunway) ? r(k.minRunway, 1) : 'No limit — your other income covers it'}</b></div>
-      <p class="note" data-testid="funding-line">Paid from your own pocket: ${$f(pl.outsideTotal)} over the plan, for down payments the trust cannot cover.${k.capitalTotal > 0 ? ` Partners and investors you listed cover ${$f(Math.min(k.totalOutside, k.capitalTotal))}.` : ''}</p>
-      ${loansNote}${calls ? `<p class="note" style="margin-top:8px">Biggest cash calls</p>${calls}` : ''}</section>
+      <p class="note" data-testid="funding-line">Estimated cash the plan needs from outside the trust: ${$f(pl.outsideTotal)} over the plan, for down payments the trust cannot cover.${k.capitalTotal > 0 ? ` Partners and investors you listed cover ${$f(Math.min(k.totalOutside, k.capitalTotal))}.` : ''}</p>
+      ${loansNote}${calls ? `<p class="note" style="margin-top:8px">Largest one-time cash needs (estimate)</p>${calls}` : ''}</section>
     ${colSec(
       'fin-tax',
       'Taxes',
@@ -6382,18 +6475,18 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       test: 'load-realistic',
       title: 'Realistic sample',
       name: 'realistic sample',
-      sub: 'A few assets already bought; market-checked prices and loans',
+      sub: 'Starts with $150,000 saved; market-checked prices and loans',
       seed: () => E.seed(),
-      what: 'It keeps a few assets already bought, to show the Real page.',
+      what: 'It starts with $150,000 saved: an auto repair shop first, then homes and small buildings.',
     },
     {
       k: 'stretch',
       test: 'load-stretch',
       title: 'Stretch: 607 Siena Way',
       name: 'stretch scenario (607 Siena Way)',
-      sub: 'Stretch scenario: buys 607 Siena Way, Bel Air ($135M) in month 167',
+      sub: 'Stretch scenario: buys 607 Siena Way, Bel Air ($135M) in month 171',
       seed: () => E.seedStretch(),
-      what: 'It buys 607 Siena Way, Bel Air, for $135M in month 167 and needs 21-25% yearly business growth.',
+      what: 'It buys 607 Siena Way, Bel Air, for $135M in month 171 and needs 21-25% yearly business growth.',
     },
     {
       k: 'big',
@@ -6419,7 +6512,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       nr = 0;
     try {
       ny = sc.seed().g.planYears;
-      nr = E.realAssetsOf(S).length;
+      nr = S.houses.filter((h) => h.status === 'owned').length;
     } catch (e) {}
     const cy = S.g.planYears;
     return (
@@ -6437,7 +6530,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         ? 'The projection length changes from ' + cy + ' to ' + ny + (ny === 1 ? ' year. ' : ' years. ')
         : '') +
       esc(sc.what) +
-      (nr ? ' Your ' + nr + ' real asset' + (nr === 1 ? ' is' : 's are') + ' included, in buy order.' : '')
+      (nr ? ' Your ' + nr + ' asset' + (nr === 1 ? '' : 's') + ' on Real stay' + (nr === 1 ? 's' : '') + ' as ' + (nr === 1 ? 'it is.' : 'they are.') : '')
     );
   };
   const planCount = () => S.houses.filter((h) => h.status !== 'owned').length;
@@ -6540,7 +6633,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       snap,
       sid,
     });
-    S = E.sampleFor(sc.seed, S); /* SMP1: the sample plus your real (owned) assets, at their place in the buy order; your own portfolio is only read */
+    S = E.sampleFor(sc.seed, S); /* SEP1: the sample is the new plan; what you own stays on Real untouched */
     S.v = DATA_V;
     fixOrder(S);
     selId = null;
@@ -6629,7 +6722,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     ${vehSettings()}
     <details class="card" data-testid="model-notes" style="margin:0 0 8px;padding:10px 12px"><summary style="cursor:pointer;font-weight:600">How the numbers are built</summary><ul class="note" style="margin:8px 0 0 16px;padding:0">
       <li>Rent, profit and costs of each asset grow at that asset's growth rate, the same rate as its value. Property taxes are assumed to rise with value (some states cap this).</li>
-      <li>Every asset sits in one trust and the trust borrows against all of it. Walking down the list, each planned asset is bought the first month the pool of everything before it (what you own today plus the planned assets above it) can pay its down payment, closing costs and improvements: the pool's borrowing room plus the cash it holds. Each asset adds room up to the max loan vs value (85% is the regulators' ceiling for real estate) less the appraisal cut, its own loan balance and other liens; a business is not backed by real estate, so it uses a separate, lower cap (50% by default, a conservative choice you can change). What the trust has already drawn on its line is subtracted. The pool's whole cash flow (income minus costs, loan payments and line interest, after the managers and taxes) goes first to paying the line down, which raises the room, then is held for the next purchase. Each asset's cash flow grows with its income, and extra payments still shorten loans and raise room. Move an asset up or down the list and the funding order changes with it. Savings are not counted; sale proceeds are held as cash. Planned assets are always funded in list order, so none is bought before one above it. Every time on screen is one clock: months from today.</li>
+      <li>Every asset sits in one trust and the trust borrows against all of it. Walking down the list, each planned asset is bought the first month the pool of everything before it (the planned assets above it) can pay its down payment, closing costs and improvements: the pool's borrowing room plus the cash it holds. Each asset adds room up to the max loan vs value (85% is the regulators' ceiling for real estate) less the appraisal cut, its own loan balance and other liens; a business is not backed by real estate, so it uses a separate, lower cap (50% by default, a conservative choice you can change). What the trust has already drawn on its line is subtracted. The pool's whole cash flow (income minus costs, loan payments and line interest, after the managers and taxes) goes first to paying the line down, which raises the room, then is held for the next purchase. Each asset's cash flow grows with its income, and extra payments still shorten loans and raise room. Move an asset up or down the list and the funding order changes with it. Savings are not counted; sale proceeds are held as cash. Planned assets are always funded in list order, so none is bought before one above it. Every time on screen is one clock: months from today.</li>
       <li>Where the money goes, in order: (1) the trust's pooled cash flow pays the line of credit down; (2) while a planned asset is waiting, the rest is held as cash for it; (3) once nothing is left to buy, each asset's profit pays down its own loan as an automatic extra payment (in proportion to the profit it earned), so its payoff comes sooner. Your job's take-home pay minus living costs, other debts and your extra payments is split the same way (equally across the loans at the end), and it never takes your cash below the cushion you set (none unless you type one under Finances). Both can be switched off under Paying loans down.</li>
       <li>Debt-to-income counts 75% of rent (minus the property's payment) plus your other debts and your own rent or mortgage (set in Finances). Banks also look at each asset's DSCR (income over loan payment): about 1.25 for bank loans, 1.15 for SBA.</li>
       <li>Taxes are worked out: profit = net operating income - loan interest - depreciation (27.5 / 39 years for buildings, 15 years for business goodwill, 7 for equipment), taxed at the extra rate your wages plus the profit owe, plus 3.8% where it applies. Sales pay capital-gains rates, up to 25% on depreciation taken, and 3.8% where it applies. State tax is 0 until you enter it. You can type your own flat rates. Closing costs are a percent of price. FHA insurance is charged on the falling loan balance.</li>
@@ -6663,7 +6756,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       'Sample portfolios',
       'load a sample',
       `<section class="card" data-testid="samples-card">${SCN.map((sc) => (ask === sc.k ? confirmBox(scnConfirm(sc), 'data-' + sc.k + '-yes', 'Yes, load it') : `<button type="button" class="scn" data-${sc.k} data-testid="${sc.test}"><b>${sc.title}</b><span>${sc.sub}</span></button>`)).join('')}
-      <p class="note" data-testid="samples-real-note"><b>Samples include your real assets.</b>${infoBtn('samplereal')} Loading one files your current plan in Saved first (as “Portfolio N (before …)”) and shows an Undo, so nothing is lost. The samples keep a few assets already bought, to show the Real page; your default plan starts with nothing bought. Every scenario is funded by the trust: an asset is bought when the pooled cash flow and borrowing room of the assets before it can pay for it. None of them needs outside money for the purchases.</p></section>`,
+      <p class="note" data-testid="samples-real-note"><b>A sample replaces your plan, not Real.</b>${infoBtn('samplereal')} Loading one files your current plan in Saved first (as “Portfolio N (before …)”) and shows an Undo, so nothing is lost. Every sample starts with nothing bought, like your default plan. Every scenario is funded by the trust: an asset is bought when the pooled cash flow and borrowing room of the assets before it can pay for it. None of them needs outside money for the purchases.</p></section>`,
       true,
     )}
     ${ACCT.on ? acctSettingsHtml() : ''}
@@ -11818,6 +11911,14 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       render();
       return;
     }
+    if (t.dataset.loadreal !== undefined) {
+      if (t.dataset.loadreal === 'yes') loadReal();
+      else {
+        ask = 'loadreal';
+        render();
+      }
+      return;
+    }
     if (t.dataset.clearAsk !== undefined) {
       ask = 'clearplan';
       render();
@@ -12000,13 +12101,10 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       return;
     }
     if (t.dataset.status) {
-      const h = H(routeOf().slice(2)),
-        was = h.status;
-      h.status = t.dataset.status;
-      if (h.status === 'owned' && was !== 'owned') h.boughtOn = isoToday();
-      else if (h.status !== 'owned') h.boughtOn = null;
-      /* the day it was marked bought */ save();
-      render();
+      const h = H(routeOf().slice(2));
+      if (h.status === t.dataset.status) return;
+      if (t.dataset.status === 'owned') markBought(h);
+      else unmarkBought(h);
       return;
     }
     const ca = t.closest('[data-closing-auto]');
@@ -12711,11 +12809,9 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     editF: {},
     err: '',
     errAt: '',
-    allPlan: false,
     closed: false,
   };
-  const MN_HIST = 8,
-    MN_PLAN = 10;
+  const MN_HIST = 8;
   const mnToday = () => MD.today(dateAt(0));
   const mn$ = (n) => {
     const a = Math.abs(+n || 0),
@@ -12835,29 +12931,6 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       ${mnIn('a.opening', 'What it holds today', F.opening, { pre: '$', im: 'decimal', len: 16, ph: '0', info: 'moneystart' })}${mnIn('a.openedAt', 'As of', F.openedAt || mnToday(), { type: 'date', max: mnToday() })}${mnErr('add')}
       <div class="mnrow"><button type="button" class="btn${first ? ' plain' : ''}" data-mn-add-save data-testid="mn-add-save">Add account</button>${first ? '' : '<button type="button" class="btn plain" data-mn-add-cancel>Cancel</button>'}</div></section>`;
   }
-  /* the plan's planned transfers (Refinances' moves) that land in or pass through an account */
-  function mnPlanned() {
-    if (!S.houses.length || typeof E.refiOverview !== 'function') return '';
-    let R;
-    try {
-      R = E.refiAll((VEH_SYNC(), S), { planOf: PLANX });
-    } catch (e) {
-      return '';
-    }
-    const mv = MD.withPicks(MLEDG, R.moves).filter((m) => m.pickable);
-    if (!mv.length) return '';
-    const show = MNS.allPlan ? mv : mv.slice(0, MN_PLAN),
-      left = mv.filter((m) => !m.account).length;
-    return `<div class="sec">Planned transfers from your plan ${infoBtn('moneyplan')}</div><section class="card" data-testid="mn-planned"><p class="note">${left ? left + ' of ' + mv.length + ' still need an account.' : 'Each one has an account.'} The amounts follow your plan.</p>${mnPlanList(show)}${mv.length > MN_PLAN ? `<button type="button" class="chip link" data-mn-allplan data-testid="mn-plan-all">${MNS.allPlan ? 'Show fewer' : 'Show all ' + mv.length}</button>` : ''}<button type="button" class="chip link" data-go="refi" data-testid="mn-refi">Open Refinances</button></section>`;
-  }
-  const MN_KIND = { 'refi-cash': 'Cash out', 'line-draw': 'Line draw' };
-  const mnPlanList = (ms) =>
-    `<ul class="rfmv mnplan">${ms
-      .map(
-        (m) =>
-          `<li data-id="${esc(m.id)}"><span><b>${MN_KIND[m.kind]} ${mn$(Math.round(m.amount))}</b><span class="note">${m.month <= 0 ? 'this month' : dtm(m.month)} · ${esc(m.kind === 'line-draw' ? m.to.name : 'Cash-out refinance of ' + ((H(m.assetId) && H(m.assetId).addr) || 'a property'))}</span></span>${mnOpen().length ? mnSel('', m.account || '', { attr: `data-mn-pick="${esc(m.key)}"`, blank: m.kind === 'line-draw' ? 'Account it goes through' : 'Account it goes into', label: 'Account for ' + MN_KIND[m.kind] + ' ' + mn$(Math.round(m.amount)), tid: 'pick' }) : ''}</li>`,
-      )
-      .join('')}</ul>`;
   function moneyPage() {
     const top = '<div class="top"><button class="ic" data-go="finances" aria-label="Back">‹</button><h2>Money accounts</h2></div>';
     const lead = `<p class="note mnlead" data-testid="mn-records">Records only ${infoBtn('money')} Recording a transfer here notes money you moved yourself. It does not move real money and does not change your plan's numbers.</p>`;
@@ -12871,7 +12944,6 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     if (closed.length)
       b += `<button type="button" class="chip link" data-mn-closed data-testid="mn-closed-toggle">${MNS.closed ? 'Hide' : 'Show'} ${closed.length} closed</button>${MNS.closed ? closed.map(mnAccount).join('') : ''}`;
     b += mnTransferForm();
-    b += mnPlanned();
     b += `<div class="sec">Bank connection</div><section class="card" data-testid="mn-bank"><p class="note">Not connected yet. When it is, a connected account will show your bank's balance and its transfers will appear here by themselves. What you record now stays.</p></section>`;
     return b;
   }
@@ -12891,13 +12963,6 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       (g === 'a' ? MNS.addF : g === 'e' ? MNS.editF : MNS.tr)[k] = t.value;
       return;
     }
-    if (t.dataset.mnPick === undefined) return;
-    const r = MD.setPick(MLEDG, t.dataset.mnPick, t.value);
-    if (!r.ok) return mnToast(r.reason);
-    if (!mnSave('pick')) return render();
-    logEv('money-pick', t.value ? 'picked an account for a planned transfer' : 'cleared a planned transfer account');
-    mnToast(t.value ? 'Planned transfer set to ' + MD.nameOf(MLEDG, t.value) + '. Your plan is unchanged.' : 'Account cleared for that planned transfer.');
-    render();
   });
   const mnFail = (where, r) => {
     MNS.err = r.reason;
@@ -12923,10 +12988,6 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     }
     if (d.mnAll !== undefined) {
       MNS.all[d.mnAll] = !MNS.all[d.mnAll];
-      return render();
-    }
-    if (d.mnAllplan !== undefined) {
-      MNS.allPlan = !MNS.allPlan;
       return render();
     }
     if (d.mnClosed !== undefined) {
@@ -13055,7 +13116,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       ${rfSeg('due', e.id, e.method, [['rateterm', 'Rate and term'], ['cashout', 'Cash-out', cx.ok]])}`;
     b += rfRow('Owed then', $f(e.balance)) + rfRow('Worth then', $f(e.value)) + rfRow('Owed vs worth', isFinite(e.ltvNow) ? r(e.ltvNow, 1) + '%' : '—', '', 'refiltv');
     b += rfRow('New loan', $f(c.newLoan)) + rfRow('Rate and term', r(c.rate, 2) + '%, ' + rfYears(c.term));
-    if (e.method === 'cashout') b += rfRow('Closing costs', $f(c.costs), '', 'reficost') + rfRow('Cash to your plan', $f(c.cash), 'ok');
+    if (e.method === 'cashout') b += rfRow('Closing costs', $f(c.costs), '', 'reficost') + rfRow('Cash to your plan (estimate)', $f(c.cash), 'ok');
     else b += rfRow('Closing costs (estimate)', $f(c.costs), '', 'reficost'); /* INT3: REFI_COST % of the new loan; the plan itself rolls the balance over without them */
     b += rfRow('Loan payment a month', isFinite(e.payBefore) ? rfTo(e.payBefore, c.payAfter) : $f(c.payAfter)) + rfRow('Cash flow a month', isFinite(e.cfBefore) ? rfTo(e.cfBefore, c.cfAfter, true) : $s(c.cfAfter), cfc(c.cfAfter));
     b += rfRow('Break-even', c.breakEven === null || c.breakEven === undefined ? 'never (the payment does not go down)' : c.breakEven + ' month' + (c.breakEven === 1 ? '' : 's'), c.breakEven === null || c.breakEven === undefined ? 'warn' : '', 'reficost');
@@ -13092,7 +13153,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     } else {
       const h = H(cx.srcId),
         P = 'h.' + cx.srcId + '.';
-      b += rfRow('Refinanced', esc(cx.srcName)) + rfRow('Owed then', $f(cx.payoff)) + rfRow('New loan', $f(cx.newLoan)) + rfRow('Closing costs', $f(cx.costs)) + rfRow('Cash to your plan', $f(cx.cash), 'ok');
+      b += rfRow('Refinanced', esc(cx.srcName)) + rfRow('Owed then', $f(cx.payoff)) + rfRow('New loan', $f(cx.newLoan)) + rfRow('Closing costs', $f(cx.costs)) + rfRow('Cash to your plan (estimate)', $f(cx.cash), 'ok');
       b += rfRow('Its loan payment a month', rfTo(cx.payBefore, cx.newPay)) + rfRow('Its cash flow a month', rfTo(cx.cfBefore, cx.cfAfter, true), cfc(cx.cfAfter));
       if (!cx.full) b += `<p class="note">This covers ${$f(cx.covers)} of the ${$f(u.amount)}. The line pays the rest.</p>`;
       if (h && h.cashOut) b += `<div class="rfin">${field('New loan vs value', P + 'coLtv', r(h.cashOut.ltv, 2), { suf: '%', info: 'refiltv' })}${field('Rate', P + 'coRate', r(h.cashOut.rate, 3), { suf: '%' })}${field('Term (years)', P + 'coTermY', r(h.cashOut.term / 12, 2))}</div>${rfCapHelp(h)}`;
@@ -13103,18 +13164,18 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   function rfPlanned(e) {
     const why = e.for ? 'Pays for ' + esc(e.forName) : e.replacesDue !== null ? 'Replaces the loan before it comes due in ' + rfMon(e.replacesDue) : 'Cash goes to your next down payment';
     return `<article class="card rfcard" data-testid="rf-planned" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}${e.own ? ' <span class="tag" data-testid="rf-own">Owned</span>' : ''}</h3><span class="vchip tight">${rfMon(e.month)}</span></div><p class="note">${why}.</p>
-      ${rfRow('Owed then', $f(e.balance))}${rfRow('New loan', $f(e.newLoan) + ' (' + r(e.ltv, 0) + '%)')}${rfRow('Rate and term', r(e.rate, 2) + '%, ' + rfYears(e.term))}${rfRow('Closing costs', $f(e.costs))}${rfRow('Cash to your plan', $f(e.cash), 'ok')}${rfRow('Cash flow a month', rfTo(e.cfBefore, e.cfAfter, true), cfc(e.cfAfter))}
+      ${rfRow('Owed then', $f(e.balance))}${rfRow('New loan', $f(e.newLoan) + ' (' + r(e.ltv, 0) + '%)')}${rfRow('Rate and term', r(e.rate, 2) + '%, ' + rfYears(e.term))}${rfRow('Closing costs', $f(e.costs))}${rfRow('Cash to your plan (estimate)', $f(e.cash), 'ok')}${rfRow('Cash flow a month', rfTo(e.cfBefore, e.cfAfter, true), cfc(e.cfAfter))}
       ${e.ok ? '' : `<div class="warnbox">⚠ ${esc(e.reason)} The plan skips this refinance until it can.${e.overCap ? ' <button type="button" class="chip link" data-go="settings">Open Settings</button>' : ''}</div>`}${rfCapHelp(H(e.id))}<button type="button" class="chip" data-rf-undo="${esc(e.id)}" data-testid="rf-undo">Remove this refinance</button></article>`;
   }
   function rfMoves(R) {
-    const ms = MD.withPicks(MLEDG, R.moves) /* MONEY1: each cash-out and line draw carries the money account picked for it (records only) */,
+    const ms = R.moves /* SEP1: estimates only, no account is linked (picks saved before are kept in the ledger, unused) */,
       show = RFS.allMoves ? ms : ms.slice(0, RF_MOVES),
       KIND = { 'refi-payoff': 'Pays off the old loan', 'refi-costs': 'Closing costs', 'refi-cash': 'Cash out', 'line-draw': 'Line draw' };
     if (!ms.length) return '<p class="note">No money moves for refinancing in your plan.</p>';
     return `<ul class="rfmv" data-testid="rf-moves">${show
       .map(
         (m) =>
-          `<li data-kind="${m.kind}"${m.pickable ? ' class="rfpick"' : ''}><span><b>${KIND[m.kind] || m.kind}</b><span class="note">${rfMon(m.month)} · ${esc(m.from.name)} → ${esc(m.kind === 'refi-cash' && m.accountName ? m.accountName : m.to.name)}${m.kind === 'line-draw' && m.accountName ? ' through ' + esc(m.accountName) : ''}</span></span><b class="num">${$f(m.amount)}</b>${m.pickable && mnOpen().length ? mnSel('', m.account || '', { attr: `data-mn-pick="${esc(m.key)}"`, blank: m.kind === 'line-draw' ? 'Account it goes through' : 'Account it goes into', label: 'Account for ' + (KIND[m.kind] || m.kind) + ' ' + $f(m.amount), tid: 'rf-pick' }) : ''}</li>`,
+          `<li data-kind="${m.kind}"><span><b>${KIND[m.kind] || m.kind}</b><span class="note">${rfMon(m.month)} · ${esc(m.from.name)} → ${esc(m.to.name)}</span></span><b class="num">${$f(m.amount)}</b></li>`,
       )
       .join('')}</ul>${ms.length > RF_MOVES ? `<button type="button" class="chip link" data-rf-all="moves" data-testid="rf-moves-all">${RFS.allMoves ? 'Show fewer' : 'Show all ' + ms.length}</button>` : ''}`;
   }
@@ -13162,11 +13223,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const Ln = R.line;
     b += `<div class="sec">Your credit line ${infoBtn('refiline')}</div><section class="card" data-testid="rf-line">${rfRow('Line rate', r(Ln.rate, 2) + '%')}${rfRow('Owed on it now', $f(Ln.now))}${rfRow('Most owed', Ln.peak > 0.5 ? $f(Ln.peak) + ', ' + rfMon(Ln.peakMonth) : $f(0))}${rfRow('Owed when the plan ends', $f(Ln.end))}
       <p class="note">Lenders let you borrow up to ${r(Ln.cap, 0)}% of what your properties are worth, less what you owe. <button type="button" class="chip link" data-go="settings">Change in Settings</button></p></section>`;
-    b += `<div class="sec">Where the money goes ${infoBtn('refimoves')}</div><section class="card" data-testid="rf-money">${rfMoves(R)}<p class="note" data-testid="rf-money-note">${
-      !MLEDG.accounts.length
-        ? 'Each line is a planned transfer. Add your money accounts to choose the account each cash-out goes into and each line draw goes through.'
-        : 'Each line is a planned transfer. Choose the account each cash-out goes into and each line draw goes through. This is a record only: your plan’s numbers stay the same.'
-    }</p><button type="button" class="chip link" data-go="money" data-testid="rf-money-link">${MLEDG.accounts.length ? 'Open money accounts' : 'Add money accounts'}</button><button type="button" class="chip link" data-go="finances" data-testid="rf-finances">Open Finances</button></section>`;
+    b += `<div class="sec">Where the money goes ${infoBtn('refimoves')}</div><section class="card" data-testid="rf-money">${rfMoves(R)}<p class="note" data-testid="rf-money-note">Each line is an estimate from your plan. Nothing is charged, moved or sent.</p><button type="button" class="chip link" data-go="money" data-testid="rf-money-link">${MLEDG.accounts.length ? 'Open money accounts' : 'Add money accounts'}</button><button type="button" class="chip link" data-go="finances" data-testid="rf-finances">Open Finances</button></section>`;
     if (R.later.length)
       b += `<div class="sec">Due after your plan</div><section class="card" data-testid="rf-later">${R.later.map((x) => rfRow(esc(x.name), x.sold ? 'sold first' : rfMon(x.month))).join('')}</section>`;
     return b;
@@ -13423,6 +13480,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       act('share-in ' + (lk ? lk.site : 'text'));
     }
   } catch (x) {}
+  copyDue();
   render();
   STARTED = true;
   act('route ' + routeSafe());

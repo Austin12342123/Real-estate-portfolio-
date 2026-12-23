@@ -165,7 +165,7 @@ if (want('E')) {
   S.v = DATA_V;
   await ctx.addInitScript((js) => { try { if (!sessionStorage.getItem('int3-seeded')) { localStorage.setItem('rep-v4', js); sessionStorage.setItem('int3-seeded', '1'); } } catch (e) {} }, JSON.stringify(S));
   await go(p, '#refi');
-  const R = await p.evaluate(() => JSON.parse(JSON.stringify(Engine.refiOverview(window.__app.state, { planOf: Engine.planR }).events.filter((e) => e.kind === 'due')))).catch(() => null);
+  const R = await p.evaluate(() => JSON.parse(JSON.stringify(Engine.refiAll(window.__app.state, { planOf: Engine.planR }).events /* SEP1: was refiOverview of the one mixed list; each portfolio has its own plan */.filter((e) => e.kind === 'due')))).catch(() => null);
   const cards = await p.evaluate(() => [...document.querySelectorAll('[data-testid=rf-due]')].map((c) => ({ id: c.dataset.id, rows: [...c.querySelectorAll('.rfr')].map((r) => [r.querySelector('span').textContent.trim(), r.querySelector('b').textContent.trim()]) })));
   ok('E0 the page shows loans that come due', cards.length > 0 && !!R && R.length === cards.length, JSON.stringify({ cards: cards.length, R: R && R.length }));
   for (const c of cards.slice(0, 3)) {
@@ -176,7 +176,7 @@ if (want('E')) {
     ok('E2 ' + c.id + ': break-even months = costs / monthly saving, "never" with no saving', !!rowBe && rt.breakEven === beWant && (beWant === null ? /never/i.test(rowBe[1]) : new RegExp('^' + beWant + ' month').test(rowBe[1])), JSON.stringify({ rowBe, be: rt.breakEven, beWant, saving }));
   }
   /* the business debt cap: no cash-out of a business above Settings > Max loan vs value (business) */
-  const ov = await p.evaluate(() => { const S = window.__app.state, R = Engine.refiOverview(S); return { cap: Engine.capOf(S, S.houses.find((h) => h.type === 'business')), pulls: R.pulls.map((u) => ({ src: u.options.cashout.srcId, ltv: u.options.cashout.ltv, ok: u.options.cashout.ok })), biz: S.houses.filter((h) => h.type === 'business').map((h) => h.id) }; });
+  const ov = await p.evaluate(() => { const S = window.__app.state, R = Engine.refiAll(S); return { cap: Engine.capOf(S, S.houses.find((h) => h.type === 'business')), pulls: R.pulls.map((u) => ({ src: u.options.cashout.srcId, ltv: u.options.cashout.ltv, ok: u.options.cashout.ok })), biz: S.houses.filter((h) => h.type === 'business').map((h) => h.id) }; });
   const over = ov.pulls.filter((u) => ov.biz.includes(u.src) && u.ok && u.ltv > ov.cap + 1e-9);
   ok('E3 no purchase is funded by a business cash-out above the business cap (' + ov.cap + '%)', over.length === 0, JSON.stringify(over));
   const alts = await p.evaluate(async () => { const o = []; for (const t of document.querySelectorAll('[data-testid=rf-pull-toggle]')) { t.click(); await new Promise((r) => setTimeout(r, 60)); } document.querySelectorAll('[data-testid=rf-alt]').forEach((x) => o.push(x.textContent)); return o; });

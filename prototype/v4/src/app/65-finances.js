@@ -142,7 +142,7 @@
         bar = (a, b, cls) => `<span class="ymtr"><i class="ymz" style="left:${X(0).toFixed(2)}%"></i><i class="ymb ${cls}" style="left:${X(Math.min(a, b)).toFixed(2)}%;width:${Math.max(0.8, Math.abs(X(b) - X(a))).toFixed(2)}%"></i></span>`,
         line = (lb, v, a, b, cls, tot) => `<div class="yms${tot ? ' tot' : ''}" data-testid="ym-step" data-v="${Math.round(v)}"><span class="ymh"><span class="yml" data-l="${esc(lb)}"></span><b class="${cls === 'neg' || (tot && v < 0) ? 'bad' : ''}">${$s(v)}</b></span>${bar(a, b, tot ? (v < 0 ? 'neg tot' : 'tot') : cls)}</div>`;
       const alt = rows.map((x) => x.lb + ' ' + $s(x.v)).join(', ') + '; left over each month ' + $s(run);
-      return `<div class="ymsteps" data-testid="ym-steps" role="img" aria-label="${esc('Your month as steps: ' + alt + '. The table below has the same numbers.')}">${rows.map((x) => line(x.lb, x.v, x.a, x.b, x.v < -0.5 ? 'neg' : 'pos', false)).join('')}${line('Left over each month', run, 0, run, '', true)}</div>`;
+      return `<div class="ymsteps" data-testid="ym-steps" role="img" aria-label="${esc('Your month as steps: ' + alt + '. The table below has the same numbers.')}">${rows.map((x) => line(x.lb, x.v, x.a, x.b, x.v < -0.5 ? 'neg' : 'pos', false)).join('')}${line('Left over each month', run, 0, run, '', true)}</div><p class="note" data-testid="ym-est">Estimates for planning. Nothing here is charged or paid by the app.</p>`;
     })();
     const picture = `${ymSteps}<table class="cmp" data-testid="monthly-picture"><tbody>
       ${row('Your take-home pay', k.takeHome)}${row('Portfolio cash flow', k.portfolioAfterTax, cfc(k.portfolioAfterTax))}${row('Managers (not you)', -k.managerCost0)}${row('Extra payments', -k.extra)}${row('Living costs', -k.living)}${row('Other debts', -k.debts)}${k.vehicles > 0.5 ? row('Vehicles', -k.vehicles) : ''}${row('Left over each month', k.net0, k.net0 < 0 ? 'bad' : '', true)}</tbody></table>`;
@@ -168,15 +168,15 @@
                 ? ` and only ${$f(k.jobSplit0)}/mo is split now.`
                 : ', so nothing is split yet.')
             : k.jobSplit0 < js - 0.5 && (waiting || !real)
-              ? 'It stays in your cash for now: it builds up toward the first purchase, which is paid from your savings (above any cushion you set) plus this money. It is split across the trust and the loans once nothing is waiting on it.' +
+              ? 'The plan assumes it stays in your cash for now: it builds up toward the first purchase, which is paid from your savings (above any cushion you set) plus this money. It is split across the trust and the loans once nothing is waiting on it.' +
                 tail
               : waiting
-                ? `It goes to the trust's pool, which holds ${nPool} of your ${SF.houses.length} asset${SF.houses.length === 1 ? '' : 's'} today (it grows as each planned asset is bought): first it pays down the trust's line of credit, then it builds cash for the next planned purchase. After the last purchase it is split equally across the loans of ${nLoans || 'your'} asset${nLoans === 1 ? '' : 's'}.` +
+                ? `The plan assumes it goes to the trust's pool, which holds ${nPool} of your ${SF.houses.length} asset${SF.houses.length === 1 ? '' : 's'} today (it grows as each planned asset is bought): first it pays down the trust's line of credit, then it builds cash for the next planned purchase. After the last purchase it is split equally across the loans of ${nLoans || 'your'} asset${nLoans === 1 ? '' : 's'}.` +
                   tail
-                : `It is split equally across ${nLoans} asset${nLoans === 1 ? '' : 's'} with a loan, as extra payments.` +
+                : `The plan assumes it is split equally across ${nLoans} asset${nLoans === 1 ? '' : 's'} with a loan, as extra payments.` +
                   tail;
       if (js > 0.5 && cash0 >= cush - 0.5 && waiting) /* F2 */
-        return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Until the first buy, this <b>${$s(js)}</b> a month builds up in your cash. After that it goes to the trust and the loans${(p.emergencyMonths || 0) > 0 ? ', never below your cushion' : ''}.</p>`;
+        return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Until the first buy, the plan adds this <b>${$s(js)}</b> a month to your cash. After that it goes to the trust and the loans${(p.emergencyMonths || 0) > 0 ? ', never below your cushion' : ''}.</p>`;
       return `<p class="note" data-testid="job-split" data-v="${Math.round(js)}">Of your job income, <b>${$f(js)}/mo</b> is left after living costs, other debts and extra payments. With the portfolio's after-tax cash flow (less managers) that is the <b>${$s(k.net0)}</b> left over each month in the table above. ${body}</p>`;
     })();
     /* FIN-NOW1 (Austin: "Why is there no positive portfolio cash flow when the asset I have is plus 350"): the table above is THIS month, so a planned home is not in it until it is bought. One line says when the first planned buy starts paying and what it adds: that asset's cash flow in its buy month from the plan (rent after costs, loan payment and any line interest, before tax), in the page's dollars. Planned view only; nothing planned = no line. */
@@ -294,8 +294,8 @@
     <div class="sec">Cash over time</div><section class="card" data-testid="cash-card">${finChart(f)}
       <div class="f"><span class="lb">Lowest cash</span><b data-testid="lowest-cash">${$f(k.minLiquid)} · ${mond(k.minLiquidMonth)}</b></div>
       <div class="f stack"><span class="lb">Months you could last if your job income stops</span><b>${isFinite(k.minRunway) ? r(k.minRunway, 1) : 'No limit — your other income covers it'}</b></div>
-      <p class="note" data-testid="funding-line">Paid from your own pocket: ${$f(pl.outsideTotal)} over the plan, for down payments the trust cannot cover.${k.capitalTotal > 0 ? ` Partners and investors you listed cover ${$f(Math.min(k.totalOutside, k.capitalTotal))}.` : ''}</p>
-      ${loansNote}${calls ? `<p class="note" style="margin-top:8px">Biggest cash calls</p>${calls}` : ''}</section>
+      <p class="note" data-testid="funding-line">Estimated cash the plan needs from outside the trust: ${$f(pl.outsideTotal)} over the plan, for down payments the trust cannot cover.${k.capitalTotal > 0 ? ` Partners and investors you listed cover ${$f(Math.min(k.totalOutside, k.capitalTotal))}.` : ''}</p>
+      ${loansNote}${calls ? `<p class="note" style="margin-top:8px">Largest one-time cash needs (estimate)</p>${calls}` : ''}</section>
     ${colSec(
       'fin-tax',
       'Taxes',

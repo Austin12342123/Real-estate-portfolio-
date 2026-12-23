@@ -43,15 +43,19 @@ const seed = () => E.normalize(E.seed());
 const bizSource = () => {
   const s = seed();
   s.houses = s.houses.filter((h) => ['auto', 'birch', 'linden'].includes(h.id));
-  s.houses.find((h) => h.id === 'auto').dp = 75;
+  /* EXPECTATION CHANGE (SEP1): the business was owned and paid for the planned home; an owned asset never does now, so it is the plan's first buy (from savings) and still the source */
+  Object.assign(s.houses.find((h) => h.id === 'auto'), { dp: 75, status: 'planned', paid: 0, buyIn: 0 });
+  s.houses.sort((x, y) => (x.id === 'auto' ? 0 : 1) - (y.id === 'auto' ? 0 : 1));
   Object.assign(s.houses.find((h) => h.id === 'birch'), { buyIn: 12, price: 1200000, rent: 10800 });
-  s.p.cash = 0;
+  s.p.cash = 880000; /* was 0 */
   return s;
 };
 const txt = (p, sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].map((n) => n.textContent.replace(/\s+/g, ' ').trim()).join(' | '), sel);
 
 if (want('A')) {
   const S = seed();
+  /* EXPECTATION CHANGE (SEP1): the business was owned and its notice stood on every page; Planned pages now speak of planned assets only, so A uses a planned business, and A5 checks that an owned one's notice is on Real */
+  Object.assign(S.houses.find((h) => h.id === 'auto'), { status: 'planned', paid: 0, buyIn: 0 });
   S.houses.find((h) => h.id === 'auto').cashOut = { after: 6, ltv: 75, rate: 7.5, term: 300, costPct: 2 };
   const { ctx, p, errs } = await mk(S);
   await p.goto(URL0 + '#'); await settle(p, 900);
@@ -71,6 +75,11 @@ if (want('A')) {
   let none = 0;
   for (const hash of ['#', '#timeline', '#refi']) { await nav(p, hash); none += await p.locator('[data-testid=co-cap-note]').count(); }
   ok('A3 a business cash-out within the limit shows no notice', none === 0, 'notices ' + none);
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('rep-v4')), h = s.houses.find((x) => x.id === 'auto'); h.status = 'owned'; h.paid = 12; h.cashOut.ltv = 75; localStorage.setItem('rep-v4', JSON.stringify(s)); });
+  await p.reload(); await settle(p, 800); await nav(p, '#');
+  const onPlanned = await p.locator('[data-testid=co-cap-note]').count();
+  await p.click('[data-testid=tab-real]'); await settle(p, 400);
+  ok('A5 the notice of an owned business is on Real, not on Planned', onPlanned === 0 && words(await txt(p, '[data-testid=co-cap-note]')), 'planned ' + onPlanned);
   ok('A4 no page errors', errs.length === 0, errs.join(' | '));
   await ctx.close();
 }

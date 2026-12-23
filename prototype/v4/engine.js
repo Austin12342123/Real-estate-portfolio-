@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'4b40f5f3'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'6695b56e'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -1667,7 +1667,7 @@
     /* VH2: the ONE input for vehicles: S.veh (a clean vehicle list, set by the app only while the Vehicles switch is on). VS = their month-by-month net worth, loan payments and monthly cost; null = no vehicle, and then nothing below changes. A vehicle is never an asset of the plan: it has no purchase month and never touches the buy order or the rent. */
     const VS = S.veh && S.veh.length ? vehSeries(S.veh, TS + 1) : null,
       vcost = (t) => (VS ? VS.cost[Math.min(t, TS + 1)] : 0);
-    const RX = realLoad(S); /* SEP1: the owned assets' loans and rent, for the lender checks only (null on any list that is not a planned-only copy with owned assets) */
+    const RX = realLoad(S, (id) => P0[id]); /* SEP1: the owned assets' loans and rent, for the lender checks only (null on any list that is not a planned-only copy with owned assets) */
     const queue0 = hs.filter((h) => h.status !== 'owned'),
       skipped = {},
       hel = isFinite(+g.hrate) ? +g.hrate : GDEF.hrate;
@@ -4523,6 +4523,7 @@ fund[N.id] = {
         other = me
           ? S.houses.concat(S.realx || []).filter((q) => {
               if (q.id === h.id || !isFhaLoan(q.loanId)) return false;
+              if (q.status === 'owned' && S.houses.some((x) => x.status !== 'owned' && isTwin(x, q))) return false; /* SEP1: the same home, already on this list as a planned asset */
               const o = span(q);
               return o && o[0] < me[1] && me[0] < o[1];
             })
@@ -5911,13 +5912,12 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
   /* what the owned assets add to a lender's view at month t, from the Real plan's own series (null = nothing owned): inc / debt = the debt-to-income parts (the counted rent less payments when positive, the shortfall when negative, asset by asset);
      bal / valC / fx / fxn = loans, value, the one first loan allowed above the cap, and the others; cf = cash flow after loan payments, extra payments and tax; biz = the businesses held. After the Real plan's last month the last figures hold. Memoised on everything it reads. */
   const REALLOAD = new Map();
-  function realLoad(S) {
-    const list = S.realx;
+  function realLoadOf(S, list) {
     if (!list || !list.length) return null;
     const key = JSON.stringify([list, S.g, S.p, S.veh || null]);
     let r = REALLOAD.get(key);
     if (r) return r;
-    const q = plan(realOnly(S)),
+    const q = plan(withVeh(Object.assign({}, S, { houses: list }), S.veh)),
       s = q.series,
       T = q.T,
       at = (t) => Math.max(0, Math.min(T, Math.round(t))),
@@ -5948,6 +5948,27 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     if (REALLOAD.size >= 6) REALLOAD.delete(REALLOAD.keys().next().value);
     REALLOAD.set(key, r);
     return r;
+  }
+  /* SEP1 round 2: a home can be on Real AND be a planned asset (a bought asset is copied to Real; Real homes can be copied into Planned). It is one home with one loan, so a lender sees it once:
+     its Real loan and rent count until the plan buys its planned twin, and from that month the planned one counts instead. buyAt(id) = the month the plan buys planned asset id. */
+  function realLoad(S, buyAt) {
+    const list = S.realx,
+      all = realLoadOf(S, list);
+    if (!all) return null;
+    const pairs = [];
+    list.forEach((r) => (S.houses || []).forEach((h) => h.status !== 'owned' && isTwin(h, r) && pairs.push([r.id, h.id])));
+    if (!pairs.length) return all;
+    const memo = {},
+      none = { inc: () => 0, debt: () => 0, cf: () => 0, bal: () => 0, valC: () => 0, fx: () => 0, fxn: () => 0, biz: () => [] },
+      pick = (t) => {
+        const out = pairs.filter((x) => buyAt(x[1]) <= t).map((x) => x[0]),
+          k = out.join('|');
+        if (!(k in memo)) memo[k] = out.length ? realLoadOf(S, list.filter((r) => out.indexOf(r.id) < 0)) || none : all;
+        return memo[k];
+      };
+    const o = { n: all.n, T: all.T };
+    Object.keys(none).forEach((f) => (o[f] = (t) => pick(t)[f](t)));
+    return o;
   }
   /* The shortfall panel for one planned asset: the cash lines, the monthly lines and what would have to change, every number from the live plan. opts.sim = also try the plan with the asset moved to the end of the buy order (one extra plan run). */
   function shortfall(S, pl, fin, id, opts) {
@@ -7483,62 +7504,54 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     });
     return S;
   }
-  /* SMP1: every sample portfolio includes the user's REAL assets (the ones they own). Derived at view/load time on a fresh copy of the sample: the user's own portfolio and Saved snapshots are never touched, nothing is stored.
-     A real asset already in the sample (same id or same address) replaces the sample's copy (E-SMP3-1: the person's values win; it is put at its own buy-order place). Each other real asset goes in at its place in the buy order: owned assets come first, oldest purchase first (h.paid = months since bought; a tie goes after the sample's own); the sample's planned assets keep their order after them.
-     With no real assets the sample is returned unchanged (same object, no number moves). The sample's own cash, jobs and settings are kept; only assets are added. */
-  const realAssetsOf = (S) => {
-    /* S.sampleIds: the ids a loaded sample brought itself (set when a sample is loaded); S.sampleOwned: those of them that were already OWNED in the sample.
-       SMP2: what the person did inside a loaded sample is theirs: an asset they added (id not in sampleIds) and a sample asset they BOUGHT (planned in the sample, owned now) both count as theirs. Older saves have no sampleOwned: all of sampleIds is the sample's. */
-    const ids = (S && Array.isArray(S.sampleIds) && S.sampleIds) || [],
-      owned = Array.isArray(S && S.sampleOwned) ? S.sampleOwned : ids;
-    return ((S && S.houses) || []).filter((h) => h && h.status === 'owned' && owned.indexOf(h.id) < 0);
-  };
-  /* assets the person added to a LOADED sample and has not bought yet: carried to the next sample too, as planned, after everything else */
+  /* SEP1 (replaces SMP1): a loaded sample is a PLAN. It brings planned assets only and leaves what you own on Real exactly as it is.
+     The small samples (80-seeds-samples.js and seed below) were written with 3 assets already owned. samplePlan turns those into the plan's first buys: the auto repair shop first (its income pays for the rest), then the two homes, from $150,000 of savings. Every later asset, loan and price stays as written. */
+  const SAMPLE_CASH = 150000;
+  function samplePlan(S) {
+    const own = S.houses.filter((h) => h.status === 'owned');
+    if (!own.length) return S;
+    own.forEach((h) => {
+      h.status = 'planned';
+      h.paid = 0;
+      h.buyIn = 0;
+      h.boughtOn = null;
+    });
+    const first = (h) => (h.type === 'business' ? 0 : 1);
+    S.houses = own.sort((a, b) => first(a) - first(b)).concat(S.houses.filter((h) => own.indexOf(h) < 0));
+    if (S.p) S.p.cash = Math.max(SAMPLE_CASH, +S.p.cash || 0);
+    return S;
+  }
+  /* SMP2: what the person did inside a loaded sample is theirs: an asset they added (its id is not in S.sampleIds) and have not bought is carried to the next sample too, as planned, after everything else. It replaces the sample's own copy of the same home. */
   const addedPlannedOf = (S) => {
     const ids = S && Array.isArray(S.sampleIds) ? S.sampleIds : null;
     return ids ? ((S && S.houses) || []).filter((h) => h && h.status !== 'owned' && ids.indexOf(h.id) < 0) : [];
   };
-  function withReal(sample, real) {
-    const list = Array.isArray(real) ? real : realAssetsOf(real).concat(addedPlannedOf(real));
-    if (!list.length || !sample || !Array.isArray(sample.houses)) return sample;
-    const norm = (s) =>
-      String(s || '')
-        .trim()
-        .toLowerCase();
-    list.forEach((r) => {
-      /* E-SMP3-1: the samples share ids and addresses (maple, cedar, ridge...). The person's copy is theirs (bought, edited, or added with that address): it REPLACES the sample's same-id / same-address copy, never the other way round. */
-      sample.houses = sample.houses.filter((x) => !(x.id === r.id || (norm(r.addr) && norm(x.addr) === norm(r.addr))));
-      const h = JSON.parse(JSON.stringify(r));
-      while (sample.houses.some((x) => x.id === h.id)) h.id += '-r';
-      const keepPlanned = r.status !== 'owned'; /* SMP2: an asset the person added to a loaded sample and has not bought yet stays planned, at the end */
-      if (!keepPlanned) {
-        h.status = 'owned';
-        h.target = '';
-      }
-      let at = sample.houses.length;
-      for (let i = 0; i < sample.houses.length && !keepPlanned; i++) {
-        const x = sample.houses[i];
-        if (x.status !== 'owned' || (+x.paid || 0) < (+h.paid || 0)) {
-          at = i;
-          break;
-        }
-      }
-      sample.houses.splice(at, 0, h);
-      register(sample, h);
-    });
-    if (sample.orderV !== 2) orderByBuy(sample); /* an unsorted sample is sorted into buy order when it loads anyway; do it now so the real asset lands in its place */
-    return sample;
-  }
-  /* the sample a person loads: the seed plus their real assets; S.sampleIds lists what the sample itself brought */
+  /* the portfolio after loading a sample: the sample's plan, then the planned assets the person added to the last one, with every owned asset of the current portfolio in front, untouched. S.sampleIds lists what the sample itself brought. */
   function sampleFor(seed, current) {
-    const S = seed(),
-      mine = S.houses.map((h) => h.id),
-      mineOwned = S.houses.filter((h) => h.status === 'owned').map((h) => h.id);
-    withReal(S, current);
-    const kept = new Set(S.houses.map((h) => h.id)); /* E-SMP3-1: a sample asset replaced by the person's copy is no longer the sample's: not listed, so the next load keeps it as theirs */
-    const carried = new Set(Array.isArray(current) ? current.map((h) => h && h.id) : realAssetsOf(current).concat(addedPlannedOf(current)).map((h) => h.id));
-    S.sampleIds = mine.filter((id) => kept.has(id) && !carried.has(id));
-    S.sampleOwned = mineOwned.filter((id) => kept.has(id) && !carried.has(id));
+    const S = samplePlan(seed()),
+      real = ((current && current.houses) || []).filter((h) => h && h.status === 'owned').map((h) => JSON.parse(JSON.stringify(h)));
+    addedPlannedOf(current).forEach((r) => {
+      const k = addrKey(r);
+      S.houses = S.houses.filter((x) => !(x.id === r.id || (k && addrKey(x) === k)));
+      const h = JSON.parse(JSON.stringify(r));
+      S.houses.push(h);
+      register(S, h);
+      h.mine = 1;
+    });
+    /* an id names one asset: a sample asset whose id is already used on Real gets another one */
+    const used = new Set(real.map((h) => h.id));
+    S.houses.forEach((h) => {
+      if (!used.has(h.id)) return;
+      const was = h.id;
+      h.id = freeId(S.houses.concat(real), was + '-p');
+      S.houses.forEach((x) => {
+        if (x.mergeInto === was) x.mergeInto = h.id;
+      });
+    });
+    S.sampleIds = S.houses.filter((h) => !h.mine).map((h) => h.id);
+    S.houses.forEach((h) => delete h.mine);
+    if (current && Array.isArray(current.sampleOwned)) S.sampleOwned = current.sampleOwned.filter((id) => used.has(id)); /* which owned assets came from a sample loaded before SEP1: kept as it was */
+    S.houses = real.concat(S.houses);
     return S;
   }
   const seedPlan = () => {
@@ -8126,6 +8139,72 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       }),
     );
   };
+  /* SEP1 round 2: the same home on both pages. Real and Planned are two separate portfolios, so a home that is on both is two assets, one in each:
+     - a planned asset you buy STAYS in Planned and a copy of it goes on Real (buyCopy);
+     - 'Load my Real homes into Planned' puts a planned copy of each Real home at the end of the plan (planFromReal).
+     The planned one keeps h.realId = the id of its Real twin (additive; it also stays after the Real one is deleted, so the app never adds it again by itself). Two assets with the same address are twins too. */
+  const NAMELESS = /^(untitled|new (home|commercial property|business)\b)/;
+  function addrKey(h) {
+    const a = String((h && h.addr) || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ');
+    return !a || (h && h.area) || NAMELESS.test(a) ? '' : a; /* a default name or an area-only name ('Home in 30101') does not say which home it is */
+  }
+  function isTwin(planned, real) {
+    if (planned.realId && planned.realId === real.id) return true;
+    const k = addrKey(planned);
+    return !!k && k === addrKey(real);
+  }
+  const realTwin = (S, h) => (S.houses || []).find((r) => r.status === 'owned' && r.id === h.realId) || (S.houses || []).find((r) => r.status === 'owned' && isTwin(h, r)) || null;
+  const planTwin = (S, r) => (S.houses || []).find((h) => h.status !== 'owned' && h.realId === r.id) || (S.houses || []).find((h) => h.status !== 'owned' && isTwin(h, r)) || null;
+  function freeId(list, want) {
+    let id = want,
+      n = 2;
+    while (list.some((h) => h.id === id)) id = want + n++;
+    return id;
+  }
+  /* a planned asset was bought: it stays in Planned, and Real gets one copy. A home that is already on Real is only linked: nothing there is changed or added. o = { on: 'YYYY-MM-DD' the day it was bought, paid: months since }. Returns { id, added } (null: no such planned asset). */
+  function buyCopy(S, id, o) {
+    const h = S.houses.find((x) => x.id === id && x.status !== 'owned');
+    if (!h) return null;
+    const have = realTwin(S, h);
+    if (have) {
+      h.realId = have.id;
+      return { id: have.id, added: false };
+    }
+    const c = JSON.parse(JSON.stringify(h));
+    c.id = freeId(S.houses, id + '-r');
+    ['realId', 'buyFix', 'buyYm'].forEach((k) => delete c[k]);
+    Object.assign(c, { status: 'owned', buyIn: 0, target: '', paid: Math.max(0, Math.round((o && +o.paid) || 0)), boughtOn: (o && o.on) || null });
+    const into = c.mergeInto && S.houses.find((x) => x.id === c.mergeInto),
+      twin = into && into.status !== 'owned' && realTwin(S, into);
+    if (twin) c.mergeInto = twin.id;
+    S.houses.push(c);
+    register(S, c);
+    h.realId = c.id;
+    return { id: c.id, added: true };
+  }
+  /* planned assets whose own pinned buy month (h.buyYm, set by the user) has come and that were never copied to Real. A date the plan picks itself moves with the plan, so it never counts as bought. */
+  const dueCopies = (S, todayIso) => (S.houses || []).filter((h) => h.status !== 'owned' && h.buyFix === true && !h.realId && ymOk(h.buyYm) && ymIndex(todayIso, h.buyYm) <= 0);
+  /* the owned assets that have no planned twin yet, in Real's order */
+  const realToPlan = (S) => (S.houses || []).filter((r) => r.status === 'owned' && !planTwin(S, r));
+  /* one tap: a planned copy of each of them after everything already planned. Nothing on Real changes and nothing planned is replaced or moved. Returns the new ids. */
+  function planFromReal(S) {
+    const map = {},
+      made = realToPlan(S).map((r) => {
+        const c = JSON.parse(JSON.stringify(r));
+        c.id = map[r.id] = freeId(S.houses, r.id + '-p');
+        Object.assign(c, { status: 'planned', paid: 0, buyIn: 0, boughtOn: null, target: '', realId: r.id });
+        S.houses.push(c);
+        register(S, c);
+        return c;
+      });
+    made.forEach((c) => {
+      if (map[c.mergeInto]) c.mergeInto = map[c.mergeInto];
+    });
+    return made.map((c) => c.id);
+  }
   /* ---------- list order = buy order; the trust (everything earlier in the list) funds each purchase ---------- */
   const catOf = (h) => h.type || 'house';
   /* Sort the list once into purchase order (owned first; ties keep their order). S.orderV marks it done so a saved order is never re-sorted. */
@@ -8214,6 +8293,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     c.target = '';
     c.fresh = false;
     c.listingUrl = '';
+    delete c.realId; /* SEP1: a duplicate is another home, not the one on Real */
     register(S, c);
     S.houses.splice(i + 1, 0, c);
     return c;
@@ -16454,9 +16534,15 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     housingAt,
     stress,
     seedPlan,
-    withReal,
+    samplePlan,
     sampleFor,
-    realAssetsOf,
+    addrKey,
+    realTwin,
+    planTwin,
+    buyCopy,
+    dueCopies,
+    realToPlan,
+    planFromReal,
     seedStradella,
     seedBig,
     orderByBuy,

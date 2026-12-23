@@ -16,11 +16,9 @@
     editF: {},
     err: '',
     errAt: '',
-    allPlan: false,
     closed: false,
   };
-  const MN_HIST = 8,
-    MN_PLAN = 10;
+  const MN_HIST = 8;
   const mnToday = () => MD.today(dateAt(0));
   const mn$ = (n) => {
     const a = Math.abs(+n || 0),
@@ -140,29 +138,6 @@
       ${mnIn('a.opening', 'What it holds today', F.opening, { pre: '$', im: 'decimal', len: 16, ph: '0', info: 'moneystart' })}${mnIn('a.openedAt', 'As of', F.openedAt || mnToday(), { type: 'date', max: mnToday() })}${mnErr('add')}
       <div class="mnrow"><button type="button" class="btn${first ? ' plain' : ''}" data-mn-add-save data-testid="mn-add-save">Add account</button>${first ? '' : '<button type="button" class="btn plain" data-mn-add-cancel>Cancel</button>'}</div></section>`;
   }
-  /* the plan's planned transfers (Refinances' moves) that land in or pass through an account */
-  function mnPlanned() {
-    if (!S.houses.length || typeof E.refiOverview !== 'function') return '';
-    let R;
-    try {
-      R = E.refiAll((VEH_SYNC(), S), { planOf: PLANX });
-    } catch (e) {
-      return '';
-    }
-    const mv = MD.withPicks(MLEDG, R.moves).filter((m) => m.pickable);
-    if (!mv.length) return '';
-    const show = MNS.allPlan ? mv : mv.slice(0, MN_PLAN),
-      left = mv.filter((m) => !m.account).length;
-    return `<div class="sec">Planned transfers from your plan ${infoBtn('moneyplan')}</div><section class="card" data-testid="mn-planned"><p class="note">${left ? left + ' of ' + mv.length + ' still need an account.' : 'Each one has an account.'} The amounts follow your plan.</p>${mnPlanList(show)}${mv.length > MN_PLAN ? `<button type="button" class="chip link" data-mn-allplan data-testid="mn-plan-all">${MNS.allPlan ? 'Show fewer' : 'Show all ' + mv.length}</button>` : ''}<button type="button" class="chip link" data-go="refi" data-testid="mn-refi">Open Refinances</button></section>`;
-  }
-  const MN_KIND = { 'refi-cash': 'Cash out', 'line-draw': 'Line draw' };
-  const mnPlanList = (ms) =>
-    `<ul class="rfmv mnplan">${ms
-      .map(
-        (m) =>
-          `<li data-id="${esc(m.id)}"><span><b>${MN_KIND[m.kind]} ${mn$(Math.round(m.amount))}</b><span class="note">${m.month <= 0 ? 'this month' : dtm(m.month)} · ${esc(m.kind === 'line-draw' ? m.to.name : 'Cash-out refinance of ' + ((H(m.assetId) && H(m.assetId).addr) || 'a property'))}</span></span>${mnOpen().length ? mnSel('', m.account || '', { attr: `data-mn-pick="${esc(m.key)}"`, blank: m.kind === 'line-draw' ? 'Account it goes through' : 'Account it goes into', label: 'Account for ' + MN_KIND[m.kind] + ' ' + mn$(Math.round(m.amount)), tid: 'pick' }) : ''}</li>`,
-      )
-      .join('')}</ul>`;
   function moneyPage() {
     const top = '<div class="top"><button class="ic" data-go="finances" aria-label="Back">‹</button><h2>Money accounts</h2></div>';
     const lead = `<p class="note mnlead" data-testid="mn-records">Records only ${infoBtn('money')} Recording a transfer here notes money you moved yourself. It does not move real money and does not change your plan's numbers.</p>`;
@@ -176,7 +151,6 @@
     if (closed.length)
       b += `<button type="button" class="chip link" data-mn-closed data-testid="mn-closed-toggle">${MNS.closed ? 'Hide' : 'Show'} ${closed.length} closed</button>${MNS.closed ? closed.map(mnAccount).join('') : ''}`;
     b += mnTransferForm();
-    b += mnPlanned();
     b += `<div class="sec">Bank connection</div><section class="card" data-testid="mn-bank"><p class="note">Not connected yet. When it is, a connected account will show your bank's balance and its transfers will appear here by themselves. What you record now stays.</p></section>`;
     return b;
   }
@@ -196,13 +170,6 @@
       (g === 'a' ? MNS.addF : g === 'e' ? MNS.editF : MNS.tr)[k] = t.value;
       return;
     }
-    if (t.dataset.mnPick === undefined) return;
-    const r = MD.setPick(MLEDG, t.dataset.mnPick, t.value);
-    if (!r.ok) return mnToast(r.reason);
-    if (!mnSave('pick')) return render();
-    logEv('money-pick', t.value ? 'picked an account for a planned transfer' : 'cleared a planned transfer account');
-    mnToast(t.value ? 'Planned transfer set to ' + MD.nameOf(MLEDG, t.value) + '. Your plan is unchanged.' : 'Account cleared for that planned transfer.');
-    render();
   });
   const mnFail = (where, r) => {
     MNS.err = r.reason;
@@ -228,10 +195,6 @@
     }
     if (d.mnAll !== undefined) {
       MNS.all[d.mnAll] = !MNS.all[d.mnAll];
-      return render();
-    }
-    if (d.mnAllplan !== undefined) {
-      MNS.allPlan = !MNS.allPlan;
       return render();
     }
     if (d.mnClosed !== undefined) {

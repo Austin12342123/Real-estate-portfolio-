@@ -205,7 +205,7 @@
       q = c.houses.find((y) => y.id === h.id);
     q.extra = x;
     q.driver = 'extra';
-    return E.plan(c);
+    return planOnce('extra', c, () => E.plan(c));
   };
   const monthWith = (h, x, id) => planWith(h, x).purchase[id];
   /* how long this asset's loan lasts in the plan (months from today when owned, months after it is bought when planned); it includes the automatic extra from its own profit and from your job */
@@ -310,15 +310,24 @@
     return PLANX(E.realOnly(s));
   };
   const PLANOF = (h) => (h && h.status === 'owned' ? PLANR(S) : PLAN(S));
+  /* the last few plans, by everything they are worked out from. One page asks for the same plan several times, and every tap that opens or closes a section draws the page again: an unchanged portfolio is not planned again. Any edit changes the key. */
+  const PLMEMO = new Map();
+  const planOnce = (kind, s, make) => {
+    const k = kind + JSON.stringify([s, s.veh || 0, s.realx || 0]);
+    let pl = PLMEMO.get(k);
+    if (pl) PLMEMO.delete(k);
+    else pl = make();
+    PLMEMO.set(k, pl); /* most recent last */
+    if (PLMEMO.size > 6) PLMEMO.delete(PLMEMO.keys().next().value);
+    return pl;
+  };
   const PLANX = (s) => {
     try {
       E.pinSync(s, isoToday()); /* PIN1: a pinned buy date (buyFix) is a calendar month (h.buyYm); its buyIn is counted from today's month every time the plan runs, so it never drifts */
     } catch (e) {}
-    const pl = E.planIn(
-      s,
-      UI.unit,
-      FY(s) * 12,
-    );
+    const u = UI.unit,
+      fy = FY(s) * 12,
+      pl = planOnce(u + fy + '|', s, () => E.planIn(E.cloneS(s), u, fy)); /* on a copy: a kept plan reads its assets later, and the live ones may be edited in place by then */
     PLS.set(pl.raw || pl, s);
     return pl;
   }; /* the plan with every future-month figure in the chosen unit (the engine itself works in future dollars); Future money = the dollars of year FY */

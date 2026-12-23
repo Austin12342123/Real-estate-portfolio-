@@ -45,7 +45,7 @@
       ${rfSeg('due', e.id, e.method, [['rateterm', 'Rate and term'], ['cashout', 'Cash-out', cx.ok]])}`;
     b += rfRow('Owed then', $f(e.balance)) + rfRow('Worth then', $f(e.value)) + rfRow('Owed vs worth', isFinite(e.ltvNow) ? r(e.ltvNow, 1) + '%' : '—', '', 'refiltv');
     b += rfRow('New loan', $f(c.newLoan)) + rfRow('Rate and term', r(c.rate, 2) + '%, ' + rfYears(c.term));
-    if (e.method === 'cashout') b += rfRow('Closing costs', $f(c.costs), '', 'reficost') + rfRow('Cash to your plan', $f(c.cash), 'ok');
+    if (e.method === 'cashout') b += rfRow('Closing costs', $f(c.costs), '', 'reficost') + rfRow('Cash to your plan (estimate)', $f(c.cash), 'ok');
     else b += rfRow('Closing costs (estimate)', $f(c.costs), '', 'reficost'); /* INT3: REFI_COST % of the new loan; the plan itself rolls the balance over without them */
     b += rfRow('Loan payment a month', isFinite(e.payBefore) ? rfTo(e.payBefore, c.payAfter) : $f(c.payAfter)) + rfRow('Cash flow a month', isFinite(e.cfBefore) ? rfTo(e.cfBefore, c.cfAfter, true) : $s(c.cfAfter), cfc(c.cfAfter));
     b += rfRow('Break-even', c.breakEven === null || c.breakEven === undefined ? 'never (the payment does not go down)' : c.breakEven + ' month' + (c.breakEven === 1 ? '' : 's'), c.breakEven === null || c.breakEven === undefined ? 'warn' : '', 'reficost');
@@ -82,7 +82,7 @@
     } else {
       const h = H(cx.srcId),
         P = 'h.' + cx.srcId + '.';
-      b += rfRow('Refinanced', esc(cx.srcName)) + rfRow('Owed then', $f(cx.payoff)) + rfRow('New loan', $f(cx.newLoan)) + rfRow('Closing costs', $f(cx.costs)) + rfRow('Cash to your plan', $f(cx.cash), 'ok');
+      b += rfRow('Refinanced', esc(cx.srcName)) + rfRow('Owed then', $f(cx.payoff)) + rfRow('New loan', $f(cx.newLoan)) + rfRow('Closing costs', $f(cx.costs)) + rfRow('Cash to your plan (estimate)', $f(cx.cash), 'ok');
       b += rfRow('Its loan payment a month', rfTo(cx.payBefore, cx.newPay)) + rfRow('Its cash flow a month', rfTo(cx.cfBefore, cx.cfAfter, true), cfc(cx.cfAfter));
       if (!cx.full) b += `<p class="note">This covers ${$f(cx.covers)} of the ${$f(u.amount)}. The line pays the rest.</p>`;
       if (h && h.cashOut) b += `<div class="rfin">${field('New loan vs value', P + 'coLtv', r(h.cashOut.ltv, 2), { suf: '%', info: 'refiltv' })}${field('Rate', P + 'coRate', r(h.cashOut.rate, 3), { suf: '%' })}${field('Term (years)', P + 'coTermY', r(h.cashOut.term / 12, 2))}</div>${rfCapHelp(h)}`;
@@ -93,18 +93,18 @@
   function rfPlanned(e) {
     const why = e.for ? 'Pays for ' + esc(e.forName) : e.replacesDue !== null ? 'Replaces the loan before it comes due in ' + rfMon(e.replacesDue) : 'Cash goes to your next down payment';
     return `<article class="card rfcard" data-testid="rf-planned" data-id="${esc(e.id)}"><div class="rfhd"><h3>${esc(e.name)}${e.own ? ' <span class="tag" data-testid="rf-own">Owned</span>' : ''}</h3><span class="vchip tight">${rfMon(e.month)}</span></div><p class="note">${why}.</p>
-      ${rfRow('Owed then', $f(e.balance))}${rfRow('New loan', $f(e.newLoan) + ' (' + r(e.ltv, 0) + '%)')}${rfRow('Rate and term', r(e.rate, 2) + '%, ' + rfYears(e.term))}${rfRow('Closing costs', $f(e.costs))}${rfRow('Cash to your plan', $f(e.cash), 'ok')}${rfRow('Cash flow a month', rfTo(e.cfBefore, e.cfAfter, true), cfc(e.cfAfter))}
+      ${rfRow('Owed then', $f(e.balance))}${rfRow('New loan', $f(e.newLoan) + ' (' + r(e.ltv, 0) + '%)')}${rfRow('Rate and term', r(e.rate, 2) + '%, ' + rfYears(e.term))}${rfRow('Closing costs', $f(e.costs))}${rfRow('Cash to your plan (estimate)', $f(e.cash), 'ok')}${rfRow('Cash flow a month', rfTo(e.cfBefore, e.cfAfter, true), cfc(e.cfAfter))}
       ${e.ok ? '' : `<div class="warnbox">⚠ ${esc(e.reason)} The plan skips this refinance until it can.${e.overCap ? ' <button type="button" class="chip link" data-go="settings">Open Settings</button>' : ''}</div>`}${rfCapHelp(H(e.id))}<button type="button" class="chip" data-rf-undo="${esc(e.id)}" data-testid="rf-undo">Remove this refinance</button></article>`;
   }
   function rfMoves(R) {
-    const ms = MD.withPicks(MLEDG, R.moves) /* MONEY1: each cash-out and line draw carries the money account picked for it (records only) */,
+    const ms = R.moves /* SEP1: estimates only, no account is linked (picks saved before are kept in the ledger, unused) */,
       show = RFS.allMoves ? ms : ms.slice(0, RF_MOVES),
       KIND = { 'refi-payoff': 'Pays off the old loan', 'refi-costs': 'Closing costs', 'refi-cash': 'Cash out', 'line-draw': 'Line draw' };
     if (!ms.length) return '<p class="note">No money moves for refinancing in your plan.</p>';
     return `<ul class="rfmv" data-testid="rf-moves">${show
       .map(
         (m) =>
-          `<li data-kind="${m.kind}"${m.pickable ? ' class="rfpick"' : ''}><span><b>${KIND[m.kind] || m.kind}</b><span class="note">${rfMon(m.month)} · ${esc(m.from.name)} → ${esc(m.kind === 'refi-cash' && m.accountName ? m.accountName : m.to.name)}${m.kind === 'line-draw' && m.accountName ? ' through ' + esc(m.accountName) : ''}</span></span><b class="num">${$f(m.amount)}</b>${m.pickable && mnOpen().length ? mnSel('', m.account || '', { attr: `data-mn-pick="${esc(m.key)}"`, blank: m.kind === 'line-draw' ? 'Account it goes through' : 'Account it goes into', label: 'Account for ' + (KIND[m.kind] || m.kind) + ' ' + $f(m.amount), tid: 'rf-pick' }) : ''}</li>`,
+          `<li data-kind="${m.kind}"><span><b>${KIND[m.kind] || m.kind}</b><span class="note">${rfMon(m.month)} · ${esc(m.from.name)} → ${esc(m.to.name)}</span></span><b class="num">${$f(m.amount)}</b></li>`,
       )
       .join('')}</ul>${ms.length > RF_MOVES ? `<button type="button" class="chip link" data-rf-all="moves" data-testid="rf-moves-all">${RFS.allMoves ? 'Show fewer' : 'Show all ' + ms.length}</button>` : ''}`;
   }
@@ -152,11 +152,7 @@
     const Ln = R.line;
     b += `<div class="sec">Your credit line ${infoBtn('refiline')}</div><section class="card" data-testid="rf-line">${rfRow('Line rate', r(Ln.rate, 2) + '%')}${rfRow('Owed on it now', $f(Ln.now))}${rfRow('Most owed', Ln.peak > 0.5 ? $f(Ln.peak) + ', ' + rfMon(Ln.peakMonth) : $f(0))}${rfRow('Owed when the plan ends', $f(Ln.end))}
       <p class="note">Lenders let you borrow up to ${r(Ln.cap, 0)}% of what your properties are worth, less what you owe. <button type="button" class="chip link" data-go="settings">Change in Settings</button></p></section>`;
-    b += `<div class="sec">Where the money goes ${infoBtn('refimoves')}</div><section class="card" data-testid="rf-money">${rfMoves(R)}<p class="note" data-testid="rf-money-note">${
-      !MLEDG.accounts.length
-        ? 'Each line is a planned transfer. Add your money accounts to choose the account each cash-out goes into and each line draw goes through.'
-        : 'Each line is a planned transfer. Choose the account each cash-out goes into and each line draw goes through. This is a record only: your plan’s numbers stay the same.'
-    }</p><button type="button" class="chip link" data-go="money" data-testid="rf-money-link">${MLEDG.accounts.length ? 'Open money accounts' : 'Add money accounts'}</button><button type="button" class="chip link" data-go="finances" data-testid="rf-finances">Open Finances</button></section>`;
+    b += `<div class="sec">Where the money goes ${infoBtn('refimoves')}</div><section class="card" data-testid="rf-money">${rfMoves(R)}<p class="note" data-testid="rf-money-note">Each line is an estimate from your plan. Nothing is charged, moved or sent.</p><button type="button" class="chip link" data-go="money" data-testid="rf-money-link">${MLEDG.accounts.length ? 'Open money accounts' : 'Add money accounts'}</button><button type="button" class="chip link" data-go="finances" data-testid="rf-finances">Open Finances</button></section>`;
     if (R.later.length)
       b += `<div class="sec">Due after your plan</div><section class="card" data-testid="rf-later">${R.later.map((x) => rfRow(esc(x.name), x.sold ? 'sold first' : rfMon(x.month))).join('')}</section>`;
     return b;

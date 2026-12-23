@@ -226,8 +226,8 @@ exports.run = async function run(X) {
     /* status toggle planned -> owned and back */
     await load(S0); await toMain(); await page.evaluate(() => { location.hash = '#house-p2'; }); await page.waitForSelector('[data-status=owned]'); await page.click('[data-status=owned]'); await page.waitForTimeout(60);
     st = await store(); S1 = clone(st); ex = expectOf(S1); await toMain(); isRowsOk(await rows('planned'), ex.planned, P, 'p2 marked bought, Planned', 0.8); isRowsOk(await rows('owned'), ex.owned, P, 'p2 marked bought, Real', 0.8);
-    P.t(Object.keys(ex.planned).length === 4 && !ex.planned.p2, 'p2 left the Planned numbers (now 4 planned assets numbered 1..4)', 0.5);
-    await page.evaluate(() => { location.hash = '#house-p2'; }); await page.waitForSelector('[data-status=planned]'); await page.click('[data-status=planned]'); await page.waitForTimeout(60);
+    const r2 = S1.houses.find((h) => h.id === 'p2').realId; P.t(Object.keys(ex.planned).length === 5 && ex.planned.p2 === 2 && S1.houses.some((h) => h.id === r2 && h.status === 'owned'), 'p2 keeps its Planned number (5 planned assets numbered 1..5) and its copy is on Real', 0.5); /* EXPECTATION CHANGE (SEP1): was 'p2 left the Planned numbers (now 4 planned assets numbered 1..4)' */
+    await page.evaluate((r) => { location.hash = '#house-' + r; }, r2); await page.waitForSelector('[data-status=planned]'); await page.click('[data-status=planned]'); await page.waitForTimeout(60);
     st = await store(); S1 = clone(st); ex = expectOf(S1); await toMain(); isRowsOk(await rows('planned'), ex.planned, P, 'p2 back to planned, Planned', 0.8); isRowsOk(await rows('owned'), ex.owned, P, 'p2 back to planned, Real', 0.4);
     return P;
   });

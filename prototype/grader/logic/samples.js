@@ -22,7 +22,9 @@ const SAMPLES = (E) => [
   ['$38.7M house scenario', E.seedStradella],
   ['default plan', E.seedPlan],
 ];
-/* a typical real (owned) asset a person may have added: every loadable sample includes it (SMP1), so the samples are checked with it too */
+/* EXPECTATION CHANGE (SEP1, Austin 12-17: Real and Planned are fully separate; a sample puts nothing on Real): was the seed as written (3 assets owned) and the seed with a real owned home merged into its list, both planned as one mixed list;
+   now what the app loads (E.sampleFor) on a device with nothing on Real and on one that owns a home, each checked as the PLANNED plan (E.plannedOnly: the owned home's loan and rent count in the lender checks only). Also a blocker: an owned asset the sample brought. */
+/* a typical real (owned) asset a person may have */
 const REAL = (E) =>
   E.newAsset('house', 'conv30', {
     id: 'sb1-own',
@@ -87,10 +89,15 @@ function minors(E, S) {
 function run(E) {
   const res = [];
   SAMPLES(E).forEach(([n, fn]) => {
-    const plain = fn(),
-      withOwn = E.sampleFor(fn, { houses: [REAL(E)] });
-    res.push({ name: n, blockers: blockers(E, plain), minors: minors(E, plain) });
-    res.push({ name: n + ' + a real owned home', blockers: blockers(E, withOwn), minors: [] });
+    const load = (own) => E.sampleFor(fn, { houses: own }),
+      onReal = (S, n0) => (S.houses.filter((h) => h.status === 'owned').length === n0 ? [] : ['the sample put an asset on Real']),
+      a = load([]),
+      b = load([REAL(E)]),
+      pa = E.plannedOnly(a),
+      pb = E.plannedOnly(b),
+      moved = JSON.stringify(E.plan(pa).purchase) === JSON.stringify(E.plan(pb).purchase) ? [] : ['the home on Real moved a planned buy'];
+    res.push({ name: n, blockers: onReal(a, 0).concat(blockers(E, pa)), minors: minors(E, pa) });
+    res.push({ name: n + ' + a real owned home', blockers: onReal(b, 1).concat(moved, blockers(E, pb)), minors: [] });
   });
   return res;
 }

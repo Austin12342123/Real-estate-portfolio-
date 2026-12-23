@@ -169,6 +169,7 @@
       act('share-in ' + (lk ? lk.site : 'text'));
     }
   } catch (x) {}
+  copyDue();
   render();
   STARTED = true;
   act('route ' + routeSafe());

@@ -238,13 +238,12 @@
   /* what the owned assets add to a lender's view at month t, from the Real plan's own series (null = nothing owned): inc / debt = the debt-to-income parts (the counted rent less payments when positive, the shortfall when negative, asset by asset);
      bal / valC / fx / fxn = loans, value, the one first loan allowed above the cap, and the others; cf = cash flow after loan payments, extra payments and tax; biz = the businesses held. After the Real plan's last month the last figures hold. Memoised on everything it reads. */
   const REALLOAD = new Map();
-  function realLoad(S) {
-    const list = S.realx;
+  function realLoadOf(S, list) {
     if (!list || !list.length) return null;
     const key = JSON.stringify([list, S.g, S.p, S.veh || null]);
     let r = REALLOAD.get(key);
     if (r) return r;
-    const q = plan(realOnly(S)),
+    const q = plan(withVeh(Object.assign({}, S, { houses: list }), S.veh)),
       s = q.series,
       T = q.T,
       at = (t) => Math.max(0, Math.min(T, Math.round(t))),
@@ -275,4 +274,25 @@
     if (REALLOAD.size >= 6) REALLOAD.delete(REALLOAD.keys().next().value);
     REALLOAD.set(key, r);
     return r;
+  }
+  /* SEP1 round 2: a home can be on Real AND be a planned asset (a bought asset is copied to Real; Real homes can be copied into Planned). It is one home with one loan, so a lender sees it once:
+     its Real loan and rent count until the plan buys its planned twin, and from that month the planned one counts instead. buyAt(id) = the month the plan buys planned asset id. */
+  function realLoad(S, buyAt) {
+    const list = S.realx,
+      all = realLoadOf(S, list);
+    if (!all) return null;
+    const pairs = [];
+    list.forEach((r) => (S.houses || []).forEach((h) => h.status !== 'owned' && isTwin(h, r) && pairs.push([r.id, h.id])));
+    if (!pairs.length) return all;
+    const memo = {},
+      none = { inc: () => 0, debt: () => 0, cf: () => 0, bal: () => 0, valC: () => 0, fx: () => 0, fxn: () => 0, biz: () => [] },
+      pick = (t) => {
+        const out = pairs.filter((x) => buyAt(x[1]) <= t).map((x) => x[0]),
+          k = out.join('|');
+        if (!(k in memo)) memo[k] = out.length ? realLoadOf(S, list.filter((r) => out.indexOf(r.id) < 0)) || none : all;
+        return memo[k];
+      };
+    const o = { n: all.n, T: all.T };
+    Object.keys(none).forEach((f) => (o[f] = (t) => pick(t)[f](t)));
+    return o;
   }

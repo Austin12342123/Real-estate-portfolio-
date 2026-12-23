@@ -333,6 +333,7 @@
         other = me
           ? S.houses.concat(S.realx || []).filter((q) => {
               if (q.id === h.id || !isFhaLoan(q.loanId)) return false;
+              if (q.status === 'owned' && S.houses.some((x) => x.status !== 'owned' && isTwin(x, q))) return false; /* SEP1: the same home, already on this list as a planned asset */
               const o = span(q);
               return o && o[0] < me[1] && me[0] < o[1];
             })

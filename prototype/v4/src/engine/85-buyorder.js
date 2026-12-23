@@ -86,6 +86,7 @@
     c.target = '';
     c.fresh = false;
     c.listingUrl = '';
+    delete c.realId; /* SEP1: a duplicate is another home, not the one on Real */
     register(S, c);
     S.houses.splice(i + 1, 0, c);
     return c;

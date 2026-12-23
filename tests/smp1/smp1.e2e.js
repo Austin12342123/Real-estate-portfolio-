@@ -32,24 +32,24 @@ const state = () => {
     await page.waitForSelector('[data-testid=samples-card], #app [data-coll]');
     for (let i = 0; i < 30; i++) { const b = await page.$('#app [data-coll][aria-expanded=false]'); if (!b) break; await b.click(); await page.waitForTimeout(30); }
     const note = page.locator('[data-testid=samples-real-note]');
-    ok(/Samples include your real assets/.test(await note.innerText()), tag + 'the samples note says "Samples include your real assets"');
+    ok(/A sample replaces your plan, not Real/.test(await note.innerText()), tag + 'the samples note says a sample replaces the plan, not Real'); /* SEP1: was "Samples include your real assets" */
     const ib = note.locator('[data-info]').first();
-    if (await ib.count()) { const bb = await ib.boundingBox(); ok(bb.width >= 43.5 && bb.height >= 43.5, tag + 'the (i) button is a 44px tap target (' + Math.round(bb.width) + 'x' + Math.round(bb.height) + ')'); await ib.click(); await page.waitForTimeout(150); const t = await page.locator('body').innerText(); ok(/never changed|are never changed/.test(t) && /Samples \+ real/.test(t), tag + 'the (i) explains it'); await page.keyboard.press('Escape'); await page.mouse.click(5, 5); }
+    if (await ib.count()) { const bb = await ib.boundingBox(); ok(bb.width >= 43.5 && bb.height >= 43.5, tag + 'the (i) button is a 44px tap target (' + Math.round(bb.width) + 'x' + Math.round(bb.height) + ')'); await ib.click(); await page.waitForTimeout(150); const t = await page.locator('body').innerText(); ok(/Real stays as it is/.test(t) && /Samples and Real/.test(t), tag + 'the (i) explains it'); await page.keyboard.press('Escape'); await page.mouse.click(5, 5); }
     else ok(false, tag + 'the note has an (i) button');
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), tag + 'no horizontal scroll');
     const fs12 = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('[data-testid=samples-real-note]')).fontSize)); ok(fs12 >= 12, tag + 'note text >= 12px (' + fs12 + ')');
     /* view: the confirm names the real asset */
     await page.click('[data-testid=load-big]');
     const ct = await page.locator('[role=alertdialog]').innerText();
-    ok(/Your 1 real asset is included/.test(ct), tag + 'the confirm says your real asset is included: ' + ct.slice(-90));
+    ok(/Your 1 asset on Real stays as it is/.test(ct), tag + 'the confirm says your real asset stays: ' + ct.slice(-90));
     await page.click('[data-big-yes]'); await page.waitForTimeout(250);
     const st = await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.state)));
     const want = E.sampleFor(E.seedBig, { houses: state().houses });
-    ok(st.houses.some((h) => h.id === 'myreal' && h.status === 'owned'), tag + 'the loaded sample includes the real asset');
+    ok(st.houses.some((h) => h.id === 'myreal' && h.status === 'owned'), tag + 'the real asset is still on Real');
     ok(st.houses.length === E.seedBig().houses.length + 1, tag + 'every other sample asset is still there (' + st.houses.length + ')');
     const pos = st.houses.findIndex((h) => h.id === 'myreal'), exp = want.houses.findIndex((h) => h.id === 'myreal');
     ok(pos === exp && pos >= 0, tag + 'it sits at its buy-order place, ' + (pos + 1) + ' of ' + st.houses.length + ' (engine says ' + (exp + 1) + ')');
-    ok(st.houses.slice(0, pos).every((h) => h.status === 'owned' && (+h.paid || 0) >= 20), tag + 'only assets bought earlier come before it');
+    ok(st.houses.filter((h) => h.status === 'owned').length === 1, tag + 'the sample put nothing on Real'); /* SEP1: was: only assets bought earlier come before it (the sample owned 3) */
     /* the user's own plan is filed in Saved, unmodified */
     const saved = await page.evaluate(() => { try { return JSON.parse(localStorage.getItem('rep-v4-saved') || '[]'); } catch (e) { return null; } });
     const rec = saved && saved.find((r) => /before/.test(r.name));
@@ -59,9 +59,7 @@ const state = () => {
     ok(Array.isArray(ids1) && ids1.length === E.seedBig().houses.length && !ids1.includes('myreal'), tag + 'S.sampleIds lists the sample\'s assets, not yours');
     await page.goto(base + '/index.html?tl_coach=0&y=' + Math.random() + '#assumptions'); await page.waitForTimeout(500);
     const st2 = await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.state)));
-    /* E-SMP3-1: sampleOwned must be DEFINED and non-empty (seedBig owns maple, cedar, auto); comparing two undefined values passed vacuously before */
-    ok(Array.isArray(st.sampleOwned) && st.sampleOwned.length > 0 && Array.isArray(st2.sampleOwned) && st2.sampleOwned.length > 0, tag + 'sampleOwned is defined and non-empty before and after the reload (' + JSON.stringify(st2.sampleOwned) + ')');
-    ok(JSON.stringify(st2.sampleIds) === JSON.stringify(ids1) && JSON.stringify(st2.sampleOwned) === JSON.stringify(st.sampleOwned), tag + 'sampleIds and sampleOwned are the same after a reload');
+    ok(JSON.stringify(st2.sampleIds) === JSON.stringify(ids1), tag + 'sampleIds are the same after a reload'); /* SEP1: a sample owns nothing, so there is no sampleOwned to compare */
     for (let i = 0; i < 30; i++) { const b = await page.$('#app [data-coll][aria-expanded=false]'); if (!b) break; await b.click(); await page.waitForTimeout(30); }
     const hasStretch = await page.evaluate(() => !!document.querySelector('[data-testid=load-stretch]'));
     ok(hasStretch, tag + 'the Stretch sample button is there after the reload (the second-load check must not skip)');

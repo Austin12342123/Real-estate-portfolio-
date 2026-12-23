@@ -18,7 +18,7 @@
     /* VH2: the ONE input for vehicles: S.veh (a clean vehicle list, set by the app only while the Vehicles switch is on). VS = their month-by-month net worth, loan payments and monthly cost; null = no vehicle, and then nothing below changes. A vehicle is never an asset of the plan: it has no purchase month and never touches the buy order or the rent. */
     const VS = S.veh && S.veh.length ? vehSeries(S.veh, TS + 1) : null,
       vcost = (t) => (VS ? VS.cost[Math.min(t, TS + 1)] : 0);
-    const RX = realLoad(S); /* SEP1: the owned assets' loans and rent, for the lender checks only (null on any list that is not a planned-only copy with owned assets) */
+    const RX = realLoad(S, (id) => P0[id]); /* SEP1: the owned assets' loans and rent, for the lender checks only (null on any list that is not a planned-only copy with owned assets) */
     const queue0 = hs.filter((h) => h.status !== 'owned'),
       skipped = {},
       hel = isFinite(+g.hrate) ? +g.hrate : GDEF.hrate;

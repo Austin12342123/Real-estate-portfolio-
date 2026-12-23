@@ -238,9 +238,8 @@ if (want('F')) {
   await p.click('[data-testid=mn-starter]'); await settle(p, 300);
   let L = await led();
   ok('F starter: Personal (your savings) and Trust ($0)', L && L.accounts.length === 2 && bal(L, 'Personal') === cash && bal(L, 'Trust') === 0, JSON.stringify(L && L.accounts));
-  const pl = await p.locator('[data-testid=mn-planned] li b').first().innerText().catch(() => '');
-  const pe = await p.evaluate(() => { const R = Engine.refiOverview(window.__app.state, { planOf: Engine.planR }), m = R.moves.find((x) => x.kind === 'line-draw' || x.kind === 'refi-cash'); return m ? Math.round(m.amount) : null; });
-  ok('F planned transfers show whole dollars, as Refinances does', pe === null || pl.endsWith('$' + pe.toLocaleString('en-US')), pl + ' vs ' + pe);
+  /* EXPECTATION CHANGE (SEP1): was 'planned transfers show whole dollars, as Refinances does'; the money page now lists only the person's own records, never the plan's moves */
+  ok('F the money page lists no plan moves and asks for no account', !(await p.locator('[data-testid=mn-planned], [data-mn-pick]').count()));
   await p.click('[data-testid=mn-add]'); await settle(p, 150);
   await p.fill('[data-testid=mn-a-name]', 'Business'); await p.fill('[data-testid=mn-a-opening]', '500');
   await p.click('[data-testid=mn-add-save]'); await settle(p, 300);
