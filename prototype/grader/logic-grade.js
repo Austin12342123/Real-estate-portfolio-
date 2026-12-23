@@ -1016,6 +1016,19 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
     const Sn = E.seedPlan(); Sn.p = null; const hs = Sn.houses.filter((h) => h.status !== 'owned'), last = hs[hs.length - 1]; last.buyIn = 3; last.buyFix = true; const pn = E.plan(Sn), fc = E.feasible(Sn, pn).assets[last.id].criteria.find((x) => x.id === 'funding');
     if (!(pn.trust[last.id].short > 0.5) || /out of your savings/.test(fc.how) || !/not covered/.test(fc.how)) bad.push('no profile: ' + fc.how);
     return { pass: !bad.length, detail: bad.join('; ') }; });
+  chk('L12', 'L12.23', "E-PIN1-1 (Austin 12-17, 'Yes' to storing pinned buy dates as a calendar month): a pinned (buyFix) date is kept as its calendar month h.buyYm, so it does not drift: pin Mar 2027 on 2026-12-17 (buyIn 3) -> on 2027-02-16 buyIn 1 and the plan buys in month 1; on 2027-05-01 the month has passed: bought now (month 0), buyYm kept, buyDate says passed; a legacy buyFix without buyYm gets it once from its save date; assets without buyFix are untouched", 1, () => {
+    const bad = [], S = E.seedPlan(); if (!S.p) S.p = E.samplePersonal();
+    const hs = S.houses.filter((h) => h.status !== 'owned'), a = hs[hs.length - 1], b = hs[hs.length - 2], c = hs[hs.length - 3];
+    if (typeof E.pinSync !== 'function' || typeof E.ymAt !== 'function') return { pass: false, detail: 'E.pinSync / E.ymAt missing' };
+    a.buyIn = 3; a.buyFix = true; a.buyYm = E.ymAt('2026-12-17', 3); b.buyIn = 7; c.buyIn = 2; c.buyFix = true; /* c: legacy, saved 2026-11-05 */
+    E.pinSync(S, '2027-02-16', '2026-11-05');
+    if (a.buyYm !== '2027-03' || a.buyIn !== 1) bad.push('pinned Mar 2027 on 2027-02-16: buyYm ' + a.buyYm + ' buyIn ' + a.buyIn);
+    if (b.buyIn !== 7 || 'buyYm' in b) bad.push('not-before asset changed: ' + b.buyIn + ' ' + b.buyYm);
+    if (c.buyYm !== '2027-01' || c.buyIn !== 0) bad.push('legacy buyFix saved 2026-11-05 +2: buyYm ' + c.buyYm + ' buyIn ' + c.buyIn);
+    let pl = E.plan(S); if (pl.purchase[a.id] !== 1) bad.push('plan month ' + pl.purchase[a.id] + ' (want 1)');
+    E.pinSync(S, '2027-05-01'); pl = E.plan(S); const d = E.buyDate(S, a.id, pl, '2027-05-01');
+    if (a.buyYm !== '2027-03' || a.buyIn !== 0 || pl.purchase[a.id] !== 0 || !d.passed) bad.push('passed: buyYm ' + a.buyYm + ' buyIn ' + a.buyIn + ' month ' + pl.purchase[a.id] + ' passed ' + d.passed);
+    return { pass: !bad.length, detail: bad.join('; ') || 'Mar 2027 stays Mar 2027; passed -> now' }; });
 }
 
 /* ---------------- L4.B / L12.B / L7.B: lender rules, part B of Austin's in-app bug report (grader/logic/lender.js) ---------------- */

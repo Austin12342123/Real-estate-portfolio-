@@ -26,6 +26,7 @@
         const st = E.normalize(JSON.parse(JSON.stringify(rec.state)));
         if (!st.p) st.p = E.samplePersonal();
         st.p = E.normalizePersonal(st.p);
+        E.pinSync(st, isoToday(), rec.savedAt ? String(rec.savedAt) : isoOfMs(rec.ts)); /* PIN1: its pinned buy dates are calendar months (a legacy one counts from the day it was saved) */
         const p = E.plan(st),
           q = E.realPlan(st, p),
           qf = E.realPlan(st, p, FY(st) * 12),

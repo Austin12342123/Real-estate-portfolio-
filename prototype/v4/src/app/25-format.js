@@ -112,6 +112,12 @@
     String(TODAY0.getMonth() + 1).padStart(2, '0') +
     '-' +
     String(TODAY0.getDate()).padStart(2, '0'); /* today as YYYY-MM-DD (the test date when one is set) */
+  /* PIN1: an ms time as the device's YYYY-MM-DD (null when unknown) */
+  const isoOfMs = (ms) => {
+    const d = new Date(+ms || NaN);
+    return isFinite(d) && +ms > 0 ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : null;
+  };
+  if (typeof E.pinSync === 'function') E.pinSync(S, isoToday(), isoOfMs(SAVEDT0)); /* PIN1: at start, pinned dates follow their calendar month; a legacy pinned date (no buyYm) gets one from this save's own date, once */
   const isoLong = (q) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(q || '');
     return m ? MON[+m[2] - 1] + ' ' + +m[3] + ', ' + m[1] : '';

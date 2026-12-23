@@ -31,6 +31,7 @@
   const WALKEY = 'rep-v4-wal';
   let WALT = 0;
   let SAFE_CACHE = null; /* the safety copies shown in the app (declared here: the start-up migration files one before the rest of this module has run) */
+  let SAVEDT0 = 0; /* PIN1: ms of the loaded portfolio's last save (0 = not known: today is used) */
   let IDBS = null,
     IDBMODE = false,
     IDBMETA = null,
@@ -64,6 +65,7 @@
       if (ld) {
         let L = RepData.fromV22(ld.portfolio);
         IDBMETA = ld.portfolio.meta;
+        SAVEDT0 = +ld.portfolio.updatedAt || 0; /* PIN1: the stored portfolio's own save time (a legacy pinned date without buyYm counts its months from it) */
         /* write-ahead copy: every save first writes the newest portfolio to localStorage 'rep-v4-wal' (synchronous, so it survives a reload or close that tears the IndexedDB write down). If it is newer than what IndexedDB holds, it is the user's own last edit: adopt it (the old key rep-v4 is not touched). */
         try {
           const wal = JSON.parse(localStorage.getItem(WALKEY));
@@ -76,6 +78,7 @@
               if (r.ok) {
                 L = o;
                 IDBMETA = m;
+                SAVEDT0 = +wal.t || SAVEDT0;
                 WALT = wal.t;
                 IDBNOTE = 'recovered an edit that had not reached IndexedDB';
               }
@@ -291,6 +294,9 @@
   let VEH_SYNC = () => {}; /* set by the Vehicles module: puts the vehicle list on S as the plan's one extra input */
   const PLAN = (s) => {
     if (s === S) VEH_SYNC();
+    try {
+      E.pinSync(s, isoToday()); /* PIN1: a pinned buy date (buyFix) is a calendar month (h.buyYm); its buyIn is counted from today's month every time the plan runs, so it never drifts */
+    } catch (e) {}
     return E.planIn(
       s,
       UI.unit,

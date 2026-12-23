@@ -300,7 +300,10 @@
     else if (k === 'growth') h.growth = Math.min(100, Math.max(-50, n));
     else if (k === 'closingPct') h.closingPct = Math.min(20, Math.max(0, n));
     else h[k] = Math.max(0, n);
-    if (k === 'buyIn') delete h.buyFix; /* E-DATE1-4: a typed 'Not before (months)' is the date (0 = the app picks, as before) */
+    if (k === 'buyIn') {
+      delete h.buyFix; /* E-DATE1-4: a typed 'Not before (months)' is the date (0 = the app picks, as before) */
+      delete h.buyYm; /* PIN1: the calendar month goes with the flag */
+    }
     if (k === 'comp' && wasAuto) reArv(h);
     if (k === 'capex' && wasAuto) {
       if (h.capex > 0) {
@@ -476,6 +479,7 @@
       snap: JSON.stringify(S),
     });
     S = E.normalize(JSON.parse(JSON.stringify(x.state)));
+    E.pinSync(S, isoToday(), x.savedAt ? String(x.savedAt) : isoOfMs(x.ts)); /* PIN1: a legacy pinned date in a saved portfolio counts from the day it was saved, once */
     if (!S.p) S.p = E.samplePersonal();
     S.p = E.normalizePersonal(S.p);
     S.v = DATA_V;
