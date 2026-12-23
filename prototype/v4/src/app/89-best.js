@@ -281,7 +281,7 @@
     const F = E.bestFinances(S, r);
     if (!F) return '<p class="note">No figures for this example.</p>';
     const T = F.timeline;
-    let o = `<p class="note bfnote" data-testid="bf-basis">Your plan with this example added as asset ${nPlan + 1}. Money in today's dollars. Dates are months from today on your calendar.${infoBtn('bafin')}</p>`;
+    let o = `<p class="note bfnote" data-testid="bf-basis">Your plan with this example added as asset ${nPlan + 1}. Money in today's dollars. Dates are months from today on your calendar.</p>`;
     F.groups.forEach((g) => {
       o += `<h4 class="bfh">${esc(g.title)}</h4><dl class="bfl" data-testid="bf-${g.id}">${g.lines.map((l) => bfRow(l.id, esc(l.label), bfMoney(l), l.id === 'loanName' ? '' : esc(l.text), l.f === 't' ? null : l.v)).join('')}</dl>`;
     });
@@ -316,7 +316,8 @@
   }
   function bestFinBox(r, nPlan) {
     const open = !!BEST.finOpen[r.id];
-    return `<details class="bfin" data-testid="best-fin" data-bestfin="${esc(r.id)}"${open ? ' open' : ''}><summary data-testid="best-fin-toggle">Finances behind this</summary><div class="bfinb" data-testid="best-fin-body">${open ? bestFinHtml(r, nPlan) : ''}</div></details>`;
+    /* E-INT8-5: the (i) sits on the always-visible closed line (outside the summary, so a tap opens the definition, not the block) */
+    return `<div class="bfinw"><details class="bfin" data-testid="best-fin" data-bestfin="${esc(r.id)}"${open ? ' open' : ''}><summary data-testid="best-fin-toggle">Finances behind this</summary><div class="bfinb" data-testid="best-fin-body">${open ? bestFinHtml(r, nPlan) : ''}</div></details>${infoBtn('bafin')}</div>`;
   }
   const bestRecOf = (id) => (BEST.res && BEST.res.list.concat(BEST.res.extra || []).find((x) => x.id === id)) || BEST.seen[id];
   /* 'toggle' does not bubble: listened to in the capture phase. Opening fills the body once (the engine memoises the figures); the open state survives a redraw of the list. */

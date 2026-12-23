@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"e5169f15"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"56a1f3c1"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -1084,12 +1084,15 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 .bfev{list-style:none;margin:0 0 var(--gs);padding:0;display:grid;gap:var(--gxs)}
 .bfev li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gxs) var(--gs);font-size:var(--fs);min-width:0}
 .bfev li b{font-weight:600}.bfev li span:last-child{color:var(--mut);overflow-wrap:anywhere;min-width:0}
+/* E-INT8-5: the (i) for 'Finances behind this' on the closed 44px line, left of the arrow (the label is short and sits at the left end) */
+.bfinw{position:relative}
+.bfinw>.info{position:absolute;top:1px;right:var(--gxl);margin:0}
 /* end design system v10 */
 
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'e5169f15'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'56a1f3c1'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -17556,7 +17559,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'e5169f15'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'56a1f3c1'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -17703,7 +17706,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     cushion: { t: 'Cash on hand', b: "Whether your cash ever runs out. No cash cushion is required: only a balance below $0 fails, and a reserve you typed yourself in Finances shows a caution. Shows the lowest your cash gets over the plan." },
     lasts: { t: 'If big earners stop', b: "A stress test of what happens if your biggest earners stop paying. Assumes the biggest earners, about 45% of a group's assets, stop paying. Months your cash and trust cash cover bills.", e: 'Cash of $300,000 and a $50,000 monthly shortfall lasts 6 months.' },
     buyscore: { t: 'Can I buy this?', b: "The answer to whether you can afford this purchase. If a cash or lender test fails, the answer is Not possible. Near a limit, it is Tight.", e: 'A $10M business needs $2.5M down. If the plan can pull out only $1M, the cash test fails and you are $1.5M short.' },
-    bafin: { t: 'Finances behind this', b: 'The money behind this example, worked out by your plan with the example added as your next purchase. Total cash needed and cash flow are the same figures the asset page and Can I buy this? show once you add it. The Timeline shows when your plan buys it, a refinance what-if, and what a date 3 months earlier or later changes.', e: 'A $200,000 home with 20% down and 3% closing costs needs $46,000 in cash. Rent of $1,900 less $650 of costs and a $1,050 loan payment leaves $200 a month.' },
+    bafin: { t: 'Finances behind this', b: 'The money behind this example, worked out by your plan with the example added as your next purchase. Once you add it, Total cash needed is the Cash needed on the asset page, and Cash to close and cash flow are the figures Can I buy this? shows. Repairs paid in cash come after the buy, so they are not in the cash to close. The Timeline shows when your plan buys it, a refinance what-if, and what a date 3 months earlier or later changes.', e: 'A $200,000 home with 20% down and 3% closing costs needs $46,000 in cash. Rent of $1,900 less $650 of costs and a $1,050 loan payment leaves $200 a month.' },
     buypos: { t: 'Buy position', b: 'Where this asset sits in the buy order, counted across homes, commercial properties and businesses together: 1 is bought first. Type a number and the asset moves there, even past other types; the others shift and every number is worked out again. An asset is never bought before the ones above it.', e: 'With 5 planned, type 1 on the third asset and it is bought first; the old first and second become second and third.' },
     planpace: { t: 'Last purchase', b: "How late your last purchase happens in the plan. A Plan timing check appears only when the last purchase is late or an asset is never funded." },
     cashin: { t: 'Cash you put in', b: 'The cash you paid to get the asset: the down payment, the closing costs, and improvements paid in cash (not financed in the loan).' },
@@ -17775,7 +17778,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'e5169f15'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'56a1f3c1'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -28665,7 +28668,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const F = E.bestFinances(S, r);
     if (!F) return '<p class="note">No figures for this example.</p>';
     const T = F.timeline;
-    let o = `<p class="note bfnote" data-testid="bf-basis">Your plan with this example added as asset ${nPlan + 1}. Money in today's dollars. Dates are months from today on your calendar.${infoBtn('bafin')}</p>`;
+    let o = `<p class="note bfnote" data-testid="bf-basis">Your plan with this example added as asset ${nPlan + 1}. Money in today's dollars. Dates are months from today on your calendar.</p>`;
     F.groups.forEach((g) => {
       o += `<h4 class="bfh">${esc(g.title)}</h4><dl class="bfl" data-testid="bf-${g.id}">${g.lines.map((l) => bfRow(l.id, esc(l.label), bfMoney(l), l.id === 'loanName' ? '' : esc(l.text), l.f === 't' ? null : l.v)).join('')}</dl>`;
     });
@@ -28700,7 +28703,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   }
   function bestFinBox(r, nPlan) {
     const open = !!BEST.finOpen[r.id];
-    return `<details class="bfin" data-testid="best-fin" data-bestfin="${esc(r.id)}"${open ? ' open' : ''}><summary data-testid="best-fin-toggle">Finances behind this</summary><div class="bfinb" data-testid="best-fin-body">${open ? bestFinHtml(r, nPlan) : ''}</div></details>`;
+    /* E-INT8-5: the (i) sits on the always-visible closed line (outside the summary, so a tap opens the definition, not the block) */
+    return `<div class="bfinw"><details class="bfin" data-testid="best-fin" data-bestfin="${esc(r.id)}"${open ? ' open' : ''}><summary data-testid="best-fin-toggle">Finances behind this</summary><div class="bfinb" data-testid="best-fin-body">${open ? bestFinHtml(r, nPlan) : ''}</div></details>${infoBtn('bafin')}</div>`;
   }
   const bestRecOf = (id) => (BEST.res && BEST.res.list.concat(BEST.res.extra || []).find((x) => x.id === id)) || BEST.seen[id];
   /* 'toggle' does not bubble: listened to in the capture phase. Opening fills the body once (the engine memoises the figures); the open state survives a redraw of the list. */
