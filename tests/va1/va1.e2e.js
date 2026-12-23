@@ -114,7 +114,7 @@ const ovl = (a, b) => a && b && a.x < b.x + b.width - 0.5 && b.x < a.x + a.width
           ok((await vs.count()) === 1 && (await vm.count()) === 1, tag + ' the two timing boxes are on the asset page');
           ok((await vs.getAttribute('placeholder')) === 'soonest' && (await vm.getAttribute('placeholder')) === 'auto', tag + ' blank boxes say "soonest" / "auto"');
           const note0 = ((await page.locator('[data-testid=va-note]').textContent().catch(() => '')) || '').trim();
-          ok(/^Paid after the buy, not at closing: /.test(note0) && note0.includes(want0.buy) && note0.includes(want0.reno) && /as soon as it can be paid \(rent, job pay and savings first, then any room left on the credit line\)/.test(note0) && (!want0.warn || note0.includes(want0.warn)), tag + ' va-note: "' + note0 + '"');
+          ok(/^Paid after the buy, not at closing: /.test(note0) && note0.includes(want0.buy) && note0.includes(want0.reno) && /as soon as it can be paid \(the trust's cash from rent and job pay first, then any room left on the credit line, then your savings above the cushion\)/ /* int8 E-INT8-9: was 'rent, job pay and savings first, then any room left on the credit line' (not the engine's order) */.test(note0) && (!want0.warn || note0.includes(want0.warn)), tag + ' va-note: "' + note0 + '"');
           for (const k of ['vastart', 'vamonths']) {
             const b = page.locator(`[data-testid=exit-section] [data-info=${k}]`);
             ok((await b.count()) === 1, tag + ' (i) for ' + k);

@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"1aae4b2a"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"ca9f923c"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -1092,7 +1092,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'1aae4b2a'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'ca9f923c'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -3456,7 +3456,7 @@ fund[N.id] = {
           JLN[t] = J - toVA2 - y;
           if (pending) {
             C += y;
-            JC[t] = y;
+            JC[t] = y + toVA2; /* E-INT8-8: the job pay sent to cash for the renovation (toVA2) stays in the cash figure */
             y = 0;
           } else if (y > 0.005 && anyLoan) {
             const r = spread(
@@ -15774,7 +15774,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     if (later) buy.push(ln('buy', 'close', 'Cash to close', close, '$', 'Down payment and closing costs: the cash you need on the day you buy. The same figure as Cash to close on Can I buy this?'));
     if (capex > 0.5) {
       const nA = later ? vaSplit(h).n : 0;
-      buy.push(h.finCapex ? ln('buy', 'repairs', 'Repairs paid by the loan', capex, '$', 'The repair work is part of the loan, so it is not in the cash below.') : later ? ln('buy', 'repairs', 'Repairs paid in cash', capex, '$', 'Paid after you buy, ' + (nA > 1 ? 'in ' + nA + ' equal amounts' : 'in one amount') + ' from your cash. Not part of the cash to close.') : ln('buy', 'repairs', 'Repairs paid in cash', capex, '$', 'Work done after you buy, paid from your own cash.'));
+      buy.push(h.finCapex ? ln('buy', 'repairs', 'Repairs paid by the loan', capex, '$', 'The repair work is part of the loan, so it is not in the cash below.') : later ? ln('buy', 'repairs', 'Repairs paid in cash', capex, '$', 'Paid after you buy, ' + (nA > 1 ? 'in ' + nA + ' equal amounts' : 'in one amount') + ": the trust's cash first, then any room left on the credit line, then your savings. Not part of the cash to close." /* E-INT8-7: the order payVA pays in */) : ln('buy', 'repairs', 'Repairs paid in cash', capex, '$', 'Work done after you buy, paid from your own cash.'));
     }
     buy.push(ln('buy', 'cash', 'Total cash needed', cash, '$', later ? 'Cash to close plus the repairs paid after you buy. The same figure as Cash needed on the card and the asset page.' : 'Down payment, closing costs and cash repairs together. The same figure as Cash to close on Can I buy this?'));
     const val = [];
@@ -15836,8 +15836,11 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         sens.push({ d, want, month: isFinite(m3) ? m3 : null, short: Math.max(0, +t3.short || 0), need: t3.need, cf: firstCf(P3, m3), nwEnd: P3.horizon.nw, nwDelta: P3.horizon.nw - pl.horizon.nw });
       });
     }
+    const vaR = later && pl.va ? pl.va[id] : null,
+      vaWarn = vaR && isFinite(month) ? timeLines(S2, pl, id).warn || '' : '' /* E-INT8-7: the asset page's warning when the credit line pays part of the work */;
     const events = [{ k: 'today', m: 0, label: 'Today' }];
     if (isFinite(month)) events.push({ k: 'buy', m: Math.max(0, Math.round(month)), label: 'Bought' });
+    if (vaR && isFinite(vaR.first)) events.push({ k: 'reno', m: vaR.first, label: 'Renovations start' });
     if (refi && refi.ok) events.push({ k: 'refi', m: refi.month, label: 'Refinance (what-if)' });
     if (due !== null) events.push({ k: 'due', m: due, label: 'Loan comes due, refinanced' });
     if (isFinite(month) && hasLoan && isFinite(paid) && paid > 0) events.push({ k: 'paid', m: paid, label: 'Loan paid off' });
@@ -15847,6 +15850,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     const out = {
       id,
       kind,
+      vaWarn,
       month: isFinite(month) ? month : Infinity,
       groups: [
         { id: 'buy', title: 'To buy it', lines: buy },
@@ -17559,7 +17563,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'1aae4b2a'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'ca9f923c'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -17778,7 +17782,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'1aae4b2a'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'ca9f923c'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -23071,7 +23075,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         const sp = E.vaSplit(h),
           vt = E.timeLines(S, pl, h.id, dtm),
           va = pl.va && pl.va[h.id];
-        return `${field('Work starts (months after buy)', P + 'vaStart', h.vaStart === null || h.vaStart === undefined ? '' : h.vaStart, { ph: 'soonest' } /* fits the 100px box at 320 px (design K30/K39: 'when affordable' was 123px) */)}${field('Paid over (months)', P + 'vaMonths', h.vaMonths === null || h.vaMonths === undefined ? '' : h.vaMonths, { ph: 'auto' })}${h.capex > 0 ? `<p class="note" data-testid="va-note">Paid after the buy, not at closing: ${sp.n === 1 ? 'one amount of ' + $f(sp.amts[0]) : sp.n + ' equal amounts of ' + $f(sp.amts[0]) + ' a month'}, ${h.vaStart === null || h.vaStart === undefined ? 'each as soon as it can be paid (rent, job pay and savings first, then any room left on the credit line)' : 'from ' + h.vaStart + ' month' + (h.vaStart === 1 ? '' : 's') + ' after the buy, even if cash is short'}.${vt.buy ? ' ' + esc(vt.buy) + '.' : ''}${vt.reno ? ' ' + esc(vt.reno) + '.' : ''}${vt.todo ? ' ' + esc(vt.todo) + '.' : ''}${vt.warn ? ' ' + esc(vt.warn) + '.' : ''}${va && va.short > 0.5 ? ' ' + $f(va.short) + ' of it comes out of your savings below your cushion.' : ''}</p>` : ''}`;
+        return `${field('Work starts (months after buy)', P + 'vaStart', h.vaStart === null || h.vaStart === undefined ? '' : h.vaStart, { ph: 'soonest' } /* fits the 100px box at 320 px (design K30/K39: 'when affordable' was 123px) */)}${field('Paid over (months)', P + 'vaMonths', h.vaMonths === null || h.vaMonths === undefined ? '' : h.vaMonths, { ph: 'auto' })}${h.capex > 0 ? `<p class="note" data-testid="va-note">Paid after the buy, not at closing: ${sp.n === 1 ? 'one amount of ' + $f(sp.amts[0]) : sp.n + ' equal amounts of ' + $f(sp.amts[0]) + ' a month'}, ${h.vaStart === null || h.vaStart === undefined ? 'each as soon as it can be paid (the trust\'s cash from rent and job pay first, then any room left on the credit line, then your savings above the cushion)' /* E-INT8-9: the engine's order (payVA) */ : 'from ' + h.vaStart + ' month' + (h.vaStart === 1 ? '' : 's') + ' after the buy, even if cash is short'}.${vt.buy ? ' ' + esc(vt.buy) + '.' : ''}${vt.reno ? ' ' + esc(vt.reno) + '.' : ''}${vt.todo ? ' ' + esc(vt.todo) + '.' : ''}${vt.warn ? ' ' + esc(vt.warn) + '.' : ''}${va && va.short > 0.5 ? ' ' + $f(va.short) + ' of it comes out of your savings below your cushion.' : ''}</p>` : ''}`;
       })() : ''}${field('New appraised value', P + 'arv', grp(h.arv), { pre: '$', calc: arvAuto && (h.capex > 0 || h.comp > 0) ? 1 : 0 })}${field('Average comp value', P + 'comp', h.comp > 0 ? grp(h.comp) : '', { pre: '$', ph: 'optional', info: 'comp' })}${field('Value gained (vs price + rehab)', P + 'gain', h.arv > 0 ? grp(v.valueGain) : '', { pre: '$', calc: 1 })}<p class="note" data-testid="arv-note" data-auto="${arvAuto && (h.capex > 0 || h.comp > 0) ? 1 : 0}">${h.capex > 0 || h.comp > 0 ? (arvAuto ? 'Auto: the new appraisal is ' + (h.comp > 0 ? 'the middle of ' + (h.capex > 0 ? (h.finCapex ? 'price + rehab + 15%' : 'price + 1.4 × the budget') : 'the price') + ' and the average comp value' : h.finCapex ? 'price + rehab + 15%' : 'price + 1.4 × the budget') + ' = ' + $f(E.autoArv(h)) + ', and it follows the budget. Type your own appraisal to override it.' : 'You set this appraisal, so changing the budget will not change it.') : 'Enter a budget and the appraisal fills in (price + 1.4 × the budget). Or type the new appraisal, or the value you expect to gain.'} No appraisal means the value does not change.${infoBtn('arv')}</p>${(h.capex > 0 || h.comp > 0) && !arvAuto ? `<button class="btn plain" data-arv-auto="${h.id}" data-testid="arv-use-auto">Use auto (${$f(E.autoArv(h))})</button>` : ''}${arvAuto && h.capex > 0 && !h.finCapex && !(h.comp > 0) ? `<p class="note" data-testid="arv-rule">The 1.4 is the app's rule of thumb: every $1 of work is assumed to add $1.40 of value, so ${$f(h.capex)} of work on ${$f(h.price)} adds ${$f(Math.round(E.ARV_K * h.capex))} (${$f(h.price)} + ${$f(Math.round(E.ARV_K * h.capex))} = ${$f(E.autoArv(h))}). Type your own appraisal if your work will not add that much.</p>` : ''}${h.arv > 0 && h.arv < h.price + (h.capex || 0) ? '<p class="note" data-testid="arv-low">⚠ That appraisal is below price + rehab, so the work loses money.</p>' : ''}${field(type === 'business' ? 'Profit increase' : 'Rent increase', P + 'liftIncome', r(h.liftIncome, 1), { suf: '%' })}<p class="note" data-testid="rent-lift" data-before="${Math.round(h.rent)}" data-after="${Math.round(h.rent * (1 + (h.liftIncome || 0) / 100))}">${type === 'business' ? 'Profit' : 'Rent'} ${$f(h.rent)}/mo now → ${$f(h.rent * (1 + (h.liftIncome || 0) / 100))}/mo after the work${h.liftIncome ? '' : ' (no increase set)'}.</p>
       
       ${
@@ -28678,7 +28682,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const T = F.timeline;
     let o = `<p class="note bfnote" data-testid="bf-basis">Your plan with this example added as asset ${nPlan + 1}. Money in today's dollars. Dates are months from today on your calendar.</p>`;
     F.groups.forEach((g) => {
-      o += `<h4 class="bfh">${esc(g.title)}</h4><dl class="bfl" data-testid="bf-${g.id}">${g.lines.map((l) => bfRow(l.id, esc(l.label), bfMoney(l), l.id === 'loanName' ? '' : esc(l.text), l.f === 't' ? null : l.v)).join('')}</dl>`;
+      o += `<h4 class="bfh">${esc(g.title)}</h4><dl class="bfl" data-testid="bf-${g.id}">${g.lines.map((l) => bfRow(l.id, esc(l.label), bfMoney(l), l.id === 'loanName' ? '' : esc(l.text), l.f === 't' ? null : l.v)).join('')}</dl>${g.id === 'buy' && F.vaWarn ? `<p class="note bfnote" data-testid="bf-va-warn">⚠ ${esc(F.vaWarn)}.</p>` : ''}`; /* E-INT8-7 */
     });
     o += `<h4 class="bfh" data-testid="bf-timeline-h">Timeline</h4>`;
     if (T.month === null) return o + `<p class="note" data-testid="bf-never">${esc(E.bestWhenText(null, E.bestBase(S).simYears))}, so there is no buy date, refinance or timing to show.</p>`;

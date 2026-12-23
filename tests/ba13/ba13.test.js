@@ -99,7 +99,7 @@ describe('BA13 the finances behind a card', () => {
         expect(Math.abs(cl.v - o.trustNeed)).toBeLessThan(0.01);
         expect(Math.abs(N.cash - o.need)).toBeLessThan(0.01);
         expect(N.cash - N.close).toBeGreaterThan(0.5);
-        expect(rp.text).toMatch(/^Paid after you buy, in (one amount|\d+ equal amounts) from your cash\. Not part of the cash to close\.$/);
+        expect(rp.text).toMatch(/^Paid after you buy, in (one amount|\d+ equal amounts): the trust's cash first, then any room left on the credit line, then your savings\. Not part of the cash to close\.$/); /* E-INT8-7: was '... from your cash. Not part of the cash to close.' */
         expect(o.T && E.planR(o.T).va && E.planR(o.T).va[o.h.id]).toBeTruthy(); /* the plan schedules the repairs after the buy */
         const sens0 = F.timeline.sens.find((x) => x.d === 0);
         if (sens0) expect(Math.abs(sens0.need - N.close)).toBeLessThan(0.01);

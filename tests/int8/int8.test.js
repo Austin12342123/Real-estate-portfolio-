@@ -120,3 +120,58 @@ describe('int8 BA13 x VA1: Best available finances read cash to close the way Ca
     expect(line('close').text).toMatch(/Cash to close on Can I buy this\?/);
   }, 300000);
 });
+
+/* E-INT8-8 (independent grade of a3832e2): job pay sent to cash for a renovation (VA1 toVA2) is in pl.jobs.cash also while a planned asset is still waiting;
+   every month the job money used = what went to loans + to the credit line + to cash */
+describe('int8 E-INT8-8 pl.jobs.cash includes job pay held for renovations', () => {
+  it('seed plan: jobs.used = jobs.loans + jobs.line + jobs.cash every month', () => {
+    const S = seed(),
+      pl = E.plan(E.normalize(S)),
+      j = pl.jobs,
+      bad = [];
+    for (let t = 0; t < j.used.length; t++) {
+      const d = j.used[t] - (j.loans[t] + j.line[t] + j.cash[t]);
+      if (Math.abs(d) > 0.01) bad.push(t + ': ' + Math.round(d));
+    }
+    expect(bad.slice(0, 5), bad.length + ' months off').toEqual([]);
+  });
+});
+
+/* E-INT8-7 (independent grade of a3832e2): the Best available repairs line names the real order the plan pays the work in (the trust's cash, then the room on the credit line,
+   then your savings), and when the line pays part of it the block shows the same warning as the asset page (E.timeLines().warn) and a Renovations event on its Timeline.
+   multi-20va ($138,000 of repairs) on the seed plan is bought about month 282 and borrows about $15,333 on the line. */
+describe('int8 E-INT8-7 Best available: renovation money order and the credit-line warning', () => {
+  it('multi-20va on the seed plan: order in words, the warning ($15,333 on the line) and a Renovations event', () => {
+    E.bestGenEnable(false);
+    const S = seed(),
+      ex = E.exampleById('multi-20va'),
+      F = E.bestFinances(S, { ex }),
+      T = JSON.parse(JSON.stringify(S)),
+      h = E.bestAsset(ex, F.id);
+    E.register(T, h);
+    T.houses.push(h);
+    const pl = E.planR(T),
+      va = pl.va[F.id],
+      tl = E.timeLines(T, pl, F.id),
+      rp = F.groups[0].lines.find((l) => l.id === 'repairs');
+    expect(Math.abs(F.month - 282)).toBeLessThanOrEqual(3);
+    expect(Math.abs(va.line - 15333)).toBeLessThan(400);
+    expect(rp.text).toMatch(/the trust's cash first, then any room left on the credit line, then your savings/);
+    expect(rp.text).not.toMatch(/from your cash\./);
+    expect(tl.warn).toMatch(/borrowed on the credit line/);
+    expect(F.vaWarn).toBe(tl.warn);
+    const ev = F.timeline.events.find((e) => e.k === 'reno');
+    expect(ev && ev.m).toBe(va.first);
+    /* the two cash figures still agree with Can I buy this? and the asset page */
+    expect(Math.abs(F.nums.close - pl.trust[F.id].need)).toBeLessThan(0.01);
+    expect(Math.abs(F.nums.cash - E.needFor(T, h))).toBeLessThan(0.01);
+  }, 300000);
+  it('an example without line money has no warning', () => {
+    E.bestGenEnable(false);
+    const S = seed(),
+      R = E.bestAvailable(S, { types: ['house'], limit: 6, maxScan: 30, includeInfeasible: true }),
+      r = R.list.find((q) => !(+q.ex.f.capex > 0));
+    if (!r) return;
+    expect(E.bestFinances(S, r).vaWarn || '').toBe('');
+  }, 300000);
+});

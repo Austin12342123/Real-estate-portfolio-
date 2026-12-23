@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'1aae4b2a'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'ca9f923c'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -2362,7 +2362,7 @@ fund[N.id] = {
           JLN[t] = J - toVA2 - y;
           if (pending) {
             C += y;
-            JC[t] = y;
+            JC[t] = y + toVA2; /* E-INT8-8: the job pay sent to cash for the renovation (toVA2) stays in the cash figure */
             y = 0;
           } else if (y > 0.005 && anyLoan) {
             const r = spread(
@@ -14680,7 +14680,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     if (later) buy.push(ln('buy', 'close', 'Cash to close', close, '$', 'Down payment and closing costs: the cash you need on the day you buy. The same figure as Cash to close on Can I buy this?'));
     if (capex > 0.5) {
       const nA = later ? vaSplit(h).n : 0;
-      buy.push(h.finCapex ? ln('buy', 'repairs', 'Repairs paid by the loan', capex, '$', 'The repair work is part of the loan, so it is not in the cash below.') : later ? ln('buy', 'repairs', 'Repairs paid in cash', capex, '$', 'Paid after you buy, ' + (nA > 1 ? 'in ' + nA + ' equal amounts' : 'in one amount') + ' from your cash. Not part of the cash to close.') : ln('buy', 'repairs', 'Repairs paid in cash', capex, '$', 'Work done after you buy, paid from your own cash.'));
+      buy.push(h.finCapex ? ln('buy', 'repairs', 'Repairs paid by the loan', capex, '$', 'The repair work is part of the loan, so it is not in the cash below.') : later ? ln('buy', 'repairs', 'Repairs paid in cash', capex, '$', 'Paid after you buy, ' + (nA > 1 ? 'in ' + nA + ' equal amounts' : 'in one amount') + ": the trust's cash first, then any room left on the credit line, then your savings. Not part of the cash to close." /* E-INT8-7: the order payVA pays in */) : ln('buy', 'repairs', 'Repairs paid in cash', capex, '$', 'Work done after you buy, paid from your own cash.'));
     }
     buy.push(ln('buy', 'cash', 'Total cash needed', cash, '$', later ? 'Cash to close plus the repairs paid after you buy. The same figure as Cash needed on the card and the asset page.' : 'Down payment, closing costs and cash repairs together. The same figure as Cash to close on Can I buy this?'));
     const val = [];
@@ -14742,8 +14742,11 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         sens.push({ d, want, month: isFinite(m3) ? m3 : null, short: Math.max(0, +t3.short || 0), need: t3.need, cf: firstCf(P3, m3), nwEnd: P3.horizon.nw, nwDelta: P3.horizon.nw - pl.horizon.nw });
       });
     }
+    const vaR = later && pl.va ? pl.va[id] : null,
+      vaWarn = vaR && isFinite(month) ? timeLines(S2, pl, id).warn || '' : '' /* E-INT8-7: the asset page's warning when the credit line pays part of the work */;
     const events = [{ k: 'today', m: 0, label: 'Today' }];
     if (isFinite(month)) events.push({ k: 'buy', m: Math.max(0, Math.round(month)), label: 'Bought' });
+    if (vaR && isFinite(vaR.first)) events.push({ k: 'reno', m: vaR.first, label: 'Renovations start' });
     if (refi && refi.ok) events.push({ k: 'refi', m: refi.month, label: 'Refinance (what-if)' });
     if (due !== null) events.push({ k: 'due', m: due, label: 'Loan comes due, refinanced' });
     if (isFinite(month) && hasLoan && isFinite(paid) && paid > 0) events.push({ k: 'paid', m: paid, label: 'Loan paid off' });
@@ -14753,6 +14756,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     const out = {
       id,
       kind,
+      vaWarn,
       month: isFinite(month) ? month : Infinity,
       groups: [
         { id: 'buy', title: 'To buy it', lines: buy },

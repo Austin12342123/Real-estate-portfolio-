@@ -283,7 +283,7 @@
     const T = F.timeline;
     let o = `<p class="note bfnote" data-testid="bf-basis">Your plan with this example added as asset ${nPlan + 1}. Money in today's dollars. Dates are months from today on your calendar.</p>`;
     F.groups.forEach((g) => {
-      o += `<h4 class="bfh">${esc(g.title)}</h4><dl class="bfl" data-testid="bf-${g.id}">${g.lines.map((l) => bfRow(l.id, esc(l.label), bfMoney(l), l.id === 'loanName' ? '' : esc(l.text), l.f === 't' ? null : l.v)).join('')}</dl>`;
+      o += `<h4 class="bfh">${esc(g.title)}</h4><dl class="bfl" data-testid="bf-${g.id}">${g.lines.map((l) => bfRow(l.id, esc(l.label), bfMoney(l), l.id === 'loanName' ? '' : esc(l.text), l.f === 't' ? null : l.v)).join('')}</dl>${g.id === 'buy' && F.vaWarn ? `<p class="note bfnote" data-testid="bf-va-warn">⚠ ${esc(F.vaWarn)}.</p>` : ''}`; /* E-INT8-7 */
     });
     o += `<h4 class="bfh" data-testid="bf-timeline-h">Timeline</h4>`;
     if (T.month === null) return o + `<p class="note" data-testid="bf-never">${esc(E.bestWhenText(null, E.bestBase(S).simYears))}, so there is no buy date, refinance or timing to show.</p>`;

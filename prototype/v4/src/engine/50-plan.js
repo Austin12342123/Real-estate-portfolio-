@@ -713,7 +713,7 @@ fund[N.id] = {
           JLN[t] = J - toVA2 - y;
           if (pending) {
             C += y;
-            JC[t] = y;
+            JC[t] = y + toVA2; /* E-INT8-8: the job pay sent to cash for the renovation (toVA2) stays in the cash figure */
             y = 0;
           } else if (y > 0.005 && anyLoan) {
             const r = spread(
