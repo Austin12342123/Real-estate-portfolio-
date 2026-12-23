@@ -49,9 +49,9 @@
     /* a state alone */
     const sc = stateCode(raw);
     if (sc) return fin({ kind: 'state', state: sc });
-    /* a county (or parish / borough), with or without its state */
+    /* a county (or parish / borough / Connecticut planning region, which HUD and the Census use in place of its counties), with or without its state */
     const se = stateAtEnd(raw), body = se ? tidy(se.rest) : raw;
-    m = /^([A-Za-z][A-Za-z .'-]*?)\s+(county|parish|borough)$/i.exec(body);
+    m = /^([A-Za-z][A-Za-z .'-]*?)\s+(county|parish|borough|planning region)$/i.exec(body);
     if (m && !/\d/.test(body)) return fin({ kind: 'county', county: titleCase(tidy(m[1])) + ' ' + titleCase(m[2]), state: se ? se.code : '' });
     /* "City, ST" or "City, Georgia": letters only, a comma, then a state (without the comma it stays a name: "Corner store PA") */
     if (se && /,\s*$/.test(se.rest) && body && !/\d/.test(body) && /^[A-Za-z .'-]+$/.test(body) && body.split(' ').length <= 4) return fin({ kind: 'city', city: titleCase(body), state: se.code });

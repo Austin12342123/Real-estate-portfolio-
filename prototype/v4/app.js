@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'ca9f923c'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'d8045d94'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -5212,6 +5212,26 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   }
 
   /* ---------- house page ---------- */
+  /* AS1: what the area rents for (E.areaRent: HUD FY2027 Section 8 limit, Census 2020-2024 median), next to this home's own rent. Shown only when a zip, county or state is known; it never changes the rent. */
+  function areaRentsCard(h, multi, mf) {
+    const beds = multi ? 2 : undefined, R = E.areaRent(h, beds);
+    if (!R.ok) return '';
+    const own = multi ? (mf ? mf.rentUnit : h.rent) : h.rent, bd = R.beds >= 5 ? '5+' : String(R.beds),
+      where = R.place.zip ? 'zip code ' + R.place.zip : R.place.fips ? R.place.countyLabel : R.place.kind === 'city' || R.place.kind === 'state' ? R.place.label : R.place.stateName /* a street with no zip, or the State box */,
+      row = (lab, val, id) => `<div class="f"><span class="lb">${esc(lab)}</span><b data-testid="${id}">${$f(val)}/mo</b></div>`;
+    let rows = '', cmp = '';
+    if (R.hud) {
+      rows += row('Section 8 limit (HUD ' + R.hud.year + ')', R.hud.limit, 'arent-hud');
+      if (R.hud.limitFrom === 'zip' && R.hud.fmr !== R.hud.limit) rows += row('HUD rent for the ' + R.hud.fmrAreaShort + ' area', R.hud.fmr, 'arent-fmr');
+    }
+    if (R.census) rows += row('Census median rent, ' + R.census.label + (R.census.topCoded ? ' (or more)' : ''), R.census.median, 'arent-acs');
+    if (own > 0 && R.hud) {
+      const d = Math.round(own - R.hud.limit);
+      cmp = `<p class="note" data-testid="arent-cmp">${multi ? 'Your average rent per unit' : 'Your rent'} of ${$f(own)} is ${d === 0 ? 'the same as' : $f(Math.abs(d)) + (d > 0 ? ' above' : ' below')} the Section 8 limit${d > 0 ? ', so a voucher would not cover all of it' : ''}.</p>`;
+    }
+    const range = R.hud && R.hud.zipLow !== R.hud.zipHigh ? `<p class="note">This zip code lies in ${R.hud.zipAreas} HUD areas; their limits run ${$f(R.hud.zipLow)} to ${$f(R.hud.zipHigh)}. The lowest is shown.</p>` : '';
+    return `<section class="card" data-testid="asset-area-rents"><b>Area rents, ${esc(bd)} bed${bd === '1' ? '' : 's'}${multi ? ' per unit' : ''} in ${esc(where)}</b>${R.bedsAssumed || multi ? `<p class="note">${multi ? 'Shown for a 2-bed unit.' : 'Shown for 3 beds: the beds are not set on this home.'}</p>` : ''}${rows}${cmp}${range}<p class="note">The Section 8 limit is about the most a housing voucher pays here (housing authorities set 90% to 110% of it). The Census median is what renters paid, utilities included, averaged over ${R.census ? R.census.years : '2020-2024'}.${R.missing ? ' ' + esc(R.missing) : ''}</p></section>`;
+  }
   function house(h) {
     const pl = PLAN(S),
       v = pl.V[h.id],
@@ -5645,6 +5665,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       const ar = h.area && h.addr === h.area.name, zu = ar ? E.zillowUrl({ area: E.parseArea(h.area.text || h.area.short || '') }) : E.zillowUrl({ url: h.listingUrl });
       return `<section class="card" data-testid="asset-zillow"><b>${ar ? 'Area only: ' + esc(h.area.label) : 'From a Zillow listing'}</b>${ar ? '<p class="note">No street address yet. Once you pick a home, type its address in the name box at the top.</p>' : ''}<a class="chip link" href="${esc(zu)}" target="_blank" rel="noopener noreferrer" data-testid="asset-zillow-link">${ar ? 'Homes for sale in ' + esc(h.area.short) + ' on Zillow' : 'Open the listing on Zillow'} ↗</a></section>`;
     })() : ''}
+    ${type === 'house' ? areaRentsCard(h, multi, mf) : ''}
     <section class="card"><div class="kg">${kpi(
       'h-payment',
       exS ? 'Payment while held' : 'Payment now',
@@ -9709,7 +9730,19 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       return `<p class="note">${esc(l)}</p>` + (o.length <= 5 ? `<div class="seg">${o.map((x) => `<button class="${sel === x ? 'on' : ''}" aria-pressed="${sel === x}" data-dkchip="${key}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : `<div>${o.map((x) => `<button class="chip${sel === x ? ' link' : ''}" aria-pressed="${sel === x}" data-dkchip="${key}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`);
     }).join('');
     const lv = afLive(c);
-    return `${c.merged ? '<p class="note">Rate and length</p>' : ''}${chips}${afInputs(c)}${lv ? `<p class="note" data-dklive>${esc(lv)}</p>` : ''}${afHelp(c) ? `<p class="note">${esc(afHelp(c))}</p>` : ''}`;
+    return `${c.merged ? '<p class="note">Rate and length</p>' : ''}${chips}${afInputs(c)}${lv ? `<p class="note" data-dklive>${esc(lv)}</p>` : ''}${afHelp(c) ? `<p class="note">${esc(afHelp(c))}</p>` : ''}${afRentBox(c)}`;
+  }
+  /* AS1: on the rent card (a home) and the rent-per-unit card (multi-family), what the area rents for (E.areaRent) and chips that fill the rent box; nothing is saved until Add */
+  function afRentBox(c) {
+    const k = afKind();
+    if (!((c.id === 'rent' && k === 'single') || (c.id === 'unitmix' && k === 'multi'))) return '';
+    const R = E.areaRent(AF.inp['addr:0'] || '', k === 'single' ? parseFloat(AF.chip.home0) || 4 /* the home card shows 4 until another is picked */ : 2);
+    if (!R.ok) return '';
+    const f = c.id + ':0', bd = R.beds >= 5 ? '5+' : String(R.beds), where = R.place.zip ? 'zip code ' + R.place.zip : R.place.fips ? R.place.countyLabel : R.place.kind === 'city' || R.place.kind === 'state' ? R.place.label : R.place.stateName /* a street with no zip, or the State box */;
+    const parts = [], chips = [];
+    if (R.census) { parts.push('Census median ' + $f(R.census.median) + (R.census.topCoded ? ' or more' : '') + (R.census.level !== (R.place.zip ? 'zip' : R.place.fips ? 'county' : 'state') ? ' (' + R.census.label + ')' : '') + ', ' + R.census.years); chips.push(['Use the Census median, ' + $f(R.census.median), R.census.median, 'dk-arent-acs']); }
+    if (R.hud) { parts.push('Section 8 limit ' + $f(R.hud.limit) + ', HUD ' + R.hud.year); chips.push(['Use the Section 8 limit, ' + $f(R.hud.limit), R.hud.limit, 'dk-arent-hud']); }
+    return `<div data-dkrent data-testid="dk-area-rents"><p class="note">Area rents for ${esc(bd)} bed${bd === '1' ? '' : 's'}${k === 'multi' ? ' (per unit, shown for 2 beds)' : ''} in ${esc(where)}: ${esc(parts.join('; '))}.</p><div>${chips.map(([l, v, id]) => `<button type="button" class="chip link" data-dkuse="${f}" data-v="${v}" data-testid="${id}">${esc(l)}</button>`).join('')}</div></div>`;
   }
   function afIssueBox() {
     if (!AF.tried) return '';
@@ -9816,6 +9849,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     if (t.closest('[data-dkmoreloans]')) { AF.moreLoans = true; render(); return; }
     if (t.closest('[data-dkreopen]')) { AF.loanOpen = true; render(); return; }
     if ((n = t.closest('[data-dkjump]'))) { const i = afPath().findIndex((x) => x.id === n.dataset.dkjump); if (i >= 0) { AF.fromReview = true; afGo(i, 'left'); AF.fromReview = true; } return; }
+    if ((n = t.closest('[data-dkuse]'))) { AF.inp[n.dataset.dkuse] = n.dataset.v; render(); return; } /* AS1: fill the rent box from the area rents */
     if (t.closest('[data-dkaicopy]')) return afAiCopy();
     if (t.closest('[data-dkreplyopen]')) { AF.replyOpen = !AF.replyOpen; AF.replyMsg = ''; render(); const ta = AF.replyOpen && app.querySelector('[data-dkreply]'); if (ta) ta.focus(); return; }
     if (t.closest('[data-dkreadreply]')) { const ta = app.querySelector('[data-dkreply]'); return afReadReply(ta ? ta.value : AF.replyText); }
