@@ -198,7 +198,7 @@ exports.run = async function run(X) {
     { const S = fin2S(), f = E.finance(S, E.planR(S)), r = f.reasons.find((x) => /a month more than you bring in/.test(x.text)) || { text: '' };
       P.t(f.kpis.firstShortMonth === 5 && r.text.includes('take-home pay ' + money0(f.kpis.takeHome)) && r.text.includes('living costs ' + money0(f.kpis.living)), 'E-FIN2-1 sample living costs: short in month 5 and the reason names take-home pay and living costs', 0.6, r.text); }
     { const S = fin2S({ living: 300, housing: 0 }), pl = E.plan(S), f = E.finance(S, E.planR(S)), R = f.series, m = pl.purchase.p1; let up = Array.isArray(R.ahead) && Array.isArray(R.toLoans);
-      if (up) for (let t = m + 1; t <= Math.min(f.T, m + 120); t++) if (!(R.ahead[t] > R.ahead[t - 1]) || !(R.toLoans[t] > 0)) { up = false; break; }
+      if (up) for (let t = m + 1; t <= Math.min(f.T, m + 120); t++) if (!(R.ahead[t] > R.ahead[t - 1]) || !(R.toLoans[t] > 0 || pl.balAt('p1', t) < 1)) { up = false; break; } /* toLoans stops once the loan is paid off (month 111 here) */
       P.t(up && Math.min(...R.total) >= 0, 'E-FIN2-2 living $300: cash never below $0; cash + extra loan payments (series.ahead) rises every month after the buy; series.toLoans > 0', 0.6, up ? '' : 'missing or not rising'); }
     { let n = 0; const bad2 = [];
       for (const cash of [0, 10000, 15000, 45000]) for (const living of [300, 900]) for (const emergencyMonths of [0, 4]) { const S = fin2S({ cash, living, housing: 0, emergencyMonths }), f = E.finance(S, E.planR(S)); if (Math.min(...f.series.net) < 0) continue; n++; if (f.kpis.minLiquid < -0.5 || f.kpis.firstShortMonth >= 0) bad2.push(cash + '/' + living + '/' + emergencyMonths + ' min ' + Math.round(f.kpis.minLiquid)); }
