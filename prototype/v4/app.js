@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'56a1f3c1'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'1aae4b2a'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -7927,8 +7927,16 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       act.value === editGood.text &&
       fa.value !== act.value
     ) {
+      let all = false;
+      try {
+        all = act.value.length > 0 && act.selectionStart === 0 && act.selectionEnd === act.value.length;
+      } catch (e) {}
       act.value = fa.value;
       editGood.text = fa.value;
+      if (all)
+        try {
+          act.setSelectionRange(0, act.value.length); /* E-INT8-6: setting the value drops the selection (caret at the end); a box you tapped (all selected) stays all selected, so what you type replaces the new number instead of being appended to it ('38,00020000') */
+        } catch (e) {}
     } /* the box you are in, still untouched: if the number it shows changed because of the box you just left (down payment $ after a % edit), show the new number so leaving it never writes the old one back */
     return true;
   }
