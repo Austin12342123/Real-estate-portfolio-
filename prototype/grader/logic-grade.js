@@ -314,7 +314,7 @@ chk('L6', 'L6.7', "Today's dollars: E.planR(S) is the future-dollar plan with ev
   Object.keys(pn.exits).forEach((id) => { const a = pn.exits[id], b = pr.exits[id]; ['price', 'proceeds', 'profit', 'tax', 'net'].forEach((k) => { if (!nearRel(b[k], a[k] / f(a.month), 1e-9, 1e-6)) bad.push('exit ' + id + '.' + k); }); });
   if (!nearRel(pr.outsideTotal, pn.outsideTotal / f(T), 1e-9, 1e-9)) bad.push('outside total');
   if (JSON.stringify(pr.purchase) !== JSON.stringify(pn.purchase) || JSON.stringify(pr.loanEnd) !== JSON.stringify(pn.loanEnd) || JSON.stringify(pr.series.dti) !== JSON.stringify(pn.series.dti)) bad.push('months or DTI changed');
-  S.houses.forEach((h) => { const v = pr.V[h.id]; if (v.valueNow !== pn.V[h.id].valueNow || pr.trust[h.id].need !== pn.trust[h.id].need || E.needFor(S, h) !== pr.trust[h.id].need) bad.push('price/need moved ' + h.id); });
+  S.houses.forEach((h) => { const v = pr.V[h.id]; if (v.valueNow !== pn.V[h.id].valueNow || pr.trust[h.id].need !== pn.trust[h.id].need || (h.status === 'owned' ? E.needFor(S, h) : E.needClose(S, h)) !== pr.trust[h.id].need) bad.push('price/need moved ' + h.id); }); /* EXPECTATION CHANGE (VA1): a planned asset's need was E.needFor (incl. the value-add budget); it is now the cash to close E.needClose (the work is paid after the buy) */
   const Z = JSON.parse(JSON.stringify(seed)); Z.p.inflation = 0; E.normalize(Z); const pz = E.plan(Z), prz = E.planR(Z); if (prz.horizon.nw !== pz.horizon.nw || prz.series.cf[200] !== pz.series.cf[200]) bad.push('0% differs');
   return { pass: bad.length === 0, detail: bad.slice(0, 5).join('; ') || 'ok at 4.5%: series, at(), horizon, rows, exits all /(1.045)^(m/12)' };
 });
@@ -681,9 +681,9 @@ chk('L10', 'L10.5', 'Source ledger (logic/sources.md) lists at least 40 distinct
 chk('L8', 'L8.6', 'Default plan has renovations on at least the first two houses bought (rehab $20K-$40K paid from cash, not financed, new appraisal adds 1.2x-1.6x the rehab cost, rent lift 8-12%), and the engine follows the rules: the value is the new appraisal when the work finishes, income rises by the lift, homes still cash flow positive', 1.5, () => {
   const homes = seed.houses.filter((h) => h.type === 'house' && h.status === 'planned').sort((a, b) => plS.purchase[a.id] - plS.purchase[b.id]).filter((h) => h.id !== 'birch'), first = homes.slice(0, 2), bad = [];
   first.forEach((h) => { const mult = (h.arv - h.price) / h.capex; if (!(h.capex >= 20000 && h.capex <= 40000 && !h.finCapex && mult >= 1.2 && mult <= 1.6 && h.liftIncome >= 8 && h.liftIncome <= 12)) bad.push(h.id + ' rehab ' + h.capex + ' x' + mult.toFixed(2) + ' lift ' + h.liftIncome);
-    const m0 = plS.purchase[h.id], t = m0 + h.capexMonths, a = plS.assetsAt(t).find((x) => x.id === h.id), b = plS.assetsAt(t - 1).find((x) => x.id === h.id), v = plS.V[h.id];
+    const m0 = plS.purchase[h.id], t = plS.va && plS.va[h.id] ? plS.va[h.id].done : m0 + h.capexMonths /* EXPECTATION CHANGE (VA1): the work finishes at the plan's done month (paid after the buy), was buy + capexMonths */, a = plS.assetsAt(t).find((x) => x.id === h.id), b = plS.assetsAt(t - 1).find((x) => x.id === h.id), v = plS.V[h.id];
     if (!a || !b || !near(a.value, h.arv, 1)) bad.push(h.id + ' value at completion ' + (a && Math.round(a.value)) + ' vs arv ' + h.arv);
-    const g = (1 + h.growth / 100) ** (h.capexMonths / 12), refInc = v.noi * g * (1 + h.liftIncome / 100); if (!a || !nearRel(a.income, refInc, 1e-6)) bad.push(h.id + ' income ' + (a && Math.round(a.income)) + ' vs ' + Math.round(refInc));
+    const g = (1 + h.growth / 100) ** ((t - m0) / 12), refInc = v.noi * g * (1 + h.liftIncome / 100); if (!a || !nearRel(a.income, refInc, 1e-6)) bad.push(h.id + ' income ' + (a && Math.round(a.income)) + ' vs ' + Math.round(refInc));
     if (plS.V[h.id].cf < 0) bad.push(h.id + ' loses money'); });
   return { pass: first.length === 2 && bad.length === 0, detail: first.map((h) => h.id + ' $' + h.capex + ' -> $' + h.arv).join('; ') + (bad.length ? ' | ' + bad.join('; ') : '') };
 });
@@ -1141,6 +1141,7 @@ chk('L11', 'L11.9', 'Loading is defensive and storage failure is survivable: gar
 }
 /* ---------------- L10.TE: every asset on its own on the Timeline Lines view (Austin 2026-12-14; grader/logic/timeline-each.js) ---------------- */
 { const TE = require('./logic/timeline-each.js').checks(E); Object.keys(TE).forEach((id) => chk('L10', id, TE[id].name, 1, TE[id].fn)); }
+{ const VA = require('./logic/va1.js').checks(E); Object.keys(VA).forEach((id) => chk('L12', id, VA[id].name, 1, VA[id].fn)); } /* VA1 (Austin, Dec 17): value-add timing invariants (grader/logic/va1.js) */
 
 
 /* ---------------- score ---------------- */

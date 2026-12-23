@@ -40,12 +40,13 @@ describe('HC1-1 the 6-month cash cushion is not a condition for buying', () => {
     const S = mk({ cash: 60000, living: 3600, emergencyMonths: 6 }, [home()]);
     expect(E.plan(S).purchase.w).toBeGreaterThan(0); /* waits for job money to refill the reserve */
   });
-  it('the default 36-asset sample plan keeps its calibration (its owner\'s OWN 6-month reserve): 36 assets, all bought, first buy month 6, verdict yes, net worth >= 125M today\'s dollars; with 0 months it would buy at month 0 but the amber runway (2.7 mo) makes it Tight', () => {
+  it('the default 36-asset sample plan keeps its calibration (its owner\'s OWN 6-month reserve): 36 assets, all bought, first buy month 0 (VA1; was 6), verdict yes, net worth >= 125M today\'s dollars; with 0 months it would buy at month 0 but the amber runway (2.7 mo) makes it Tight', () => {
     const S = E.seedPlan();
     expect(S.houses.length).toBe(36);
     const pl = E.plan(S), f = E.finance(S, pl);
     expect(pl.unfunded.length).toBe(0);
-    expect(pl.purchase[S.houses[0].id]).toBe(6);
+    /* EXPECTATION CHANGE (VA1: the first home's $25,000 of work is paid after the buy, so the cash to close leaves the 6-month reserve today): first buy 6 -> 0; the reserve still holds: savings after closing >= the reserve */ expect(pl.purchase[S.houses[0].id]).toBe(0);
+    expect(pl.series.sav[0]).toBeGreaterThanOrEqual(6 * S.p.living - 1);
     expect(f.feas.verdict).toBe('yes');
     expect(E.planR(S).series.nw[pl.planM]).toBeGreaterThan(125e6);
     const Z = E.seedPlan(); Z.p.emergencyMonths = 0;

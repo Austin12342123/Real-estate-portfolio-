@@ -196,8 +196,10 @@
       })()}</button></span>
         <span class="cfl ${soldBy ? (pl.exits[h.id].profit < 0 ? 'bad' : 'ok') : (sp ? v.cf : 0) < 0 ? 'bad' : 'ok'}" data-testid="row-cashflow"><b data-k="cf-${h.id}" ${soldBy ? 'data-profit="' + Math.round(pl.exits[h.id].profit) + '"' : ''}>${soldBy ? $cs(pl.exits[h.id].profit) : !sp ? '—' : $s(v.cf) + '/mo'}</b><small>${soldBy ? 'cash profit' : !sp ? 'not counted' : v.cf < -0.5 ? 'Negative income' : 'Positive income'}</small></span></div>
         <div class="r2"><div class="fcol">${(() => {
-          const w = factsOf(h, soldBy);
-          return w ? `<span class="locline" data-testid="dp-line">${w}</span>` : '';
+          const w = factsOf(h, soldBy),
+            vt = !soldBy && h.capex > 0 ? E.timeLines(S, pl, h.id, dtm) : null, /* VA1: a row with renovation work says when it can be bought and when the work happens */
+            vtl = vt ? [vt.buy, vt.reno].filter(Boolean).join(' · ') : '';
+          return (w ? `<span class="locline" data-testid="dp-line">${w}</span>` : '') + (vtl ? `<span class="locline vat" data-testid="row-times">${esc(vtl)}</span>` : '');
         })()}</div>${soldBy ? '' : `<button type="button" class="xtog" data-panel="${h.id}" aria-expanded="${sel}" data-testid="row-extra-toggle" aria-label="Extra payment">Extra ${sel ? '▴' : '▾'}</button>`}</div></div>${sel ? panelOf(h, soldBy, vis, ci) : ''}</div>`;
     };
     const NOUN = {

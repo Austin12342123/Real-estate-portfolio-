@@ -134,7 +134,7 @@
       uncovered = cashShort /* what is still missing of the cash to close (not of the full price) */,
       down = downAmt(h),
       closing = (price * clPct(S, h)) / 100,
-      rehab = h.finCapex ? 0 : Math.max(0, h.capex || 0);
+      rehab = h.finCapex || vaLater(h) ? 0 : Math.max(0, h.capex || 0) /* VA1: a planned asset's work is paid after the buy, not in the cash to close */;
     const poolCf = Math.max(0, pa.cf) / dfm,
       personal = !pooled && fin ? Math.max(0, fin.kpis.net0 || 0) : 0,
       avail = poolCf + noi + personal,
@@ -167,7 +167,8 @@
       ' (' +
       (pooled ? 'room ' + fm(room) + ' + trust cash ' + fm(tcash) : 'savings above the cushion ' + fm(sav)) +
       ')' +
-      (ok && m0 > 0 ? ' by ' + mAt(m0) : '');
+      (ok && m0 > 0 ? ' by ' + mAt(m0) : '') +
+      (ok && tr.va && tr.va.atBuy > 0.5 ? '. Not in the cash to close: ' + timeLines(S, pl, h.id).todo : '');
     if (!ok)
       add(
         mkC(

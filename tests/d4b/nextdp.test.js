@@ -21,7 +21,7 @@ describe('D4-16 next down payment detail matches the engine', () => {
         n++;
         expect(Math.abs(tr.have - (tr.room + tr.heldCash))).toBeLessThan(0.01);
         expect(tr.have).toBeGreaterThanOrEqual(tr.need - 0.01);
-        expect(Math.abs(tr.need - E.needFor(S, h))).toBeLessThan(0.01);
+        expect(Math.abs(tr.need - E.needClose(S, h))).toBeLessThan(0.01); /* EXPECTATION CHANGE (VA1): was E.needFor (which includes the value-add budget); the cash to close is now E.needClose (down + closing; the work is paid after the buy) */
         expect(tr.ready).toBeLessThanOrEqual(tr.month);
         expect(Math.abs(tr.cash + tr.draw - tr.need)).toBeLessThan(0.01);
       });

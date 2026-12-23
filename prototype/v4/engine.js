@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'e5b33075'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'7dd87071'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -1047,21 +1047,39 @@
     Math.max(0, i ? B0 * Math.pow(1 + i, k) - (A * (Math.pow(1 + i, k) - 1)) / i : B0 - A * k);
   const valK = (S, h, k) => h.price * Math.pow(1 + gr(S, h) / 100, (age0(h) + k) / 12);
   /* value k months after the asset's start. After the improvement finishes, the value IS the new appraisal (arv), then it keeps growing from there. */
-  const valAt = (S, h, k) => {
-    const cm = Math.max(0, h.capexMonths || 0);
+  const valAt = (S, h, k, cmV) => {
+    const cm = cmV === undefined ? Math.max(0, h.capexMonths || 0) : cmV; /* VA1: cmV = the plan's month (since the buy) the work is done; Infinity = not done */
     return +h.arv > 0 && k >= cm ? h.arv * Math.pow(1 + gr(S, h) / 100, (k - cm) / 12) : valK(S, h, k);
   };
   /* value for the DEBT-VS-VALUE test only: a financed rehab (203(k)/FHA) puts the rehab in the loan from day one, so the value is the finished (appraised) value from purchase, not the as-is price until the work ends. An appraisal below the price is a bad input: it is not used here (the as-is value stays) and the test flags it instead. */
   const arvBad = (h) => !!(h.finCapex && (+h.capex || 0) > 0 && (+h.arv || 0) > 0 && +h.arv < (+h.price || 0));
-  const valCltv = (S, h, k) => {
+  const valCltv = (S, h, k, cmV) => {
     const cm = Math.max(0, h.capexMonths || 0);
-    if (!(h.finCapex && (+h.capex || 0) > 0) || k >= cm || arvBad(h)) return valAt(S, h, k);
+    if (!(h.finCapex && (+h.capex || 0) > 0) || k >= cm || arvBad(h)) return valAt(S, h, k, cmV);
     const a = +h.arv > 0 ? +h.arv : autoArv(h);
     return a > 0 ? a : valAt(S, h, k);
   };
-  /* cash a planned asset needs the day it is bought: down payment + closing costs + improvements paid in cash (a financed rehab is part of the loan) */
+  /* all the cash an asset takes: down payment + closing costs + improvements paid in cash (a financed rehab is part of the loan). VA1: for a planned asset the improvement part is paid after the buy (needClose is the cash to close) */
   const needFor = (S, h) =>
     downAmt(h) + (h.price * clPct(S, h)) / 100 + (h.finCapex ? 0 : Math.max(0, h.capex || 0));
+  /* VA1 (Austin, Dec 17: 'value-add money is spent when it can be afforded'): a PLANNED asset's improvement budget paid in cash is not part of the cash to close; the plan pays it after the buy
+     (pl.va). Owned assets (paid today) and a rehab financed in the loan (203(k)) are unchanged. vaSplit: the budget in equal amounts that add up to it exactly: under $8,000 one amount
+     (h.vaMonths can split it), $8,000 or more at least 2 (default one per month of 'Months to finish'). h.vaStart null = as soon as affordable; a number = months after the buy. */
+  const VA_SPLIT = 8000;
+  const vaLater = (h) => !!h && h.status !== 'owned' && !h.finCapex && (+h.capex || 0) > 0;
+  const vaSplit = (h) => {
+    const b = Math.max(0, +h.capex || 0),
+      um = h.vaMonths === null || h.vaMonths === undefined || !isFinite(+h.vaMonths) ? 0 : Math.round(+h.vaMonths),
+      n0 = um > 0 ? um : b >= VA_SPLIT ? Math.round(+h.capexMonths || 0) : 1,
+      n = Math.max(b >= VA_SPLIT ? 2 : 1, Math.min(60, n0 || 1)),
+      cents = Math.round(b * 100),
+      base = Math.floor(cents / n),
+      amts = new Array(n).fill(0).map((_, i) => (base + (i < cents - base * n ? 1 : 0)) / 100); /* equal to the cent; the odd cents go to the first amounts */
+    return { budget: b, n, amts };
+  };
+  const vaStartOf = (h) => (h.vaStart === null || h.vaStart === undefined || h.vaStart === '' || !isFinite(+h.vaStart) ? null : Math.max(0, Math.round(+h.vaStart)));
+  /* cash to close a planned asset: down payment + closing costs (+ an improvement paid at closing, which VA1 leaves only to owned assets) */
+  const needClose = (S, h) => downAmt(h) + (h.price * clPct(S, h)) / 100 + (h.finCapex || vaLater(h) ? 0 : Math.max(0, h.capex || 0));
   const need = (S, h) => {
     const t = H(S, h.target);
     return t ? downAmt(t) + (t.price * clPct(S, t)) / 100 : 0;
@@ -1688,6 +1706,8 @@
       LQ,
       SALET,
       COUT,
+      VAL,
+      VADONE,
       best;
     const exitTimes = (h) => {
       const p = P0[h.id];
@@ -1708,11 +1728,12 @@
         live =
           B >
           0.005; /* the balance is simulated month by month (scheduled payments, your extra, the profit and job money that go to the loan) */
-      const improved = (+h.arv > 0 || h.liftIncome) && age >= Math.max(0, h.capexMonths || 0),
+      const cmV = VADONE[h.id] === undefined ? undefined : VADONE[h.id] - p; /* VA1: a planned asset's work is done the month the plan says (Infinity until it is paid for) */
+      const improved = (+h.arv > 0 || h.liftIncome) && age >= (cmV === undefined ? Math.max(0, h.capexMonths || 0) : cmV),
         merged = t >= mergeAt[h.id];
       const fv = merged ? 1 + (h.exitLift || 0) / 100 : 1;
       const fi = (improved ? 1 + (h.liftIncome || 0) / 100 : 1) * (merged ? 1 + (h.exitLift || 0) / 100 : 1);
-      const val = valAt(S, h, age) * fv,
+      const val = valAt(S, h, age, cmV) * fv,
         heloc = hl === undefined ? (dr[h.id] ? dr[h.id][Math.min(t, TS)] : 0) : hl;
       return {
         v,
@@ -1720,7 +1741,7 @@
         live,
         B,
         val,
-        valC: valCltv(S, h, age) * fv,
+        valC: valCltv(S, h, age, cmV) * fv,
         heloc,
         depAge: age0(h) + age,
         gfi: (h.price > 0 ? valK(S, h, age) / valK(S, h, 0) : 1) * fi,
@@ -1839,7 +1860,7 @@
       const co = h.cashOut;
       if (co && age === Math.round(co.after) && age >= 1 && B > 0.005 && !L.co && !(+co.ltv > coCapOf(S, h) + 1e-9)) {
         /* INT3 (E-INT3-5): a business record above Settings > Max loan vs value (business) is skipped, like one that brings no cash; the Refinances page says so */
-        const nl = (co.ltv / 100) * valAt(S, h, age),
+        const nl = (co.ltv / 100) * valAt(S, h, age, VADONE[id] === undefined ? undefined : VADONE[id] - P0[id]) /* VA1: the same value the plan shows (the lift once the work is done) */,
           cash = nl - B - (co.costPct / 100) * nl;
         if (nl > B && cash > 0) {
           L.co = true;
@@ -1899,6 +1920,8 @@
       RAT = {};
       LS = {};
       COUT = {};
+      VAL = [];
+      VADONE = {};
       AUTO = {};
       JOBX = {};
       CALLS = new Array(TS + 1).fill(0);
@@ -1938,6 +1961,47 @@
       const autoPay = g.autoPay !== false,
         infl = pp ? (pp.inflation || 0) / 100 : 0,
         apy = pp ? (pp.cashApy || 0) / 1200 : 0;
+      /* VA1: a planned asset's improvement budget (paid in cash) is paid AFTER the buy, in the equal amounts of vaSplit, at most one a month, never from the credit line:
+         as soon as affordable (h.vaStart null) = the first month the trust's cash plus your savings above the cushion cover the amount (rent and job pay fill them); a set start
+         (h.vaStart = k months after the buy) = on that month and the next ones, the trust's cash first and the rest out of your savings even below the cushion (short says by how much).
+         The work is done (the new appraisal and the rent increase start) at max(first amount paid + Months to finish, last amount paid + 1). */
+      const openVA = (N, t) => {
+        if (!vaLater(N)) return;
+        const sp = vaSplit(N),
+          k = vaStartOf(N);
+        VAL.push({ h: N, id: N.id, budget: sp.budget, n: sp.n, amts: sp.amts, fixed: k !== null, start: t + (k || 0), buy: t, i: 0, paid: [], lastT: -1 });
+        VADONE[N.id] = Infinity;
+      };
+      let vaSav = 0; /* this month's as-soon-as-affordable amounts paid from savings: not a cost known in advance, so not in CALLS (the second pass would hold back cash for them) */
+      const payVA = (t) => {
+        let wait = false;
+        const o0 = pp ? (pp.living || 0) * Math.pow(1 + infl, t / 12) + (g.otherDebt || 0) + vcost(t) : 0;
+        for (const r of VAL) {
+          if (r.i >= r.n || t < r.start + (r.fixed ? r.i : 0) || r.lastT === t || !held(r.h, t)) continue;
+          if (!r.fixed && wait) continue; /* one asset's amount waiting keeps the ones bought after it waiting too */
+          const amt = r.amts[r.i],
+            sav = pp ? Math.max(0, L - (out - outPrev) - cushionMonthsOf(pp, r.h) * o0) : Infinity;
+          if (!r.fixed && C + sav < amt - 1e-6) {
+            wait = true;
+            continue;
+          }
+          const c = Math.min(Math.max(0, C), amt),
+            rest = amt - c;
+          C -= c;
+          out += rest;
+          if (!r.fixed) vaSav += rest;
+          r.paid.push({ t, amt, cash: c, savings: rest, short: pp && r.fixed ? Math.max(0, rest - sav) : 0 });
+          r.i++;
+          r.lastT = t;
+          if (r.i >= r.n) VADONE[r.id] = Math.max(r.paid[0].t + Math.max(0, Math.round(+r.h.capexMonths || 0)), t + 1);
+        }
+      };
+      /* what next month's amounts still need beyond the trust's cash: the month's rent and job pay go there BEFORE paying the line down ('funded later from rent and job pay') */
+      const vaGap = (t) => {
+        let due = 0;
+        for (const r of VAL) if (r.i < r.n && held(r.h, t) && t + 1 >= r.start + (r.fixed ? r.i : 0)) due += r.amts[r.i];
+        return Math.max(0, due - Math.max(0, C));
+      };
       for (let t = 0; t <= TS; t++) {
         if (t === 0)
           hs.forEach((h) => {
@@ -1994,6 +2058,8 @@
             }
             C += x;
           }
+        vaSav = 0;
+        payVA(t); /* VA1: work on assets bought before this month comes first */
         /* 2) the next planned asset in the list is bought when the pool can pay for it. Nothing is ever bought before an asset above it in the list: the queue is walked in list order and stops at the first one that is not ready. */
         let snap = snapOf(t);
         const out0 = pp ? (pp.living || 0) * Math.pow(1 + infl, t / 12) + (g.otherDebt || 0) + vcost(t) : 0; /* BUY1: one month of your outflow: living costs, other debts, vehicles (the new asset yields no income in this test, your job continues) */
@@ -2004,7 +2070,7 @@
           const N = queue[k];
           if (N.buyFix !== true || isFinite(P0[N.id]) || Math.max(0, Math.round(N.buyIn || 0)) > t) continue;
           const pool = bought.length > 0,
-            needAmt = downAmt(N) + (N.price * clPct(S, N)) / 100 + (N.finCapex ? 0 : Math.max(0, N.capex || 0)),
+            needAmt = needClose(S, N) /* VA1: the work is paid after the buy */,
             sm = sumSnap(snap, t),
             room = Math.max(0, sm.head);
           rsv0 = pp ? cushionMonthsOf(pp, N) * out0 : 0;
@@ -2027,6 +2093,7 @@
             fund[N.id] = { pool: false, n: 0, room: 0, cf: 0, cash: 0, draw: 0, need: needAmt, have: own, savings: pp ? Math.min(needAmt, Math.max(0, (+pp.cash || 0) - rsv0)) : needAmt, rsv: rsv0, fixed: true, short: Math.max(0, needAmt - own) };
           }
           bought.push(N);
+          openVA(N, t);
           snap = snapOf(t);
         }
         while (qi < queue.length) {
@@ -2040,7 +2107,7 @@
           const
             bi = Math.max(0, Math.round(N.buyIn || 0)),
             base = downAmt(N) + (N.price * clPct(S, N)) / 100;
-          const cap0 = N.finCapex ? 0 : Math.max(0, N.capex || 0),
+          const cap0 = N.finCapex || vaLater(N) ? 0 : Math.max(0, N.capex || 0) /* VA1: a planned asset's work is paid after the buy, not at closing */,
             needAmt = base + cap0,
             sm = sumSnap(snap, t),
             avail = Math.max(0, sm.head) + C;
@@ -2114,9 +2181,11 @@ fund[N.id] = {
             };
           }
           bought.push(N);
+          openVA(N, t);
           qi++;
           snap = snapOf(t);
         }
+        payVA(t); /* VA1: the first amount of an asset bought this month, from what is left after closing */
         /* 3) record the state and sweep the month's pooled cash flow. Order of use: (a) pay the trust's line down (oldest draw first); (b) while a planned asset is still waiting, hold the rest as cash for it; (c) once nothing is left to buy, the rest goes to each
            asset's own loan as an automatic extra payment, in proportion to the cash flow each asset earned. Your job money left after living costs and your cash cushion follows the same order, but is split equally across the loans. */
         snap.forEach((x) => {
@@ -2126,7 +2195,7 @@ fund[N.id] = {
         outsideA[t] = out;
         const sm1 = sumSnap(snap, t),
           cf = sm1.sweep,
-          pending = qi < queue.length,
+          pending = qi < queue.length || VAL.some((r) => r.i < r.n && held(r.h, t)) /* VA1: work still to pay keeps the month's money as cash for it */,
           cap = {};
         let anyLoan = false;
         snap.forEach((x) => {
@@ -2147,7 +2216,9 @@ fund[N.id] = {
           }
           return y;
         };
-        let x = cf > 0 ? payLine(cf) : 0;
+        const toVA = cf > 0 && VAL.length ? Math.min(cf, vaGap(t)) : 0; /* VA1 */
+        C += toVA;
+        let x = cf > 0 ? payLine(cf - toVA) : 0;
         if (cf > 0 && pending) {
           C += x;
           x = 0;
@@ -2175,7 +2246,7 @@ fund[N.id] = {
           const calls = out - outPrev + oT + SALET[t] - cI - intr,
             G = inc - liv - dbt - Xu + Math.min(0, port),
             rsv = (pp.emergencyMonths || 0) * (liv + dbt);
-          CALLS[t] = Math.max(0, out - outPrev + oT + SALET[t]); /* one-time costs this month */
+          CALLS[t] = Math.max(0, out - outPrev - vaSav + oT + SALET[t]); /* one-time costs this month (VA1: not the work paid when affordable) */
           const cand = pending ? (bought.length ? Math.max(0, G) : 0) : Math.max(0, G + x);
           /* with nothing owned yet there is no trust to send job money to: it stays in your cash for the first purchase */ pCand =
             pending ? 0 : Math.min(x, cand);
@@ -2258,8 +2329,11 @@ fund[N.id] = {
             }
           });
           JSH[t] = Math.max(0, need - took);
-          let y = payLine(J);
-          JLN[t] = J - y;
+          const toVA2 = J > 0 && VAL.length ? Math.min(J, vaGap(t)) : 0; /* VA1: job pay for the work comes before paying the line down */
+          C += toVA2;
+          JC[t] += toVA2;
+          let y = payLine(J - toVA2);
+          JLN[t] = J - toVA2 - y;
           if (pending) {
             C += y;
             JC[t] = y;
@@ -2583,7 +2657,7 @@ fund[N.id] = {
         draw: f ? f.draw : 0,
         heldCash: f ? f.heldCash : 0,
         have: f ? f.have : 0,
-        need: f ? f.need : needFor(S, h),
+        need: f ? f.need : needClose(S, h),
         savings: f ? f.savings || 0 : 0,
         rsv: f ? f.rsv || 0 : 0,
         gross: f ? f.gross : 0,
@@ -2695,6 +2769,27 @@ fund[N.id] = {
       skipped: Object.keys(skipped),
       queue: order.map((h) => h.id),
     };
+    /* VA1: the value-add schedule of each planned asset (none = no budget, owned, or financed in the loan): budget, the equal amounts, when each was paid (cash = trust's cash, savings = your savings), first / last month paid, done = the month the lift starts (Infinity = not paid for within the plan), left = not paid for */
+    res.va = {};
+    VAL.forEach((r) => {
+      const ps = r.paid;
+      res.va[r.id] = {
+        budget: r.budget,
+        n: r.n,
+        amts: r.amts.slice(),
+        fixed: r.fixed,
+        buy: r.buy,
+        start: r.start,
+        paid: ps.map((p) => Object.assign({}, p)),
+        first: ps.length ? ps[0].t : Infinity,
+        last: ps.length ? ps[ps.length - 1].t : Infinity,
+        done: VADONE[r.id],
+        left: Math.max(0, Math.round((r.budget - ps.reduce((a, p) => a + p.amt, 0)) * 100) / 100),
+        atBuy: Math.max(0, Math.round((r.budget - ps.filter((p) => p.t === r.buy).reduce((a, p) => a + p.amt, 0)) * 100) / 100) /* still to fund after the buy month */,
+        short: ps.reduce((a, p) => a + p.short, 0),
+      };
+      if (trust[r.id]) trust[r.id].va = res.va[r.id];
+    });
     if (VS) res.veh = VS; /* VH2: only present when vehicles are fed in, so a plan without them is byte-identical to before */
     /* CASH PROFIT of a sold asset = what the sale leaves in cash (sale price - selling costs - the loan and liens paid off) - the tax on the sale - the cash you put in (down payment + closing costs + improvements paid in cash). exits[id].profit; a loss is negative. */
     hs.forEach((h) => {
@@ -2708,6 +2803,52 @@ fund[N.id] = {
     return res;
   }
 
+  /* VA1 (Austin, Dec 17): 'Every timeline in the app should show when the home can be bought and when the renovations can happen.' The ONE wording for those lines, read by the
+     Timeline, the Planned list, the asset page and the Best available cards: timeLines(S, pl, id, dtm) = { buy, reno, todo } ('' when it does not apply).
+       buy  'Can be bought: Mar 2027' (a planned asset; 'Can be bought: not within the plan' when the plan never funds it)
+       reno 'Renovations: Mar-Jul 2027' (first amount paid to the month the work is done; pl.va), 'Renovations: finish Mar 2027' (an owned asset: paid today, done Months to finish from today),
+            'Renovations: not paid for within the plan' when the plan never pays it all
+       todo '$4,000 of work still to fund, planned for Mar-Jun 2027' (what the buy month leaves unpaid and the months the plan pays it)
+     dtm(m) = the calendar month of month m ('Mar 2027'); the app passes RepDate.dtm. Month numbers are months from today, as everywhere. */
+  const vaRange = (a, b, dtm) => {
+    const A = dtm(a),
+      B = dtm(b);
+    if (a === b || A === B) return A;
+    const ya = A.slice(-4),
+      yb = B.slice(-4);
+    return ya === yb ? A.slice(0, -5) + '-' + B : A + '-' + B;
+  };
+  const vaUsd = (n) => '$' + Math.round(n).toLocaleString('en-US');
+  function timeLines(S, pl, id, dtm) {
+    dtm = dtm || (root.RepDate && root.RepDate.dtm) || ((m) => 'month ' + m);
+    const h = (S.houses || []).find((x) => x.id === id),
+      out = { buy: '', reno: '', todo: '' };
+    if (!h || !pl) return out;
+    const cap = (+h.capex || 0) > 0,
+      cm = Math.max(0, Math.round(+h.capexMonths || 0));
+    if (h.status === 'owned') {
+      if (cap && cm > 0) out.reno = 'Renovations: finish ' + dtm(cm);
+      return out;
+    }
+    const m = pl.purchase ? pl.purchase[id] : Infinity;
+    if (!isFinite(m)) {
+      out.buy = 'Can be bought: not within the plan';
+      return out;
+    }
+    out.buy = 'Can be bought: ' + dtm(m);
+    if (!cap) return out;
+    const va = pl.va && pl.va[id];
+    if (!va) {
+      out.reno = 'Renovations: ' + vaRange(m, m + cm, dtm); /* a rehab financed in the loan starts at the buy */
+      return out;
+    }
+    out.reno = isFinite(va.done) ? 'Renovations: ' + vaRange(va.first, va.done, dtm) : 'Renovations: not paid for within the plan';
+    if (va.atBuy > 0.5) {
+      const later = va.paid.filter((p) => p.t > va.buy);
+      out.todo = vaUsd(va.atBuy) + ' of work still to fund, ' + (later.length && va.left < 0.5 ? 'planned for ' + vaRange(later[0].t, later[later.length - 1].t, dtm) : 'not paid for within the plan');
+    }
+    return out;
+  }
   /* ---------- TODAY'S DOLLARS ----------
      The engine always works in future (nominal) dollars: rents, values and living costs grow, loan payments are fixed, and a planned asset's price is TODAY'S price (nothing is inflated).
      For display, every figure that belongs to a future month is divided by (1 + cost-increase rate)^(months / 12), the same rate living costs rise at (Finances, "Cost increase"). Figures for month 0 are unchanged.
@@ -4088,7 +4229,7 @@ fund[N.id] = {
       uncovered = cashShort /* what is still missing of the cash to close (not of the full price) */,
       down = downAmt(h),
       closing = (price * clPct(S, h)) / 100,
-      rehab = h.finCapex ? 0 : Math.max(0, h.capex || 0);
+      rehab = h.finCapex || vaLater(h) ? 0 : Math.max(0, h.capex || 0) /* VA1: a planned asset's work is paid after the buy, not in the cash to close */;
     const poolCf = Math.max(0, pa.cf) / dfm,
       personal = !pooled && fin ? Math.max(0, fin.kpis.net0 || 0) : 0,
       avail = poolCf + noi + personal,
@@ -4121,7 +4262,8 @@ fund[N.id] = {
       ' (' +
       (pooled ? 'room ' + fm(room) + ' + trust cash ' + fm(tcash) : 'savings above the cushion ' + fm(sav)) +
       ')' +
-      (ok && m0 > 0 ? ' by ' + mAt(m0) : '');
+      (ok && m0 > 0 ? ' by ' + mAt(m0) : '') +
+      (ok && tr.va && tr.va.atBuy > 0.5 ? '. Not in the cash to close: ' + timeLines(S, pl, h.id).todo : '');
     if (!ok)
       add(
         mkC(
@@ -5707,7 +5849,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         .map((l) => ({
           id: l.id,
           name: l.name,
-          need: (h.price * (l.dp + l.closing)) / 100 + (h.finCapex ? 0 : Math.max(0, h.capex || 0)),
+          need: (h.price * (l.dp + l.closing)) / 100 + (h.finCapex || vaLater(h) ? 0 : Math.max(0, h.capex || 0)) /* VA1 */,
           dp: l.dp,
         }))
         .sort((a, b) => a.need - b.need);
@@ -6093,6 +6235,10 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
         delete h.jobSavedOverride;
       }
       h.cushion = h.cushion === null || h.cushion === '' || h.cushion === undefined || !isFinite(+h.cushion) ? null : Math.min(36, Math.max(0, +h.cushion)); /* BUY1: months of outflow this asset's purchase must leave in cash; null = the Finances cushion */
+      ['vaStart', 'vaMonths'].forEach((k) => {
+        if (h[k] === null || h[k] === undefined) return;
+        h[k] = h[k] === '' || !isFinite(+h[k]) ? null : Math.max(k === 'vaMonths' ? 1 : 0, Math.min(k === 'vaMonths' ? 60 : 600, Math.round(+h[k])));
+      }); /* VA1: optional; null = as soon as affordable / the default split (no field added to older saves) */
       h.comp =
         h.comp === null || h.comp === '' || h.comp === undefined || !isFinite(+h.comp) || +h.comp <= 0
           ? null
@@ -14490,7 +14636,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
       den = inc0 + Math.max(0, -X),
       dti = den > 0 ? ((debts0 + Math.max(0, X)) / den) * 100 : 999;
     const d = dscrOf(S, h); /* the one DSCR (E.dscrOf): lender basis for homes, income after costs for commercial and business */
-    return { pay, noi, esc, dti, need: needFor(S, h), L: loan(h), cf: noi - pay, dscr: d.value == null ? Infinity : d.value, dscrMin: d.min };
+    return { pay, noi, esc, dti, need: needClose(S, h) /* VA1: cash to close */, L: loan(h), cf: noi - pay, dscr: d.value == null ? Infinity : d.value, dscrMin: d.min };
   }
   /* what stops this asset: '' = nothing; else cash | dti | dscr | cap. comfy = the stricter 'comfortable' tests */
   function prFail(S, h, m, C, comfy) {
@@ -14549,7 +14695,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     else out.binds = at(hi.P * 1.01 + 1, false).f || 'cap';
     if (out.high > 0) {
       const hh = at(hi.P, false);
-      Object.assign(out.cash, { need: hh.m.need, down: downAmt(hh.h), closing: (hh.h.price * clPct(S, hh.h)) / 100, rehab: hh.h.finCapex ? 0 : Math.max(0, hh.h.capex || 0) });
+      Object.assign(out.cash, { need: hh.m.need, down: downAmt(hh.h), closing: (hh.h.price * clPct(S, hh.h)) / 100, rehab: hh.h.finCapex || vaLater(hh.h) ? 0 : Math.max(0, hh.h.capex || 0) });
     }
     const usd0 = (n) => '$' + Math.round(n).toLocaleString('en-US');
     const lim = { cash: 'cash', dti: 'debt-to-income ' + S.g.dti + '%', dscr: 'DSCR', cap: 'the loan size limit', cashflow: 'cash flow' }[out.binds];
@@ -15949,6 +16095,11 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
     matOf,
     savedBy,
     needFor,
+    needClose,
+    vaSplit,
+    vaLater,
+    VA_SPLIT,
+    timeLines,
     housingAt,
     stress,
     seedPlan,

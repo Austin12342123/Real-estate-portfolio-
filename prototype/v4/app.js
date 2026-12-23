@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'e5b33075'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'7dd87071'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -3224,7 +3224,7 @@
   const imFor = (p, pre) =>
     pre === '$' || /\.(growth|gain|raise)$/.test(p) || p === 'g.appr'
       ? 'text'
-      : /\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth|pos|units|end|start|startY|startM|endY|endM|month|operating|rentCount|gap)$/.test(
+      : /\.(buyIn|wait|paid|mat|payoff|capexMonths|vaStart|vaMonths|exitMonth|pos|units|end|start|startY|startM|endY|endM|month|operating|rentCount|gap)$/.test(
             p,
           )
         ? 'numeric'
@@ -4488,8 +4488,10 @@
       })()}</button></span>
         <span class="cfl ${soldBy ? (pl.exits[h.id].profit < 0 ? 'bad' : 'ok') : (sp ? v.cf : 0) < 0 ? 'bad' : 'ok'}" data-testid="row-cashflow"><b data-k="cf-${h.id}" ${soldBy ? 'data-profit="' + Math.round(pl.exits[h.id].profit) + '"' : ''}>${soldBy ? $cs(pl.exits[h.id].profit) : !sp ? '—' : $s(v.cf) + '/mo'}</b><small>${soldBy ? 'cash profit' : !sp ? 'not counted' : v.cf < -0.5 ? 'Negative income' : 'Positive income'}</small></span></div>
         <div class="r2"><div class="fcol">${(() => {
-          const w = factsOf(h, soldBy);
-          return w ? `<span class="locline" data-testid="dp-line">${w}</span>` : '';
+          const w = factsOf(h, soldBy),
+            vt = !soldBy && h.capex > 0 ? E.timeLines(S, pl, h.id, dtm) : null, /* VA1: a row with renovation work says when it can be bought and when the work happens */
+            vtl = vt ? [vt.buy, vt.reno].filter(Boolean).join(' · ') : '';
+          return (w ? `<span class="locline" data-testid="dp-line">${w}</span>` : '') + (vtl ? `<span class="locline vat" data-testid="row-times">${esc(vtl)}</span>` : '');
         })()}</div>${soldBy ? '' : `<button type="button" class="xtog" data-panel="${h.id}" aria-expanded="${sel}" data-testid="row-extra-toggle" aria-label="Extra payment">Extra ${sel ? '▴' : '▾'}</button>`}</div></div>${sel ? panelOf(h, soldBy, vis, ci) : ''}</div>`;
     };
     const NOUN = {
@@ -5266,7 +5268,13 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
             ? 'improve ' + $c(h.capex)
             : 'none planned',
       `<section class="card" data-testid="exit-section">
-      ${field('Improvement budget', P + 'capex', grp(h.capex), { pre: '$' })}${field('Months to finish', P + 'capexMonths', h.capexMonths)}${field('New appraised value', P + 'arv', grp(h.arv), { pre: '$', calc: arvAuto && (h.capex > 0 || h.comp > 0) ? 1 : 0 })}${field('Average comp value', P + 'comp', h.comp > 0 ? grp(h.comp) : '', { pre: '$', ph: 'optional', info: 'comp' })}${field('Value gained (vs price + rehab)', P + 'gain', h.arv > 0 ? grp(v.valueGain) : '', { pre: '$', calc: 1 })}<p class="note" data-testid="arv-note" data-auto="${arvAuto && (h.capex > 0 || h.comp > 0) ? 1 : 0}">${h.capex > 0 || h.comp > 0 ? (arvAuto ? 'Auto: the new appraisal is ' + (h.comp > 0 ? 'the middle of ' + (h.capex > 0 ? (h.finCapex ? 'price + rehab + 15%' : 'price + 1.4 × the budget') : 'the price') + ' and the average comp value' : h.finCapex ? 'price + rehab + 15%' : 'price + 1.4 × the budget') + ' = ' + $f(E.autoArv(h)) + ', and it follows the budget. Type your own appraisal to override it.' : 'You set this appraisal, so changing the budget will not change it.') : 'Enter a budget and the appraisal fills in (price + 1.4 × the budget). Or type the new appraisal, or the value you expect to gain.'} No appraisal means the value does not change.${infoBtn('arv')}</p>${(h.capex > 0 || h.comp > 0) && !arvAuto ? `<button class="btn plain" data-arv-auto="${h.id}" data-testid="arv-use-auto">Use auto (${$f(E.autoArv(h))})</button>` : ''}${arvAuto && h.capex > 0 && !h.finCapex && !(h.comp > 0) ? `<p class="note" data-testid="arv-rule">The 1.4 is the app's rule of thumb: every $1 of work is assumed to add $1.40 of value, so ${$f(h.capex)} of work on ${$f(h.price)} adds ${$f(Math.round(E.ARV_K * h.capex))} (${$f(h.price)} + ${$f(Math.round(E.ARV_K * h.capex))} = ${$f(E.autoArv(h))}). Type your own appraisal if your work will not add that much.</p>` : ''}${h.arv > 0 && h.arv < h.price + (h.capex || 0) ? '<p class="note" data-testid="arv-low">⚠ That appraisal is below price + rehab, so the work loses money.</p>' : ''}${field(type === 'business' ? 'Profit increase' : 'Rent increase', P + 'liftIncome', r(h.liftIncome, 1), { suf: '%' })}<p class="note" data-testid="rent-lift" data-before="${Math.round(h.rent)}" data-after="${Math.round(h.rent * (1 + (h.liftIncome || 0) / 100))}">${type === 'business' ? 'Profit' : 'Rent'} ${$f(h.rent)}/mo now → ${$f(h.rent * (1 + (h.liftIncome || 0) / 100))}/mo after the work${h.liftIncome ? '' : ' (no increase set)'}.</p>
+      ${field('Improvement budget', P + 'capex', grp(h.capex), { pre: '$' })}${field('Months to finish', P + 'capexMonths', h.capexMonths)}${h.status !== 'owned' && !h.finCapex ? (() => {
+        /* VA1: when the plan pays for the work (blank = as soon as affordable) and in how many equal amounts */
+        const sp = E.vaSplit(h),
+          vt = E.timeLines(S, pl, h.id, dtm),
+          va = pl.va && pl.va[h.id];
+        return `${field('Work starts (months after buy)', P + 'vaStart', h.vaStart === null || h.vaStart === undefined ? '' : h.vaStart, { ph: 'when affordable' })}${field('Paid over (months)', P + 'vaMonths', h.vaMonths === null || h.vaMonths === undefined ? '' : h.vaMonths, { ph: 'auto' })}${h.capex > 0 ? `<p class="note" data-testid="va-note">Paid after the buy, not at closing: ${sp.n === 1 ? 'one amount of ' + $f(sp.amts[0]) : sp.n + ' equal amounts of ' + $f(sp.amts[0]) + ' a month'}, ${h.vaStart === null || h.vaStart === undefined ? 'each as soon as your cash covers it (rent and job pay, not the credit line)' : 'from ' + h.vaStart + ' month' + (h.vaStart === 1 ? '' : 's') + ' after the buy, even if cash is short'}.${vt.buy ? ' ' + esc(vt.buy) + '.' : ''}${vt.reno ? ' ' + esc(vt.reno) + '.' : ''}${vt.todo ? ' ' + esc(vt.todo) + '.' : ''}${va && va.short > 0.5 ? ' ' + $f(va.short) + ' of it comes out of your savings below your cushion.' : ''}</p>` : ''}`;
+      })() : ''}${field('New appraised value', P + 'arv', grp(h.arv), { pre: '$', calc: arvAuto && (h.capex > 0 || h.comp > 0) ? 1 : 0 })}${field('Average comp value', P + 'comp', h.comp > 0 ? grp(h.comp) : '', { pre: '$', ph: 'optional', info: 'comp' })}${field('Value gained (vs price + rehab)', P + 'gain', h.arv > 0 ? grp(v.valueGain) : '', { pre: '$', calc: 1 })}<p class="note" data-testid="arv-note" data-auto="${arvAuto && (h.capex > 0 || h.comp > 0) ? 1 : 0}">${h.capex > 0 || h.comp > 0 ? (arvAuto ? 'Auto: the new appraisal is ' + (h.comp > 0 ? 'the middle of ' + (h.capex > 0 ? (h.finCapex ? 'price + rehab + 15%' : 'price + 1.4 × the budget') : 'the price') + ' and the average comp value' : h.finCapex ? 'price + rehab + 15%' : 'price + 1.4 × the budget') + ' = ' + $f(E.autoArv(h)) + ', and it follows the budget. Type your own appraisal to override it.' : 'You set this appraisal, so changing the budget will not change it.') : 'Enter a budget and the appraisal fills in (price + 1.4 × the budget). Or type the new appraisal, or the value you expect to gain.'} No appraisal means the value does not change.${infoBtn('arv')}</p>${(h.capex > 0 || h.comp > 0) && !arvAuto ? `<button class="btn plain" data-arv-auto="${h.id}" data-testid="arv-use-auto">Use auto (${$f(E.autoArv(h))})</button>` : ''}${arvAuto && h.capex > 0 && !h.finCapex && !(h.comp > 0) ? `<p class="note" data-testid="arv-rule">The 1.4 is the app's rule of thumb: every $1 of work is assumed to add $1.40 of value, so ${$f(h.capex)} of work on ${$f(h.price)} adds ${$f(Math.round(E.ARV_K * h.capex))} (${$f(h.price)} + ${$f(Math.round(E.ARV_K * h.capex))} = ${$f(E.autoArv(h))}). Type your own appraisal if your work will not add that much.</p>` : ''}${h.arv > 0 && h.arv < h.price + (h.capex || 0) ? '<p class="note" data-testid="arv-low">⚠ That appraisal is below price + rehab, so the work loses money.</p>' : ''}${field(type === 'business' ? 'Profit increase' : 'Rent increase', P + 'liftIncome', r(h.liftIncome, 1), { suf: '%' })}<p class="note" data-testid="rent-lift" data-before="${Math.round(h.rent)}" data-after="${Math.round(h.rent * (1 + (h.liftIncome || 0) / 100))}">${type === 'business' ? 'Profit' : 'Rent'} ${$f(h.rent)}/mo now → ${$f(h.rent * (1 + (h.liftIncome || 0) / 100))}/mo after the work${h.liftIncome ? '' : ' (no increase set)'}.</p>
       
       ${
         h.exit === 'sell'
@@ -5575,7 +5583,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
           ? '' /* sold in this plan: whether the plan can buy it is no longer the question */
           : (() => {
               const vd = verdictFor(pl, h);
-              return `<section class="card" data-testid="plan-card-asset"><div class="f"><span class="lb">Can the plan buy it?</span><span class="vchip ${vd.cls}" data-testid="plan-verdict">${vd.word}</span></div>${(() => { const t1 = pl.trust[h.id]; return t1 && t1.ok && t1.pooled ? `<p class="note" data-testid="plan-math">${mathShort(pl, h)}${vd.why ? ' · ' + esc(vd.why) : ''}</p><details data-testid="plan-math-details"><summary class="chip link">Details</summary><p class="note" data-testid="plan-math-full">${mathFor(pl, h)}</p></details>` : `<p class="note" data-testid="plan-math">${mathFor(pl, h)}${vd.why ? ' · ' + esc(vd.why) : ''}</p>`; })()}${cushionRow(h)}</section>`;
+              return `<section class="card" data-testid="plan-card-asset"><div class="f"><span class="lb">Can the plan buy it?</span><span class="vchip ${vd.cls}" data-testid="plan-verdict">${vd.word}</span></div>${(() => { const t1 = pl.trust[h.id]; return t1 && t1.ok && t1.pooled ? `<p class="note" data-testid="plan-math">${mathShort(pl, h)}${vd.why ? ' · ' + esc(vd.why) : ''}</p><details data-testid="plan-math-details"><summary class="chip link">Details</summary><p class="note" data-testid="plan-math-full">${mathFor(pl, h)}</p></details>` : `<p class="note" data-testid="plan-math">${mathFor(pl, h)}${vd.why ? ' · ' + esc(vd.why) : ''}</p>`; })()}${(() => { const vt = E.timeLines(S, pl, h.id, dtm); return vt.todo ? `<p class="note" data-testid="va-todo">The buy needs only the cash to close. ${esc(vt.todo)}.</p>` : ''; })() /* VA1 */}${cushionRow(h)}</section>`;
             })();
     const saleCard = exS
       ? (() => {
@@ -5625,7 +5633,10 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       })(),
     )}${kpi('h-cf', exS ? 'Cash flow while held' : 'Cash flow now', $s(v.cf), v.X > 0.5 ? `${$s(v.cf - v.X)} after extra` : '', cfc(v.cf))}
       ${kpi('h-dscr', exS ? 'DSCR while held' : 'DSCR now', r(dscrH, 2), isFinite(dscrH) ? (!dd.tested ? (h.ownerOcc ? 'not tested: you live here' : 'no lender minimum') : dscrH >= dd.min ? 'meets the lender minimum ' + r(dd.min, 2) : 'below the lender minimum ' + r(dd.min, 2)) : 'no loan payment', isFinite(dscrH) && dd.tested && dscrH < dd.min ? 'bad' : '', 1)}${kpi('h-cap', exS ? 'Cap rate while held' : 'Cap rate now', isFinite(capN) ? r(capN, 1) + '%' : '—', capChip(h, capN) + (type === 'business' ? 'yearly owner profit ÷ value' : 'yearly income after costs ÷ value'), capN < 0 ? 'bad' : '', 1)}</div>${isFinite(dscrH) ? `<p class="note" data-testid="dscr-line">${esc(dd.line)}</p>` : ''}
-      ${h.capex > 0 ? `<p class="note" data-testid="reno-note">Renovation ${$f(h.capex)}${h.finCapex ? ' (financed in the loan)' : ', paid in cash'}, done ${h.capexMonths} month${h.capexMonths === 1 ? '' : 's'} after it is bought${h.arv > 0 ? ': new appraisal ' + $f(h.arv) : ''}${h.liftIncome ? ', rent +' + r(h.liftIncome, 1) + '%' : ''}.</p>` : ''}
+      ${h.capex > 0 ? (() => {
+        const vt = E.timeLines(S, pl, h.id, dtm); /* VA1: a planned home's work is paid after the buy; the lift starts when it is done */
+        return `<p class="note" data-testid="reno-note">Renovation ${$f(h.capex)}${h.finCapex ? ' (financed in the loan)' : h.status === 'owned' ? ', paid in cash' : ', paid in cash after the buy'}${h.status !== 'owned' && !h.finCapex ? '' : ', done ' + h.capexMonths + ' month' + (h.capexMonths === 1 ? '' : 's') + ' after ' + (h.status === 'owned' ? 'today' : 'it is bought')}${h.arv > 0 ? ': new appraisal ' + $f(h.arv) : ''}${h.liftIncome ? ', rent +' + r(h.liftIncome, 1) + '%' : ''}${h.arv > 0 || h.liftIncome ? ' once the work is done' : ''}.${vt.reno ? ' ' + esc(vt.reno) + '.' : ''}</p>`;
+      })() : ''}
       <p class="note share" data-testid="asset-share" data-pay-now="${Math.round(v.payment)}" data-pay-end="${(() => { const sp1 = pl.snap.find((x) => x.id === h.id); return sp1 ? Math.round(sp1.payment) : ''; })()}"${(() => { const sp2 = pl.snap.find((x) => x.id === h.id), ex2 = pl.exits[h.id]; return sp2 && !(ex2 && pl.sellAt[h.id] <= pl.planM) ? ' hidden' : ''; })()}>${(() => {
         const sp = pl.snap.find((x) => x.id === h.id),
           ex = pl.exits[h.id],
@@ -7226,7 +7237,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
           sm = BS[j].w < b.need ? ' sm' : '', /* the name would be cut at 13px: show it at 12px, which fits most names */
           tag = b.grp ? (isSel ? esc(tlShort(M.assets[sel])) : '') : r.owned ? '✔ Owned' : (r.blocked ? '⚠ ' : '◷ ') + tlWhen(r), /* A5: ⚠ = the Plan marks it Not possible */
           drg = !b.grp && !r.owned ? ' data-tl-drag="1"' : '',
-          tip = b.grp ? u.ids.map((id) => M.assets[id].name).join(', ') + '. Tap to show each one.' : r.name + (drg ? '. Hold and drag up or down to change the buy year, or press Alt with the up or down arrow.' : '');
+          tip = b.grp ? u.ids.map((id) => M.assets[id].name).join(', ') + '. Tap to show each one.' : r.name + ((E.timeLines(S, M.pl || PLAN(S), b.id, dtm).reno && '. ' + E.timeLines(S, M.pl || PLAN(S), b.id, dtm).reno) || '') + (drg ? '. Hold and drag up or down to change the buy year, or press Alt with the up or down arrow.' : '');
         h += `<button class="box${on ? ' on' : ''}${sm}" data-tl-sel="${esc(b.id)}"${drg}${b.grp ? ` data-tl-open="${u.year}" data-testid="tl-box-group"` : ''} data-testid="tl-box"${folded(u.year) ? ' data-fold="1"' : ''}${!b.grp && r.blocked ? ' data-blocked="1"' : ''} aria-pressed="${on}"${b.grp ? ` aria-label="${u.ids.length} assets bought in ${u.year}. Show each one"` : ''} style="left:${BS[j].x}px;top:${bTop(b)}px;width:${BS[j].w}px;height:${folded(u.year) ? TL_FOLDH - 2 : ph ? rowH : rowH - 6}px" title="${esc(tip)}">${drg ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="tbn">${name}</span><span class="tbt">${tag}</span></button>`;
       });
     });
@@ -7419,7 +7430,9 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       tr = (M.pl || PLAN(S)).trust[sel];
     const row = (k, v, i, c) => `<div class="tlrow"><span>${k}${i ? ' ' + infoBtn(i) : ''}</span><b class="num${c ? ' ' + c : ''}">${v}</b></div>`;
     const cf = r.cfM[M.show] || 0;
-    let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${r.blocked ? '<div class="warnbox" data-testid="tl-blocked">⚠ The Plan marks this asset Not possible (see Can I buy this? on its page). It is shown here, not dropped.</div>' : ''}${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.fixed ? ' (your date)' : tr && tr.held ? ' (held to your date)' : +hh.buyIn > 0 ? ' (your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf), '', cfc(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
+    const vt = E.timeLines(S, M.pl || PLAN(S), sel, dtm), /* VA1: when it can be bought and when the renovations happen */
+      vtl = [vt.buy, vt.reno].filter(Boolean).join(' · ');
+    let h = `<aside class="tlpane card" data-testid="tl-pane" aria-label="Selected asset"><h3>${tlName(r)}</h3>${vtl ? `<p class="note" data-testid="tl-times">${esc(vtl)}</p>` : ''}${r.blocked ? '<div class="warnbox" data-testid="tl-blocked">⚠ The Plan marks this asset Not possible (see Can I buy this? on its page). It is shown here, not dropped.</div>' : ''}${row(r.owned ? 'Owned since' : 'Buy', r.owned ? M.Y0 : tlWhen(r) + (tr && tr.fixed ? ' (your date)' : tr && tr.held ? ' (held to your date)' : +hh.buyIn > 0 ? ' (your date)' : ''))}${row('Loan paid off', r.payoffYear ? r.payoffYear : r.noLoan ? 'No loan' : 'Not within the plan', 'tllines')}${row('Can buy the next one', r.nextYear || '–', 'nextdp')}${row('Cash flow a month, ' + M.show, $s(cf), '', cfc(cf))}${row('Price', $f(hh.price))}${row('Monthly loan payment', $f(V.payment))}`;
     if (!r.owned)
       h += `<details class="tlwi" data-testid="tl-whatif"><summary class="chip">What if? (does not change your portfolio)</summary>${TL_WI.map((w) => tlSlider(r, w)).join('')}<button type="button" class="chip" data-tl-reset data-testid="tl-reset2">Reset what-ifs</button></details>`;
     if (!r.owned) h += tlWhenPicker(r);
@@ -8913,10 +8926,10 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       H(x).addr = s;
       return true;
     }
-    if (t === 'h' && (k === 'comp' || k === 'cushion') && String(s).trim() === '') {
+    if (t === 'h' && (k === 'comp' || k === 'cushion' || k === 'vaStart' || k === 'vaMonths') && String(s).trim() === '') {
       const hj = H(x);
       if (!hj) return false;
-      if (k === 'cushion') hj.cushion = null;
+      if (k === 'cushion' || k === 'vaStart' || k === 'vaMonths') hj[k] = null; /* VA1: blank = as soon as affordable / the default split */
       else {
         const wa = E.arvIsAuto(hj);
         hj.comp = null;
@@ -9116,6 +9129,10 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       h.driver = 'extra';
     } else if (k === 'cushion') {
       h.cushion = Math.min(36, Math.max(0, n));
+    } else if (k === 'vaStart') {
+      h.vaStart = Math.min(600, Math.max(0, Math.round(n))); /* VA1: months after the buy */
+    } else if (k === 'vaMonths') {
+      h.vaMonths = Math.min(60, Math.max(1, Math.round(n))); /* VA1: equal monthly amounts (the engine keeps at least 2 for $8,000 or more) */
     } else if (k === 'comp') {
       h.comp = n > 0 ? n : null;
     } else if (k === 'price') {
@@ -9993,12 +10010,12 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
   const EMPTYOK = (p) =>
     /^j\.[^.]+\.(end|tax|endY|endM)$/.test(p) ||
     /^p\.(portfolioTaxPct|salesTaxPct)$/.test(p) ||
-    /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|cushion)$/.test(p) ||
+    /^h\.[^.]+\.(refiRate|refiTermY|mgmtPct|managerPct|jobPay|comp|cushion|vaStart|vaMonths)$/.test(p) ||
     /^v\.[^.]+\.(dep|miles)$/.test(p) ||
     /^a\.add\.(price|rent|job|mgr|dp|closing|rehab)$/.test(p);
   /* whole-month boxes (dates counted in months from today, months already paid, ...): rounded to a whole number and capped at 600 months (or the plan length + 10 years when that is longer), with a 'Rounded / Capped' note */
   const MONTHSBOX = (p) =>
-    /^h\.[^.]+\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth)$/.test(p) ||
+    /^h\.[^.]+\.(buyIn|wait|paid|mat|payoff|capexMonths|exitMonth|vaStart|vaMonths)$/.test(p) ||
     p === 'x.capexMonths' ||
     /^[oc]\.[^.]+\.month$/.test(p) ||
     /^j\.[^.]+\.(end|start)$/.test(p);

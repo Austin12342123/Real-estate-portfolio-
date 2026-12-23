@@ -51,7 +51,7 @@
       den = inc0 + Math.max(0, -X),
       dti = den > 0 ? ((debts0 + Math.max(0, X)) / den) * 100 : 999;
     const d = dscrOf(S, h); /* the one DSCR (E.dscrOf): lender basis for homes, income after costs for commercial and business */
-    return { pay, noi, esc, dti, need: needFor(S, h), L: loan(h), cf: noi - pay, dscr: d.value == null ? Infinity : d.value, dscrMin: d.min };
+    return { pay, noi, esc, dti, need: needClose(S, h) /* VA1: cash to close */, L: loan(h), cf: noi - pay, dscr: d.value == null ? Infinity : d.value, dscrMin: d.min };
   }
   /* what stops this asset: '' = nothing; else cash | dti | dscr | cap. comfy = the stricter 'comfortable' tests */
   function prFail(S, h, m, C, comfy) {
@@ -110,7 +110,7 @@
     else out.binds = at(hi.P * 1.01 + 1, false).f || 'cap';
     if (out.high > 0) {
       const hh = at(hi.P, false);
-      Object.assign(out.cash, { need: hh.m.need, down: downAmt(hh.h), closing: (hh.h.price * clPct(S, hh.h)) / 100, rehab: hh.h.finCapex ? 0 : Math.max(0, hh.h.capex || 0) });
+      Object.assign(out.cash, { need: hh.m.need, down: downAmt(hh.h), closing: (hh.h.price * clPct(S, hh.h)) / 100, rehab: hh.h.finCapex || vaLater(hh.h) ? 0 : Math.max(0, hh.h.capex || 0) });
     }
     const usd0 = (n) => '$' + Math.round(n).toLocaleString('en-US');
     const lim = { cash: 'cash', dti: 'debt-to-income ' + S.g.dti + '%', dscr: 'DSCR', cap: 'the loan size limit', cashflow: 'cash flow' }[out.binds];
