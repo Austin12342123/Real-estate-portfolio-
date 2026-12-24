@@ -230,6 +230,7 @@
   const exSig = (s) => JSON.stringify(s, (k, v) => (k === 'created' || k === 'seq' ? undefined : v));
   let EXDEF = null;
   const isExample = () => {
+    if (S.houses.some((h) => h.status === 'owned')) return false; /* the example plan owns nothing: no need to build it to compare (it takes longer than drawing the page) */
     try {
       if (EXDEF === null) {
         const d = E.seedPlan();
@@ -313,7 +314,7 @@
   /* the last few plans, by everything they are worked out from. One page asks for the same plan several times, and every tap that opens or closes a section draws the page again: an unchanged portfolio is not planned again. Any edit changes the key. */
   const PLMEMO = new Map();
   const planOnce = (kind, s, make) => {
-    const k = kind + JSON.stringify([s, s.veh || 0, s.realx || 0]);
+    const k = kind + isoToday() + JSON.stringify([s, s.veh || 0, s.realx || 0]);
     let pl = PLMEMO.get(k);
     if (pl) PLMEMO.delete(k);
     else pl = make();

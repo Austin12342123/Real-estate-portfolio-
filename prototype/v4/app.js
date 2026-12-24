@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'6695b56e'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'60830b8f'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -2396,6 +2396,7 @@
   const exSig = (s) => JSON.stringify(s, (k, v) => (k === 'created' || k === 'seq' ? undefined : v));
   let EXDEF = null;
   const isExample = () => {
+    if (S.houses.some((h) => h.status === 'owned')) return false; /* the example plan owns nothing: no need to build it to compare (it takes longer than drawing the page) */
     try {
       if (EXDEF === null) {
         const d = E.seedPlan();
@@ -2479,7 +2480,7 @@
   /* the last few plans, by everything they are worked out from. One page asks for the same plan several times, and every tap that opens or closes a section draws the page again: an unchanged portfolio is not planned again. Any edit changes the key. */
   const PLMEMO = new Map();
   const planOnce = (kind, s, make) => {
-    const k = kind + JSON.stringify([s, s.veh || 0, s.realx || 0]);
+    const k = kind + isoToday() + JSON.stringify([s, s.veh || 0, s.realx || 0]);
     let pl = PLMEMO.get(k);
     if (pl) PLMEMO.delete(k);
     else pl = make();
@@ -4509,7 +4510,7 @@
       },
       ADD = { house: 'home', commercial: 'commercial property', business: 'business' };
     const empty = !ALLS().houses.length;
-    const fin = S.p ? E.finance(S, pl) : null;
+    const fin = feasFor(pl).fin; /* kept with the plan: a redraw does not work it out again */
     /* the strip under a category name: number of assets, cash flow before and after the loans, total worth, DSCR, and how long cash lasts if ~45% of the assets stop earning (the biggest earners, rent gone, costs and loans still due) */
     const statStrip = (tp, list, key) => {
       const sn2 = pl.snap.filter((x) => x.type === tp && list.some((h) => h.id === x.id)),

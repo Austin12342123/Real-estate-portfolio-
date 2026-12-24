@@ -182,7 +182,7 @@
       },
       ADD = { house: 'home', commercial: 'commercial property', business: 'business' };
     const empty = !ALLS().houses.length;
-    const fin = S.p ? E.finance(S, pl) : null;
+    const fin = feasFor(pl).fin; /* kept with the plan: a redraw does not work it out again */
     /* the strip under a category name: number of assets, cash flow before and after the loans, total worth, DSCR, and how long cash lasts if ~45% of the assets stop earning (the biggest earners, rent gone, costs and loans still due) */
     const statStrip = (tp, list, key) => {
       const sn2 = pl.snap.filter((x) => x.type === tp && list.some((h) => h.id === x.id)),

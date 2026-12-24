@@ -139,3 +139,15 @@ describe('SEP-14 a home on both pages is one home to a lender', () => {
     expect(pl.series.dtiDebt[m] - bare[m]).toBeCloseTo(0, 6);
   });
 });
+
+describe('plans kept between redraws (20-state.js planOnce, 45 feasFor, isExample)', () => {
+  const refs = (o, set, out = [], seen = new Set()) => { if (!o || typeof o !== 'object' || seen.has(o)) return out; seen.add(o); if (set.has(o)) out.push(o); else Object.keys(o).forEach((k) => refs(o[k], set, out, seen)); return out; };
+  it('a kept plan and its lender result hold no live asset, so an edit made in place cannot change them', () => {
+    const S = E.seedPlan(), Q = E.plannedOnly(S), pl = E.planIn(E.cloneS(Q), 'today', 336), live = new Set([...S.houses, S.g, S.p]);
+    expect(refs(pl, live)).toEqual([]);
+    expect(refs(E.finance(Q, pl.raw || pl), live)).toEqual([]);
+  });
+  it('the example plan owns nothing (isExample answers no at once for a portfolio that owns an asset)', () => {
+    expect(E.seedPlan().houses.filter((h) => h.status === 'owned')).toEqual([]);
+  });
+});
