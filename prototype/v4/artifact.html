@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"60830b8f"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"624c88ad"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -1095,7 +1095,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'60830b8f'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'624c88ad'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -17756,7 +17756,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'60830b8f'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'624c88ad'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -17974,7 +17974,7 @@ If you cannot open web pages, say so in one line and give me this Zillow search 
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'60830b8f'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'624c88ad'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -25966,6 +25966,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       L = lc;
       F = fc;
     }
+    if (act.dataset.num !== undefined && editGood && editGood.p === key && !editGood.landed && act.value !== editGood.text)
+      editGood.text = fa.value; /* E-SEP1-4: you are already typing: what the box goes back to when the entry is refused is the number the new page shows */
     if (
       act.dataset.num !== undefined &&
       editGood &&
@@ -28264,6 +28266,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         const el = e.target;
         pendT = setTimeout(() => {
           if (document.activeElement === el && el.dataset.p === p && setField(p, el.value)) {
+            if (editGood && editGood.p === p) editGood.landed = true; /* part of what you type is stored now: a refused entry has to put the old value back */
             save();
             render();
           }
@@ -28427,7 +28430,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const el = e.target;
     if (el.dataset && el.dataset.num !== undefined && el.tagName === 'INPUT') {
       if (inRender && editGood && editGood.p === el.dataset.p) return;
-      editGood = { p: el.dataset.p, text: el.value };
+      editGood = { p: el.dataset.p, text: el.value, landed: false };
     }
   }); /* editGood = the value the box had when you tapped into it; a re-render that gives the box its focus back never overwrites it with half-typed text */
   let clickRender = false; /* a state change made as you leave a box for a button is drawn after that tap's click, so the tap is never swallowed */
@@ -28463,9 +28466,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     if (fix) {
       /* back to what the box held when you started (always the stored value it showed then, never a blank or half-typed text): the value, the data and every total */
       const orig = editGood && editGood.p === p ? editGood.text : '';
-      if (!setField(p, orig) && String(orig).trim() === '') {
-        /* nothing was stored as text: leave the stored value alone */
-      }
+      if (editGood && editGood.p === p && editGood.landed) setField(p, orig); /* E-SEP1-4: with nothing landed from this box the stored value is still the right one, and the text it showed when you tapped it can be older than it (the price beside it just changed) */
       save();
       el.value = orig;
       showNote(

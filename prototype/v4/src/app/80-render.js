@@ -72,6 +72,8 @@
       L = lc;
       F = fc;
     }
+    if (act.dataset.num !== undefined && editGood && editGood.p === key && !editGood.landed && act.value !== editGood.text)
+      editGood.text = fa.value; /* E-SEP1-4: you are already typing: what the box goes back to when the entry is refused is the number the new page shows */
     if (
       act.dataset.num !== undefined &&
       editGood &&

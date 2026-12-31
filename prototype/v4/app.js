@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'60830b8f'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'624c88ad'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -7990,6 +7990,8 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
       L = lc;
       F = fc;
     }
+    if (act.dataset.num !== undefined && editGood && editGood.p === key && !editGood.landed && act.value !== editGood.text)
+      editGood.text = fa.value; /* E-SEP1-4: you are already typing: what the box goes back to when the entry is refused is the number the new page shows */
     if (
       act.dataset.num !== undefined &&
       editGood &&
@@ -10288,6 +10290,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
         const el = e.target;
         pendT = setTimeout(() => {
           if (document.activeElement === el && el.dataset.p === p && setField(p, el.value)) {
+            if (editGood && editGood.p === p) editGood.landed = true; /* part of what you type is stored now: a refused entry has to put the old value back */
             save();
             render();
           }
@@ -10451,7 +10454,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     const el = e.target;
     if (el.dataset && el.dataset.num !== undefined && el.tagName === 'INPUT') {
       if (inRender && editGood && editGood.p === el.dataset.p) return;
-      editGood = { p: el.dataset.p, text: el.value };
+      editGood = { p: el.dataset.p, text: el.value, landed: false };
     }
   }); /* editGood = the value the box had when you tapped into it; a re-render that gives the box its focus back never overwrites it with half-typed text */
   let clickRender = false; /* a state change made as you leave a box for a button is drawn after that tap's click, so the tap is never swallowed */
@@ -10487,9 +10490,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     if (fix) {
       /* back to what the box held when you started (always the stored value it showed then, never a blank or half-typed text): the value, the data and every total */
       const orig = editGood && editGood.p === p ? editGood.text : '';
-      if (!setField(p, orig) && String(orig).trim() === '') {
-        /* nothing was stored as text: leave the stored value alone */
-      }
+      if (editGood && editGood.p === p && editGood.landed) setField(p, orig); /* E-SEP1-4: with nothing landed from this box the stored value is still the right one, and the text it showed when you tapped it can be older than it (the price beside it just changed) */
       save();
       el.value = orig;
       showNote(

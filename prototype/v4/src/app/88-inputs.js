@@ -203,6 +203,7 @@
         const el = e.target;
         pendT = setTimeout(() => {
           if (document.activeElement === el && el.dataset.p === p && setField(p, el.value)) {
+            if (editGood && editGood.p === p) editGood.landed = true; /* part of what you type is stored now: a refused entry has to put the old value back */
             save();
             render();
           }
@@ -366,7 +367,7 @@
     const el = e.target;
     if (el.dataset && el.dataset.num !== undefined && el.tagName === 'INPUT') {
       if (inRender && editGood && editGood.p === el.dataset.p) return;
-      editGood = { p: el.dataset.p, text: el.value };
+      editGood = { p: el.dataset.p, text: el.value, landed: false };
     }
   }); /* editGood = the value the box had when you tapped into it; a re-render that gives the box its focus back never overwrites it with half-typed text */
   let clickRender = false; /* a state change made as you leave a box for a button is drawn after that tap's click, so the tap is never swallowed */
@@ -402,9 +403,7 @@
     if (fix) {
       /* back to what the box held when you started (always the stored value it showed then, never a blank or half-typed text): the value, the data and every total */
       const orig = editGood && editGood.p === p ? editGood.text : '';
-      if (!setField(p, orig) && String(orig).trim() === '') {
-        /* nothing was stored as text: leave the stored value alone */
-      }
+      if (editGood && editGood.p === p && editGood.landed) setField(p, orig); /* E-SEP1-4: with nothing landed from this box the stored value is still the right one, and the text it showed when you tapped it can be older than it (the price beside it just changed) */
       save();
       el.value = orig;
       showNote(
