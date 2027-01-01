@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"8004a3cf"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"16188260"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -1095,7 +1095,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'8004a3cf'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'16188260'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -7510,6 +7510,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           : null; /* the day the user marked it bought (YYYY-MM-DD); old owned assets have none: the page says 'date not recorded' */
       if (!(h.buyFix === true && h.status !== 'owned')) delete h.buyFix;
       if (h.buyFix !== true || !ymOk(h.buyYm)) delete h.buyYm; /* PIN1: buyYm = the calendar month ('YYYY-MM') of a user-set (buyFix) buy date; additive: a legacy buyFix without it gets one from E.pinSync (its save date + buyIn), once */ /* E-DATE1-4/10: buyFix = the user set this buy date on the Buy date panel or by a Timeline drag: the plan buys ON it (additive; old saves have none, so their buyIn stays 'not before') */
+      if (!h.buyYm || h.buyPin !== h.buyYm) delete h.buyPin; /* E-SEP1-6: buyPin = the month the user pinned in a version that copies a bought asset to Real. Additive: a pin saved before has none, and one changed later by an older version no longer matches; neither is ever copied by itself */
       /* BUY2: the "Job money saved up" box is gone (it replaced the plan's own savings and froze them). A stored value is never lost: a nonzero one becomes ONE note on the asset (fixed id, so it is added once); 0 or empty carries no information and is dropped. */
       if ('jobSavedOverride' in h) {
         const jv = +h.jobSavedOverride;
@@ -7697,6 +7698,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     delete h.buyPart;
     delete h.buyFix;
     delete h.buyYm;
+    delete h.buyPin;
     return true;
   };
   /* PIN1 (Austin 12-17, 'Yes' to storing pinned buy dates as a calendar month): a buy date the user SET (buyFix) is kept as its calendar month h.buyYm ('YYYY-MM'), so it never drifts as the months go by; buyIn (months from today) is derived from it.
@@ -9272,7 +9274,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     }
     const c = JSON.parse(JSON.stringify(h));
     c.id = freeId(S.houses, id + '-r');
-    ['realId', 'buyFix', 'buyYm'].forEach((k) => delete c[k]);
+    ['realId', 'buyFix', 'buyYm', 'buyPin'].forEach((k) => delete c[k]);
     Object.assign(c, { status: 'owned', buyIn: 0, target: '', paid: Math.max(0, Math.round((o && +o.paid) || 0)), boughtOn: (o && o.on) || null });
     const into = c.mergeInto && S.houses.find((x) => x.id === c.mergeInto),
       twin = into && into.status !== 'owned' && realTwin(S, into);
@@ -9282,8 +9284,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     h.realId = c.id;
     return { id: c.id, added: true };
   }
-  /* planned assets whose own pinned buy month (h.buyYm, set by the user) has come and that were never copied to Real. A date the plan picks itself moves with the plan, so it never counts as bought. */
-  const dueCopies = (S, todayIso) => (S.houses || []).filter((h) => h.status !== 'owned' && h.buyFix === true && !h.realId && ymOk(h.buyYm) && ymIndex(todayIso, h.buyYm) <= 0);
+  /* planned assets whose own pinned buy month (h.buyYm, set by the user) has come and that were never copied to Real. Only a month pinned in this version or later counts (h.buyPin = h.buyYm, E-SEP1-6): a pin from before keeps its old meaning, the plan buys it that month and Real is not touched. A date the plan picks itself moves with the plan, so it never counts as bought. */
+  const dueCopies = (S, todayIso) => (S.houses || []).filter((h) => h.status !== 'owned' && h.buyFix === true && !h.realId && ymOk(h.buyYm) && h.buyPin === h.buyYm && ymIndex(todayIso, h.buyYm) <= 0);
   /* the owned assets that have no planned twin yet, in Real's order */
   const realToPlan = (S) => (S.houses || []).filter((r) => r.status === 'owned' && !planTwin(S, r));
   /* one tap: a planned copy of each of them after everything already planned. Nothing on Real changes and nothing planned is replaced or moved. Returns the new ids. */
@@ -9391,6 +9393,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     c.fresh = false;
     c.listingUrl = '';
     delete c.realId; /* SEP1: a duplicate is another home, not the one on Real */
+    delete c.buyPin; /* and it was not pinned by the user: it is never copied to Real by itself */
     register(S, c);
     S.houses.splice(i + 1, 0, c);
     return c;
@@ -101400,7 +101403,7 @@ VI|78030|St. Thomas||2605|51181`,
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'8004a3cf'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'16188260'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -101618,7 +101621,7 @@ VI|78030|St. Thomas||2605|51181`,
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'8004a3cf'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'16188260'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -108784,6 +108787,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     h.buyIn = v.m;
     h.buyFix = true; /* E-DATE1-10: a drop is the user's buy date: the plan buys on it */
     h.buyYm = E.ymAt(isoToday(), v.m); /* PIN1: kept as its calendar month, so it does not drift */
+    h.buyPin = h.buyYm; /* E-SEP1-6: pinned in a version that copies to Real when the month comes */
     save();
     TLS.sel = id;
     const was = tlBoxPos();
@@ -109064,6 +109068,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     h.buyIn = Math.max(0, c.indexOf(y, m));
     h.buyFix = true; /* E-DATE1-4/10: a date picked here is the user's buy date (also this month, buyIn 0): the plan buys on it; buyIn alone keeps its old meaning */
     h.buyYm = E.ymAt(isoToday(), h.buyIn); /* PIN1: the picked calendar month (YYYY-MM): it stays this month as time passes */
+    h.buyPin = h.buyYm; /* E-SEP1-6: as in tlMove */
     h.buyPart = RepTimeline.PARTS.indexOf(part || h.buyPart) >= 0 ? part || h.buyPart : 'early';
     const wasOpen = !!(document.querySelector('[data-testid=tl-when]') || {}).open; /* D4-4: the panel stays open (and the tapped day keeps focus) after a pick */
     const r2 = bdRow(id),
@@ -110983,6 +110988,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     if (k === 'buyIn') {
       delete h.buyFix; /* E-DATE1-4: a typed 'Not before (months)' is the date (0 = the app picks, as before) */
       delete h.buyYm; /* PIN1: the calendar month goes with the flag */
+      delete h.buyPin;
     }
     if (k === 'comp' && wasAuto) reArv(h);
     if (k === 'capex' && wasAuto) {

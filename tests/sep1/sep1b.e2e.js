@@ -57,7 +57,7 @@ const ym = (d) => { const t = new Date(); t.setDate(1); t.setMonth(t.getMonth() 
       if (own(S)[0]) { await go('#house-' + own(S)[0].id); await tap('[data-status=planned]'); }
       S = await st(); ok(!own(S).length && plan(S).length === 5, tag + 'SEP-12 Planned on the Real copy takes it off Real; the plan still has it once');
       /* a pinned month that has come */
-      const P = plan0(); Object.assign(P.houses[2], { buyFix: true, buyYm: ym(-2), buyIn: 0 }); Object.assign(P.houses[3], { buyFix: true, buyYm: ym(3), buyIn: 3 });
+      const P = plan0(); Object.assign(P.houses[2], { buyFix: true, buyYm: ym(-2), buyPin: ym(-2), buyIn: 0 }); Object.assign(P.houses[3], { buyFix: true, buyYm: ym(3), buyPin: ym(3), buyIn: 3 });
       await boot(P); S = await st(); c = own(S)[0];
       ok(own(S).length === 1 && c.addr === P.houses[2].addr && c.paid === 2 && c.boughtOn === ym(-2) + '-01' && plan(S).length === 5, tag + 'SEP-12 a pinned buy month that has come copies it to Real, bought that month', JSON.stringify(own(S).map((h) => [h.addr, h.paid, h.boughtOn])));
       await shot('due'); ok(/reached its buy month/.test(await txt('undo-banner')), tag + 'SEP-12 and says so', await txt('undo-banner'));
@@ -69,6 +69,7 @@ const ym = (d) => { const t = new Date(); t.setDate(1); t.setMonth(t.getMonth() 
       const box = await txt('load-real-box'); ok(/12 Real St/.test(box) && /14 Real St/.test(box) && /Add all 2/i.test(box) && /1 already in Planned is left out/.test(box), tag + 'SEP-13 the preview names what is added and what is left out', box);
       S = await st(); ok(S.houses.length === before.houses.length, tag + 'SEP-13 the preview adds nothing');
       await page.locator('[data-testid=load-real-yes]').scrollIntoViewIfNeeded().catch(() => 0);
+      const prim = await page.evaluate(() => [...document.querySelectorAll('.btn:not(.plain):not(.ghost):not(.danger):not(.danger-o):not(.reorderbtn):not(.chip)')].filter((n) => n.offsetWidth).map((n) => n.textContent)); ok(prim.length === 1, tag + 'SEP-13 Add is the only primary button on the page', prim.join('|'));
       const hs = await page.locator('[data-testid=load-real-box] .btn').evaluateAll((a) => a.map((n) => n.getBoundingClientRect().height)); ok(hs.length === 2 && hs.every((h) => h >= 43.5), tag + 'SEP-13 both buttons are 44px', hs.join());
       await fits('preview'); await shot('loadreal'); await tap('[data-testid=load-real-yes]');
       S = await st(); ok(plan(S).length === 7 && plan(S).slice(5).map((h) => h.realId).join() === 'mine,m2' && JSON.stringify(S.houses.slice(0, before.houses.length)) === JSON.stringify(before.houses), tag + 'SEP-13 two planned copies at the end; everything before them is unchanged', JSON.stringify(S.houses.map((h) => h.id)));

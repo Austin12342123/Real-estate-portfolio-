@@ -307,6 +307,7 @@
     if (k === 'buyIn') {
       delete h.buyFix; /* E-DATE1-4: a typed 'Not before (months)' is the date (0 = the app picks, as before) */
       delete h.buyYm; /* PIN1: the calendar month goes with the flag */
+      delete h.buyPin;
     }
     if (k === 'comp' && wasAuto) reArv(h);
     if (k === 'capex' && wasAuto) {

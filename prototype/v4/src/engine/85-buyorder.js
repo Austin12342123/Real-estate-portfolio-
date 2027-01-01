@@ -87,6 +87,7 @@
     c.fresh = false;
     c.listingUrl = '';
     delete c.realId; /* SEP1: a duplicate is another home, not the one on Real */
+    delete c.buyPin; /* and it was not pinned by the user: it is never copied to Real by itself */
     register(S, c);
     S.houses.splice(i + 1, 0, c);
     return c;

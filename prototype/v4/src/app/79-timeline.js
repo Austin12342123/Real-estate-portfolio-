@@ -137,6 +137,7 @@
     h.buyIn = v.m;
     h.buyFix = true; /* E-DATE1-10: a drop is the user's buy date: the plan buys on it */
     h.buyYm = E.ymAt(isoToday(), v.m); /* PIN1: kept as its calendar month, so it does not drift */
+    h.buyPin = h.buyYm; /* E-SEP1-6: pinned in a version that copies to Real when the month comes */
     save();
     TLS.sel = id;
     const was = tlBoxPos();
@@ -417,6 +418,7 @@
     h.buyIn = Math.max(0, c.indexOf(y, m));
     h.buyFix = true; /* E-DATE1-4/10: a date picked here is the user's buy date (also this month, buyIn 0): the plan buys on it; buyIn alone keeps its old meaning */
     h.buyYm = E.ymAt(isoToday(), h.buyIn); /* PIN1: the picked calendar month (YYYY-MM): it stays this month as time passes */
+    h.buyPin = h.buyYm; /* E-SEP1-6: as in tlMove */
     h.buyPart = RepTimeline.PARTS.indexOf(part || h.buyPart) >= 0 ? part || h.buyPart : 'early';
     const wasOpen = !!(document.querySelector('[data-testid=tl-when]') || {}).open; /* D4-4: the panel stays open (and the tapped day keeps focus) after a pick */
     const r2 = bdRow(id),

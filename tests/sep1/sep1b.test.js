@@ -78,9 +78,9 @@ describe('SEP-12 buying a planned asset copies it to Real', () => {
   });
   it('a pinned buy month that has come is due once; a month the plan picked, a later month and an asset already copied are not', () => {
     const S = S0(), [a, b, c, d] = S.houses;
-    Object.assign(a, { buyFix: true, buyYm: '2026-11' });
-    Object.assign(b, { buyFix: true, buyYm: '2027-01', buyIn: 1 });
-    Object.assign(c, { buyFix: true, buyYm: '2026-12' });
+    Object.assign(a, { buyFix: true, buyYm: '2026-11', buyPin: '2026-11' });
+    Object.assign(b, { buyFix: true, buyYm: '2027-01', buyPin: '2027-01', buyIn: 1 });
+    Object.assign(c, { buyFix: true, buyYm: '2026-12', buyPin: '2026-12' });
     d.buyIn = 0;
     expect(E.dueCopies(S, '2026-12-23').map((h) => h.id)).toEqual([a.id, c.id]);
     const r = E.buyCopy(S, a.id, { paid: 1, on: '2026-11-01' });
@@ -88,6 +88,22 @@ describe('SEP-12 buying a planned asset copies it to Real', () => {
     S.houses = S.houses.filter((h) => h.id !== r.id); /* deleted from Real by the user: it does not come back by itself */
     expect(E.dueCopies(S, '2026-12-23').map((h) => h.id)).toEqual([c.id]);
     expect(E.buyCopy(S, a.id).added).toBe(true); /* but marking it bought again works */
+  });
+  it('E-SEP1-6: a month pinned before this version, or changed by an older one, is never due; the plan still buys on it', () => {
+    const S = S0(), [a, b, c] = S.houses;
+    Object.assign(a, { buyFix: true, buyYm: '2026-11', buyIn: 0 });
+    Object.assign(b, { buyFix: true, buyYm: '2026-12', buyPin: '2026-09', buyIn: 0 });
+    Object.assign(c, { buyFix: true, buyYm: '2026-12', buyPin: '2026-12', buyIn: 0 });
+    E.normalize(S);
+    E.pinSync(S, '2026-12-23');
+    expect(S.houses.slice(0, 3).map((h) => h.buyPin)).toEqual([undefined, undefined, '2026-12']);
+    expect(E.dueCopies(S, '2026-12-23').map((h) => h.id)).toEqual([c.id]);
+    expect([a.buyFix, a.buyYm, a.buyIn]).toEqual([true, '2026-11', 0]);
+    expect(plannedPl(S).purchase[a.id]).toBe(0);
+    const d = E.duplicate(S, c.id);
+    expect(d.buyPin).toBe(undefined);
+    E.buyDateAuto(S, c.id);
+    expect('buyPin' in S.houses.find((h) => h.id === c.id)).toBe(false);
   });
   it('the link survives normalize and the stored formats', () => {
     const S = S0(), id = S.houses[0].id, r = E.buyCopy(S, id);

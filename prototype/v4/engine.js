@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'8004a3cf'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'16188260'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -6413,6 +6413,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
           : null; /* the day the user marked it bought (YYYY-MM-DD); old owned assets have none: the page says 'date not recorded' */
       if (!(h.buyFix === true && h.status !== 'owned')) delete h.buyFix;
       if (h.buyFix !== true || !ymOk(h.buyYm)) delete h.buyYm; /* PIN1: buyYm = the calendar month ('YYYY-MM') of a user-set (buyFix) buy date; additive: a legacy buyFix without it gets one from E.pinSync (its save date + buyIn), once */ /* E-DATE1-4/10: buyFix = the user set this buy date on the Buy date panel or by a Timeline drag: the plan buys ON it (additive; old saves have none, so their buyIn stays 'not before') */
+      if (!h.buyYm || h.buyPin !== h.buyYm) delete h.buyPin; /* E-SEP1-6: buyPin = the month the user pinned in a version that copies a bought asset to Real. Additive: a pin saved before has none, and one changed later by an older version no longer matches; neither is ever copied by itself */
       /* BUY2: the "Job money saved up" box is gone (it replaced the plan's own savings and froze them). A stored value is never lost: a nonzero one becomes ONE note on the asset (fixed id, so it is added once); 0 or empty carries no information and is dropped. */
       if ('jobSavedOverride' in h) {
         const jv = +h.jobSavedOverride;
@@ -6600,6 +6601,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     delete h.buyPart;
     delete h.buyFix;
     delete h.buyYm;
+    delete h.buyPin;
     return true;
   };
   /* PIN1 (Austin 12-17, 'Yes' to storing pinned buy dates as a calendar month): a buy date the user SET (buyFix) is kept as its calendar month h.buyYm ('YYYY-MM'), so it never drifts as the months go by; buyIn (months from today) is derived from it.
@@ -8175,7 +8177,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     }
     const c = JSON.parse(JSON.stringify(h));
     c.id = freeId(S.houses, id + '-r');
-    ['realId', 'buyFix', 'buyYm'].forEach((k) => delete c[k]);
+    ['realId', 'buyFix', 'buyYm', 'buyPin'].forEach((k) => delete c[k]);
     Object.assign(c, { status: 'owned', buyIn: 0, target: '', paid: Math.max(0, Math.round((o && +o.paid) || 0)), boughtOn: (o && o.on) || null });
     const into = c.mergeInto && S.houses.find((x) => x.id === c.mergeInto),
       twin = into && into.status !== 'owned' && realTwin(S, into);
@@ -8185,8 +8187,8 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     h.realId = c.id;
     return { id: c.id, added: true };
   }
-  /* planned assets whose own pinned buy month (h.buyYm, set by the user) has come and that were never copied to Real. A date the plan picks itself moves with the plan, so it never counts as bought. */
-  const dueCopies = (S, todayIso) => (S.houses || []).filter((h) => h.status !== 'owned' && h.buyFix === true && !h.realId && ymOk(h.buyYm) && ymIndex(todayIso, h.buyYm) <= 0);
+  /* planned assets whose own pinned buy month (h.buyYm, set by the user) has come and that were never copied to Real. Only a month pinned in this version or later counts (h.buyPin = h.buyYm, E-SEP1-6): a pin from before keeps its old meaning, the plan buys it that month and Real is not touched. A date the plan picks itself moves with the plan, so it never counts as bought. */
+  const dueCopies = (S, todayIso) => (S.houses || []).filter((h) => h.status !== 'owned' && h.buyFix === true && !h.realId && ymOk(h.buyYm) && h.buyPin === h.buyYm && ymIndex(todayIso, h.buyYm) <= 0);
   /* the owned assets that have no planned twin yet, in Real's order */
   const realToPlan = (S) => (S.houses || []).filter((r) => r.status === 'owned' && !planTwin(S, r));
   /* one tap: a planned copy of each of them after everything already planned. Nothing on Real changes and nothing planned is replaced or moved. Returns the new ids. */
@@ -8294,6 +8296,7 @@ const MF_DATA_DEFAULT = {"generatedAt":"2026-11-26","units":"percent of revenue"
     c.fresh = false;
     c.listingUrl = '';
     delete c.realId; /* SEP1: a duplicate is another home, not the one on Real */
+    delete c.buyPin; /* and it was not pinned by the user: it is never copied to Real by itself */
     register(S, c);
     S.houses.splice(i + 1, 0, c);
     return c;

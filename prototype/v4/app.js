@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'8004a3cf'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'16188260'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -7164,6 +7164,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     h.buyIn = v.m;
     h.buyFix = true; /* E-DATE1-10: a drop is the user's buy date: the plan buys on it */
     h.buyYm = E.ymAt(isoToday(), v.m); /* PIN1: kept as its calendar month, so it does not drift */
+    h.buyPin = h.buyYm; /* E-SEP1-6: pinned in a version that copies to Real when the month comes */
     save();
     TLS.sel = id;
     const was = tlBoxPos();
@@ -7444,6 +7445,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     h.buyIn = Math.max(0, c.indexOf(y, m));
     h.buyFix = true; /* E-DATE1-4/10: a date picked here is the user's buy date (also this month, buyIn 0): the plan buys on it; buyIn alone keeps its old meaning */
     h.buyYm = E.ymAt(isoToday(), h.buyIn); /* PIN1: the picked calendar month (YYYY-MM): it stays this month as time passes */
+    h.buyPin = h.buyYm; /* E-SEP1-6: as in tlMove */
     h.buyPart = RepTimeline.PARTS.indexOf(part || h.buyPart) >= 0 ? part || h.buyPart : 'early';
     const wasOpen = !!(document.querySelector('[data-testid=tl-when]') || {}).open; /* D4-4: the panel stays open (and the tapped day keeps focus) after a pick */
     const r2 = bdRow(id),
@@ -9363,6 +9365,7 @@ ${page === 'planned' && isExample() ? '<p class="note" role="status" data-testid
     if (k === 'buyIn') {
       delete h.buyFix; /* E-DATE1-4: a typed 'Not before (months)' is the date (0 = the app picks, as before) */
       delete h.buyYm; /* PIN1: the calendar month goes with the flag */
+      delete h.buyPin;
     }
     if (k === 'comp' && wasAuto) reArv(h);
     if (k === 'capex' && wasAuto) {

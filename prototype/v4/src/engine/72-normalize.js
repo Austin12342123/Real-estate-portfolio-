@@ -88,6 +88,7 @@
           : null; /* the day the user marked it bought (YYYY-MM-DD); old owned assets have none: the page says 'date not recorded' */
       if (!(h.buyFix === true && h.status !== 'owned')) delete h.buyFix;
       if (h.buyFix !== true || !ymOk(h.buyYm)) delete h.buyYm; /* PIN1: buyYm = the calendar month ('YYYY-MM') of a user-set (buyFix) buy date; additive: a legacy buyFix without it gets one from E.pinSync (its save date + buyIn), once */ /* E-DATE1-4/10: buyFix = the user set this buy date on the Buy date panel or by a Timeline drag: the plan buys ON it (additive; old saves have none, so their buyIn stays 'not before') */
+      if (!h.buyYm || h.buyPin !== h.buyYm) delete h.buyPin; /* E-SEP1-6: buyPin = the month the user pinned in a version that copies a bought asset to Real. Additive: a pin saved before has none, and one changed later by an older version no longer matches; neither is ever copied by itself */
       /* BUY2: the "Job money saved up" box is gone (it replaced the plan's own savings and froze them). A stored value is never lost: a nonzero one becomes ONE note on the asset (fixed id, so it is added once); 0 or empty carries no information and is dropped. */
       if ('jobSavedOverride' in h) {
         const jv = +h.jobSavedOverride;
@@ -275,6 +276,7 @@
     delete h.buyPart;
     delete h.buyFix;
     delete h.buyYm;
+    delete h.buyPin;
     return true;
   };
   /* PIN1 (Austin 12-17, 'Yes' to storing pinned buy dates as a calendar month): a buy date the user SET (buyFix) is kept as its calendar month h.buyYm ('YYYY-MM'), so it never drifts as the months go by; buyIn (months from today) is derived from it.

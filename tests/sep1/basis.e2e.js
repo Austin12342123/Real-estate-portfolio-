@@ -51,6 +51,9 @@ const serve = (q, r) => {
     await same('after an edit');
     await setCap(was);
     await same('after putting it back');
+    /* the plans are kept between redraws and shared by the pages: no page may change one */
+    for (const h of ['#timeline', '#finances', '#refi', '#money', '#order', '#house-' + S.houses[3].id, '#']) { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(400); }
+    await same('after visiting the other pages');
     await c.close();
   }
   await br.close();

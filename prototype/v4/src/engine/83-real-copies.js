@@ -34,7 +34,7 @@
     }
     const c = JSON.parse(JSON.stringify(h));
     c.id = freeId(S.houses, id + '-r');
-    ['realId', 'buyFix', 'buyYm'].forEach((k) => delete c[k]);
+    ['realId', 'buyFix', 'buyYm', 'buyPin'].forEach((k) => delete c[k]);
     Object.assign(c, { status: 'owned', buyIn: 0, target: '', paid: Math.max(0, Math.round((o && +o.paid) || 0)), boughtOn: (o && o.on) || null });
     const into = c.mergeInto && S.houses.find((x) => x.id === c.mergeInto),
       twin = into && into.status !== 'owned' && realTwin(S, into);
@@ -44,8 +44,8 @@
     h.realId = c.id;
     return { id: c.id, added: true };
   }
-  /* planned assets whose own pinned buy month (h.buyYm, set by the user) has come and that were never copied to Real. A date the plan picks itself moves with the plan, so it never counts as bought. */
-  const dueCopies = (S, todayIso) => (S.houses || []).filter((h) => h.status !== 'owned' && h.buyFix === true && !h.realId && ymOk(h.buyYm) && ymIndex(todayIso, h.buyYm) <= 0);
+  /* planned assets whose own pinned buy month (h.buyYm, set by the user) has come and that were never copied to Real. Only a month pinned in this version or later counts (h.buyPin = h.buyYm, E-SEP1-6): a pin from before keeps its old meaning, the plan buys it that month and Real is not touched. A date the plan picks itself moves with the plan, so it never counts as bought. */
+  const dueCopies = (S, todayIso) => (S.houses || []).filter((h) => h.status !== 'owned' && h.buyFix === true && !h.realId && ymOk(h.buyYm) && h.buyPin === h.buyYm && ymIndex(todayIso, h.buyYm) <= 0);
   /* the owned assets that have no planned twin yet, in Real's order */
   const realToPlan = (S) => (S.houses || []).filter((r) => r.status === 'owned' && !planTwin(S, r));
   /* one tap: a planned copy of each of them after everything already planned. Nothing on Real changes and nothing planned is replaced or moved. Returns the new ids. */
