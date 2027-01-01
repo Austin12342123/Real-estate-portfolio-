@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'624c88ad'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'7eff7531'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -3434,6 +3434,13 @@
   /* Can the plan buy this planned asset? One test list (E.feasible): funding from the pool on the one clock (months from today), the lender tests, reserves, income fit, deal quality, stress tests and concentration.
      The result is worked out again from the live state every time (memoised only per plan object, so an edit, an added / removed / reordered asset always shows). */
   const FEM = new WeakMap();
+  /* the lender result in the dollars of the plan it is given (feasFor works on the raw plan, in future dollars: its amounts are never shown as today's). Kept with the plan, so a redraw does not work it out again. */
+  const FINM = new WeakMap();
+  const finFor = (s, pl) => {
+    let f = FINM.get(pl);
+    if (!f) FINM.set(pl, (f = E.finance(s, pl)));
+    return f;
+  };
   function feasFor(pl) {
     const raw = pl.raw || pl;
     let m = FEM.get(raw);
@@ -4510,7 +4517,7 @@
       },
       ADD = { house: 'home', commercial: 'commercial property', business: 'business' };
     const empty = !ALLS().houses.length;
-    const fin = feasFor(pl).fin; /* kept with the plan: a redraw does not work it out again */
+    const fin = S.p ? finFor(S, pl) : null;
     /* the strip under a category name: number of assets, cash flow before and after the loans, total worth, DSCR, and how long cash lasts if ~45% of the assets stop earning (the biggest earners, rent gone, costs and loans still due) */
     const statStrip = (tp, list, key) => {
       const sn2 = pl.snap.filter((x) => x.type === tp && list.some((h) => h.id === x.id)),

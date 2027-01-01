@@ -1,6 +1,13 @@
   /* Can the plan buy this planned asset? One test list (E.feasible): funding from the pool on the one clock (months from today), the lender tests, reserves, income fit, deal quality, stress tests and concentration.
      The result is worked out again from the live state every time (memoised only per plan object, so an edit, an added / removed / reordered asset always shows). */
   const FEM = new WeakMap();
+  /* the lender result in the dollars of the plan it is given (feasFor works on the raw plan, in future dollars: its amounts are never shown as today's). Kept with the plan, so a redraw does not work it out again. */
+  const FINM = new WeakMap();
+  const finFor = (s, pl) => {
+    let f = FINM.get(pl);
+    if (!f) FINM.set(pl, (f = E.finance(s, pl)));
+    return f;
+  };
   function feasFor(pl) {
     const raw = pl.raw || pl;
     let m = FEM.get(raw);
