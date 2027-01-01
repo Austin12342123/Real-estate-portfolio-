@@ -30,7 +30,7 @@
 :root[data-theme=ember],.thp-ember{color-scheme:dark;--th-p1:#161311;--th-p2:#F2EBE3;--th-p3:#E9B65A;--th-p4:#F0775A;--th-bg:#161311;--th-surface:#23201E;--th-surface2:#2E2B28;--th-border:#393633;--th-outline:#7D7974;--th-control:#7D7974;--th-text:#F2EBE3;--th-text-muted:#9A958F;--th-accent:#E9B65A;--th-on-accent:#161311;--th-good:#E9B65A;--th-warn:#F0775A;--th-bad:#F0775A;--th-flash:#514125;--th-font-body:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-display:"Baloo 2",Manrope,system-ui,sans-serif;--th-font-numbers:"Baloo 2",Manrope,system-ui,sans-serif;--th-weight-body:450;--th-weight-heading:700;--th-weight-numbers:600;--th-radius-sm:14px;--th-radius:18px;--th-radius-lg:24px;--th-radius-pill:999px;--th-font-variation:normal}
 /* legacy app tokens follow the active theme (radii: rs small, rm default, rl large, rx = large, rp pill) */
 :root{--bg:var(--th-bg);--card:var(--th-surface);--ink:var(--th-text);--mut:var(--th-text-muted);--line:var(--th-border);--out:var(--th-outline);--acc:var(--th-accent);--ok:var(--th-good);--warn:var(--th-warn);--bad:var(--th-bad);--flash:var(--th-flash);--bar:var(--th-surface2);--field:var(--th-surface2);--ctl:var(--th-control);--onacc:var(--th-on-accent);--serif:var(--th-font-body);--sans:var(--th-font-body);--num:var(--th-font-numbers);--rs:var(--th-radius-sm);--rm:var(--th-radius);--rl:var(--th-radius-lg);--rx:var(--th-radius-lg);--rp:var(--th-radius-pill)}
-/*STAMP*/html{--build:"bb55616f"}/*ENDSTAMP*/
+/*STAMP*/html{--build:"8004a3cf"}/*ENDSTAMP*/
 :root{--shd:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 28px color-mix(in srgb,var(--ink) 8%,transparent);--gxs:4px;--gs:7px;--gm:10px;--gl:14px;--gxl:21px;--gxx:28px;--gsec:18px;--gpage:20px;--fxs:12px;--fs:13px;--fm:15px;--fl:18px;--fxl:25px;--fhero:46px;--calc-top:0px;--rows:5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -1095,7 +1095,7 @@ html.calc-lock,html.calc-lock body{overflow:hidden}
 </style>
 <main id="app" aria-live="polite"></main>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'bb55616f'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{engine:'8004a3cf'});/*ENDSTAMP*/
 /* Portfolio finance engine v4 — pure functions, no DOM. Browser: window.Engine. Node: module.exports.
    Asset = { id, addr, type:'house'|'commercial'|'business', status:'owned'|'planned', price, dp, rate, term(months), io, closingPct, loanId,
    extra, driver, wait, rent (monthly base rent, or monthly owner profit for a business = revenue x margin/100), revenue (business only: monthly revenue, or null = rent / margin) and margin (business only: owner profit % of revenue, or null = 20), tax, ins, hoa (gross costs), nnn (% of tax+ins+hoa tenants repay), mat (months until the loan is due, 0 = none; io loans are due at their term), refiRate/refiTerm (null = Settings), liens, paid, buyIn (the earliest month it may be bought; the trust decides the real month), growth(%/yr or null), target (old links; ignored: every asset is funded by the trust of all assets before it) }.
@@ -101400,7 +101400,7 @@ VI|78030|St. Thomas||2605|51181`,
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'bb55616f'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{info:'8004a3cf'});/*ENDSTAMP*/
 /* Plain-language definitions shown by the "i" buttons. t = title, b = what it means, e = a short example (optional).
    Keep each one short and free of jargon. Figures marked "typical" are rules of thumb, not guarantees. */
 (function (root) {
@@ -101479,7 +101479,7 @@ VI|78030|St. Thomas||2605|51181`,
     nextdp: { t: 'Funded by the trust', b: 'The month, counted from today, when the trust can pay for an asset. Everything above it in the list forms one pool. The pool pays when its borrowing room plus its cash reaches the cash the asset needs. Room counts as funding: the rest is drawn on the line of credit. An asset is never funded before the ones above it.', e: 'A pool with $126,000 of room and no cash can fund a $123,500 need.' },
     autopay: { t: 'Profit and job money to loans', b: 'On: profit and job money pay loans down. Each owned asset gets a job-money amount. Auto gives just enough to reach +$50/mo cash flow after it; type a number to override one asset, clear it for Auto. What is left goes to the trust while you are buying, then splits across your loans. Off keeps it as cash.', e: 'An asset at -$100/mo gets $150 from Auto and shows +$50/mo.' },
     cashneeded: { t: 'Cash needed', b: 'The down payment, closing costs and any improvements paid in cash for the asset the trust is about to buy.' },
-    dti: { t: 'Debt-to-income (DTI)', b: "Your monthly debt payments divided by your monthly income. Lenders vary, often 43% to 50% at most. Your own rent or mortgage (set in Finances) counts as a debt. Counts your other debts, your own housing, the plan's loans and the loans on homes you own, and only part of rent as income." },
+    dti: { t: 'Debt-to-income (DTI)', b: "Your monthly debt payments divided by your monthly income. Lenders vary, often 43% to 50% at most. Your own rent or mortgage (set in Finances) counts as a debt. So do the loans on homes you own. Counts your other debts, your own housing and the plan's loans, and only part of rent as income." },
     qualifying: { t: 'Qualifying income', b: 'The income a lender counts to approve a loan: your jobs, a co-signer’s income, and part of rental income.' },
     cosigner: { t: 'Co-signer', b: 'A person, like a parent, who promises to repay the loan if you cannot. Lenders count their income and credit too, which can help you qualify. Leave at $0 if no one co-signs.' },
     rentcount: { t: 'Rent counted', b: 'Lenders count only part of rent as income, often 75%, to allow for empty months and costs.' },
@@ -101510,7 +101510,7 @@ VI|78030|St. Thomas||2605|51181`,
     networth: { t: 'Net worth', b: 'The big number is your net worth at the end of the year you pick: assets at market value (before selling costs and taxes) minus loans, liens and credit drawn, plus your savings and the trust\'s cash. Planned assets count from the month they are bought. For a later year, assets you already own are left out; they are on the Real page, which shows net worth today.', e: 'A $300,000 home with a $200,000 loan, $50,000 savings and $10,000 trust cash: net worth is $160,000.' },
     equity: { t: 'Equity', b: 'What an asset is worth minus what you owe on it. It is the part you really own.' },
     cashflow: { t: 'Cash flow', b: 'The money left each month after the loan payment and costs. Positive means the asset pays for itself. For a whole portfolio it is the net profit per month: the cash gained by all the assets in the trust.' },
-    impact: { t: 'Impact on your plan', b: 'Each line starts with the portfolio the asset is in (your plan, or what you own) without it, adds this asset on its own, then the knock-on changes to the other assets (they can be bought earlier or later), and ends with the portfolio with it. Cash flow and payments are per month in today\'s terms, like the main page.', e: '$1,000 + $300 + $20 = $1,320 a month.' },
+    impact: { t: 'Impact on your plan', b: 'Each line starts with the portfolio the asset is in (your plan, or what you own) without it. It adds this asset on its own, then the knock-on changes to the other assets (they can be bought earlier or later). It ends with the portfolio with it. Cash flow and payments are per month in today\'s terms, like the main page.', e: '$1,000 + $300 + $20 = $1,320 a month.' },
     boughton: { t: 'Bought on', b: "The day you bought this asset. Changing it moves no money; a button below offers to set Months already paid to the months since then. A record only. No number in the app depends on this date." },
     outsidecash: { t: 'Cash from outside the trust', b: "An estimate of the purchase money the plan needs from you, not from the portfolio. Nothing is charged. Not a warning. Amber when it exceeds all your savings, red if your cash would run short.", e: 'The first purchase needs $38,800 of your own cash and you hold $45,000 in savings: plain.' },
     cashfromselling: { t: 'Trust cash', b: "Cash the trust holds after a sale and from pooled cash flow not yet spent. Trust cash pays for later purchases first, before your savings or outside money." },
@@ -101618,7 +101618,7 @@ VI|78030|St. Thomas||2605|51181`,
 
 </script>
 <script>
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'bb55616f'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'8004a3cf'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -106018,8 +106018,11 @@ VI|78030|St. Thomas||2605|51181`,
           nxtAttr = '';
         const nx = nextPlanned(h);
         if (!nx) {
-          nxt = 'Nothing left to buy';
-          nxtSub = 'No planned asset below this one in the list, so no purchase is waiting on its cash flow.';
+          const own = h.status === 'owned'; /* SEP1: planned buys may well exist; an owned asset just never pays for them */
+          nxt = own ? 'Separate from your plan' : 'Nothing left to buy';
+          nxtSub = own
+            ? 'You own this one. Its cash flow does not pay for planned buys.'
+            : 'No planned asset below this one in the list, so no purchase is waiting on its cash flow.';
         } else {
           const open = pl.purchase[nx.id],
             m0 = p0.purchase[nx.id],

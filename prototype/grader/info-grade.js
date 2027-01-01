@@ -163,6 +163,7 @@ exports.run = async function run(X) {
       for (const id of ['fh', 'k2', 'br', 'cs', 'sb']) await visit(page, mixedS(), '#house-' + id);
       { const S1 = E.normalize(JSON.parse(JSON.stringify(E.seedPlan()))); S1.v = DATA_V; await visit(page, S1, '#house-' + S1.houses.find((h) => h.status !== 'owned').id); } /* the first planned asset: its job-money-saved-up box and the comp value box */
       await visit(page, mixedS(), '#'); await visit(page, sampleS(), '#import-new');
+      { const ST = E.sampleFor(E.seedStretch, { g: E.GDEF, p: E.samplePersonal(), houses: [] }); ST.v = DATA_V; await visit(page, ST, '#'); } /* SEP1: a plan that still holds trust cash at its end shows the Trust cash note (the small sample's planned assets spend theirs; its owned homes used to add some) */
       /* Timeline page (new route): the (i) buttons on the board key and the selected-asset pane count as coverage */
       await visit(page, sampleS(), '#timeline', async (pg) => { const b = pg.locator('[data-testid=tl-box]').first(); if (await b.count()) await b.click(); await pg.waitForTimeout(80); });
       /* INT2: the Refinances page (REFI1: How refinancing works, a loan that comes due, a purchase switched to Cash-out) and Money accounts (MONEY1: empty, then with accounts, the transfer form and the planned transfers) count as coverage */
@@ -335,7 +336,8 @@ exports.run = async function run(X) {
   const pict = (pg) => pg.evaluate(() => [...document.querySelectorAll('[data-testid=monthly-picture] tr')].map((tr) => [...tr.children].map((c) => c.textContent.trim())));
   const verdictUI = (pg) => pg.evaluate(() => ({ chip: (document.querySelector('[data-testid=verdict-chip]') || {}).textContent, head: (document.querySelector('[data-testid=verdict-headline]') || {}).textContent }));
   const VL = { yes: 'Yes', tight: 'Tight', no: 'Not yet' };
-  async function matchFin(P, pg, tag, w) { const S = await stateOf(pg), f = E.finance(clone(S)), v = await verdictUI(pg), pc = await pict(pg), take = pc.find((r) => /take-home/.test(r[0])), left = pc.find((r) => /Left over/.test(r[0]));
+  const FINP = (S) => E.finance(E.plannedOnly(clone(S))); /* EXPECTATION CHANGE (SEP1): Finances and the Planned chip show the planned assets' own plan, with what you own counted only by the lender checks (was: E.finance of the one mixed list) */
+  async function matchFin(P, pg, tag, w) { const S = await stateOf(pg), f = FINP(S), v = await verdictUI(pg), pc = await pict(pg), take = pc.find((r) => /take-home/.test(r[0])), left = pc.find((r) => /Left over/.test(r[0]));
     P.t(v.chip === VL[f.status] && v.head === f.headline.replace(/^Yes\.\s*/, ''), tag + ': verdict chip + headline equal the engine on the saved state (' + VL[f.status] + ')', w, v.chip + ' / ' + (v.head || '').slice(0, 60) + ' vs ' + VL[f.status]);
     P.t(!!take && Math.abs(money(take[1]) - f.kpis.takeHome) <= 1.01 + Math.abs(f.kpis.takeHome) * 0.002 && !!left && Math.abs(money(left[1]) - f.kpis.net0) <= 1.01 + Math.abs(f.kpis.net0) * 0.002, tag + ': take-home and left-over equal the engine', w, (take && take[1]) + '/' + Math.round(f.kpis.takeHome) + ' ' + (left && left[1]) + '/' + Math.round(f.kpis.net0)); }
 
@@ -384,7 +386,7 @@ exports.run = async function run(X) {
       P.t(j.wage === 20 && j.tips === 5 && j.weeks === 52 && j.hours === 168 && j.gross === 25 * 168 * 52 && !(await scanBad(page)), 'nonsense values are handled (a negative wage/tip is refused and the box goes back to its last value with a note, 70 weeks -> 52, 500 hours -> 168) with no NaN anywhere', 0.8, JSON.stringify(j) + ' ' + (await scanBad(page)));
       await setVal(page, `[data-p="j.${id}.wage"]`, '20'); await setVal(page, `[data-p="j.${id}.tips"]`, '5'); await setVal(page, `[data-p="j.${id}.hours"]`, '30'); await setVal(page, `[data-p="j.${id}.weeks"]`, '48');
       /* many hours: verdict warns */
-      await setVal(page, `[data-p="j.${id}.hours"]`, '80'); S = await stateOf(page); const fh = E.finance(clone(S)); const vu = await verdictUI(page);
+      await setVal(page, `[data-p="j.${id}.hours"]`, '80'); S = await stateOf(page); const fh = FINP(S); const vu = await verdictUI(page);
       P.t(fh.status !== 'yes' && vu.chip === VL[fh.status] && /hour/i.test(await text(page)), '80 hours a week on top of the day job makes the verdict Tight or worse and mentions the hours', 0.6, vu.chip + ' / ' + fh.status);
       await setVal(page, `[data-p="j.${id}.hours"]`, '30');
       /* persists */
@@ -406,7 +408,7 @@ exports.run = async function run(X) {
       for (const f of ['tips', 'weeks', 'raise', 'start', 'tax', 'end']) {
         await setVal(page, `[data-p="j.${id}.${f}"]`, ''); S = await stateOf(page); const j = S.p.jobs.find((q) => q.id === id), vals = [j.tips, j.weeks, j.raise, j.start, j.wage, j.hours, j.gross];
         const okVals = vals.every((x) => typeof x === 'number' && isFinite(x)) && (j.tax === null || isFinite(j.tax)) && (j.end === null || isFinite(j.end)) && j.gross === Math.round((j.wage + j.tips) * j.hours * j.weeks);
-        const fin = E.finance(clone(S)), vu = await verdictUI(page), pl = await page.evaluate(() => (document.querySelector('[data-testid=plan-headline]') || {}).textContent);
+        const fin = FINP(S), vu = await verdictUI(page), pl = await page.evaluate(() => (document.querySelector('[data-testid=plan-headline]') || {}).textContent);
         const bad = await scanBad(page); const noCrash = await page.evaluate(() => !!document.querySelector('[data-testid=verdict-card]'));
         P.t(okVals && !bad && noCrash && vu.chip === VL[fin.status] && vu.head === fin.headline && isFinite(fin.kpis.net0) && isFinite(fin.kpis.minLiquid), 'job "' + f + '" blank: stored values stay finite and consistent, the verdict equals the engine, no NaN on the page', 0.6, bad + ' ' + JSON.stringify(j) + ' ' + vu.chip + '/' + fin.status);
       }
@@ -415,10 +417,10 @@ exports.run = async function run(X) {
       P.t(['yes', 'tight', 'no'].includes(f1.status) && f1.headline.length > 0 && baseVerdict.chip.length > 0, 'a verdict is always produced (Yes / Tight / Not yet) with a headline', 0.4, f1.status);
       /* Portfolio page afford line follows */
       await nav(page, '#'); const chip = await page.evaluate(() => (document.querySelector('[data-testid=afford-chip]') || {}).textContent), pl2 = await page.evaluate(() => (document.querySelector('[data-testid=plan-headline]') || {}).textContent);
-      P.t(chip === VL[E.finance(clone(S)).status] && !!pl2 && !(await scanBad(page)), 'the Portfolio afford chip and plan headline stay valid and equal the engine', 0.6, chip + ' / ' + pl2);
+      P.t(chip === VL[FINP(S).status] && !!pl2 && !(await scanBad(page)), 'the Portfolio afford chip and plan headline stay valid and equal the engine', 0.6, chip + ' / ' + pl2);
       /* salary job optional fields */
       await nav(page, '#finances'); const sid = (await stateOf(page)).p.jobs[0].id;
-      for (const f of ['raise', 'start', 'tax', 'end']) { await setVal(page, `[data-p="j.${sid}.${f}"]`, ''); const S2 = await stateOf(page), fin = E.finance(clone(S2)), vu = await verdictUI(page), bad = await scanBad(page); P.t(!bad && vu.chip === VL[fin.status] && isFinite(fin.kpis.takeHome), 'salary job "' + f + '" blank: no NaN, verdict equals the engine', 0.3, bad); }
+      for (const f of ['raise', 'start', 'tax', 'end']) { await setVal(page, `[data-p="j.${sid}.${f}"]`, ''); const S2 = await stateOf(page), fin = FINP(S2), vu = await verdictUI(page), bad = await scanBad(page); P.t(!bad && vu.chip === VL[fin.status] && isFinite(fin.kpis.takeHome), 'salary job "' + f + '" blank: no NaN, verdict equals the engine', 0.3, bad); }
       /* asset-page optional fields (improvements / sale / merge) */
       await load(page, sampleS(), '#house-maple'); await openAll(page);
       for (const f of ['capex', 'capexMonths', 'arv', 'liftIncome', 'liens']) { await setVal(page, `[data-p="h.maple.${f}"]`, '40000'); }
@@ -445,7 +447,7 @@ exports.run = async function run(X) {
       await load(page, v8, '#finances'); let S = await stateOf(page);
       P.t(S.v === DATA_V && !!S.p && S.p.jobs.length === 1 && S.p.jobs[0].kind === 'salary' && (h8 = S.houses.find((x) => x.id === v8.houses[0].id) || {}).addr === 'Kept From V8' && h8.extra === 4321 && S.g.cap === 77 && S.houses.length === v8.houses.length, 'a v8 save keeps its assets and settings, gains a finance profile with a salary job, and is bumped to the current version', 1.2, JSON.stringify([S.v, S.p && S.p.jobs.length, S.houses[0].addr, S.g.cap]));
       P.t(!(await scanBad(page)) && (await page.locator('[data-testid=verdict-chip]').count()) === 1 && (await page.locator('[data-addjob=hourly]').count()) === 1, 'the migrated Finances page renders (verdict, hourly button) with no NaN', 0.5);
-      await nav(page, '#'); const chip = await page.evaluate(() => (document.querySelector('[data-testid=afford-chip]') || {}).textContent); P.t(chip === VL[E.finance(clone(S)).status], 'the Portfolio afford chip works on a migrated v8 save', 0.3, chip);
+      await nav(page, '#'); const chip = await page.evaluate(() => (document.querySelector('[data-testid=afford-chip]') || {}).textContent); P.t(chip === VL[FINP(S).status], 'the Portfolio afford chip works on a migrated v8 save', 0.3, chip);
       /* v9 with legacy (pre-hourly) jobs */
       const legacy = E.seed(); legacy.v = DATA_V; legacy.p.jobs = [{ id: 'old1', name: 'Old salary', gross: 120000, raise: 2, tax: 20, hours: 45, start: 0, end: null }, { id: 'old2', name: 'Old part-time', gross: 18000, raise: 0, tax: 0, hours: 12, start: 3, end: 30 }, { id: 'old3', name: 'Garbage', kind: 'hourly', wage: 'abc', tips: null, hours: '', weeks: 'x', gross: 'oops', tax: 'q', end: 'z' }];
       delete legacy.p.jobs[0].kind; await load(page, legacy, '#finances'); S = await stateOf(page); const [a, b, c] = S.p.jobs;
@@ -455,7 +457,7 @@ exports.run = async function run(X) {
       P.t(!(await scanBad(page)) && (await page.locator('[data-testid=job-card]').count()) === 3, 'all three legacy jobs render with no NaN', 0.4, await scanBad(page));
       const cards = await page.evaluate(() => [...document.querySelectorAll('[data-testid=job-card]')].map((el) => ({ note: (el.querySelector('[data-testid=job-take]') || {}).textContent, hasGross: !!el.querySelector('[data-p$=".gross"]'), hasWage: !!el.querySelector('[data-p$=".wage"]') })));
       const n1 = parseNote(cards[0].note); P.t(cards[0].hasGross && !cards[0].hasWage && !!n1 && n1.mode === 'override' && n1.pct === 20 && Math.abs(n1.take - 120000 / 12 * 0.8) <= 1 && cards[2].hasWage, 'legacy salary job shows Gross pay and "Tax set to 20%"; the repaired hourly one shows Hourly wage', 0.6, JSON.stringify(cards));
-      const vu = await verdictUI(page); P.t(vu.chip === VL[E.finance(clone(S)).status], 'the verdict for the legacy profile equals the engine', 0.3, vu.chip);
+      const vu = await verdictUI(page); P.t(vu.chip === VL[FINP(S).status], 'the verdict for the legacy profile equals the engine', 0.3, vu.chip);
       /* pasted old backup (assumptions > backup) */
       await load(page, sampleS(), '#assumptions'); await page.evaluate(() => document.querySelector('[data-coll=backup]').click()); await page.click('[data-testid=export]').catch(() => {}); await page.waitForTimeout(40);
       const old = clone(sampleS()); old.p.jobs = [{ id: 'bk1', name: 'Backup job', gross: 70000, raise: 1, tax: 18, hours: 38, start: 0, end: null }]; old.houses[0].addr = 'From Old Backup';

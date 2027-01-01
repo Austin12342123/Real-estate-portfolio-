@@ -1,4 +1,4 @@
-/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'bb55616f'});/*ENDSTAMP*/
+/*STAMP*/globalThis.__BUILD=Object.assign(globalThis.__BUILD||{},{app:'8004a3cf'});/*ENDSTAMP*/
 /* Portfolio app v3 — UI layer. All math lives in engine.js. Data never leaves the device (localStorage; IndexedDB in the final build). */
 (async function () {
 /* Data schema v22 (docs/schema-v22.md). Pure functions, no storage. Works in the browser (global RepData) and in node (require).
@@ -4398,8 +4398,11 @@
           nxtAttr = '';
         const nx = nextPlanned(h);
         if (!nx) {
-          nxt = 'Nothing left to buy';
-          nxtSub = 'No planned asset below this one in the list, so no purchase is waiting on its cash flow.';
+          const own = h.status === 'owned'; /* SEP1: planned buys may well exist; an owned asset just never pays for them */
+          nxt = own ? 'Separate from your plan' : 'Nothing left to buy';
+          nxtSub = own
+            ? 'You own this one. Its cash flow does not pay for planned buys.'
+            : 'No planned asset below this one in the list, so no purchase is waiting on its cash flow.';
         } else {
           const open = pl.purchase[nx.id],
             m0 = p0.purchase[nx.id],

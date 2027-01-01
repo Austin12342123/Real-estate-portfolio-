@@ -63,8 +63,11 @@
           nxtAttr = '';
         const nx = nextPlanned(h);
         if (!nx) {
-          nxt = 'Nothing left to buy';
-          nxtSub = 'No planned asset below this one in the list, so no purchase is waiting on its cash flow.';
+          const own = h.status === 'owned'; /* SEP1: planned buys may well exist; an owned asset just never pays for them */
+          nxt = own ? 'Separate from your plan' : 'Nothing left to buy';
+          nxtSub = own
+            ? 'You own this one. Its cash flow does not pay for planned buys.'
+            : 'No planned asset below this one in the list, so no purchase is waiting on its cash flow.';
         } else {
           const open = pl.purchase[nx.id],
             m0 = p0.purchase[nx.id],
