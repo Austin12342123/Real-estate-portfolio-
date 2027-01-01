@@ -1145,6 +1145,10 @@ async function reqChecks(page) {
     const r = spawnSync(process.execPath, [path.resolve(__dirname, '../../tests/timeline/e2e/whatif-live.e2e.js'), V4], { timeout: 120000, encoding: 'utf8', env: Object.assign({}, process.env) });
     const out = (r.stdout || '') + (r.stderr || ''), bad = out.split('\n').filter((l) => /^(FAIL|PAGEERROR)/.test(l));
     return { ratio: r.status === 0 && /ALL PASS/.test(out) ? 1 : 0, detail: r.status === 0 ? 'ok ' + (out.match(/^PASS/gm) || []).length + ' sub-checks' : 'status ' + r.status + ' ' + bad.slice(0, 4).join(' | ') + (bad.length ? '' : out.slice(-200)) }; });
+  await check('A77', 'A', "AS1: the Area rents card shows on a real asset page (an asset of kind single is not read as a typed area, E-AS1M-1) and on the Add deck rent cards with source and year, at 320 and 390 px light and dark; an asset added with an area rent is last in the planned order and changes no other asset", 2, 'node tests/as1/as1.e2e.js (own browser)', () => {
+    const r = spawnSync(process.execPath, [path.resolve(__dirname, '../../tests/as1/as1.e2e.js')], { timeout: 240000, encoding: 'utf8', env: Object.assign({}, process.env, { V4 }) });
+    const out = (r.stdout || '') + (r.stderr || ''), bad = out.split('\n').filter((l) => /^(FAIL|PAGEERROR)/.test(l));
+    return { ratio: r.status === 0 && /as1 e2e: \d+ passed, 0 failed/.test(out) ? 1 : 0, detail: r.status === 0 ? 'ok ' + (out.match(/as1 e2e: (\d+) passed/) || [])[1] + ' sub-checks' : 'status ' + r.status + ' ' + bad.slice(0, 4).join(' | ') + (bad.length ? '' : out.slice(-200)) }; });
   await check('A28', 'A', 'Saving survives a full or blocked storage: a clear message, no crash, the list is unchanged', 1, 'Make localStorage.setItem throw for the saved list; Save', async () => {
     await reset(page); const P = new Parts(); const e0 = collect.errors.length; await saveAs('Keeper');
     await page.evaluate(() => { const o = Storage.prototype.setItem; window.__setItem = o; Storage.prototype.setItem = function (k, v) { if (k === 'rep-v4-saved') throw new Error('QuotaExceededError'); return o.apply(this, arguments); }; });
