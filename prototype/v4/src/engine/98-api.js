@@ -295,6 +295,7 @@
     aiPrompt,
     extractJson,
     US_STATES,
+    areaRent /* AS1 */,
     pctRule,
     priceRange,
     without,
